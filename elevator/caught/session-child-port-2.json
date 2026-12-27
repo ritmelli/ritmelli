@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/ports/session/run_child_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T19:35:32+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/session/run_child_test.py", "rule": "uv run pytest", "time": "2026-12-26T21:29:20+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "d86c02ab035ac072a4bf9c771144354f22b98c84e6fd57db5754c9edc4355e30"
+  "fingerprint": "001c27f30edcd86b3ae0f5478b42a22ee4f80c010199d56310f115695dee67bb"
 }
