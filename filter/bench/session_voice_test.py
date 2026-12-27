@@ -78,6 +78,8 @@ class Session:
     """The sound of the app and the reader of the raw voice on one ring, with what came
     out. `_allowed` has the sign of the voice that may leave from each instant on."""
 
+    permits_again = False
+
     def __init__(self, opened: Open, sound: Sound, raw: RawMic) -> None:
         self.raw, self.headphones = raw, Headphones()
         self._opened, self._sound = opened, sound
@@ -121,13 +123,13 @@ class Session:
 
     def until(self, done: Callable[[], bool]) -> None:
         """Hear until it is so. A busy PC shuts the gate more often, so it gets 20 s. As
-        it stalls, RawMic may leave the raw voice area until the next permission, and a
-        mute undone at once gives one."""
+        it stalls, RawMic may leave the raw voice area until the next permission: with
+        `permits_again`, a mute undone at once gives one."""
         late = time.perf_counter() + 20
         while not done():
             assert time.perf_counter() < late, (self.raw.blocked, self.heard())
             self.hear(0.02)
-            if self.raw.blocked == "unknown_mic":
+            if self.permits_again and self.raw.blocked == "unknown_mic":
                 self.hear(0.2)
                 if self.raw.blocked == "unknown_mic":
                     self.forbid(CutVoice(True))
@@ -164,15 +166,8 @@ class Session:
 
 
 @pytest.fixture
-def opens(opened: Open) -> Open:
-    """Opens the programs of a session. Their voice comes out through the ring here, and
-    through the raw voice area in session_voice_area_test.py."""
-    return opened
-
-
-@pytest.fixture
 def session(
-    opens: Open, layout: Layout, name: str, text: str, tmp_path: Path
+    opened: Open, layout: Layout, name: str, text: str, tmp_path: Path
 ) -> Iterator[Session]:
     named = json.dumps(json.loads(text) | {"map": name})
     (tmp_path / "ring.layout.json").write_text(named, "utf-8")
@@ -180,7 +175,7 @@ def session(
     parts = open_ring, no_dll, opener(), drawer(), RATE, sound_thread
     sound = Sound(*parts, lambda _event: None, None, None)
     raw = RawMic.open(tmp_path, lambda _target: lambda: False)
-    made = Session(opens, sound, raw)
+    made = Session(opened, sound, raw)
     clock(-1)
     yield made
     made.close()

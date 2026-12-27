@@ -4,6 +4,7 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import filter_test
 import pytest
 import session_voice_slots_test as slot_scenarios
 import session_voice_test as scenarios
@@ -12,7 +13,6 @@ from filter_test import MICROPHONE, ONE, Open
 from filter_test import layout as layout
 from filter_test import name as name
 from filter_test import now as now
-from filter_test import opened as opened
 from filter_test import pytestmark as pytestmark
 from raw_voice_open_test import ANYONE, map_of_the_system
 from raw_voice_open_test import access as access
@@ -23,9 +23,10 @@ from session_voice_test import session as session
 
 from ritmelli.audio.ring import Layout, Ring, target_of
 from ritmelli.audio.ring_test import text as text
+from ritmelli.machine.protected_folder import DACL_SECURITY_INFORMATION
 from ritmelli.ports.shared_memory.run import tick_ms
 
-DACL_SECURITY_INFORMATION = 4
+on_a_test_ring = filter_test.opened
 
 
 def allow(area: ctypes.c_void_p, access: str) -> None:
@@ -38,8 +39,13 @@ def allow(area: ctypes.c_void_p, access: str) -> None:
 
 
 @pytest.fixture
-def opens(
-    any_maker: None, access: str, opened: Open, name: str, tmp_path: Path
+def opened(
+    any_maker: None,
+    access: str,
+    on_a_test_ring: Open,
+    name: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Open]:
     """Opens the programs on a raw voice area that the system made. RawMic refuses one
     that this account may write in, so it may only while a program opens.
@@ -53,12 +59,12 @@ def opens(
 
     def on_the_area(*microphones: str | None) -> tuple[Ring, *tuple[Bench, ...]]:
         allow(area, access + ANYONE)
-        made = opened(*microphones)
+        made = on_a_test_ring(*microphones)
         allow(area, access)
         return made
 
-    clock(-1)
-    ring, unaware = opened(None)
+    monkeypatch.setattr(Session, "permits_again", True)
+    ring, unaware = on_the_area(None)
     ring.target(target_of(MICROPHONE))
     unaware.block(ONE)
     speaking = Program(unaware, -1e-9, time.perf_counter(), 0.0)
@@ -100,11 +106,12 @@ def test_a_microphone_with_no_id_and_every_slot_taken_do_not_shut_the_voice(
     unaware, *_ = ring.raw_voice().source
     now[0] = tick_ms()
     clock(now[0])
-    for _ in range(slots):
-        session.open(MICROPHONE)
+    for _ in range(1, slots):
+        session.open(None)
+    session.open(MICROPHONE)
+    session.share()
     session.hear(0.05)
     assert len(ring.readers()) == slots
     assert ring.raw_voice().source[0] == unaware != 0
     clock(-1)
-    session.share()
     session.proves()
