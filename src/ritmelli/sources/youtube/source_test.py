@@ -50,7 +50,7 @@ def test_the_resolve_and_the_search_answer_with_the_fields_of_the_request(
     page = "https://www.youtube.com/results?search_query=paper%20moons"
     videos = [{"id": f"abcdefghij{n}", "title": f"Lumen {n}"} for n in range(4)]
     stream = f"https://media.example/{VIDEO}"
-    info = {"url": stream, "id": VIDEO, "duration": 213}
+    info = {"url": stream, "id": VIDEO, "extractor_key": "Youtube", "duration": 213}
     plant_youtube_dl(monkeypatch, {WATCH: info, page: {"entries": videos}})
     thumb = f"https://i.ytimg.com/vi/{VIDEO}/mqdefault.jpg"
     answer = {"stream": stream, "id": VIDEO, "duration": 213, "thumb": thumb}

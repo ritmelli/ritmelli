@@ -1,4 +1,6 @@
+import contextlib
 import ctypes
+import secrets
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -14,15 +16,23 @@ Saved = tuple[Path, dict[str, Any]]
 
 
 class IdOfLinkPP(PostProcessor):
-    """Gives the video its id before yt-dlp names the file by it."""
+    """Gives the video its id before yt-dlp names the file by it. yt-dlp goes on with
+    any whole file or .part of its name, and nothing in one tells its site. So a video
+    of YouTube for the library goes to a name drawn at each try, which no file has."""
 
     def __init__(self, link: str) -> None:
         super().__init__()
         self.link = link
+        self.fresh: Path | None = None
 
     def run(self, information: Any) -> tuple[list[str], Any]:
         extractor = information.get("extractor_key")
         named = ids.id_of(information["id"], extractor, self.link)
+        if extractor == ids.YOUTUBE and not self.get_param("nopart"):
+            template = self.get_param("outtmpl")
+            drawn = f"{named}~{secrets.token_hex(8)}"
+            self.fresh = Path(template["default"]).with_name(drawn)
+            template["default"] = f"{self.fresh}.%(ext)s"
         return [], information | {"id": named}
 
 
@@ -31,9 +41,21 @@ def _refused(error: Exception) -> bool:
 
 
 def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
-    ydl = client.YoutubeDL(cast(Any, chosen | more))
-    ydl.add_post_processor(IdOfLinkPP(url), when="pre_process")
-    info: Any = ydl.extract_info(url, download=True)
+    naming = IdOfLinkPP(url)
+    try:
+        return _asked(naming, chosen | more)
+    except Exception:
+        if naming.fresh:
+            for each in naming.fresh.parent.glob(f"{naming.fresh.name}.*"):
+                with contextlib.suppress(OSError):
+                    each.unlink()
+        raise
+
+
+def _asked(naming: IdOfLinkPP, chosen: dict[str, Any]) -> Saved:
+    ydl = client.YoutubeDL(cast(Any, chosen))
+    ydl.add_post_processor(naming, when="pre_process")
+    info: Any = ydl.extract_info(naming.link, download=True)
     if info.get("entries"):
         info = info["entries"][0]
     file = Path(ydl.prepare_filename(info))

@@ -2,6 +2,7 @@ import hashlib
 import re
 
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+YOUTUBE = "Youtube"
 LINK = re.compile(r"(?:v=|youtu\.be/|shorts/|embed/)([A-Za-z0-9_-]{11})")
 NAMED_BY_A_LINK = (
     "Generic",
@@ -34,7 +35,10 @@ def video_id(text: str) -> str:
 def id_of(name: str, extractor: str | None, link: str) -> str:
     """These extractors of yt-dlp are of no site and take the id from the end of a
     link. Two links can end the same way, so that id carries a hash of the whole link.
+    An id of another site with the form of a video id carries the name of its extractor.
     A video id has no ~, so the whole id never has the form of one."""
     if extractor not in NAMED_BY_A_LINK:
+        if extractor != YOUTUBE and VIDEO_ID.match(name):
+            return f"{name}~{extractor}"
         return name
     return f"{name}~{hashlib.sha256(link.encode()).hexdigest()[:8]}"

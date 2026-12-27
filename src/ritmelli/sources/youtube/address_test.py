@@ -11,7 +11,7 @@ VIDEO = "abcdefghijk"
 OTHER = "kjihgfedcba"
 WATCH = f"https://www.youtube.com/watch?v={VIDEO}"
 STREAM = f"https://media.example/{VIDEO}"
-INFO = {"url": STREAM, "id": VIDEO}
+INFO = {"url": STREAM, "id": VIDEO, "extractor_key": "Youtube"}
 AUDIO = "bestaudio[protocol^=http]/bestaudio/best"
 FORBIDDEN = RuntimeError("HTTP Error 403: Forbidden")
 UNAVAILABLE = RuntimeError(f"ERROR: [youtube] {VIDEO}: Video unavailable")
@@ -31,7 +31,7 @@ def test_the_fast_stream_of_a_video_also_of_a_link_with_a_list(
 ) -> None:
     linked = f"{WATCH}&list=PLabcdefghijk"
     listed = "https://www.youtube.com/playlist?list=PLabcdefghijk"
-    video = {"id": VIDEO, "url": STREAM, "duration": 213, "title": "Paper Moons"}
+    video = INFO | {"duration": 213, "title": "Paper Moons"}
     other = {"id": OTHER, "url": "https://media.example/other"}
     thumb = f"https://i.ytimg.com/vi/{VIDEO}/mqdefault.jpg"
 

@@ -1,8 +1,10 @@
 import http.server
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
+from yt_dlp.utils import UnavailableVideoError
 
 from ritmelli.sources.youtube import address, client
 from ritmelli.sources.youtube.address_test import slept as slept
@@ -24,12 +26,16 @@ class Sounds(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         sound = f"http://{self.headers['Host']}{self.path}/sound.mp3"
         page = PLAYERS.get(self.path.rpartition("/")[2], "").replace("SOUND", sound)
+        if self.path.startswith("/embeds/"):
+            page = f'<iframe src="https://www.youtube.com{self.path[7:]}"></iframe>'
         body = (page or self.path.removesuffix("/sound.mp3")).encode()
-        self.send_response(200)
+        first = int((self.headers["Range"] or "bytes=0-")[6:].partition("-")[0])
+        self.send_response(206 if first else 200)
+        self.send_header("Content-Range", f"bytes {first}-{len(body) - 1}/{len(body)}")
         self.send_header("Content-Type", "text/html" if page else "audio/wav")
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(len(body) - first))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(body[first:][: cuts.pop() if cuts else None])
 
 
 @pytest.fixture
@@ -52,3 +58,71 @@ def test_links_that_end_the_same_way_keep_their_own_sound_under_the_stream_id(
     assert len({video for video, _ in named}) == len(places)
     sounds = [(tmp_path / str(each["file"])).read_bytes() for each in saved]
     assert sounds == [f"/{place}".encode() for place in places]
+
+
+cuts = list[int]()
+ID = "UGlrF9o9b-Q"
+OLD, TUBE = (f"/{site}/{ID * 300}".encode() for site in ("BitChute", "Youtube"))
+
+
+@pytest.fixture
+def one_id(monkeypatch: pytest.MonkeyPatch, site: str) -> None:
+    """Two sites that give one id, each with its own sound."""
+
+    def answer(self: Any, url: str) -> dict[str, str]:
+        name = self.ie_key()
+        sound = f"{site}{name}/{ID * 300}"
+        return {"id": self._match_id(url), "title": name, "url": sound, "ext": "webm"}
+
+    monkeypatch.setattr(client, "kept_ydls", {})
+    for extractor in ("bitchute.BitChuteIE", "youtube.YoutubeIE"):
+        monkeypatch.setattr(f"yt_dlp.extractor.{extractor}._real_extract", answer)
+
+
+def kept(folder: Path) -> dict[str, bytes]:
+    return {each.name: each.read_bytes() for each in folder.iterdir()}
+
+
+def closed(_: float) -> None:
+    raise BrokenPipeError("the app closed")
+
+
+def test_a_song_of_another_site_with_the_id_of_a_video_has_its_own_record_and_file(
+    one_id: None, tmp_path: Path
+) -> None:
+    page, files = "https://www.bitchute.com", dict[str, bytes]()
+    asked = [
+        (ID, ID),
+        (f"{page}/video/{ID}/", f"{ID}~BitChute"),
+        (f"{page}/embed/{ID}/", f"{ID}~BitChute"),
+        (ID, ID),
+    ]
+    for link, name in asked:
+        assert address.resolve(link)["id"] == name
+        saved = download(link, tmp_path, lambda _: None)
+        title, sound = ("Youtube", TUBE) if link == ID else ("BitChute", OLD)
+        assert saved["hit"] == client.hit(name, title, None, None)
+        assert link == ID or saved["file"] == f"{name}.webm"
+        files[str(saved["file"])] = sound
+        assert kept(tmp_path) == files
+    assert len(files) == 3
+
+
+def test_a_cut_download_of_another_site_or_in_a_folder_of_its_own_goes_on(
+    one_id: None, tmp_path: Path
+) -> None:
+    link = f"https://www.bitchute.com/video/{ID}/"
+    cases = [
+        (ID, True, f"{ID}.webm", TUBE),
+        (link, False, f"{ID}~BitChute.webm.part", OLD),
+        (link[:-3], False, f"{ID[:9]}.webm.part", OLD),
+    ]
+    for target, temporary, part, sound in cases:
+        folder, done = tmp_path / part, list[float]()
+        with pytest.raises(UnavailableVideoError, match="the app closed"):
+            download(target, folder, closed, temporary=temporary)
+        assert kept(folder) == {part: sound[:1024]}
+        saved = download(target, folder, done.append, temporary=temporary)
+        assert done[0] > 0.5
+        assert kept(folder) == {str(saved["file"]): sound}
+        assert saved["file"] == part.removesuffix(".part")
