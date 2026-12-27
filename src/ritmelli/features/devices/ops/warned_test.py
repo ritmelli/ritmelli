@@ -11,9 +11,9 @@ from ritmelli.kernel import State
     [
         (("USB", "BUDS"), ("Usb", "Buds"), None),
         (
-            ("default", "Phones"),
+            ("default", "Default"),
             ("Mic", "Buds"),
-            'Couldn\'t find the headphones "Phones"; using "Buds" until they\'re reconnected.',
+            'Couldn\'t find the headphones "Default"; using "Buds" until they\'re reconnected.',
         ),
         (
             ("Mic", "Phones"),
@@ -21,9 +21,9 @@ from ritmelli.kernel import State
             "Couldn't find the headphones \"Phones\"; using no headphones until they're reconnected.",
         ),
         (
-            ("Gone", "Phones"),
+            ("Default", "Phones"),
             ("Mic", "Buds"),
-            'Couldn\'t find the microphone "Gone" or the headphones "Phones"; using "Mic" and "Buds" until they\'re reconnected.',
+            'Couldn\'t find the microphone "Default" or the headphones "Phones"; using "Mic" and "Buds" until they\'re reconnected.',
         ),
         (
             ("Gone", "Phones"),
