@@ -86,8 +86,9 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
     if (error) title.textContent = t("offer.failed");
     else title.textContent = place ? t("offer.title", { by: apart(by ?? ""), place: apart(place) }) : t("offer.looking");
     what.textContent = error ? said(error) : t("offer.what");
-    leaves.hidden = !current || failed;
-    leaves.textContent = current && !failed ? t("offer.leaves", { place: apart(current.place) }) : "";
+    const leaving = failed ? null : current;
+    leaves.hidden = !leaving;
+    leaves.textContent = leaving ? t("offer.leaves", { place: apart(leaving.place) }) : "";
     const held = document.activeElement;
     if (error && (held === voice || held === yes)) title.focus();
     label.hidden = !voiceReady;
