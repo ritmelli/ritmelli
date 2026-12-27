@@ -42,6 +42,7 @@ def test_a_stop_during_launch_or_exit_ends_the_group_before_it_escapes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, at_launch: bool
 ) -> None:
     process = mock.Mock()
+    limit = mutate.TESTS_TIMEOUT
 
     def starting(command: list[str], **options: int) -> object:
         assert command[:4] == [sys.executable, "-B", str(TOOL), "--pytest"]
@@ -55,63 +56,123 @@ def test_a_stop_during_launch_or_exit_ends_the_group_before_it_escapes(
         process.terminate.side_effect = lambda: signal.raise_signal(signal.SIGINT)
     monkeypatch.setattr(subprocess, "Popen", starting)
     monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(ctypes, "CDLL", load := mock.Mock())
+    load.return_value.prctl.return_value = 0
+    monkeypatch.setattr(mutate, "time", clock := mock.Mock())
+    clock.monotonic.return_value = 0
+    monkeypatch.setattr(mutate, "children", children := mock.Mock(return_value=set()))
     with pytest.raises(KeyboardInterrupt):
         mutate.failure(tmp_path, [tmp_path / "test.py"])
     process.terminate.assert_called_once_with()
-    stop = call(timeout=60)
-    expected = [stop] if at_launch else [call(timeout=120), stop]
-    assert process.wait.call_args_list == expected
+    wait, stop = call(timeout=limit), call(timeout=limit / 2)
+    assert process.wait.call_args_list == ([stop] if at_launch else [wait, stop])
     if at_launch:
         for code in (0, mutate.TEST_FAILED):
             process.wait.return_value = code
-            mutate.finish(process, None)
+            mutate.finish(process, set())
         process.wait.return_value = 1
         with pytest.raises(RuntimeError, match="pytest supervision failed"):
-            mutate.finish(process, None)
+            mutate.finish(process, set())
     else:
         monkeypatch.setattr(mutate, "terminate", kill := mock.Mock())
-        process = mock.Mock(pid=321)
-        process.wait.side_effect = [subprocess.TimeoutExpired("pytest", 120)] * 2 + [-9]
+        clock.monotonic.side_effect = [0, 0, limit / 2]
+        late = subprocess.TimeoutExpired("pytest", limit)
+        process = mock.Mock(pid=321, wait=mock.Mock(side_effect=[late, late, -9]))
+        children.side_effect = [{3}, {3, 4}, {3}]
+        monkeypatch.setattr(os, "waitpid", reap := mock.Mock())
         with pytest.raises(subprocess.TimeoutExpired):
             mutate.failure(tmp_path, [tmp_path / "test.py"])
-        kill.assert_called_once_with(-321)
-        assert process.wait.call_args_list == [call(timeout=120), stop, stop]
+        assert kill.call_args_list == [call(-321), call(4)]
+        reap.assert_called_once_with(4, 1)
+        assert process.wait.call_args_list == [wait, stop, stop]
 
 
-def test_the_linux_supervisor_reaps_each_generation_even_on_a_stop(
+def test_linux_reaps_each_generation_after_pytest_and_restores_child_adoption(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls = mock.MagicMock()
-    libc = calls.load.return_value
-    worker = calls.open.return_value.__enter__.return_value
-    worker.wait.side_effect = lambda: signal.raise_signal(signal.SIGINT)
-    worker.returncode = -9
-    libc.prctl.return_value = 0
+    calls = mock.Mock()
+    prctl = calls.load.return_value.prctl
+    prctl.return_value = 0
     monkeypatch.setattr(ctypes, "CDLL", calls.load)
+    monkeypatch.setattr(ctypes, "byref", calls.byref)
     monkeypatch.setattr(subprocess, "Popen", calls.open)
-    monkeypatch.setattr(os, "waitpid", calls.wait)
-    monkeypatch.setattr(mutate, "terminate", calls.end)
-    children = mock.Mock()
-    children.read_text.side_effect = ["318 712 ", "819 ", "", "215 ", ""]
-    monkeypatch.setattr(mutate, "Path", path := mock.Mock(return_value=children))
+    reaper = mock.Mock()
+    monkeypatch.setattr(os, "waitpid", reaper.wait)
+    monkeypatch.setattr(mutate, "terminate", reaper.end)
+    monkeypatch.setattr(mutate, "Path", path := mock.Mock())
+    path.return_value.read_text.side_effect = ["3", "3 318", "3 819", "3"]
     args = ["--pytest", "test"]
+    calls.open.return_value.wait.side_effect = [-9, 0]
     assert ctypes.c_ubyte(mutate.run(args)).value == mutate.TEST_FAILED
-    children.read_text.assert_called_with("utf-8")
-    path.assert_called_once_with("/proc/thread-self/children")
-    calls.load.assert_called_once_with(None)
-    libc.prctl.assert_called_once_with(36, 1, 0, 0, 0)
     calls.open.assert_called_once_with(["test"])
-    worker.kill.assert_called_once_with()
-    assert calls.mock_calls[-6:] == [
-        item for p in (318, 712, 819) for item in (call.end(p), call.wait(p, 0))
-    ]
-    worker.wait.side_effect = None
-    worker.returncode = 0
     assert mutate.run(args) == 0
-    assert calls.mock_calls[-2:] == [call.end(215), call.wait(215, 0)]
-    libc.prctl.return_value = -1
-    with pytest.raises(OSError, match="cannot adopt"):
-        mutate.run(args)
+    process = mock.Mock()
+    process.wait.return_value = 0
+    with mutate.adopt() as prior:
+        mutate.finish(process, prior)
+    path.return_value.read_text.assert_called_with("utf-8")
+    path.assert_called_with("/proc/thread-self/children")
+    calls.load.assert_called_once_with(None)
+    assert prctl.call_args_list == [
+        call(37, calls.byref.return_value, 0, 0, 0),
+        call(36, 1, 0, 0, 0),
+        call(36, 0, 0, 0, 0),
+    ]
+    assert reaper.mock_calls == [
+        item for p in (318, 819) for item in (call.end(p), call.wait(p, 1))
+    ]
+    path.return_value.read_text.side_effect = ["", "318", "318"]
+    monkeypatch.setattr(mutate, "time", clock := mock.Mock())
+    clock.monotonic.side_effect = [0, 0, mutate.TESTS_TIMEOUT]
+    with pytest.raises(TimeoutError, match="still running"), mutate.adopt() as prior:
+        mutate.finish(process, prior)
+    clock.sleep.assert_not_called()
+    prctl.side_effect = [0, -1]
+    with pytest.raises(OSError, match="child adoption"), mutate.adopt():
+        pytest.fail()
+
+
+def check_windows_deadline(
+    process: mock.Mock, job: mock.Mock, clock: mock.Mock, active: mock.Mock
+) -> None:
+    limit = mutate.TESTS_TIMEOUT
+
+    def advance(timeout: float) -> None:
+        clock.monotonic.return_value += timeout
+
+    def just_before(timeout: float) -> None:
+        advance(timeout - 0.003)
+
+    def oversleep(seconds: float) -> None:
+        advance(seconds + 0.004)
+
+    clock.sleep.reset_mock()
+    clock.sleep.side_effect = AssertionError("slept past the cleanup deadline")
+    job.end.side_effect = lambda: advance(0.01)
+    process.wait.side_effect = advance
+    active.reset_mock()
+    active.side_effect = [1]
+    with pytest.raises(TimeoutError, match="programs started by pytest"):
+        mutate.finish(process, job)
+    active.assert_called_once_with()
+    process.wait.assert_called_with(timeout=limit - 0.01)
+    clock.sleep.assert_not_called()
+
+    job.end.side_effect = lambda: advance(limit)
+    active.side_effect = [0]
+    mutate.finish(process, job)
+    process.wait.assert_called_with(timeout=0)
+
+    clock.sleep.side_effect = advance
+    job.end.side_effect = None
+    process.wait.side_effect = just_before
+    active.side_effect = [1, 0]
+    mutate.finish(process, job)
+    clock.sleep.assert_called_once_with(pytest.approx(0.003))
+    clock.sleep.side_effect = oversleep
+    active.side_effect = [1, 0]
+    with pytest.raises(TimeoutError, match="programs started by pytest"):
+        mutate.finish(process, job)
 
 
 def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
@@ -129,14 +190,14 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
 
     def query(h: int, kind: int, counts: Array[c_uint32], size: int, out: None) -> int:
         assert (h, kind, len(counts), size, out) == (123, 1, 12, 48, None)
-        counts[10] = next(left)
+        counts[10] = active()
         return 1
 
     load, clock = mock.Mock(), mock.Mock()
     query_job = load.return_value.QueryInformationJobObject
     query_job.side_effect = query
-    left = iter([0, 2, 1])
-    clock.monotonic.side_effect = [0, 0, 119, 120, 0]
+    active = mock.Mock(side_effect=[2, 0])
+    clock.monotonic.return_value = 0
     monkeypatch.setattr(mutate, "time", clock)
     monkeypatch.setattr(subprocess, "Popen", opened)
     monkeypatch.setattr(sys, "platform", "win32")
@@ -144,18 +205,20 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
     monkeypatch.setattr(mutate, "let_run", steps.resume)
     monkeypatch.setattr(ctypes, "WinDLL", load, raising=False)
     assert mutate.failure(tmp_path, [tmp_path / "test.py"]) == b"failed"
-    assert process.wait.call_args_list == [call(timeout=120)] * 2
+    assert process.wait.call_args_list == [call(timeout=mutate.TESTS_TIMEOUT)] * 2
     assert steps.mock_calls == [call.job(321), call.resume(321), call.job().end()]
     load.assert_called_once_with("kernel32")
-    with pytest.raises(TimeoutError, match="programs started by pytest"):
-        mutate.finish(process, job)
+
     [pause] = clock.sleep.call_args_list
     assert 0 < pause.args[0] < 1
+    check_windows_deadline(process, job, clock, active)
     query_job.side_effect = None
     query_job.return_value = 0
-    monkeypatch.setattr(ctypes, "WinError", OSError, raising=False)
-    with pytest.raises(OSError):
+    error = OSError("job query failed")
+    monkeypatch.setattr(ctypes, "WinError", lambda: error, raising=False)
+    with pytest.raises(OSError) as failed:
         mutate.finish(process, job)
+    assert failed.value is error
 
 
 @pytest.mark.timeout(10)

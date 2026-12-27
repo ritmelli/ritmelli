@@ -12,7 +12,7 @@ import tempfile
 import time
 import tomllib
 from collections.abc import Callable, Generator, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from fnmatch import fnmatchcase
 from itertools import pairwise
 from pathlib import Path
@@ -46,6 +46,8 @@ TESTS_TIMEOUT = 120.0
 JOB_ACCOUNTING = 1
 ACTIVE_PROCESSES = 10
 SET_CHILD_SUBREAPER = 36
+GET_CHILD_SUBREAPER = 37
+WNOHANG = 1
 TEST_FAILED = 255
 
 
@@ -267,23 +269,31 @@ def defer_interrupt() -> Generator[Callable[[], AbstractContextManager[None]]]:
 
 
 def run(args: list[str]) -> int:
-    if args[0] != "--pytest":
-        return main(Path.cwd(), args[0])
-    if ctypes.CDLL(None).prctl(SET_CHILD_SUBREAPER, 1, 0, 0, 0):
-        raise OSError("cannot adopt programs started by pytest")
-    children = Path("/proc/thread-self/children")
-    with defer_interrupt() as allow:
-        with subprocess.Popen(args[1:]) as worker:
-            try:
-                with allow():
-                    worker.wait()
-            except KeyboardInterrupt:
-                worker.kill()
-        while left := children.read_text("utf-8").split():
-            for pid in map(int, left):
-                terminate(pid)
-                os.waitpid(pid, 0)
-    return TEST_FAILED if worker.returncode else 0
+    if args[0] == "--pytest":
+        return TEST_FAILED if subprocess.Popen(args[1:]).wait() else 0
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    return main(Path.cwd(), args[0])
+
+
+def children() -> set[int]:
+    return set(map(int, Path("/proc/thread-self/children").read_text("utf-8").split()))
+
+
+@contextmanager
+def adopt() -> Generator[set[int]]:
+    prctl = ctypes.CDLL(None).prctl
+
+    def configure(option: int, value: object) -> None:
+        if prctl(option, value, 0, 0, 0):
+            raise OSError("cannot configure child adoption for pytest")
+
+    before = ctypes.c_int()
+    configure(GET_CHILD_SUBREAPER, ctypes.byref(before))
+    configure(SET_CHILD_SUBREAPER, 1)
+    try:
+        yield children()
+    finally:
+        configure(SET_CHILD_SUBREAPER, before.value)
 
 
 def isolate(process: subprocess.Popen[bytes]) -> WindowsJob:
@@ -299,30 +309,51 @@ def isolate(process: subprocess.Popen[bytes]) -> WindowsJob:
         raise
 
 
-def finish(process: subprocess.Popen[bytes], job: WindowsJob | None) -> None:
-    if job is None:
-        process.terminate()
-        grace = TESTS_TIMEOUT / 2
-        try:
-            code = process.wait(timeout=grace)
-        except subprocess.TimeoutExpired:
-            terminate(-process.pid)
-            process.wait(timeout=grace)
-            raise
-        if code not in (0, TEST_FAILED, -signal.SIGTERM):
-            raise RuntimeError("pytest supervision failed")
-        return
+def pause(remaining: float) -> None:
+    if remaining <= 0:
+        raise TimeoutError("programs started by pytest are still running")
+    time.sleep(min(0.01, remaining))
+
+
+def wait_until(process: subprocess.Popen[bytes], deadline: float) -> int:
+    return process.wait(timeout=max(0.0, deadline - time.monotonic()))
+
+
+def stop_supervisor(process: subprocess.Popen[bytes], deadline: float) -> None:
+    process.terminate()
+    try:
+        code = wait_until(process, deadline - TESTS_TIMEOUT / 2)
+    except subprocess.TimeoutExpired:
+        terminate(-process.pid)
+        wait_until(process, deadline)
+        raise
+    if code not in (0, TEST_FAILED, -signal.SIGTERM):
+        raise RuntimeError("pytest supervision failed")
+
+
+def finish(process: subprocess.Popen[bytes], target: WindowsJob | set[int]) -> None:
     deadline = time.monotonic() + TESTS_TIMEOUT
-    job.end()
-    process.wait(timeout=TESTS_TIMEOUT)
+    if isinstance(target, set):
+        try:
+            stop_supervisor(process, deadline)
+        finally:
+            left = children() - target
+            while left:
+                for pid in left:
+                    terminate(pid)
+                    os.waitpid(pid, WNOHANG)
+                if left := children() - target:
+                    pause(deadline - time.monotonic())
+        return
+    target.end()
+    wait_until(process, deadline)
     counts = (ctypes.c_uint32 * 12)()
     query = ctypes.WinDLL("kernel32").QueryInformationJobObject
-    while query(job.handle, JOB_ACCOUNTING, counts, ctypes.sizeof(counts), None):
-        if not counts[ACTIVE_PROCESSES]:
+    while query(target.handle, JOB_ACCOUNTING, counts, ctypes.sizeof(counts), None):
+        remaining = deadline - time.monotonic()
+        if remaining >= 0 and not counts[ACTIVE_PROCESSES]:
             return
-        if time.monotonic() >= deadline:
-            raise TimeoutError("programs started by pytest are still running")
-        time.sleep(0.01)
+        pause(remaining)
     raise ctypes.WinError()
 
 
@@ -332,7 +363,11 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
     windows = sys.platform == "win32"
     supervisor = [] if windows else [sys.executable, "-B", __file__, "--pytest"]
-    with defer_interrupt() as allow, tempfile.TemporaryFile() as output:
+    with (
+        defer_interrupt() as allow,
+        tempfile.TemporaryFile() as output,
+        nullcontext() if windows else adopt() as prior,
+    ):
         process = subprocess.Popen(
             [*supervisor, *pytest],
             cwd=root,
@@ -341,14 +376,14 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
             start_new_session=not windows,
             creationflags=CREATE_SUSPENDED if windows else 0,
         )
-        job = isolate(process) if windows else None
+        target = isolate(process) if prior is None else prior
         try:
             with allow():
                 process.wait(timeout=TESTS_TIMEOUT)
         except subprocess.TimeoutExpired:
             return f"the tests ran past {TESTS_TIMEOUT:.0f} s\n".encode()
         finally:
-            finish(process, job)
+            finish(process, target)
         output.seek(0)
         return output.read() if process.returncode else None
 
@@ -436,5 +471,4 @@ def main(root: Path, base: str) -> int:
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
     sys.exit(run(sys.argv[1:]))

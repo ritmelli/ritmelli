@@ -29,7 +29,7 @@ with socket.socket() as sock:
     print(sock.getsockname()[1], flush=True)
     time.sleep(30)
 """
-READS = f"""import subprocess, sys, values
+READS = f"""import os, signal, subprocess, sys, values
 from pathlib import Path
 def test_reads():
     held = Path("port")
@@ -40,6 +40,8 @@ def test_reads():
                 reply = helper.stdout.readline().strip()
                 assert reply.isdigit()
                 held.write_bytes(reply)
+                if getattr(values, "STOP", False):
+                    os.kill(os.getppid(), signal.SIGSTOP)
                 Path("ready").touch()
         finally:
             helper.terminate()
@@ -103,13 +105,20 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
         monkeypatch.setattr(subprocess.Popen, "wait", wait)
         assert timeout == mutate.TESTS_TIMEOUT
         until = time.monotonic() + 10
-        while not ready.exists() and time.monotonic() < until:
-            time.sleep(0.01)
+        while not ready.exists() and (remaining := until - time.monotonic()) > 0:
+            time.sleep(min(0.01, remaining))
         assert ready.exists()
         raise subprocess.TimeoutExpired(process.args, timeout)
 
     monkeypatch.setattr(subprocess.Popen, "wait", timed_out)
     assert mutate.failure(tmp_path, [test]) == b"the tests ran past 120 s\n"
+    if sys.platform == "linux":
+        ready.unlink()
+        values.write_text("READS = 2\nSTOP = True\n", "utf-8")
+        monkeypatch.setattr(subprocess.Popen, "wait", timed_out)
+        with monkeypatch.context() as limit, pytest.raises(subprocess.TimeoutExpired):
+            limit.setattr(mutate, "TESTS_TIMEOUT", 2)
+            mutate.failure(tmp_path, [test])
     values.write_text("pass\n", "utf-8")
     assert mutate.failure(tmp_path, [test]) is None
 
