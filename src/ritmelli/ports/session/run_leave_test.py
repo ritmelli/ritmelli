@@ -49,7 +49,7 @@ def test_a_child_no_kill_ends_is_told_as_alive(monkeypatch: pytest.MonkeyPatch) 
         began = time.monotonic()
         assert session_child.leave("stop") is False
         assert 3.9 < time.monotonic() - began < 5
-        assert (opened[0].wait(0), kill.mock_calls) == (None, [call(opened[0].pid)])
+        assert (opened[0].wait(0), kill.mock_calls) == (None, [call(opened[0].target)])
     assert (session_child.leave("stop"), opened.events.empty()) == (True, True)
 
 
