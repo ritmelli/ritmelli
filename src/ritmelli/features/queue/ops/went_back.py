@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.ops.rewound import rewound
@@ -29,7 +29,8 @@ def went_back(state: State, restart: bool, /) -> Outcome[WentBack]:
     state, track = last
     leaving = state[PlaybackState].track
     if leaving is not None and not deleted(state, leaving.ref):
-        state, entry = numbered(state, entry_of(leaving))
+        put_back = replace(entry_of(leaving), pinned=leaving.similar)
+        state, entry = numbered(state, put_back)
         state, _ = place(state, entry, True)
     state, resolve = load(state, track, 0.0, False)
     return Outcome(
