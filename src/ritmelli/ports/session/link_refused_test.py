@@ -12,10 +12,6 @@ ENDED = FROM_SERVER["the call ended"]
 END = json.dumps(ENDED)
 
 
-def framed(text: str) -> bytes:
-    return b"\x81\x7e" + len(text.encode()).to_bytes(2) + text.encode()
-
-
 def test_a_close_of_the_relay_ends_the_session_or_only_drops_the_link() -> None:
     closes = {1000: "drop", 1001: "drop", 4401: "expired", 4426: "outdated"}
     closes |= dict.fromkeys((1002, 1007, 1009, 4400), "refused")
@@ -44,8 +40,7 @@ def test_a_message_past_the_limit_of_bytes_ends_the_session() -> None:
     text, due = json.dumps(LATER["message"]), [UP, LATER["message"], ENDED, "end", 1000]
     for packs in (True, False):
         assert told(WELCOME, text.ljust(8192), END, packs=packs) == due
-        for size in (8193, 9 * 1024):
-            long = text.ljust(size)
+        for long in (text.ljust(8193), text.ljust(9 * 1024)):
             assert told(long, WELCOME, packs=packs) == ["refused", 1009]
             assert told(WELCOME, long, END, packs=packs) == [UP, "refused", 1009]
     past = raw(b"\x81\x7e" + (8193).to_bytes(2))
@@ -57,7 +52,8 @@ def test_an_end_of_the_relay_is_final_before_and_after_its_welcome() -> None:
         heard, text = [UP, end | {"reason": due}, "end"], json.dumps(end)
         assert told(text, WELCOME) == [due, 1000]
         assert told(WELCOME, text, END) == [*heard, 1000]
-        for last in (framed(text), PING * 2 + framed(text)):
+        framed = b"\x81\x7e" + len(text).to_bytes(2) + text.encode()
+        for last in (framed, PING * 2 + framed):
             assert told(last=last)[:1] == [due]
             assert told(WELCOME, last=last)[:3] == heard
 
