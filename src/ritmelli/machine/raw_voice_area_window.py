@@ -1,9 +1,9 @@
 """A window with a person at its keys: a pseudoconsole on Windows, and a pty for the
 rehearsal. Its argument is a JSON file with the program to run and the steps: wait for a
-file or for a text, wait, type a line, press Ctrl+C some times, and wait for the end. A
-key goes in as the character 3, which the console turns into the press of Ctrl+C, so
-the mode of the console decides what becomes of it. It prints each step, the exit code
-and what the window showed."""
+file or for a text, wait, type a line, press Ctrl+C some times, hold it, and wait for
+the end. A key goes in as the character 3, which the console turns into the press of
+Ctrl+C, so the mode of the console decides what becomes of it. It prints each step, the
+exit code and what the window showed."""
 
 import ctypes
 import json
@@ -249,6 +249,10 @@ def until(done: Callable[[], bool], seconds: float) -> bool:
     return False
 
 
+def clock() -> str:
+    return datetime.now(UTC).strftime("%H:%M:%S.%f")[:-3]
+
+
 def act(window: "WindowsWindow | PtyWindow", kind: str, *of: Any) -> str | None:
     if kind == "file":
         path, seconds = Path(str(of[0])), float(str(of[1]))
@@ -268,6 +272,12 @@ def act(window: "WindowsWindow | PtyWindow", kind: str, *of: Any) -> str | None:
         for _ in range(int(str(of[0]))):
             os.write(window.keys, b"\x03")
             time.sleep(0.4)
+    elif kind == "hold":
+        print(f"WINDOW {clock()}: holds Ctrl+C")
+        end = time.monotonic() + float(str(of[0]))
+        while time.monotonic() < end:
+            os.write(window.keys, b"\x03")
+            time.sleep(0.03)
     elif kind == "end":
         ended = until(lambda: window.code() is not None, float(str(of[0])))
         return None if ended else f"it still ran after {of[0]} s"
@@ -285,8 +295,7 @@ def main() -> None:
     for step in plan["steps"]:
         wrong = act(window, *step)
         name = Path(step[1]).name if step[0] == "file" else step[1]
-        now = datetime.now(UTC).strftime("%H:%M:%S.%f")[:-3]
-        at = f"{now}, {time.monotonic() - begun:.1f} s"
+        at = f"{clock()}, {time.monotonic() - begun:.1f} s"
         print(
             f"WINDOW {at}: {step[0]} {name}" + (f": FAILED: {wrong}" if wrong else "")
         )

@@ -90,7 +90,18 @@ CHILDREN = (
     ("HKLM", APO_KEY),
 )
 
+ON_ITS_OWN = (
+    "Windows starts and stops this service by itself: it changed with no run of the"
+    " script nor of a setup, and neither they nor the app name it"
+)
+OF_WINDOWS = "BITS NgcSvc NetSetupSvc DoSvc wlidsvc ClipSVC WaaSMedicSvc".split()
 ACCEPTED: dict[str, str] = {
+    **{f"service|{name}|state": ON_ITS_OWN for name in OF_WINDOWS},
+    "service|BITS|start": ON_ITS_OWN,
+    rf"reg|HKCU\{CURRENT}\Run|": (
+        "the empty key, and no value in it: it came about 4 min after the start of the"
+        " runner with nothing at all running"
+    ),
     "app|unins000.dat": (
         "Inno Setup adds the log of each install to the data of its uninstaller"
     ),
@@ -567,16 +578,6 @@ def case(name: str, seconds: int) -> Callable[[Any], Any]:
     return marked
 
 
-@case("nothing at all", 300)
-def test_what_changes_with_nothing_at_all(pc: Pc) -> None:
-    pc.say("=== The photo with 200 s of nothing between two, twice as long as a case")
-    before, run = pc.photo("nothing at all, before"), Run(pc, "nothing at all")
-    time.sleep(200)
-    run.close("no run")
-    changed = pc.compare("nothing at all", before, pc.photo("nothing at all, after"))
-    assert all(key.startswith("service|") for key in changed)
-
-
 @case("the app by hand", 200)
 def test_what_the_app_changes_when_a_person_opens_it(pc: Pc) -> None:
     pc.say("=== The photo with the app open for 70 s by hand between two")
@@ -726,11 +727,23 @@ def test_an_older_dll_comes_back_after_a_killed_run(pc: Pc) -> None:
 
 
 def way_back_keys(run: Run) -> list[list[object]]:
-    """Three presses in a row in the setup, one more in it, and one in the DLL step."""
-    setup, dll = str(run.work / "in-the-setup"), str(run.work / "in-the-dll")
+    """Three presses in a row in the setup, one more in it, and then the keys held from
+    the last seconds of the setup to after the DLL step, which takes a tenth of one."""
+    setup, ends = (str(run.work / name) for name in ("in-the-setup", "the-setup-ends"))
     steps: list[list[object]] = [["file", setup, 150], ["sleep", 1.5], ["press", 3]]
-    steps += [["sleep", 3], ["press", 1], ["file", dll, 90], ["press", 1]]
-    return steps
+    return [*steps, ["sleep", 3], ["press", 1], ["file", ends, 150], ["hold", 3]]
+
+
+def held(run: Run, said: str) -> tuple[bool, str]:
+    """Whether the DLL step came while the keys were held, by the clock of the PC."""
+    window = [line.split(" ") for line in said.splitlines() if " hold" in line]
+    times = [words[1].rstrip(",:") for words in window]
+    lines = run.timeline.read_text("utf-8", "replace").splitlines()
+    back = [line.split(" ")[0] for line in lines if " _sources: " in line][1:]
+    if len(times) != 2 or not back:
+        return False, f"the keys were held at {times}, and _sources changed at {back}"
+    hit = times[0] < back[-1] < times[1]
+    return hit, f"held from {times[0]} to {times[1]}, _sources back at {back[-1]}"
 
 
 def planted(pc: Pc, step: str, name: str, expected: list[str], says: list[str]) -> bool:
@@ -752,6 +765,7 @@ def planted(pc: Pc, step: str, name: str, expected: list[str], says: list[str]) 
     _, said = run.end(300)
     left = run.left()
     missing = lacks(said, SECOND, PUTTING, *BACK)
+    pc.say(f"SEEN {label}, the Ctrl+C in the DLL step: {held(run, said)}")
     code_after = said.partition("WINDOW the exit code: ")[2].partition("\n")[0].strip()
     wrong = pc.compare(f"{label}, put back", before, pc.photo(f"{label}, put back"))
     good = code_after == "1" and not missing + left + wrong
@@ -804,9 +818,20 @@ def test_a_pressed_ctrl_c_does_not_cut_the_way_back(pc: Pc) -> None:
     stops = not lacks(first, "the plain script runs")
     stops = stops and bool(lacks(first, "the plain script went on"))
     missing, left = lacks(rest, NOTE, INSTALLED, PUTTING, *BACK), run.left()
+    hit, when = held(run, said)
     wrong = pc.compare("case 7", before, pc.photo("case 7, after"))
-    ok = stops and "FAILED" not in said and not missing + left + wrong
+    ok = stops and hit and "FAILED" not in said and not missing + left + wrong
     pc.say(
-        f"{'PASS' if ok else 'FAIL'} case 7: the key stops a plain script of the same window: {stops}, missing: {missing}, left: {left}, not as before: {wrong}"
+        f"{'PASS' if ok else 'FAIL'} case 7: the key stops a plain script of the same window: {stops}, the DLL step: {when}, missing: {missing}, left: {left}, not as before: {wrong}"
     )
     assert ok
+
+
+@case("nothing at all", 300)
+def test_what_changes_with_nothing_at_all(pc: Pc) -> None:
+    pc.say("=== The photo with 200 s of nothing between two, twice as long as a case")
+    before, run = pc.photo("nothing at all, before"), Run(pc, "nothing at all")
+    time.sleep(200)
+    run.close("no run")
+    changed = pc.compare("nothing at all", before, pc.photo("nothing at all, after"))
+    assert all(key.startswith("service|") for key in changed)

@@ -61,6 +61,8 @@ switch ($Part) {
     $line = { param($text) [IO.File]::AppendAllText("$Work\timeline.txt", "$([DateTime]::UtcNow.ToString('HH:mm:ss.fff')) $text`r`n") }
     $mark = { param($name) if (-not (Test-Path -LiteralPath "$Work\$name")) { $null = New-Item -Path "$Work\$name" -ItemType File; & $line "MARK $name" } }
     $was, $backRan, $backEnded, $turn, $all = @{}, $false, $false, 0, @{}
+    $children = { $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('SOFTWARE'); $key.GetSubKeyNames(); $key.Dispose() }
+    $old = @(& $children)
     & $line 'the watch starts'
     while (-not (Test-Path -LiteralPath "$Work\stop-watch")) {
       $now, $inBack, $setups = @{}, $false, $false
@@ -70,6 +72,7 @@ switch ($Part) {
         $now[$k] = if ($path) { "runs, from $(Split-Path -Parent $path)" } elseif ($was[$k]) { $was[$k] } else { 'runs' }
         if ($p.Name -ne 'ritmelli') { $setups = $true }
         if ($path -like "$Safe\Ritmelli-*-setup.exe") { $inBack = $true }
+        if ($p.Name -eq 'ritmelli' -and $backRan) { & $mark 'the-setup-ends' }
         if ($p.Name -eq 'ritmelli' -and $p.MainWindowTitle -eq 'Ritmelli') { & $mark 'the-app-is-open' }
       }
       if ($turn++ % 10 -eq 0) { foreach ($v in Get-Service) { $all["service $($v.Name)"] = "$($v.Status)" } }
@@ -79,10 +82,14 @@ switch ($Part) {
       $now['_sources'] = "$([Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Ritmelli\Microfone', '_sources', 'absent'))"
       $run = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Run')
       $now['the key Run of the user'] = if ($run) { $run.Dispose(); 'there' } else { 'absent' }
+      $now['new keys of the user'] = @(& $children | Where-Object { $old -notcontains $_ } | ForEach-Object { "$_ ($(@(Get-ChildItem -LiteralPath "HKCU:\SOFTWARE\$_" -Recurse -Name) -join ', '))" }) -join ' '
       $now['note.json'] = "$(Test-Path -LiteralPath "$Safe\note.json")"
       foreach ($k in @($now.Keys) + @($was.Keys) | Sort-Object -Unique) {
         if (-not $was.Count -and $k -like 'service *' -and $k -notlike '*audio*') { continue }
         if ($now[$k] -ne $was[$k]) { & $line "${k}: $(if ($now.ContainsKey($k)) { $now[$k] } else { 'gone' })" }
+        if ($was.Count -and $k -like '*of the user' -and $now[$k] -ne $was[$k]) {
+          & $line "  begun in the 2 min before: $(@(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt (Get-Date).AddMinutes(-2) } | ForEach-Object { "$($_.Name) $($_.CreationDate.ToString('HH:mm:ss'))" }) -join ', ')"
+        }
       }
       $was = $now
       if ($inBack) { $backRan = $true; & $mark 'in-the-setup' }
