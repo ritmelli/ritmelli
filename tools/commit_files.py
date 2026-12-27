@@ -36,7 +36,7 @@ def committed(root: Path) -> dict[str, bytes]:
     except FileNotFoundError:
         sys.exit(f"{NO_PAGE} is not on this PC")
     if listed.returncode:
-        sys.exit(f"{NO_PAGE} gives none")
+        sys.exit(f"{NO_PAGE} does not give the list of its files")
     rows = [row.split("\t") for row in listed.stdout.decode().split("\0")[:-1]]
     ids = "".join(f"{kept.split()[2]}\n" for kept, _ in rows)
     read = git(root, ids, "cat-file", "--batch")
