@@ -18,8 +18,8 @@ def _kept(
 
 def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
     devices = state[DevicesState]
-    setup_ended, same_list = devices.list_reopens < 0, devices.list_reopens > 0
-    if not devices.inputs and not setup_ended:
+    opens_again, same_list = devices.list_reopens < 0, devices.list_reopens > 0
+    if not devices.inputs and not opens_again:
         return ()
     mic, headphones = devices.active_mic, devices.active_headphones
     mic_here = same_list or is_listed(mic, devices.inputs)
@@ -45,7 +45,7 @@ def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
         kept.headphones in outputs or is_listed(kept.headphones, (headphones,))
     )
     moved = default_since and moved_since_start(state, kept)
-    return () if stays and not moved and not setup_ended else (kept,)
+    return () if stays and not moved and not opens_again else (kept,)
 
 
 @on(DevicesOpened)
