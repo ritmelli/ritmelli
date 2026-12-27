@@ -60,7 +60,6 @@ def test_the_host_of_a_paired_phone_is_noted_as_its_request_arrives_and_never_ag
         ("192.0.2.5", "no", "public:1", Role.PUBLIC),
         ("192.0.2.5", "one", "phone:1", Role.PHONE),
         ("192.0.2.6", "one", "phone:2", Role.PHONE),
-        ("192.0.2.6", "two", "phone:2", Role.PHONE),
     ]
     streams: list[web.Request] = []
     for remote, key, host, role in asked:

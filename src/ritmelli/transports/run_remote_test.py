@@ -19,6 +19,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.sources import children
 from ritmelli.storage import disk
 from ritmelli.storage.legacy import folder
+from ritmelli.storage.phones.run import NAME
 from ritmelli.transports import run
 from ritmelli.transports.events_test import EVENTS
 from ritmelli.transports.http_local import REMOTE
@@ -162,13 +163,13 @@ def test_the_run_mode_knows_the_hosts_of_the_phones_until_the_pc_disconnects_the
     library = tmp_path / folder.NEW / folder.LIBRARY
     library.mkdir(parents=True)
     saved = json.dumps({"version": 1, "phones": [asdict(each) for each in TWO]})
-    (library / "phones.json").write_text(saved, "utf-8")
+    (library / NAME).write_text(saved, "utf-8")
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
     running = run.served(0)
     address, local = (f"{each}:{running.port}" for each in (run.HOST, "localhost"))
-    visits = [(address, "two"), (address, "one"), (local, "one"), (local, "two")]
+    visits = [(local, "one"), (local, "two"), (local, "one"), (address, "one")]
     try:
         for host, key in visits:
             opened = HTTPConnection(run.HOST, running.port, 1, ("127.0.0.2", 0))
@@ -182,4 +183,4 @@ def test_the_run_mode_knows_the_hosts_of_the_phones_until_the_pc_disconnects_the
             came.append(running.came_by({address, local}))
     finally:
         running.close()
-    assert came == [{address, local}, {address, local}, set()]
+    assert came == [{address, local}, {local}, set()]

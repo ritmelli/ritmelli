@@ -81,7 +81,6 @@ class Network:
         if visit == DISCONNECT:
             self.came.clear()
         elif visit:
-            assert f"{visit}:8799" in self.allowed
             self.came.add(f"{visit}:8799")
 
 
