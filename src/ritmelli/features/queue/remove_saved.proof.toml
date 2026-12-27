@@ -4,14 +4,28 @@ shelf = [
 ]
 
 [seed.autoplay]
-found = [{hit = {ref = "youtube:abcdefghijk", title = "One", duration = 180.0, channel = "", thumb = ""}, kind = "song"}]
+found = [
+    {hit = {ref = "youtube:bbbbbbbbbbb", title = "Two", duration = 180.0, channel = "", thumb = ""}, kind = "song"},
+    {hit = {ref = "youtube:abcdefghijk", title = "One", duration = 180.0, channel = "", thumb = ""}, kind = "song"},
+]
 
 [seed.queue]
-items = [{qid = "q1", ref = "shelf:r1", title = "One", similar = true}]
+items = [
+    {qid = "q1", ref = "shelf:r1", title = "One", similar = true},
+    {qid = "q2", ref = "youtube:bbbbbbbbbbb", title = "Two", similar = true},
+    {qid = "q3", ref = "youtube:ccccccccccc", title = "Three", similar = true},
+]
+
+[[step]]
+role = "phone"
+command = "remove"
+args = {qid = "q3"}
+reply = {ok = true}
+state = {"queue.items" = [{qid = "q2"}, {qid = "q1", ref = "shelf:r1"}]}
 
 [[step]]
 role = "phone"
 command = "remove"
 args = {qid = "q1"}
 reply = {ok = true}
-state = {"queue.items" = []}
+state = {"queue.items" = [{qid = "q2"}]}

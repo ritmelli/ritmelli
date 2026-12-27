@@ -18,7 +18,7 @@ def known(entry: Entry, *found: Similar) -> set[str]:
 
 def test_a_song_is_what_the_list_or_a_similar_entry_says_is_one() -> None:
     assert known(HEAD, replace(ROW, kind="song")) == {CLIP}
-    assert known(replace(STREAM, kind="song"), ROW) == {CLIP}
+    assert known(replace(CASED, kind="song")) == {CASED.ref}
     assert known(replace(STREAM, kind="song", similar=False)) == set()
 
 
