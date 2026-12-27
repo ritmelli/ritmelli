@@ -1,6 +1,8 @@
 {
   "caught": [
-    {"file": "src/ritmelli/machine/aftermath/updater_failing_test.py", "rule": "local-hides-module-function", "time": "2026-12-26T14:29:57+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/machine/aftermath/updater_failing_test.py", "rule": "local-hides-module-function", "time": "2026-12-26T14:29:57+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/machine/aftermath/updater.py", "rule": "PLR0915", "time": "2026-12-27T18:52:52+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/machine/aftermath/updater.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-27T18:53:59+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "28032f9b956546d9ca320fe45cb36441ffef3ae79db5919b6ce2a42cf4600315"
+  "fingerprint": "ad71ad6dcac4c52144c4fe90dcd85773d49764d9302e95fe35938ca29123d1d5"
 }

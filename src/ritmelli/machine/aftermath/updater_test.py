@@ -108,15 +108,15 @@ def test_an_error_comes_whole_and_is_quiet_only_when_the_network_stopped_the_rou
     ]
     states.insert(3, b'"line": 1'.join(states[2].rsplit(b'"line": ', 1)))
     opened(tmp_path, *states)
-    faults = recorded[::2]
-    told = [(each["where"], each["fault"]["type"], each["opens"]) for each in faults]
+    recorded = recorded[::2]
+    told = [(each["where"], each["fault"]["type"], each["opens"]) for each in recorded]
     quiet = [("check", "URLError", False)] * 2 + [("download", "OSError", False)] * 2
     ours = [("round", "PermissionError", True), *[("round", "OSError", True)] * 2]
     assert told == [*quiet, *ours, ("download", "OSError", True)]
-    for each, kept in zip(faults, states, strict=True):
+    for each, kept in zip(recorded, states, strict=True):
         own = {name: each[name] for name in ("at", "up", "opens")}
         assert each == {**json.loads(kept)["fault"], **own, "process": "updater"}
-    served = faults[-1]["fault"]
+    served = recorded[-1]["fault"]
     assert served["frames"][-1]["function"] == "download"
     assert served["numbers"] == {"http": 404}
 
@@ -124,8 +124,7 @@ def test_an_error_comes_whole_and_is_quiet_only_when_the_network_stopped_the_rou
 def test_a_state_swapped_for_a_bigger_one_as_it_opens_is_held_to_the_limit(
     tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Windows refuses the swap of an open file, so it closes before the decoding. The
-    date is the one of the file that was read, and not of the path right after."""
+    """Windows refuses the swap of an open file, so it closes before the decoding."""
     bigger, next_ = tmp_path / "bigger", tmp_path / "next"
     current = tmp_path / "atualizacao" / run_state.NAME
     small = state(tmp_path, LookupError(), nova={"versao": "x", "notas": "x"}, log="x")

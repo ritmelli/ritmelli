@@ -87,17 +87,22 @@ def read_state(opening: Opening, /) -> bytes:
         return _capped(file)
 
 
+def _remaining(bookmark: Json, mine: Number, /) -> dict[str, Json]:
+    match bookmark:
+        case {"offer": [int(a), int(b), int(c)], **rest} if (a, b, c) <= mine:
+            rest.pop("since", None)
+            return rest
+        case dict():
+            return bookmark
+        case _:
+            return {}
+
+
 @reads("updater")
 def updater(opening: Opening, bookmark: Json, /) -> Json:
-    """The bookmark has a digest of the whole state, which holds the time of its last
-    change: the same state tells nothing again, and an equal exception in a later round
-    does. It also has the time of the first round that failed, of those the app read
-    since one went well, and the failed setups told of each version, as long as the task
-    counts them. A round failed with an error, or when the task counts one more failed
-    setup of a version ahead of this app, whatever it offers now. The time stays in a
-    round under way, which has no error and brings a version ahead of this app, and in
-    one that offers again a setup already told, and its date is the one of the file that
-    was read. A PC with no network is no reason for a report."""
+    """Tell each state once. Keep the failed setups told per version while the task
+    counts them. A good round or installing the outstanding offer ends the streak,
+    even when the file is unchanged. The date comes from the file actually read."""
     try:
         with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
             now = int(os.fstat(file.fileno()).st_mtime)
@@ -105,11 +110,11 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     except FileNotFoundError:
         return bookmark
     digest = hashlib.sha256(data).hexdigest()
-    kept = bookmark if isinstance(bookmark, dict) else {}
-    if kept.get("seen") == digest:
-        return bookmark
-    state: dict[str, Any] = json.loads(data)
     mine = _number(built.version) if (built := build()) else ()
+    kept = _remaining(bookmark, mine)
+    if kept.get("seen") == digest:
+        return kept
+    state: dict[str, Any] = json.loads(data)
     offered = _number((state.get("nova") or dict[str, Any]()).get("versao"))
     failures: dict[str, int] = state.get("falhas") or {}
     counts = {_number(v): n for v, n in failures.items()}
@@ -125,10 +130,14 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     if tells:
         told |= ahead
     setups: Json = [[*v, n] for v, n in told.items()]
-    if not tells:
-        same = kept if under_way or offered in ahead else {}
-        return {**same, "seen": digest, "setups": setups}
+    mark: dict[str, Json] = {"seen": digest, "setups": setups}
     first = kept.get("since")
+    if not tells and not (under_way or offered in ahead):
+        return mark
+    if offered > mine:
+        mark["offer"] = list(offered)
+    if not tells:
+        return {**kept, **mark}
     since = min(first, now) if type(first) is int else now
     if broke and (fault := state.get("fault")) is not None:
         quiet = {"opens": False} if _no_network(fault) else {}
@@ -136,4 +145,4 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
             raise ValueError
     days, setups_failed = (now - since) // DAY_S, sum(ahead.values())
     diagnostics.reason("updater.failing", days=days, setups_failed=setups_failed)
-    return {"seen": digest, "since": since, "setups": setups}
+    return {**mark, "since": since}

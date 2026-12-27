@@ -26,8 +26,6 @@ WRONG = client.failure(LookupError())
 
 
 class Pc:
-    """The folder of the update task, the version of the app, and the last bookmark."""
-
     def __init__(self, app: Path, recorded: Told, /) -> None:
         self.opening, self.recorded = Opening(app, Event()), recorded
         self.folder = app / UPDATE_FOLDER
@@ -45,8 +43,7 @@ class Pc:
         os.utime(file, (0, day * 86400))
 
     def reads(self, name: str) -> list[float]:
-        """That number of each updater.failing it tells, in a read and one more, which
-        does not parse the same state again."""
+        """One number per failure across two reads of a new state."""
         self.recorded.clear()
         with mock.patch.object(json, "loads", wraps=json.loads) as parsed:
             for _ in range(2):
@@ -74,9 +71,7 @@ def unwritten(folder: Path, writes: int) -> object:
     return left["fault"]
 
 
-def test_a_failure_counts_its_days_from_the_first_one_since_a_round_went_well(
-    pc: Pc,
-) -> None:
+def test_days_since_the_first_failure_after_a_good_round(pc: Pc) -> None:
     days, ready = list[list[float]](), {"estado": "pronta", "nova": NEWER}
     under_way = [(3.6, {"estado": "baixando"}), (3.7, {"estado": "instalando"})]
     broke_outside = (3.9, {"estado": "baixando", "erro": "x"})
@@ -106,9 +101,25 @@ def test_a_failure_counts_its_days_from_the_first_one_since_a_round_went_well(
     assert both == [("updater", "round", True), ("app", None, False)]
 
 
-def test_a_bookmark_of_another_form_or_damaged_counts_from_the_round_it_reads(
-    pc: Pc,
-) -> None:
+def test_installing_the_offer_by_hand_ends_the_streak(pc: Pc) -> None:
+    download = diagnostics.described(OSError(), "download")
+    for install in ("1.9.0", "1.10.0", "1.11.0"):
+        pc.version, pc.bookmark = "1.2.0", None
+        pc.round_ends(1, nova=NEWER, erro="x", fault=download)
+        pc.reads("days")
+        pc.version = install
+        if install != "1.11.0":
+            pc.recorded.clear()
+            pc.bookmark = readers["updater"](pc.opening, pc.bookmark)
+            assert not pc.recorded
+            assert isinstance(pc.bookmark, dict)
+            assert ("since" in pc.bookmark) == (install == "1.9.0")
+        for day in (4, 5):
+            pc.round_ends(day, nova=NEWER, **WRONG)
+            assert pc.reads("days") == [day - (1 if install == "1.9.0" else 4)]
+
+
+def test_a_damaged_or_old_bookmark_starts_again(pc: Pc) -> None:
     pc.round_ends(9.0, **WRONG, falhas={"1.10.0": 1})
     pc.reads("days")
     assert isinstance(pc.bookmark, dict)
@@ -161,9 +172,7 @@ def test_what_failed_about_a_version_the_app_already_reached_is_past(pc: Pc) -> 
     assert (pc.reads("setups_failed"), len(pc.recorded)) == ([2], 1)
 
 
-def test_a_failed_setup_is_told_once_for_its_version_whatever_is_on_offer(
-    pc: Pc,
-) -> None:
+def test_each_failed_setup_is_told_once_even_if_the_offer_changes(pc: Pc) -> None:
     """The next version comes out before the round that finds it. The person installs a
     version by hand, or goes back to an old one. The server takes an offer back."""
     first, both = {"1.2.0": 1, "1.10.0": 1}, {"1.2.0": 1, "1.10.0": 2, "1.11.0": 1}
@@ -190,9 +199,7 @@ def test_a_failed_setup_is_told_once_for_its_version_whatever_is_on_offer(
     assert pc.recorded[-1]["numbers"] == {"days": 5, "setups_failed": 2}
 
 
-def test_a_setup_that_did_not_go_in_is_told_after_the_round_with_no_fault(
-    pc: Pc, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_setups_without_a_fault(pc: Pc, monkeypatch: pytest.MonkeyPatch) -> None:
     """It changed after its check, then ended without its version, twice. In between, a
     round only offers it again."""
 

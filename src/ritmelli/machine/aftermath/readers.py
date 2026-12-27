@@ -38,10 +38,9 @@ readers: dict[str, Reader] = {}
 
 def reads(name: str, /) -> Callable[[Reader], None]:
     """The reader gets the bookmark it gave the last time, also before the app opened
-
-    again, or None, and gives the new one: places, times, digests or other numbers, and
-    never a text of what it read. With None, a log can hold failures of months ago, and
-    a file with only the last state holds the one of now. One with nothing to keep gives None."""
+    again, or None, and gives the new one: places, digests or numbers, and never a text
+    of what it read. With None, a log can hold failures of months ago, and a file with
+    only the last state holds the one of now. One with nothing to keep gives None."""
 
     def keep(reader: Reader) -> None:
         readers[name] = reader
