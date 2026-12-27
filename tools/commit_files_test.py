@@ -25,6 +25,13 @@ def refused(capfd: pytest.CaptureFixture[str], root: Path, why: str) -> None:
     assert capfd.readouterr() == ("", "")
 
 
+def loose(root: Path, named: str) -> Path:
+    kept = git(root, "rev-parse", named).strip()
+    path = root / ".git/objects" / kept[:2] / kept[2:]
+    path.chmod(0o600)
+    return path
+
+
 def test_each_file_of_the_commit_comes_out_with_the_bytes_of_its_object(
     tmp_path: Path,
 ) -> None:
@@ -45,12 +52,12 @@ def test_with_no_commit_to_read_or_no_git_it_ends_in_one_line_and_gives_nothing(
 ) -> None:
     clone = tmp_path / "clone"
     clone.mkdir()
-    refused(capfd, clone, "gives none")
+    refused(capfd, clone, "does not give the list of its files")
     git(tmp_path, "init", "-q")
     committed(tmp_path, {"clone/LICENSE": ""})
-    refused(capfd, clone, "gives none")
+    refused(capfd, clone, "does not give the list of its files")
     git(clone, "init", "-q")
-    refused(capfd, clone, "gives none")
+    refused(capfd, clone, "does not give the list of its files")
     monkeypatch.setenv("PATH", "")
     refused(capfd, clone, "is not on this PC")
 
@@ -65,12 +72,12 @@ def test_a_commit_that_git_cannot_give_whole_or_in_time_is_an_error(
     git(tmp_path, "config", "uploadpack.allowFilter", "true")
     git(tmp_path, "clone", "-qn", "--filter=blob:none", tmp_path.as_uri(), "part")
     refused(capfd, tmp_path / "part", "does not have every file of it")
-    last = git(tmp_path, "rev-parse", "HEAD:ui/src/main.js").strip()
-    kept = tmp_path / ".git/objects" / last[:2] / last[2:]
-    kept.chmod(0o600)
+    kept = loose(tmp_path, "HEAD:ui/src/main.js")
     for harm in (lambda: kept.write_bytes(kept.read_bytes()[:-1]), kept.unlink):
         harm()
         refused(capfd, tmp_path, "does not have every file of it")
+    loose(tmp_path, "HEAD:ui/src").unlink()
+    refused(capfd, tmp_path, "does not give the list of its files")
     monkeypatch.setattr(commit_files, "GIT_TIMEOUT", 0.0)
     with pytest.raises(subprocess.TimeoutExpired, match="ls-tree"):
         commit_files.committed(tmp_path)
