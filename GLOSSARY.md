@@ -8,7 +8,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - adaptador de casa = home adapter (an Ethernet or Wi-Fi adapter that Windows says is up, with a private IPv4 address, the kind a home router gives)
 - agrupamento = grouping (what tells Sentry that two reports are the same problem, such as the type, the file and the function of an error, never its line)
 - aleatório = shuffle (the entries a person put in the queue, in an order drawn from its seed; the similar entries stay at the end)
-- alerta = alert (a capsule of floating glass under the search that says a state the person can act on, with its action; it stays until the state ends)
+- alerta = alert (a floating glass that says a state the person can act on, with its action; it stays until the state ends or the person closes it)
 - alimentador = feeder (the thread of one deck that reads the decoder and puts blocks in the deck)
 - alvo = target (the hash of the microphone the filter acts on; 0 is none)
 - análise = analysis (the --analyze child: the loudness of a whole record file and the tempo of its start and end, one record per process, below normal priority)
