@@ -3,7 +3,7 @@ from dataclasses import replace
 from ritmelli.audio.effects import ResumeDeck, SeekDeck
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.back import back
-from ritmelli.features.queue.state import DeckAsked
+from ritmelli.features.queue.state import DeckAsked, StreamAsked
 from ritmelli.kernel import Outcome, Rejected, Result, State
 
 
@@ -22,6 +22,8 @@ def resumed(state: State, /) -> Outcome[Result]:
         return Outcome(state)
     if deck.starting:
         loading = state.put(replace(deck, status="loading"))
-        return Outcome(loading, effects=(ResumeDeck(),) if deck.load_sent else ())
+        if deck.load_sent:
+            return Outcome(loading, effects=(ResumeDeck(),))
+        return Outcome(loading, events=(StreamAsked(),))
     playing = state.put(replace(deck, status="playing"))
     return Outcome(playing, effects=(ResumeDeck(),))

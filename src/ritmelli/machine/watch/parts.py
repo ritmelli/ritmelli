@@ -1,13 +1,19 @@
 """The parts of the app that must always go on, and how each shows that it did: the
-sound, by its frame. Asking one takes no lock of the sound and waits for nobody."""
+sound by its frame, the connection by an answer, the window by what Windows says of it.
+Asking one takes no lock of the sound and waits for nobody."""
 
+import asyncio
+import contextlib
+import math
+import sys
 import threading
 from collections.abc import Callable
 from typing import LiteralString
 
 from ritmelli import diagnostics
 from ritmelli.audio import run as audio
-from ritmelli.machine.watch.tuning import QUIET_S, SOUND_S
+from ritmelli.machine.watch.tuning import CONNECTION_S, QUIET_S, SOUND_S, WINDOW_S
+from ritmelli.ports.window import run as window
 
 SOUND_THREAD = "ritmelli-sound"
 
@@ -25,12 +31,12 @@ class Part:
     ) -> None:
         self._code: LiteralString = code
         self._after, self._ask = after, ask
-        self._went_on = self._quiet_until = now
+        self._went_on, self._quiet_until = now, -math.inf
         self.told = False
 
     def see(self, now: float, /) -> None:
         went_on, thread = self._ask()
-        lasted = now - self._went_on
+        lasted = round(now - self._went_on, 3)
         if went_on:
             self._went_on = now
             if self.told:
@@ -39,8 +45,10 @@ class Part:
                     self._code, opens=False, over=True, lasted_seconds=lasted
                 )
         elif not self.told and lasted >= self._after and now >= self._quiet_until:
-            self.told = True
-            diagnostics.stall(self._code, opens=True, thread=thread, seconds=lasted)
+            self.told = self._tell(thread, lasted)
+
+    def _tell(self, thread: int | None, lasted: float, /) -> bool:
+        return diagnostics.stall(self._code, opens=True, thread=thread, seconds=lasted)
 
     def skip(self, now: float, turn: float, /) -> None:
         """The whole app stood still in this turn, so the wait of a part starts over. A
@@ -67,5 +75,49 @@ def sound() -> Ask:
     return ask
 
 
-def parts(now: float, /) -> list[Part]:
-    return [Part("stall.sound", SOUND_S, sound(), now)]
+def connection(loop: asyncio.AbstractEventLoop, /) -> Ask:
+    """The loop that answers each page. It is asked again only once it answered. One
+    that does not run is an app that opens or closes, and not a stall."""
+    thread: int | None = None
+    answered = True
+
+    def answer() -> None:
+        nonlocal thread, answered
+        thread, answered = threading.get_ident(), True
+
+    def ask() -> tuple[bool, int | None]:
+        nonlocal answered
+        if not loop.is_running():
+            return True, thread
+        if not answered:
+            return False, thread
+        answered = False
+        with contextlib.suppress(RuntimeError):
+            loop.call_soon_threadsafe(answer)
+        return True, thread
+
+    return ask
+
+
+def responds() -> Ask:
+    """Windows waits itself before it says that a window does not respond. So the window
+    went on until the look that first hears it, and the wait begins there."""
+    hung: int | None = None
+
+    def ask() -> tuple[bool, int | None]:
+        nonlocal hung
+        before, hung = hung, window.hung()
+        return before is None or hung is None, hung
+
+    return ask
+
+
+def parts(loop: asyncio.AbstractEventLoop, now: float, /) -> list[Part]:
+    """Only Windows says that a window hangs, so off Windows the window is no part."""
+    asked = [
+        Part("stall.sound", SOUND_S, sound(), now),
+        Part("stall.connection", CONNECTION_S, connection(loop), now),
+    ]
+    if sys.platform == "win32":
+        asked.append(Part("stall.window", WINDOW_S, responds(), now))
+    return asked

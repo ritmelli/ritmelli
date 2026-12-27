@@ -5,7 +5,10 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_next_changed_test import FINDING, WAIT
+from ritmelli.features.transition.on_resolve_failed_again_test import CHOSEN
 from ritmelli.features.transition.on_resolved import resolved
+from ritmelli.features.transition.on_waited import waited
+from ritmelli.features.transition.on_waited_test import ENDED, PLAYING
 from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
@@ -24,6 +27,10 @@ def test_the_album_track_is_looked_up_and_the_clip_stream_prepares_nothing() -> 
     assert next_changed(state, NextChanged(swapped=True)) == Outcome(
         state.put(FINDING), effects=(LOOKUP, WAIT)
     )
+    due = PLAYING.put(QueueState(items=(replace(CHOSEN, ref=ALBUM),)))
+    ended = waited(due, ENDED)
+    changed = next_changed(ended.state, NextChanged(swapped=True))
+    assert (*ended.effects, *changed.effects) == (LOOKUP,)
 
 
 def test_a_transition_armed_for_the_clip_is_dropped_for_the_album_track() -> None:

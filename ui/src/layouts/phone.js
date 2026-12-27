@@ -15,6 +15,7 @@ import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { cancels, mount as search, playsLine } from "../pieces/search/piece.js";
 import { mount as shelf, playsRecord } from "../pieces/shelf/piece.js";
+import { mount as unsaved } from "../pieces/unsaved/piece.js";
 import { mount as visor } from "../pieces/visor/piece.js";
 
 /** @import { Tools } from "../main.js" */
@@ -24,7 +25,7 @@ const PANES = {
   player: ["player", "next_line", "mix", "quick"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
   search: [],
 };
-const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline", "visor"];
+const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline", "unsaved", "visor"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
 const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
 const YOUTUBE = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//;
@@ -57,7 +58,9 @@ await new Promise((done) => {
  * the Shelf, which puts the keyboard of the phone away.
  * Paste a YouTube link takes a link of YouTube from the clipboard where the browser lets the page read it; over the
  * http of the home network, where it does not, it tells the person to paste in the field. The visor of the transition
- * sits in the player, under the two covers it shows while two tracks cross.
+ * sits in the player, under the two covers it shows while two tracks cross. The alert of changes not saved sits over
+ * the mini header and every pane, which give it their room, so it stays in view on each of them. The top of the player
+ * goes to --player-top, for the notice, which sits below the magnifier there.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -104,7 +107,7 @@ export function mount(root, tools) {
     return open;
   });
   row.append(mute, ...opens);
-  root.append(places.mini_header, ...Object.values(panes), row, places.offline);
+  root.append(places.unsaved, places.mini_header, ...Object.values(panes), row, places.offline);
   document.body.dataset.pane = shown;
   const { open: openPlayer } = miniHeader(places.mini_header, tools);
   const { open: devicesKey } = devices(places.devices, tools);
@@ -117,6 +120,8 @@ export function mount(root, tools) {
   quick(places.quick, tools);
   const { field } = search(places.search, tools);
   shelf(places.shelf, tools);
+  unsaved(places.unsaved, tools);
+  new ResizeObserver(() => document.body.style.setProperty("--player-top", `${panes.player.offsetTop}px`)).observe(panes.player);
   crossing.append(places.visor);
   visor(places.visor, tools);
   pressUnderFinger(places.devices, "button", false, (key) => key === devicesKey);

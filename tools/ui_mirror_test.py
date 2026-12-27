@@ -9,11 +9,14 @@ SOURCE = Path(__file__).resolve().parent.parent / "ui" / "src"
 PAGE = """
 const { stringify } = JSON;
 const timers = new Map();
-let [now, last, shown] = [0, 0, () => {}];
-globalThis.setTimeout = (fn, ms) => (timers.set(++last, [now + ms, fn]), last);
+let [now, last] = [0, 0];
+globalThis.setTimeout = (fn, ms = 0, ...given) => (timers.set(++last, [now + ms, () => fn(...given)]), last);
 globalThis.clearTimeout = (id) => timers.delete(id);
 globalThis.location = { reload() { throw Error("the page loaded again"); } };
-globalThis.document = { hidden: false, addEventListener: (_, fn) => { shown = fn; } };
+const heard = {};
+const does = (name, given) => { for (const fn of heard[name] ?? []) fn({ isTrusted: true, ...given }); };
+globalThis.addEventListener = (name, fn) => { (heard[name] ??= []).push(fn); };
+globalThis.document = { hidden: false, addEventListener };
 
 let [alive, closed, every, slow, delay, status] = [true, false, 1000 / 15, 0, 20, 200];
 let [role, made, streams, asks, sent] = ["phone", 0, 0, 0, 0];
@@ -34,7 +37,7 @@ globalThis.EventSource = class {
     this.opened = true;
     this.heard.open();
     this.tell("caps", { role, commands: [], run: "one" });
-    setTimeout(() => { this.tell("state", { rev: made, state: {} }); this.beat(); }, slow);
+    setTimeout(() => { this.tell("state", { rev: made, state: { playback: { track: { ref: "youtube:one" } } } }); this.beat(); }, slow);
   }
   beat() {
     if (!this.up) return;
@@ -51,7 +54,7 @@ globalThis.fetch = (path, { method, signal }) => new Promise((done, fail) => {
   setTimeout(function answer() {
     if (!alive) return method === "HEAD" || setTimeout(answer, 500);
     if (closed) return fail(Error());
-    done(new Response(method === "HEAD" ? null : stringify({ ok: true }), { status }));
+    done(new Response(method === "HEAD" ? null : stringify({ ok: true, data: { columns: "AQID" } }), { status }));
   }, delay);
 });
 
@@ -68,8 +71,9 @@ async function pass(seconds) {
     if (due.length) await settled();
   }
 }
-const press = () => send("skip", {}).then((reply) => (reply.ok ? "done" : reply.error.key));
-function show(on) { document.hidden = !on; shown(); }
+const sends = () => send("skip", {}).then((reply) => (reply.ok ? "done" : reply.error.key));
+function press() { does("keydown", { code: "Enter" }); return sends(); }
+function show(on) { document.hidden = !on; does("visibilitychange"); }
 const say = (...given) => console.log(stringify(given));
 """
 
@@ -194,3 +198,45 @@ for (const wait of [3, 7]) {
 }
 """)
     assert told == [[0, 0, True]] * 2
+
+
+def test_out_of_view_only_the_page_of_the_pc_keeps_its_connection_and_its_ways() -> (
+    None
+):
+    told = ran("""
+const { ask } = await import(process.argv[1] + "/pieces/visor/waves.js");
+const back = async (each) => { [role, slow] = [each, 0]; show(false); show(true); await pass(1); };
+slow = 3000;
+await pass(1);
+show(false);
+await pass(1);
+say(mirror.rev, streams);
+await pass(9);
+say(mirror.rev, streams);
+for (const each of ["phone", "public", "pc"]) {
+  await back(each);
+  mirror.subscribe(() => ask({ mirror, send }));
+  await pass(1);
+  show(false);
+  await pass(5);
+  const [kept, before] = [streams, sent];
+  await pass(30);
+  const asked = sent - before > 9;
+  slow = 15000;
+  show(true);
+  await pass(1);
+  const early = press();
+  await pass(15);
+  const late = press();
+  const pressed = sent;
+  await pass(3);
+  say(each, kept, asked, await early, await late, sent > pressed);
+}
+""")
+    assert told == [
+        [-1, 1],
+        [1, 0],
+        ["phone", 0, False, "send.no_reply", "done", True],
+        ["public", 0, False, "done", "done", True],
+        ["pc", 1, True, "done", "done", True],
+    ]

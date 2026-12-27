@@ -17,9 +17,12 @@ from ritmelli.storage.effects import AudioFound
 
 
 def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[Result]:
-    transition = state[TransitionState]
-    first = next((entry.ref for entry in state[QueueState].items), None)
-    if transition.stage != "finding" or first != ref:
+    transition, items = state[TransitionState], state[QueueState].items
+    if transition.stage != "finding":
+        return Outcome(state)
+    if not items or items[0].qid != transition.qid:
+        return Outcome(state.put(replace(transition, stage="due", qid=None)))
+    if items[0].ref != ref:
         return Outcome(state)
     video = ref_by_id(state, found)
     lufs = lufs_of(state, ref, video)
