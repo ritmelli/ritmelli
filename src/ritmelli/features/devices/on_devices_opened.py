@@ -32,7 +32,7 @@ def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
         mic=_kept(kept.mic, mic_said, mic, mic_here),
         headphones=_kept(kept.headphones, said, headphones, headphones_here),
     )
-    mics, outputs = [DEFAULT, mic], [DEFAULT, headphones]
+    mics, outputs = [DEFAULT], [DEFAULT, headphones]
     if same_list:
         mics, outputs = [*mics, asked.mic], [*outputs, asked.headphones]
     default_since = (

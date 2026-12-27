@@ -1,7 +1,5 @@
 [seed.devices]
-list_read = true
 inputs = ["USB MIC"]
-outputs = ["Speakers"]
 chosen_mic = "Usb mic"
 
 [[step]]
