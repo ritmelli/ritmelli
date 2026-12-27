@@ -1,13 +1,13 @@
-// The host in the filter bench: the real CMicFxHospede, made by its class factory, with a fake vendor effect inside.
-
 static const CLSID CLSID_FakeVendor = {0x6b0c1f2e, 0x3d4a, 0x4b5c, {0x8d, 0x9e, 0x0f, 0x1a, 0x2b, 0x3c, 0x4d, 0x5e}};
 static const CRegAPOProperties<1> g_vendor_registration(CLSID_FakeVendor, L"Fake vendor", L"", 1, 0,
                                                         __uuidof(IAudioProcessingObject));
-// The fake vendors alive: one goes only when its host gave back each reference it took
 static LONG g_vendors = 0;
+static bool g_fail_registration = false;
+extern "C" __declspec(dllexport) void bench_fail_registration() { g_fail_registration = true; }
 
 // The fake vendor zeros quiet samples. The Windows base class checks the format and refuses a second lock.
 class FakeVendor : public CBaseAudioProcessingObject, public IApoAcousticEchoCancellation {
+    ULONG m_references = 1;
 public:
     FakeVendor() : CBaseAudioProcessingObject(g_vendor_registration) { g_vendors++; }
     virtual ~FakeVendor() { g_vendors--; }
@@ -37,10 +37,13 @@ public:
         return left;
     }
 
-    // Takes only the size that Windows gave the host, and its own CLSID in the place of the one of the host
+    STDMETHODIMP GetRegistrationProperties(APO_REG_PROPERTIES** out) override {
+        return std::exchange(g_fail_registration, false) ? E_OUTOFMEMORY
+                                                        : CBaseAudioProcessingObject::GetRegistrationProperties(out);
+    }
     STDMETHODIMP Initialize(UINT32 size, BYTE* start) override {
         const auto* given = reinterpret_cast<const APOInitBaseStruct*>(start);
-        if (given->cbSize != size || given->clsid != CLSID_FakeVendor) {
+        if (size != sizeof(APOInitSystemEffects) || !given || given->cbSize != size || given->clsid != CLSID_FakeVendor) {
             return E_INVALIDARG;
         }
         m_bIsInitialized = true;
@@ -58,15 +61,11 @@ public:
         outs[0]->u32ValidFrameCount = std::exchange(ins[0]->u32ValidFrameCount, 0u);  // a second run gives none
         outs[0]->u32BufferFlags = ins[0]->u32BufferFlags;
     }
-
-private:
-    ULONG m_references = 0;
 };
 
 static HRESULT MakeVendor(int, CLSID* clsid, IUnknown** vendor) {
     *clsid = CLSID_FakeVendor;
     *vendor = static_cast<IAudioProcessingObject*>(new FakeVendor);
-    (*vendor)->AddRef();
     return S_OK;
 }
 

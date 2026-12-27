@@ -17,6 +17,7 @@ def dll() -> ctypes.CDLL:
     built = ctypes.CDLL(str(Path(__file__).parent / "out" / "bench.dll"))
     built.bench_make.restype = ctypes.HRESULT
     built.bench_lock.restype = ctypes.HRESULT
+    built.bench_clsid.restype = ctypes.HRESULT
     return built
 
 
@@ -28,8 +29,7 @@ def clock(ms: int) -> None:
 class Bench:
     """An instance of the filter, open on the ring of that name, as Windows makes one
     for each program that opens a microphone. With None for `microphone`, its GUID, the
-    instance does not know which one it is on. With `host`, it is the host, with a fake
-    vendor effect inside."""
+    instance cannot identify it. A host runs a fake vendor effect."""
 
     def __init__(
         self,
@@ -59,13 +59,11 @@ class Bench:
         return heard[: frames.value].tolist(), bool(marked)
 
     def voice_only(self, on: bool) -> None:
-        """Leave the voice effect and the music to the host, as the filter does on a
-        microphone that has one, or take them back. Only for a filter."""
+        """Tell the filter whether to leave effects and music to the host."""
         dll().bench_voice_only(self._instance(), on)
 
     def answers(self) -> int:
-        """The interfaces Windows gets from the instance: a bit for each one that
-        bench_answers asks for, the first one the highest."""
+        """One bit per interface in bench_answers, highest bit first."""
         return dll().bench_answers(self._instance())
 
     def clsid(self) -> str:

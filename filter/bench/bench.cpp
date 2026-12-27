@@ -88,7 +88,7 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
     }
     APOInitSystemEffects start = {};
     start.APOInit.cbSize = sizeof(start);
-    start.APOInit.clsid = CLSID_MicFx;
+    start.APOInit.clsid = host ? CLSID_Hospede[0] : CLSID_MicFx;
     start.pAPOEndpointProperties = endpoint.Get();
     ComPtr<IAudioProcessingObject> filter;
     HRESULT started = host ? MakeHost(&filter) : g_fabrica.CreateInstance(nullptr, IID_PPV_ARGS(&filter));
@@ -106,8 +106,7 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
     return S_OK;
 }
 
-// Makes a filter act as on a microphone that has a host, and undoes it: it hands the raw voice to the app, takes no
-// place in the ring, and leaves the rest to the host. In audiodg.exe the registry says so, when the filter starts
+// In audiodg.exe the registry tells the filter to leave effects and music to the host.
 extern "C" __declspec(dllexport) void bench_voice_only(Bench* bench, int on) {
     static_cast<CMicFx*>(bench->filter.Get())->BancaSoVoz(on != 0);
 }
@@ -126,12 +125,14 @@ extern "C" __declspec(dllexport) unsigned bench_answers(Bench* bench) {
     return answers;
 }
 
-// The CLSID in the registration that the instance gives Windows
-extern "C" __declspec(dllexport) void bench_clsid(Bench* bench, CLSID* clsid) {
+extern "C" __declspec(dllexport) HRESULT bench_clsid(Bench* bench, CLSID* clsid) {
     APO_REG_PROPERTIES* registration = nullptr;
-    bench->filter->GetRegistrationProperties(&registration);
-    *clsid = registration->clsid;
-    CoTaskMemFree(registration);
+    const HRESULT result = bench->filter->GetRegistrationProperties(&registration);
+    if (SUCCEEDED(result)) {
+        *clsid = registration->clsid;
+        CoTaskMemFree(registration);
+    }
+    return result;
 }
 
 // One block as audiodg.exe gives it, `frames` x channels interleaved. Leaves in `frames` how many the filter says are
