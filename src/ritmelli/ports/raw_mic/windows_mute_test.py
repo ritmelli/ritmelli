@@ -186,7 +186,7 @@ def test_the_close_waits_for_a_slow_answer_and_the_end_of_its_thread() -> None:
 def test_the_close_leaves_a_read_that_never_answers() -> None:
     read = SlowRead(9)
     took = read.closed(lambda _target: read)
-    assert 10 * MUTE_POLL_S <= MUTE_HANG_S <= took < 2
+    assert 10 * MUTE_POLL_S <= 0.5 <= MUTE_HANG_S <= took < 2
     assert (read.thread.is_alive(), read.thread.daemon) == (True, True)
     read.answered.set()
     read.thread.join(5)
