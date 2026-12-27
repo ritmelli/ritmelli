@@ -47,19 +47,22 @@
    matches :focus-visible, which the field always does and a tapped key does not. So does a press on them, by the class
    down, since a browser may drop :active before the click, and a key that hides under the finger sends nothing. After
    all that they stay for the time of a double tap: its second tap, on the player, would skip or pause the song the
-   first one played. The clip-path of the two panes waits only from one inset to the other, and changes at once from or
-   to the none of a larger window: the queue never lies over the player of a window made small, and the player is back
-   at once as the window grows. Unseen, the queue clips what it holds, which is wider than the narrowest windows. Each
-   of these rules is flat, since a phone browser that reads the rest of the sheet may read no nested rule. */
+   first one played. For 400ms more, an empty layer over the player takes the press of a finger already on its way to
+   the queue. The clip-path of the two panes waits only from one inset to the other, and changes at once from or to the
+   none of a larger window: the queue never lies over the player of a window made small, and the player is back at once
+   as the window grows. From 700 px wide, the queue keeps the column it has in a larger window, so the keyboard moves
+   nothing under the finger. Over the queue, a notice takes its own press, which would play the row under it. Unseen,
+   the queue clips what it holds, which is wider than the narrowest windows. Each of these rules is flat, since a phone
+   browser that reads the rest of the sheet may read no nested rule. */
 @media (max-height: 259.98px), (max-width: 319.98px) {
-  [data-role="remote"] #app { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 699.98px) { [data-role="remote"] #app { grid-template-columns: minmax(0, 1fr); } }
   [data-role="remote"] #notice { right: var(--right); font-size: 12px; }
-  #pane-player { max-height: var(--player-height); overflow-y: visible; }
+  #pane-player { position: relative; grid-column: 1 / -1; max-height: var(--player-height); overflow-y: visible; }
   #mix, #pane-queue { display: none; }
   @media (pointer: coarse) {
-    #pane-player, #pane-queue { grid-area: 1 / 1; clip-path: inset(-99px); transition: clip-path 0s 500ms; }
+    #pane-player, #pane-queue { grid-row: 1; clip-path: inset(-99px); transition: clip-path 0s 500ms; }
     #pane-queue {
-      display: flex; visibility: hidden; overflow: clip; clip-path: inset(50%);
+      display: flex; grid-column: -2; visibility: hidden; overflow: clip; clip-path: inset(50%);
       transition-property: clip-path, visibility;
     }
     #app:has(#pane-queue.down, #pane-queue :focus-visible) > #pane-player {
@@ -68,6 +71,14 @@
     #app:has(#pane-queue.down, #pane-queue :focus-visible) > #pane-queue {
       visibility: visible; overflow: visible; clip-path: inset(-99px); transition: none;
     }
-    #app:has(#pane-queue.down, #pane-queue :focus-visible) ~ #notice { top: auto; bottom: var(--bottom); }
+    #pane-player::after {
+      content: ""; position: absolute; inset: 0; visibility: hidden; transition: visibility 0s 900ms;
+    }
+    #app:has(#pane-queue.down, #pane-queue :focus-visible) > #pane-player::after {
+      visibility: visible; transition: none;
+    }
+    #app:has(#pane-queue.down, #pane-queue :focus-visible) ~ #notice {
+      top: auto; bottom: var(--bottom); pointer-events: auto;
+    }
   }
 }
