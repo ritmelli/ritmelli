@@ -17,6 +17,7 @@ from ritmelli.storage.effects import (
 )
 from ritmelli.storage.legacy import library
 from ritmelli.storage.legacy.folder import LIBRARY
+from ritmelli.storage.saves import Saves
 from ritmelli.storage.shelf import file
 from ritmelli.storage.shelf.file import Shelf
 
@@ -29,6 +30,7 @@ OPTIONAL = dict.fromkeys(("duration", "youtube_id", "thumb", "channel"))
 @dataclass
 class Opened:
     here: Path
+    saves: Saves
     shelf: Shelf
     files: dict[str, str]
     cited: set[str]
@@ -144,7 +146,9 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     shelf = _shelf(here, _split(f"{LIBRARY}/{OLD}", [*old], notes)[0], notes, unread)
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
-    memory[:] = [Opened(here, shelf, files, cited, shelf.blocked or note, {})]
+    saves = Saves(here / NAME, None)
+    memory[:] = [Opened(here, saves, shelf, files, cited, shelf.blocked or note, {})]
+    saves.kept = tuple(records), {**files}, left(file.STARTS)
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
 
@@ -155,10 +159,10 @@ def _opened() -> Opened:
     return memory[0]
 
 
-def left() -> tuple[DownloadAsked, ...]:
+def left(but: float | None = None, /) -> tuple[DownloadAsked, ...]:
     """The downloads that the last runs did not end. While the shelf file does not open
     there are none, since no record could be saved."""
-    rows = _opened().shelf.downloads
+    rows = [row for row in _opened().shelf.downloads if row["starts"] != but]
     return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
 
 
@@ -168,7 +172,7 @@ def _delete(now: Opened, path: Path, /) -> None:
 
 
 @runs(SaveShelf, rail="storage")
-def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
+def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     now = _opened()
     if now.shelf.blocked:
         raise RuntimeError(now.shelf.blocked)
@@ -183,7 +187,8 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
     asked = [asdict(each) for each in effect.asked]
     now.shelf, data = file.written(now.shelf, rows, names, asked, effect.ended)
     now.files |= _files(now.shelf.records)
-    disk.write(now.here / NAME, data)
+    gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
+    now.saves.write(data, gets, emit)
 
 
 @runs(FindAudio, rail="storage")

@@ -1,0 +1,15 @@
+["unsaved.title"]
+en = "Your last changes aren't saved"
+pt = "Últimas alterações não salvas"
+
+["unsaved.settings"]
+en = "They may be lost when Ritmelli closes. The computer's disk may be full: free up space, then change the Game volume to save."
+pt = "Elas podem se perder ao fechar o Ritmelli. O disco do computador pode estar cheio: libere espaço e mude o volume do Jogo para salvar."
+
+["unsaved.shelf"]
+en = "They may be lost when Ritmelli closes. The computer's disk may be full: free up space, then rename a song or add one to the shelf to save."
+pt = "Elas podem se perder ao fechar o Ritmelli. O disco do computador pode estar cheio: libere espaço e renomeie uma música ou adicione uma à prateleira para salvar."
+
+["unsaved.both"]
+en = "They may be lost when Ritmelli closes. The computer's disk may be full: free up space, change the Game volume, then rename a song or add one to the shelf to save."
+pt = "Elas podem se perder ao fechar o Ritmelli. O disco do computador pode estar cheio: libere espaço, mude o volume do Jogo e renomeie uma música ou adicione uma à prateleira para salvar."

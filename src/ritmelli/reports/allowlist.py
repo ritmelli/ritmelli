@@ -41,6 +41,7 @@ PLACES = (
     " _check_apart _copy _decode _reserve _tell aftermath.updater stall-watch"
     " aftermath"
     " aftermath.filter_log"
+    " aftermath.filter_state"
     " aftermath.bookmarks"
     " aftermath.updater_silent"
     " ritmelli-reports"
