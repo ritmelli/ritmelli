@@ -61,7 +61,7 @@ def _same_song(song: str, hit: Hit, /) -> bool:
 
 def _other(state: State, hits: tuple[Hit, ...], /) -> Hit | None:
     deck = state[PlaybackState].track or Track("", "")
-    seen = {video_of(state, ref) for ref in left_out(state)}
+    seen = left_out(state)
     song = _plain(BRACKETS.sub(" ", deck.title.split(" - ")[-1]), NOT_A_LETTER)
     fits = (hit for hit in hits if hit.ref not in seen and not _same_song(song, hit))
     return next(fits, None)
