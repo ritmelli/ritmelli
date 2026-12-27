@@ -176,4 +176,7 @@ def test_a_reply_past_the_limit_or_not_whole_is_no_answer() -> None:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(run, "MOST_BYTES", 99_999)
         sent, event = answer(200, b"[" * 99_999)
+        assert event == InviteUnreached(sent)
+        patch.setattr(run, "TIMEOUT", 0.2)
+        sent, event = answer(200, b"20\r\n" + said + b"\r\n\r\n", spaced)
     assert event == InviteUnreached(sent)
