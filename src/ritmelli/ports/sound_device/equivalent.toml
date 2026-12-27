@@ -1,7 +1,7 @@
 [[mutant]]
 file = "src/ritmelli/ports/sound_device/start.py"
 function = "_RingOfEachOpening"
-change = "_seen_before: bool | None = None -> pass"
+change = "_lap: tuple[Opened | None, bool] | None = None -> pass"
 why = "Each lap calls target, which sets it, before it calls readers, which reads it. The line is there for reportUninitializedInstanceVariable of pyright."
 
 [[mutant]]

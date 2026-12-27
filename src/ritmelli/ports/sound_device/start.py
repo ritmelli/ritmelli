@@ -1,5 +1,6 @@
 import sys
 import threading
+from collections import deque
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -51,7 +52,6 @@ one_mic_setup = threading.Lock()
 _one_open = threading.Lock()
 _opened: Opened | None = None
 _sound: Sound | None = None
-_read_in: Opened | None = None
 
 
 def open_live() -> tuple[LiveInput, Callable[[], None]] | None:
@@ -105,28 +105,29 @@ def chain_of() -> Callable[[bytes], Chain | str]:
 
 
 class _RingOfEachOpening(Ring):
-    _opening: Opened | None = None
     _there: Sequence[object] = ()
-    _seen: tuple[int, ...] | None = None
-    _seen_before: bool | None = None
+    _seen: tuple[int, ...] = ()
+    _lap: tuple[Opened | None, bool] | None = None
     _asks: tuple[int, ...] = ()
 
     def target(self, value: int) -> None:
         super().target(_last_target)
-        opening = _opened
-        unread = value > 0 and opening is not _read_in
-        self._seen_before, self._seen = unread and bool(self._seen), None
-        if unread and opening is not self._opening:
-            self._opening, self._there = opening, self._slots.tolist()
+        self._lap = (_opened if value > 0 else None, bool(self._seen))
 
     def readers(self) -> tuple[int, ...]:
-        global _read_in
-        if self._seen is None:
+        if self._lap is not None:
+            opening, seen = self._lap
+            self._lap = None
             slots = self._slots[self._alive()]
             self._seen = tuple(map(int, slots["dono"]))
-            if any(slot not in self._there for slot in slots.tolist()):
-                _read_in = self._opening
-                self._seen = () if self._seen_before else self._seen
+            if opening is None:
+                self._there = self._slots.tolist()
+            elif self._there and any(s not in self._there for s in slots.tolist()):
+                self._there = ()
+                if seen:
+                    self._seen = ()
+            if self._seen and not seen:
+                _backs.append(None if self._there else opening)
         return self._seen
 
     def preset(self, data: bytes) -> int:
@@ -150,8 +151,11 @@ def _readers_of_this_opening(post: Emit) -> Emit:
     def tell(event: Event) -> None:
         nonlocal back_in
         opening = _opened
-        if isinstance(event, FilterReaderBack) and opening is _read_in:
-            back_in = opening
+        if isinstance(event, FilterReaderBack):
+            back_in = _backs.popleft()
+            if back_in is not None and opening is None:
+                post(event)
+                post(FilterReaderLost())
         of_a_reader = isinstance(event, FilterReaderBack | FilterReaderLost)
         if not of_a_reader or (opening is not None and opening is back_in):
             post(event)
@@ -160,7 +164,8 @@ def _readers_of_this_opening(post: Emit) -> Emit:
 
 
 def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
-    global _opened, _sound, _last_target
+    global _opened, _sound, _last_target, _backs
+    _backs = deque[Opened | None]()
     above_normal()
     layout = Layout.parse(setup.layout.read_text("utf-8"))
 

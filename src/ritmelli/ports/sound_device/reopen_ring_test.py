@@ -6,14 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ritmelli.audio.effects import (
-    FilterReaderBack,
-    FilterReaderLost,
-    MicRateChanged,
-    MuteVoice,
-    SendVoicePreset,
-    VoicePresetTaken,
-)
+from ritmelli.audio import effects as fx
 from ritmelli.audio.messages import BLOCK, RATE, AudioEvent
 from ritmelli.audio.ring import Ring
 from ritmelli.audio.ring_test import NOW
@@ -35,8 +28,8 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows audio d
 
 REFUSED = OSError("Error opening OutputStream: Device unavailable")
 ASKED = OpenDevices(UMC, None)
-BACK = FilterReaderBack
-LOST = FilterReaderLost
+BACK = fx.FilterReaderBack
+LOST = fx.FilterReaderLost
 
 
 @pytest.fixture
@@ -49,19 +42,18 @@ def mapping(monkeypatch: pytest.MonkeyPatch, layout: Path) -> Mapping:
     return made
 
 
-def a_lap_runs(mapping: Mapping) -> None:
-    mapping.record["batida_app"] = 0
-    assert until(lambda: mapping.record["batida_app"][0] != 0)
+def laps_run(mapping: Mapping, count: int) -> None:
+    for _lap in range(count):
+        mapping.record["batida_app"] = 0
+        assert until(lambda: mapping.record["batida_app"][0] != 0)
 
 
 def filters_give_a_block(mapping: Mapping, *reading: bool, first: int = 0) -> None:
     readers = mapping.record["leitor"][0]
-    for _lap in range(3):
-        a_lap_runs(mapping)
+    laps_run(mapping, 3)
     readers["batida"][first:] += 1
     readers["dono"][: len(reading)] = reading
-    for _lap in range(3):
-        a_lap_runs(mapping)
+    laps_run(mapping, 3)
 
 
 class Pump:
@@ -77,7 +69,7 @@ class Pump:
 
     def told(self) -> list[type[Event]]:
         self._rate += 1
-        assert until(lambda: MicRateChanged(int(self._rate[0])) in self.posted)
+        assert until(lambda: fx.MicRateChanged(int(self._rate[0])) in self.posted)
         news = BACK | LOST | DevicesOpened | DevicesFailed
         told = [type(event) for event in self.posted if isinstance(event, news)]
         self.posted.clear()
@@ -98,7 +90,7 @@ def test_muted_a_game_that_joins_before_or_during_a_try_reads_the_last_mic_that_
     def filter_reads() -> list[tuple[int, int]]:
         read = list[tuple[int, int]]()
         for _lap in range(3):
-            a_lap_runs(mapping)
+            laps_run(mapping, 1)
             read.append((int(ring["alvo"][0]), int(ring["sem_voz"][0])))
         return read
 
@@ -111,7 +103,7 @@ def test_muted_a_game_that_joins_before_or_during_a_try_reads_the_last_mic_that_
     monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", initialize)
     outcomes = [REFUSED, closing(log, 1), REFUSED, closing(log, 2)]
     started(monkeypatch, request, log, outcomes, [123, 0], mapping)
-    mute_voice(MuteVoice(on=True), list[Event]().append)
+    mute_voice(fx.MuteVoice(on=True), list[Event]().append)
     assert until(lambda: ring["sem_voz"][0] == 1)
     for _try in range(3):
         game[0] = False
@@ -142,11 +134,10 @@ def test_a_loss_counted_in_a_reopen_is_not_told_after_it_and_a_later_one_is(
 
         with monkeypatch.context() as patched:
             patched.setattr(Ring, "heartbeat", beats)
-            for _lap in range(laps + 2):
-                a_lap_runs(mapping)
+            laps_run(mapping, laps + 2)
 
     monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", reader_leaves)
-    outcomes = [closing(log, n) for n in range(3)]
+    outcomes = [closing(log, n) for n in range(3)] + [REFUSED]
     started(monkeypatch, request, log, outcomes, [123, 123, 123], mapping, post)
     filters_give_a_block(mapping, True)
     assert pump.told() == [BACK]
@@ -161,6 +152,13 @@ def test_a_loss_counted_in_a_reopen_is_not_told_after_it_and_a_later_one_is(
     a_reader_joins_inside_a_lap_and_reads(3)
     pump.delivers.set()
     assert pump.told() == [DevicesOpened, BACK, LOST]
+    pump.delivers.clear()
+    filters_give_a_block(mapping, True)
+    stays = partial(filters_give_a_block, mapping)
+    monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", stays)
+    open_devices(OpenDevices(UMC, None, lane="devices.reader_reopen"), post)
+    pump.delivers.set()
+    assert pump.told() == [DevicesFailed, BACK, LOST]
 
 
 def test_a_reader_back_in_a_try_is_told_once_it_opens_and_not_when_it_fails(
@@ -220,7 +218,7 @@ def test_with_an_effect_on_the_voice_is_heard_in_an_opening_that_no_filter_reads
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, mapping: Mapping
 ) -> None:
     log, ring, posted = logged(monkeypatch), mapping.record, list[Event]()
-    post, echo = posted.append, SendVoicePreset(b"echo", b"")
+    post, echo = posted.append, fx.SendVoicePreset(b"echo", b"")
 
     def is_heard(opened: Opened) -> bool:
         opened.device.from_mic(np.ones((BLOCK, 1), np.float32))
@@ -240,23 +238,22 @@ def test_with_an_effect_on_the_voice_is_heard_in_an_opening_that_no_filter_reads
     opens, targets = [closing(log, n) for n in range(4)], [123, 0, 123, 123]
     stop = started(monkeypatch, request, log, opens, targets, mapping, post)
     effect_is_asked()
-    assert until(lambda: VoicePresetTaken(echo, 0, "none") in posted)
+    assert until(lambda: fx.VoicePresetTaken(echo, 0, "none") in posted)
     for opened in opens[1:]:
         posted.clear()
         open_devices(ASKED, post)
         assert until(partial(is_heard, opened))
-        assert until(lambda: MicRateChanged(RATE) in posted)
+        assert until(lambda: fx.MicRateChanged(RATE) in posted)
     posted.clear()
     send_voice_preset(echo, post)
     asked = list[int]()
     for ms in (0, 49, 1, *[50] * 19):
         ring["leitor"][0]["batida"] += ms
-        for _lap in range(3):
-            a_lap_runs(mapping)
+        laps_run(mapping, 3)
         asked.append(int(ring["preset_seq"][0] - ring["preset_feito"][0]))
     assert asked == [2, 2, *range(4, 41, 2), 40]
     assert ring["preset"][0][: ring["preset_n"][0]].tobytes() == b"echo"
     ring["preset_feito"] = ring["preset_seq"]
-    assert until(lambda: VoicePresetTaken(echo, 0, "none") in posted)
+    assert until(lambda: fx.VoicePresetTaken(echo, 0, "none") in posted)
     stop()
     assert ring["alvo"][0] == 0
