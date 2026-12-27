@@ -2,13 +2,12 @@
 YouTube video a person chose goes on the deck from the queue, a play or a request, they
 leave, unless it is the video that left the deck last, and the list empties until the
 radio of that video, a record of the shelf by its video, answers. Previous keeps them.
-One a person moved, or that Previous put back in the queue, stays where it was put,
-named only as similar, unless it is that same video, or the lookups so far give both the
-same album track.
-The room fills from the list while it has a track left to add: none a person took out
-or YouTube refused, none that played, none on the deck or in the queue, and no video an
-album track replaced in this session.
-With none left, the radio of the last similar track that started
+An entry a person moved or Previous put back stays in place, marked only as similar,
+unless the chosen video is the same or the lookups give both the same album track.
+The room fills from the list while it has a track left to add. It leaves out entries
+a person removed or the app skipped after a refusal. It also leaves out videos already
+played, on the deck, in the queue or replaced by an album track
+in this session. With none left, the radio of the last similar track that started
 becomes the list, unless the list is that radio already. One radio is asked at a time,
 and after a failed one the queue can run out. On fills the room the same way; off takes
 the similar entries out, and the one a skip waits for no longer plays by itself. It is

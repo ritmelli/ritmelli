@@ -31,6 +31,7 @@ def test_the_entry_that_failed_is_looked_up_again() -> None:
     due = PLAYING.put(replace(finding, stage="due", qid=None))
     asked = Outcome[Result](PLAYING.put(finding), effects=(LOOKUP,))
     assert waited(due, ENDED) == asked
+    assert waited(due, Waited(replace(AGAIN, lane=None), "now")) == Outcome(due)
 
 
 def test_a_paused_or_a_starved_deck_waits_again_and_asks_nothing() -> None:

@@ -7,9 +7,10 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
+from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
-from ritmelli.ports.clock.effects import Wait
+from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import Resolve, ResolveFailed
 
 SIMILAR = Entry("q20", "youtube:similar0002", "Two", similar=True)
@@ -30,11 +31,25 @@ def _finding(first: Entry) -> State:
 
 
 def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
-    for first in (SIMILAR, CHOSEN):
-        state = _finding(first)
-        due = state.put(TransitionState(stage="due"))
-        for failed in (OFFLINE, CUT):
-            assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
+    state = _finding(CHOSEN)
+    due = state.put(TransitionState(stage="due"))
+    for failed in (OFFLINE, CUT):
+        assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
+    similar = _finding(SIMILAR)
+    assert resolve_failed(similar, OFFLINE).effects == (AGAIN,)
+
+
+def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
+    moved = replace(AFTER, pinned=True)
+    ahead = _finding(SIMILAR).put(QueueState(items=(moved, SIMILAR)))
+    lookup = replace(LOOKUP, similar=True, on_air=ONE.ref)
+    cancelled = ResolveFailed(lookup, "no longer requested")
+    assert resolve_failed(ahead, cancelled) == Outcome(ahead)
+    state = ahead.put(QueueState(items=(SIMILAR, moved)))
+    assert next_changed(state, NextChanged()) == Outcome(state)
+    assert resolve_failed(state, cancelled) == Outcome(state, effects=(lookup,))
+    planned = state.put(TransitionState(stage="planning", qid=SIMILAR.qid))
+    assert resolve_failed(planned, cancelled) == Outcome(planned)
 
 
 def test_a_refused_entry_that_a_person_put_there_stays_until_its_turn() -> None:
@@ -55,9 +70,17 @@ def test_a_refused_similar_entry_leaves_the_last_one_is_tried_again() -> None:
     lookup = replace(LOOKUP, ref=AFTER.ref, similar=True, on_air=ONE.ref)
     assert found.effects == (lookup,)
     refused = resolve_failed(found.state, replace(REFUSED, of=lookup))
-    due = replace(left[TransitionState], stage="due")
-    again = replace(AGAIN, lane="transition.again:mock:one q21 youtube:similar0003")
-    assert refused == Outcome(left.put(due), effects=(again,))
+    (again,) = refused.effects
+    assert isinstance(again, Wait) and again.seconds == AGAIN.seconds
+    assert refused == Outcome(left, effects=(again,))
+    ended = Waited(again, "now")
+    assert waited(refused.state, ended) == found
+    moved = found.state.put(QueueState(items=(replace(AFTER, pinned=True), CHOSEN)))
+    pinned = resolve_failed(moved, replace(REFUSED, of=lookup))
+    assert pinned.effects == ()
+    assert waited(pinned.state, ended) == Outcome(pinned.state)
+    offline = replace(AGAIN, lane="transition.again:mock:one q21 youtube:similar0003")
+    assert waited(pinned.state, Waited(offline, "now")).effects == (lookup,)
 
 
 def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None:
