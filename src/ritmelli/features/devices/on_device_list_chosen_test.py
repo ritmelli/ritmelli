@@ -48,16 +48,19 @@ def test_headphones_on_the_default_in_place_of_a_name_follow_it_after_a_choice()
     assert asked == [False, True]
 
 
-@pytest.mark.parametrize("left", [("Usb Pro",), ("Buds Pro",)])
+@pytest.mark.parametrize(
+    ("left", "mic", "headphones"),
+    [(("Usb Pro",), "USB PRO", "Buds Pro"), (("Buds Pro",), "Usb Pro", "BUDS PRO")],
+)
 def test_a_device_open_in_place_of_the_one_chosen_that_leaves_opens_the_default(
-    left: tuple[str],
+    left: tuple[str], mic: str, headphones: str
 ) -> None:
     every = DeviceListChanged(
         ("Mic", "Usb Pro"), ("Phones", "Buds Pro"), "Mic", "Phones"
     )
     by_a_part = DevicesState("Usb", "Buds", **asdict(every), list_read=True)
     opened = replace(by_a_part, active_mic="Usb Pro", active_headphones="Buds Pro")
-    renamed = replace(by_a_part, active_mic="USB PRO", active_headphones="BUDS PRO")
+    renamed = replace(by_a_part, active_mic=mic, active_headphones=headphones)
     fewer = replace(
         every,
         inputs=tuple(each for each in every.inputs if each not in left),

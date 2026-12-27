@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+import pytest
+
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.state import DevicesState
@@ -25,13 +27,18 @@ CHOSEN = DevicesState(
 )
 
 
-def test_a_list_that_writes_the_chosen_devices_in_other_capitals_opens_them_once() -> (
-    None
-):
+@pytest.mark.parametrize(
+    "now",
+    [replace(RENAMED, outputs=CHOSEN.outputs), replace(RENAMED, inputs=CHOSEN.inputs)],
+)
+def test_a_list_that_writes_one_chosen_device_in_other_capitals_opens_the_two_once(
+    now: DeviceListChanged,
+) -> None:
     chosen = OpenDevices("Usb", "Buds")
-    renamed = device_list_changed(State().put(CHOSEN), RENAMED)
-    opened = devices_opened(renamed.state, DevicesOpened(chosen, "USB", "BUDS"))
-    camera = replace(RENAMED, inputs=(*RENAMED.inputs, "Cam"))
+    renamed = device_list_changed(State().put(CHOSEN), now)
+    answer = DevicesOpened(chosen, now.inputs[1], now.outputs[1])
+    opened = devices_opened(renamed.state, answer)
+    camera = replace(now, inputs=(*now.inputs, "Cam"))
     later = device_list_changed(opened.state, camera)
     assert (renamed.effects, later.effects) == ((chosen,), ())
 
