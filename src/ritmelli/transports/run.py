@@ -40,6 +40,7 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.aftermath import start as aftermath
 from ritmelli.machine.installed import VOICES
 from ritmelli.machine.single_instance import INSTANCE
 from ritmelli.machine.watch import start as stall_watch
@@ -235,6 +236,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     )
     keeper.start()
     gc.freeze()
+    stop_aftermath = aftermath.start()
     stop_health = health.start(keeper.snapshot, meter, data_folder)
     keeper.post(CoversDue())
     if invite is not None:
@@ -251,6 +253,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         keeper.stop()
         stop_stall_watch()
         stop_health()
+        stop_aftermath()
         voice_changer.stop()
         stop_sound()
         children.close()
