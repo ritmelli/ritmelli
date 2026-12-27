@@ -75,6 +75,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - esticar = stretch (playing a track faster or slower and giving its pitch back)
 - etapa = stage (a stretch of the migration with its own plan)
 - evento = event
+- evento do Windows = Windows event (what Windows or a program wrote in the event log of Windows, such as the crash of a program; the kernel knows nothing of it)
 - executor = executor
 - faixa de álbum = album track (the YouTube Music track that is the same song as a video, with its square cover)
 - faixa de arrastar = drag region (the part of the page that acts as the title bar: dragging it moves the window and snaps it to an edge of the screen, and a double click maximizes it)
@@ -176,7 +177,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - rampa da que sai = outgoing ramp (the slow way of the track on air from its own speed to the one it plays the overlap at, at most 2%, before the next one comes in)
 - rampa de volta = return ramp (the slow way back of the next track to its own tempo)
 - rascunho = draft (a report a person asked for, as they read it before it is kept)
-- rastro = aftermath (what a process with no journal of its own left behind, such as the state of the update task, that the app reads while it is open)
+- rastro = aftermath (what a process left behind that the journal does not hold, such as the state of the update task or the Windows event of a native crash, and that the app reads while it is open)
 - reação = reaction
 - realce = sheen (the soft light that follows the pointer over a glass control)
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)

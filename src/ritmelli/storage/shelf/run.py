@@ -236,8 +236,23 @@ def _keep_unsaid(now: Opened, named: set[str], asked: Sequence[str], /) -> None:
                     now.shelf = replace(now.shelf, waiting=tuple(rows))
 
 
+def _delete_copy(now: Opened, copy: Path, /) -> None:
+    """A copy that the disk refuses to delete stays, and nothing fails."""
+    aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
+    waits = ntpath.normcase(copy) in now.pending
+    if not (now.undeletable or waits or ntpath.normcase(copy.name) in aside):
+        with suppress(OSError):
+            _delete(now, copy)
+
+
+def _found(now: Opened, record: str, /) -> Path | None:
+    path = _audio(now.here, _files(now.shelf.records).get(record))
+    return path if path and path.is_file() else None
+
+
 @runs(SaveShelf, rail="storage")
 def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
+    """A record on the shelf whose file is there keeps it, and the new one goes."""
     now = _opened()
     if now.shelf.blocked:
         raise RuntimeError(now.shelf.blocked)
@@ -247,10 +262,11 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
                 f"AudioFile({each.record}): {each.name} is not a bare file name"
                 f" in {now.here}."
             )
-    names = now.files | {each.record: each.name for each in effect.files}
-    rows = [asdict(record) for record in effect.shelf]
+    copies = [each for each in effect.files if _found(now, each.record)]
+    new = {e.record: {"file": e.name} for e in effect.files if e not in copies}
+    rows = [asdict(record) | new.get(record.id, {}) for record in effect.shelf]
     asked = [asdict(each) for each in effect.asked]
-    now.shelf, data = file.written(now.shelf, rows, names, asked, effect.ended)
+    now.shelf, data = file.written(now.shelf, rows, now.files, asked, effect.ended)
     now.files |= _files(now.shelf.records)
     waiting = {each.file: each for each in now.shelf.waiting}
     for record in effect.waiting:
@@ -270,13 +286,14 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
         _keep_unsaid(now, named, [each.ref for each in effect.asked])
         raise
     now.refused, now.on_disk = None, kept
+    for each in copies:
+        _delete_copy(now, now.here / each.name)
 
 
 @runs(FindAudio, rail="storage")
 def find_audio(effect: FindAudio, emit: Emit, /) -> None:
     now = _opened()
-    path = _audio(now.here, _files(now.shelf.records).get(effect.record))
-    if path and path.is_file():
+    if path := _found(now, effect.record):
         emit(AudioFound(effect, str(path)))
     else:
         emit(AudioMissing(effect))
