@@ -13,6 +13,7 @@ from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine import filter_dll, mic_setup, tasks
 from ritmelli.machine.aftermath import mic_setup as reader
 from ritmelli.machine.aftermath.start_test import opened
+from ritmelli.machine.aftermath.updater import MOST_BYTES
 from ritmelli.machine.mic_setup_result_test import MISSING, TEXT, no_dll
 from ritmelli.machine.mic_setup_result_test import kept as kept
 from ritmelli.machine.mic_setup_test import pc as pc
@@ -88,11 +89,13 @@ def test_a_damaged_result_tells_one_error_of_the_read_and_what_is_still_whole(
     broken, whole = ("app", "aftermath.mic_setup"), json.loads(result.read_bytes())
     unended = {"ended": False, "at": "2026-12-26T13:31:00Z", "by_task": True}
     wrong = ({"at": TEXT}, {"at": "2026-12-26T13:31:00"}, {"at": 5}, {"by_task": TEXT})
-    damaged = [unended | each for each in wrong]
-    names = ("by_task", "ok", "faults", "failed_microphones")
-    damaged += [whole | {name: TEXT} for name in names]
-    texts = [json.dumps(left) for left in (*damaged, [TEXT])]
-    for each in (*texts, texts[-1][:-9]):
+    bad = [unended | each for each in wrong]
+    bad += [whole | {n: TEXT} for n in "by_task ok faults failed_microphones".split()]
+    texts = [json.dumps(left) for left in (*bad, [TEXT])]
+    full = json.dumps(whole).rjust(MOST_BYTES)
+    result.write_text(full, "ascii")
+    assert told(tmp_path, recorded) == []
+    for each in (*texts, texts[-1][:-9], f" {full}"):
         result.write_text(each, "ascii")
         assert (told(tmp_path, recorded), each) == ([broken], each)
     check = diagnostics.described(OSError(TEXT), "mic_check")

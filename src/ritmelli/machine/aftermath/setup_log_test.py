@@ -2,11 +2,12 @@ import json
 from collections.abc import Callable, Iterator
 from itertools import count
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.machine.aftermath import readers, start
+from ritmelli.machine.aftermath import readers, start, updater
 from ritmelli.machine.aftermath.mic_setup_test import told
 from ritmelli.machine.aftermath.start_test import opened
 from ritmelli.machine.mic_setup_result_test import TEXT
@@ -37,8 +38,7 @@ def named(name: object = LOG, **others: object) -> bytes:
 
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
-    made = tmp_path / "atualizacao"
-    made.mkdir()
+    (made := tmp_path / "atualizacao").mkdir()
     return made
 
 
@@ -59,8 +59,7 @@ def test_a_line_that_only_holds_the_text_of_ours_tells_nothing(
     folder: Path, tmp_path: Path, recorded: Told
 ) -> None:
     inside = f"aparelhos: {log(VOICES).decode().splitlines()[1]}"
-    numbers = [f"{EXITS}{number}" for number in ("", "9x")]
-    whole = log(inside, f"Error:\n{VOICES}x\n{FOLDER}x", *numbers)
+    whole = log(inside, f"Error:\n{VOICES}x\n{FOLDER}x", EXITS, f"{EXITS}9x")
     bare = f"{VOICES}x\r\n{FOLDER}x\r\n{EXITS}9\r\n"
     (folder / LOG).write_bytes(whole + bare.encode())
     assert told(tmp_path, recorded, named()) == []
@@ -75,21 +74,24 @@ def test_a_log_that_grows_in_a_read_loses_no_line_and_a_second_setup_begins_it_a
             yield piece
 
     monkeypatch.setattr(readers, "iter", grown, raising=False)
-    for size, step in ((50, 90), (70, 7)):
+    longer_at_once, still_empty = (999, 10), (0, 0)
+    for size, step in ((50, 90), (70, 7), longer_at_once, still_empty):
         whole = log(VOICES, FOLDER, f"{EXITS}{step}", began=f"{step:06.3f}")
-        sizes = count(size, step)
+        sizes = (size + each // 2 * step for each in count())
         (folder / LOG).write_bytes(whole[: next(sizes)])
         opened(tmp_path, *[named()] * 30)
     seen = [(each["code"], each["numbers"]) for each in recorded]
-    first, second = (("setup.mic_filter_failed", {"exit": n}) for n in (90, 7))
-    assert seen == [NO_VOICES, UNPROTECTED, first, NO_VOICES, UNPROTECTED, second]
+    codes = [("setup.mic_filter_failed", {"exit": step}) for step in (90, 7, 10)]
+    assert seen == [each for code in codes for each in (NO_VOICES, UNPROTECTED, code)]
 
 
-def test_the_app_that_closes_in_the_middle_of_a_log_tells_nothing_of_it(
+def test_the_app_that_closes_in_the_middle_of_a_log_tells_it_only_in_a_whole_read(
     folder: Path, tmp_path: Path, recorded: Told
 ) -> None:
-    (folder / LOG).write_bytes(log(VOICES, *["x"] * int(readers.SLICE)))
-    assert [*opened(tmp_path, named()), *recorded] == [start.FIRST_S, readers.PAUSE_S]
+    (folder / LOG).write_bytes(log(VOICES, "x" * int(readers.BLOCK)))
+    waits = [start.FIRST_S, readers.PAUSE_S, start.EVERY_S]
+    assert [*opened(tmp_path, named()), *recorded] == waits[:2]
+    assert (opened(tmp_path, *[named()] * 2), len(recorded)) == (waits, 1)
 
 
 def test_a_name_that_is_not_the_one_of_a_setup_log_reads_nothing(
@@ -108,10 +110,12 @@ def test_a_name_that_is_not_the_one_of_a_setup_log_reads_nothing(
 
 
 def test_a_damaged_state_is_told_by_its_own_reader_and_names_no_log(
-    folder: Path, tmp_path: Path, recorded: Told
+    folder: Path, tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """One that grows once its size was taken still looks small by its path."""
     (folder / LOG).write_bytes(log(VOICES))
-    full = named() + b" " * (readers.MOST_BYTES - len(named()))
+    monkeypatch.setattr(Path, "stat", mock.Mock(return_value=folder.stat()))
+    full = named().ljust(updater.MOST_BYTES)
     for damaged in (named()[:-9], full + b" "):
         assert {*told(tmp_path, recorded, damaged)} == {("app", "aftermath.updater")}
     assert told(tmp_path, recorded, full) == [NO_VOICES]

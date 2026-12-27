@@ -38,12 +38,8 @@ def devices_of(names: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(map(_device_of, names)))
 
 
-def filter_folder(app: Path, /) -> Path:
-    return app / "microfone"
-
-
 def _folder() -> Path:
-    return filter_folder(Path(sys.executable).parent)
+    return Path(sys.executable).with_name("microfone")
 
 
 def _put_on_all(
