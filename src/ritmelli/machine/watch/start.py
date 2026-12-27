@@ -2,6 +2,7 @@
 goes on, and records one that does not. It also records a sleep, a suspension and a
 held interpreter. It only reads, and restarts nothing."""
 
+import asyncio
 import time
 from collections import defaultdict
 from collections.abc import Callable, Sequence
@@ -11,6 +12,7 @@ from threading import Event, Thread
 from typing import LiteralString, NamedTuple
 
 from ritmelli import diagnostics
+from ritmelli.machine.watch.jobs import Jobs
 from ritmelli.machine.watch.parts import Part, parts
 from ritmelli.machine.watch.tuning import (
     LAST_TURN_S,
@@ -60,16 +62,17 @@ class StallWatch:
     it tells only that a stall already told is over."""
 
     def __init__(self, watched: Sequence[Part], now: Clocks, /) -> None:
-        self._parts, self._before = watched, now
+        self._parts, self._jobs, self._before = watched, Jobs(), now
         self._quiet_until = defaultdict[str, float](float)
 
     def turn(self, now: Clocks, /, *, last: bool) -> None:
         before = self._before
         real = max(now.real, before.real + now.awake - before.awake)
         self._before = now._replace(real=real)
-        turn, real, worked = map(sub, self._before, before)
+        exact, real, worked = map(sub, self._before, before)
+        turn, real = round(exact, 3), round(real, 3)
         asleep, held = real - turn, turn >= LONG_TURN_S and not last
-        if held and worked >= turn * WORKED:
+        if held and worked >= exact * WORKED:
             stall = partial(diagnostics.stall, opens=True, thread=None, seconds=turn)
             self._tell(stall, "stall.interpreter", turn)
         elif held:
@@ -78,21 +81,21 @@ class StallWatch:
         if asleep > LONG_TURN_S and not last:
             slept = partial(diagnostics.reason, lasted_seconds=asleep)
             self._tell(slept, "app.slept", asleep)
-        for part in self._parts:
+        for part in (*self._parts, *self._jobs.threads(now.awake)):
             if real >= LONG_TURN_S:
                 part.skip(now.awake, turn)
             if part.told or not last:
                 part.see(now.awake)
 
     def _tell(
-        self, tell: Callable[[LiteralString], None], code: LiteralString, lasted: float
+        self, tell: Callable[..., object], code: LiteralString, lasted: float
     ) -> None:
         if lasted >= QUIET_S or self._before.awake >= self._quiet_until[code]:
             tell(code)
             self._quiet_until[code] = awake() + QUIET_S
 
 
-def start() -> Callable[[], None]:
+def start(loop: asyncio.AbstractEventLoop, /) -> Callable[[], None]:
     """Gives what stops it. A turn that breaks leaves a fault, and the next one runs.
     The first read of the clocks is kept, since no other shows a hold right after it.
     But when the time awake went on in it, the hold came between two of the clocks."""
@@ -101,7 +104,7 @@ def start() -> Callable[[], None]:
     def watch() -> None:
         began, first = awake(), _read()
         now = clocks() if first.awake - began >= TORN_S else first
-        watching, last = StallWatch(parts(now.awake), now), False
+        watching, last = StallWatch(parts(loop, now.awake), now), False
         while not last:
             last = stopped.wait(TURN_S)
             try:
