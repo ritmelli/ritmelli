@@ -1,6 +1,5 @@
-/* The alert of changes not saved, with the title over its line as the alert of YouTube down has them, in the coral glass
-   and with the sign of the warning of the shelf. It holds no control, and its layout places it where nothing the page
-   scrolls covers it. */
+/* The alert of changes not saved, with its title over its line, in the coral glass and with the sign of the warning of
+   the shelf. It holds no control, and its layout places it where nothing the page scrolls covers it. */
 #unsaved {
   position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 20px 11px 15px; border-radius: 24px;
 }

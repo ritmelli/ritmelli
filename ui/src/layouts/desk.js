@@ -175,15 +175,14 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * The desk in two columns under its top: the left one holds the alert of YouTube down, the hero and the place of the
  * tabs, which holds the shelf, with the dock over its bottom, whose queue button opens the queue as a popover of
  * floating glass, which the search shuts as it opens, and the side panel holds the mixer, Mute voice, the quick sounds
- * and the effects, on a glass fixed to the window that stays while the panel scrolls. The alert of changes not saved
- * lies over the dock, out of what scrolls and of what the open search covers and makes inert. Below 1000 px the desk is
- * one column, with no glass at its side, and the pieces of the side panel move to the tabs, keeping their focus and an
- * open dialog. The heights of the dock, with that alert, and of the open queue go to --dock-height and --queue-height,
- * the last also as the queue opens: the notice rises above both. The height of a notice of one line, its key within
+ * and the effects, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one
+ * column, with no glass at its side, and the pieces of the side panel move to the tabs, keeping their focus and an open
+ * dialog. The heights of the dock and of the open queue go to --dock-height and --queue-height, the last also as the
+ * queue opens: the notice rises above the dock and the open queue. The height of a notice of one line, its key within
  * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
- * the top. In a wide window while the text of the hero shows, the alert of YouTube down lies over it, where it is
- * measured here, and the hero makes room for it. In a compact window or while that text is hidden, it sits above the
- * hero, and so it does in a window up to 780 px high while changes are not saved: over the hero, the open queue would cover its keys.
+ * the top. In a wide window while the text of the hero shows, the alert lies over it, where it is measured here, and
+ * the hero makes room for it. In a compact window or while that text is hidden, the alert sits above the hero.
+ * So it does in a window up to 780 px high under a second warning: over the hero, the open queue would cover its keys.
  * Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
  * the room the open queue leaves under it too. The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
@@ -219,6 +218,7 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * they show now, which the anchoring has kept already, so it puts back only what it moves itself and adds nothing to
  * the anchoring. Then the measure writes --alert-bottom, which takes the bottom of the warning where it lies lower than
  * the alert, so the open queue leaves the same room under it.
+ * The alert of changes not saved lies over the dock, counts in its height, and stays live under the open search.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -324,7 +324,7 @@ export function mount(root, tools) {
   youtubeDown(places.youtube_down, tools);
   const layAlert = () => {
     const withText = alertWithHeroText();
-    const lifted = SHORT.matches && !COMPACT.matches && !places.unsaved.hidden;
+    const lifted = SHORT.matches && !COMPACT.matches && !(places.unsaved.hidden && unread.hidden);
     alert.toggleAttribute("data-over", withText && !COMPACT.matches && !lifted);
     places.hero.toggleAttribute("data-room", withText && !lifted);
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };

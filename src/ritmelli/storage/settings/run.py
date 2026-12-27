@@ -22,6 +22,7 @@ class Opened(NamedTuple):
     saves: Saves
     fields: Fields
     values: dict[str, Json]
+    used: dict[str, object]
     unknown: dict[str, Json]
     blocked: str | None
 
@@ -104,9 +105,8 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    start = {name: getattr(state[kind], at) for name, (kind, at) in fields.items()}
-    saves = Saves(path, {**start, **values})
-    memory[:] = [Opened(saves, fields, values, unknown, blocked)]
+    used = {name: getattr(state[kind], at) for name, (kind, at) in fields.items()}
+    memory[:] = [Opened(Saves(path, {**used}), fields, values, used, unknown, blocked)]
     return state, tuple(notes)
 
 
@@ -128,6 +128,6 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             f"{LIBRARY}/{NAME} is blocked in this run ({now.blocked}):"
             " no setting is saved"
         )
-    now.values[effect.name] = effect.value
+    now.values[effect.name] = now.used[effect.name] = effect.value
     data: Json = {"version": VERSION, "values": now.values, **now.unknown}
-    now.saves.write(data, {**now.saves.kept, **now.values}, emit)
+    now.saves.write(data, {**now.used}, emit)

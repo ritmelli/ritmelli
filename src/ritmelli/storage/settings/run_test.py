@@ -115,8 +115,7 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     state, again = run.opened(folder, SLICES, State())
 
     assert (notes, created, again) == ((), False, ())
-    turned = [SaveTurned("library/settings.json", failing) for failing in (True, False)]
-    assert events == turned
+    assert events == [SaveTurned("library/settings.json", e) for e in (True, False)]
     assert (state[MixState].volume, state[AutoplayState].on) == (0.3, False)
     assert [path.name for path in (folder / "library").iterdir()] == ["settings.json"]
 

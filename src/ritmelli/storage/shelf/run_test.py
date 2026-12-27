@@ -163,8 +163,7 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
     monkeypatch.undo()
     run.save_shelf(SaveShelf((renamed, new)), events.append)
 
-    turned = [SaveTurned("library/shelf.json", failing) for failing in (True, False)]
-    assert events == turned
+    assert events == [SaveTurned("library/shelf.json", e) for e in (True, False)]
     assert notes == (
         "library/shelf.json: record 2 (None) is kept in the file and not shown. It is not a JSON object.",
         "library/shelf.json: record 3 (fixture0002) is kept in the file and not shown. The argument title is missing.",

@@ -102,9 +102,11 @@
 /* On the desk the queue is no taller than the layout lets it, and its list scrolls under its header, as in the
    approved prototype, with room for the focus ring of what it holds. --queue-least is the least height that shows its
    first row whole: the edges and the padding the layout gives, the heading, a gap, the title of Up next, the row, a gap
-   and the line of the similar tracks off. */
+   and the line of the similar tracks off. Below it, the list stops at 60 px, and all that the queue holds scrolls. */
 .desk #queue { --queue-least: calc(31px + 26.4px + 14px + 37px + 74px + 14px + 17.4px); display: flex; flex-direction: column; }
-.desk #queue > ol { min-height: 0; overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
+.desk #queue :is(.scroll, ol) { min-height: 0; overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
+.desk #queue ol:has(> [data-qid]) { min-height: 60px; }
+.desk #queue > .scroll { display: flex; flex-direction: column; gap: inherit; }
 /* In the compact window, the rows after Up next, the line over them and the room under the name take less height. */
 @media (max-width: 999.98px) {
   .desk #queue { gap: 9px; }
@@ -124,6 +126,7 @@
    takes a touch as tall as the keys of a row, and that of Autoplay stays under Shuffle and Repeat. It belongs to the
    switch and covers the word too: Chrome gives a touch on a layer of the label to a button near it. So the switch has
    no position of its own, and its pin lies in the flow, in the same place. */
+[data-role="phone"] #queue > .scroll { display: contents; }
 [data-role="phone"] #queue { display: flex; flex-direction: column; gap: 10px; line-height: normal; }
 [data-role="phone"] #queue header { flex-wrap: wrap; padding: 0; }
 [data-role="phone"] #queue h2 { font-size: 26px; font-weight: 600; letter-spacing: -.035em; line-height: normal; }

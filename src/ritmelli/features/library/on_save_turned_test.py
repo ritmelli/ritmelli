@@ -28,17 +28,15 @@ LIBRARY = LibraryState(
 )
 
 
-def test_a_file_is_unsaved_until_a_save_works_and_nothing_else_of_the_state_changes() -> (
-    None
-):
+def test_a_file_is_unsaved_until_told_and_nothing_else_of_the_state_changes() -> None:
     start = State().put(MixState(volume=0.2))
     state = start.put(LIBRARY)
-    for file, failing, unsaved in (
+    for file, turned, unsaved in (
         (SHELF, True, (SHELF,)),
         (SETTINGS, True, (SHELF, SETTINGS)),
         (SHELF, False, (SETTINGS,)),
         (SETTINGS, False, ()),
     ):
-        done = save_turned(state, SaveTurned(file, failing))
+        done = save_turned(state, SaveTurned(file, turned))
         assert done == Outcome(start.put(replace(LIBRARY, unsaved=unsaved)))
         state = done.state

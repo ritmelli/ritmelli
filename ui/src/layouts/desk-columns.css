@@ -46,9 +46,7 @@
 /* The alert of changes not saved lies over the dock and as wide, in the height layouts/desk.js measures as the one of
    the dock, so what scrolls, the queue and the notice end above it. While it shows, the open search ends above it too. */
 .desk #unsaved { margin-bottom: 10px; }
-.desk:has(#unsaved:not([hidden])) #search .overlay {
-  max-height: calc(100dvh - var(--search-top) - var(--dock-height) - var(--dock-gap) - 10px);
-}
+.desk:has(#unsaved:not([hidden])) #search .overlay { max-height: calc(100dvh - var(--search-top) - var(--dock-height) - var(--dock-gap) - 10px); }
 .desk > :is(.column, .side-panel) { --stack-gap: 16px; display: grid; align-content: start; gap: var(--stack-gap); }
 .desk > .column {
   --room: 8px; padding: var(--room) var(--room) calc(var(--dock-height, 0px) + var(--dock-gap) + var(--under-tabs, 24px));
@@ -73,8 +71,7 @@
    --window-top, and under the alert of YouTube down, whose bottom in the column it measures into --alert-bottom, where
    the alert lies before the column scrolls: room for a notice of one line, whose height layouts/desk.js reads into
    --notice-height, with the gap it keeps over the queue and as much above it, so a notice over the open queue covers
-   no key of the top nor of the alert, but where --queue-floor takes that room.
-   Until the first measure of the top, the queue keeps 70px for it, as the drag
+   no key of the top nor, but where --queue-floor takes that room, of the alert. Until the first measure of the top, the queue keeps 70px for it, as the drag
    region of pieces/window/piece.css does: the min-height of the top in desk-top.css, a copy that no check compares
    with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf
    takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the queue keeps that room under
@@ -82,17 +79,16 @@
    and the next record can be taken from under it. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
-  width: 390px;
-  --queue-room: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--queue-bottom));
-  max-height: max(min(var(--queue-floor, 0px), var(--queue-room)), var(--queue-room) - var(--notice-room));
+  width: 390px; --queue-room: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--queue-bottom));
+  max-height: max(min(var(--queue-floor, 81px), var(--queue-room)), var(--queue-room) - var(--notice-room));
   overflow: visible; padding: 18px 11px 11px; border-radius: 28px; transition: var(--glass-rise);
 }
 @starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
 .desk #queue:not(:popover-open) { display: none; }
-/* Over the alert of changes not saved, the queue keeps the height of its heading, of the line of the similar tracks off
-   and of its first row, in a short window out of the gap it leaves for a notice, but never goes over the warnings above
-   it. In the lowest windows, a notice with a key can then lie over Try again and Close of the alert of YouTube down
-   until it leaves. */
+/* In a short window the queue takes, out of the gap it leaves for a notice, the height to scroll what it holds, and over
+   the alert of changes not saved the height of its heading, of the line of the similar tracks off and of its first row,
+   but never goes over the warnings above it. In the lowest windows, a notice with a key can then lie over Try again and
+   Close of the alert of YouTube down until it leaves. */
 .desk:has(#unsaved:not([hidden])) #queue { --queue-floor: var(--queue-least); }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + var(--notice-gap)); }
@@ -101,7 +97,7 @@
 /* The alert of YouTube down scrolls with the hero in the left column, under the search. In a wide window it lies over
    the text of the hero when that text shows, at the position and width measured by the layout. In the compact window
    or with that text hidden, the alert sits centered above the hero, as in the approved prototype, and so it does in a
-   window up to 780 px high while changes are not saved. */
+   window up to 780 px high under a second warning, of changes not saved or of a file of the shelf. */
 .desk > .column { position: relative; }
 .desk #youtube_down:not([data-over]) { justify-self: center; width: min(100%, 498px); }
 .desk #youtube_down[data-over] { position: absolute; top: var(--alert-top); left: var(--alert-left); width: var(--alert-width); }
