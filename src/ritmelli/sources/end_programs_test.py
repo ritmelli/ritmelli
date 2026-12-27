@@ -167,6 +167,9 @@ def measure():
         sound = ["-f", "lavfi", "-i", "sine=d=90", "-c:a", "aac", "-f", "hls", "-hls_time", "1", "-hls_list_size", "0"]
         subprocess.run([full / "ffmpeg.exe", "-v", "error", *sound, "-hls_segment_filename", f"{parts}/%d.ts",
                         f"{parts}/all.m3u8"], check=True)
+        for which in (shipped, full):
+            asked = subprocess.run([which / "ffmpeg.exe", "-hide_banner", "-h", "muxer=mpegts"], capture_output=True, text=True)
+            print(f"{which.name} ffmpeg, -h muxer=mpegts: {(asked.stdout + asked.stderr).strip().splitlines()[0]}", flush=True)
         once("live", "closed", parts, shipped, f"{name} | live link, the ffmpeg of the setup | app closed")
         for _ in range(RUNS):
             for how in ("closed", "killed"):
