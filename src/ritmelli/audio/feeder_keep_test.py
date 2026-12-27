@@ -98,8 +98,9 @@ def test_the_list_starts_at_the_next_block_the_deck_plays_with_30_s_of_a_stream(
         @override
         def read(self, frames: int) -> NDArray[np.float32] | None:
             if not self.left:
-                kept.append(plain(feeder.kept()))
+                snapshot = plain(feeder.kept())
                 feeder.halt()
+                kept.append(snapshot)
             return super().read(frames)
 
     def full(_: float) -> None:
