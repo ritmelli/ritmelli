@@ -46,7 +46,7 @@ def test_a_link_that_takes_no_more_drops_and_leaves_only_the_caps_to_the_next_on
 
     async def full(socket: Any, text: str, compress: int | None = None) -> None:
         sockets.extend([] if socket in sockets else [socket])
-        if sockets[1:] == [socket] and '"reply"' in text:
+        if sockets[1:] == [socket] and ('"reply"' in text or '"pause"' in text):
             await asyncio.Event().wait()
         async with packing:
             await sends(socket, text + padding * ('"state"' in text), compress)
@@ -59,22 +59,23 @@ def test_a_link_that_takes_no_more_drops_and_leaves_only_the_caps_to_the_next_on
         await bench.heard(2)
         bench.relay.open[-1][1].close()
         messages = await bench.heard(5)
-        given[1]["commands"].clear()
-        bench.sent[0].protocol.force_close()
-        await bench.heard(7)
+        for given[1]["commands"] in ({}, {"pause": {"roles": ["remote"]}}):
+            bench.sent[-1].protocol.force_close()
+            await bench.heard(7)
+        await until(lambda: False, 1000)
         await bench.ask(*asks)
         async with packing:
             await until(lambda: bench.said[3:])
-            given[1]["commands"]["pause"] = {"roles": ["remote"]}
+            given[1]["commands"].clear()
             bench.sent[-1].protocol.force_close()
-            await until(lambda: bench.sent[-1].transport)
             await until(lambda: False, 1000)
         await bench.heard(11)
         types = " ".join(each["type"] for each in messages)
         assert types == "hello caps hello caps state caps state hello caps caps state"
-        assert messages[1] == messages[3] != messages[5] == messages[8] != messages[9]
+        assert messages[1] == messages[3] != messages[8] != messages[5] == messages[9]
         await bench.ask(*asks)
         await until(lambda: asks[-1]["id"] in [each.get("id") for each in messages])
+        assert asks[-1]["id"] in [each.get("id") for each in messages]
         bench.left.put_nowait("host_ended")
         assert (await bench.ended, bench.said) == ("host_ended", [*BACK, *BACK[1:]])
 
@@ -180,8 +181,7 @@ class Dropping(Relay):
 
     def let_go(self, place: str) -> None:
         if place == self.held_until:
-            self.held_until = ""
-            self.freeing = asyncio.create_task(self.free())
+            self.held_until, self.freeing = "", asyncio.create_task(self.free())
 
     async def free(self) -> None:
         for _ in range(self.here.turns):
