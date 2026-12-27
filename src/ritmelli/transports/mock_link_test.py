@@ -103,9 +103,10 @@ async def closed(page: ClientWebSocketResponse) -> object:
     return (await page.receive(5)).data
 
 
-async def changed(keeper: Keeper) -> None:
-    volume = {"level": keeper.snapshot().rev % 2}
-    await asyncio.wrap_future(keeper.submit("volume", volume, Role.PC, ""))
+async def changed(keeper: Keeper, count: int = 1) -> None:
+    for _ in range(count):
+        volume = {"level": keeper.snapshot().rev % 2}
+        await asyncio.wrap_future(keeper.submit("volume", volume, Role.PC, ""))
 
 
 async def frozen(http: Client, keeper: Keeper, n: int) -> list[ClientWebSocketResponse]:
@@ -155,16 +156,12 @@ def test_each_page_hears_each_state(linked: Linked, monkeypatch: MonkeyPatch) ->
 def test_the_code_of_each_close(linked: Linked, monkeypatch: MonkeyPatch) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
         good = await a_pass(http)
-        most = hello("é" * 2000)
-        most += " " * (4096 - len(most.encode()))
+        most = hello("é" * 2000).encode().ljust(4096).decode()
         for text, code in (
             ("hello", 4400),
-            (hello(good, protocol=2), 4426),
+            *((hello(good, protocol=p), 4426) for p in (2, 0)),
             (hello(good, protocol=2, type="later"), 4400),
-            (hello(good, protocol=0), 4426),
-            (hello(good, protocol=1.0), 4400),
-            (hello(good, protocol=True), 4400),
-            (hello(good, protocol="1"), 4400),
+            *((hello(good, protocol=p), 4400) for p in (1.0, True, "1")),
             (hello(good, **{"pass": 1}), 4400),
             (hello(good, later=float("nan")), 4400),
             *((hello(each), 4401) for each in (good[:-1], good.upper(), f"{good} ")),
@@ -188,8 +185,7 @@ def test_the_code_of_each_close(linked: Linked, monkeypatch: MonkeyPatch) -> Non
         async with asyncio.timeout(5):
             while written:
                 written.clear()
-                for _ in range(60):
-                    await changed(keeper)
+                await changed(keeper, 60)
         await http.session.close()
 
     linked(talk, EMPTY.put(decode(QueueState, LONG)))
@@ -225,6 +221,11 @@ def test_a_silent_page_falls_behind(linked: Linked, monkeypatch: MonkeyPatch) ->
 
 def test_the_app_stops_at_once_whatever_its_pages_do_or_did(linked: Linked) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
+        await frozen(http, keeper, 1)
+        await changed(keeper, 80)
+        async with asyncio.timeout(2):
+            while http.server.handler.connections:
+                await asyncio.sleep(0.01)
         gone = await opened(http, hello(await a_pass(http)))
         await heard(gone)
         await gone.close()
