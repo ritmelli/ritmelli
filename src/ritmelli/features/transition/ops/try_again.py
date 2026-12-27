@@ -6,9 +6,8 @@ from ritmelli.ports.clock.effects import Wait
 
 
 def try_again(state: State, /) -> tuple[Wait, ...]:
-    track, items = positioned(state), state[QueueState].items
-    if track is None or not items:
+    on_air, first = positioned(state), state[QueueState].items[:1]
+    if on_air is None:
         return ()
-    first = items[0]
-    lane = f"transition.again:{track.ref} {first.qid} {first.ref}"
-    return (Wait(TRY_AGAIN_AFTER, lane=lane),)
+    lanes = (f"transition.again:{on_air.ref} {each.qid} {each.ref}" for each in first)
+    return tuple(Wait(TRY_AGAIN_AFTER, lane=lane) for lane in lanes)

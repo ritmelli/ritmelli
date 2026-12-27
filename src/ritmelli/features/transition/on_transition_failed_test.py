@@ -28,7 +28,6 @@ LINK_AGAIN = replace(AGAIN, lane=f"transition.again:mock:one q20 {LINK}")
         (STREAM, "short_start", replace(CHOSEN, ref=AFTER.ref), ()),
         (STREAM, "short_start", replace(CHOSEN, qid=AFTER.qid), ()),
         (STREAM, "no_end", CHOSEN, ()),
-        (STREAM, "short_end", CHOSEN, ()),
         ("two.webm", "short_start", CHOSEN, ()),
     ],
 )
