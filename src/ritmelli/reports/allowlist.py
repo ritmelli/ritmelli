@@ -31,13 +31,17 @@ PLACES = (
     "main home native lap asyncio aiohttp.server source analyze voice-changer load"
     " convert feeder.open feeder.read feeder.swap feeder.quick_sound waveform planner"
     " open_devices check_devices devices_at_start watch downbeat check round mic_setup"
-    " mic_check window.started resolve channel search songs similar album_track download"
+    " mic_check window.started window.page_failed window.closed"
+    " resolve channel search songs similar album_track download"
     " warm pc.error pc.rejection pc.load pc.ready phone.error phone.rejection phone.load"
     " phone.ready public.error public.rejection public.load public.ready health"
     " concurrent.futures pywebview Timer run-log ritmelli-sound ritmelli-feeder-0"
     " ritmelli-feeder-1 ritmelli-pump ritmelli-waveform ritmelli-planner _drain look"
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
-    " _check_apart _copy _decode _reserve _tell stall-watch"
+    " _check_apart _copy _decode _reserve _tell aftermath.updater stall-watch"
+    " aftermath"
+    " aftermath.bookmarks"
+    " ritmelli-reports"
 ).split()
 VERSION = re.compile(r"[0-9.]+")
 DEBUG_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")
@@ -58,7 +62,7 @@ NUMBERS = {
     "playback.stuck_loading": "shelf youtube recommended sent_to_sound saving saved over lasted_seconds",
     "playback.silent_midway playback.sounds_while_*": "shelf youtube at_seconds repeat over",
     "playback.gave_up queue.stopped": "queued offline",
-    "queue.stream_again queue.ended_early": "shelf youtube retries at_seconds lost_most queued",
+    "queue.stream_again queue.ended_early transition.ended_early": "shelf youtube retries at_seconds lost_most queued",
     "transition.*": "ready_seconds ready_whole near_end",
     "sound.dried": "lap_seconds readers in_a_transition over more",
     "youtube.attested youtube.attest_*": "took_seconds",

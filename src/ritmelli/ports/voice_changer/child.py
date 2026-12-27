@@ -9,7 +9,7 @@ from time import monotonic, sleep
 from typing import NamedTuple
 
 from ritmelli import diagnostics
-from ritmelli.audio.ring import Layout, Ring
+from ritmelli.audio.ring import Layout
 from ritmelli.audio.voice_changer.converter import Converter, Models, Reference
 from ritmelli.audio.voice_changer.speaker_pitch import (
     PitchMeasure,
@@ -18,14 +18,13 @@ from ritmelli.audio.voice_changer.speaker_pitch import (
 )
 from ritmelli.audio.voice_changer.writer import Measuring, Writer
 from ritmelli.ports.realtime.run import high_priority, sound_thread, trim_memory
-from ritmelli.ports.shared_memory.run import open_existing, tick_ms
+from ritmelli.ports.shared_memory.filter_ring import OpenedRing, opened_ring
 from ritmelli.ports.voice_changer import models
 from ritmelli.ports.voice_changer.tuning import RING_WAIT_S, RING_WAIT_STEP_S
 
 CANNOT_RUN = 2
 NO_FILTER = 3
 USAGE = "--voice-changer takes the json of voice_engine, voice, speaker_hz and layout"
-OpenedRing = tuple[Ring, Callable[[], None]]
 
 
 class Wiring(NamedTuple):
@@ -87,13 +86,6 @@ def start(
     converter.warm(trim_memory)
     measure = PitchMeasure(tom_hz) if speaker_hz is None else None
     return serve(opened, converter, measure, stopped)
-
-
-def opened_ring(layout: Layout) -> OpenedRing | None:
-    mapped = open_existing(layout.map, layout.size)
-    if mapped is None:
-        return None
-    return Ring(mapped.memory, layout, tick_ms), mapped.close
 
 
 def main(args: Sequence[str]) -> int:

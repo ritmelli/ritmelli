@@ -22,9 +22,8 @@ from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
-from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.features.library.state import CoversDue, LibraryState
+from ritmelli.features.library.state import CoversDue, DownloadsLeft, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
@@ -41,10 +40,12 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
-from ritmelli.machine.build import build
+from ritmelli.machine.aftermath import start as aftermath
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.single_instance import INSTANCE
 from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
+from ritmelli.ports.network.run import HomeAdapter, home_adapters
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.voice_changer import run as voice_changer
@@ -57,14 +58,15 @@ from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
+from ritmelli.storage.shelf import run as shelf
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
+from ritmelli.transports.run_journal import run_journal
 from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE, ui_folder
 
 UNKNOWN = 2
 PORT = 8799
-INSTANCE = r"Local\Ritmelli-8799"
 HOST = "127.0.0.1"
 RUN = ("ritmelli.ports", "ritmelli.storage", "ritmelli.sources", "ritmelli.audio")
 MEMORY: tuple[str, ...] = ()
@@ -182,7 +184,7 @@ def remote_token(data_folder: Path, /) -> str:
 
 def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
     """Starts the sources, and gives the keeper with the state the app opens with and
-    the setup of the sound."""
+    the setup of the sound. The downloads that the last runs did not end go on."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     loaded = loaded.put(
@@ -205,6 +207,8 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
         railed(mixed_executors()),
         loaded.put(seeded).put(voiced),
     )
+    if left := shelf.left():
+        keeper.post(DownloadsLeft(left))
     return keeper, setup
 
 
@@ -235,6 +239,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     )
     keeper.start()
     gc.freeze()
+    stop_aftermath = aftermath.start(data_folder)
     stop_health = health.start(keeper.snapshot, meter, data_folder)
     keeper.post(CoversDue())
     if invite is not None:
@@ -251,6 +256,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         keeper.stop()
         stop_stall_watch()
         stop_health()
+        stop_aftermath()
         voice_changer.stop()
         stop_sound()
         children.close()
@@ -258,7 +264,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     return Served(given, hosts, runner, loop, close, keeper.post)
 
 
-def home_address() -> str | None:
+def routed_address() -> str | None:
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.connect(("192.0.2.1", 9))
@@ -266,6 +272,27 @@ def home_address() -> str | None:
     except OSError:
         return None
     return None if address.startswith(("127.", "169.254.")) else address
+
+
+def homes(adapters: Sequence[HomeAdapter], /) -> list[HomeAdapter]:
+    """The ones that can have a site while the default route leaves by something else:
+    a real card with a gateway, and an address that no other adapter has."""
+    return [e for e in adapters if e.hardware and e.gateway and not e.shared]
+
+
+def home_address(
+    adapters: Sequence[HomeAdapter], last: HomeAdapter | None, /
+) -> str | None:
+    """The address the default route leaves by. When adapters has it on no real card and
+    on none with a gateway, as with a VPN or a public address, the one of homes that had
+    the site last, or else the one of the lowest metric, if there is any."""
+    routed = routed_address()
+    by_route = [each for each in adapters if each.address == routed]
+    found = homes(adapters)
+    if routed is None or not found or any(e.hardware or e.gateway for e in by_route):
+        return routed
+    before = last and last[:3]
+    return min(found, key=lambda each: (each[:3] != before, each.metric)).address
 
 
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
@@ -282,13 +309,15 @@ async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
 
 async def at_home(running: Served, /) -> None:
     home: Home | None = None
+    last: HomeAdapter | None = None
     failed = False
     broke = False
     url: str | None = None
     while True:
         try:
             try:
-                address = home_address()
+                adapters = home_adapters()
+                address = home_address(adapters, last)
                 if home and (home.fell() or address != home.address):
                     await home.close()
                     running.hosts.discard(f"{home.address}:{running.port}")
@@ -306,6 +335,9 @@ async def at_home(running: Served, /) -> None:
                     else:
                         failed = False
                         running.hosts.add(f"{address}:{running.port}")
+                hosted = home and home.address
+                here = (each for each in homes(adapters) if each.address == hosted)
+                last = next(here, last)
             finally:
                 now = home and f"http://{home.address}:{running.port}{PAGE}"
                 if now != url:
@@ -334,27 +366,18 @@ def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
         taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)
         if taken and not single_instance.bring_forward(PORT):
-            webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
+            if single_instance.claim(INSTANCE) is None:
+                webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
+            else:
+                taken = None
         if taken is not None:
             return 0
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
-    built, unread = _built()
-    with journal(data_folder / "logs", built):
-        if unread:
-            diagnostics.fault(unread, "build")
+    with run_journal(data_folder):
         _shown_until_closed(data_folder, invite)
     return 0
-
-
-def _built() -> tuple[dict[str, str], Exception | None]:
-    """Nothing from the source. The error, when a file of the build cannot be read."""
-    try:
-        made = build()
-    except (OSError, ValueError) as error:
-        return {}, error
-    return made._asdict() if made else {}, None
 
 
 @uncaught.heard()
