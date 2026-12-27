@@ -1,6 +1,8 @@
 import asyncio
 import json
+import os
 import secrets
+import time
 import socket
 import time
 import weakref
@@ -321,7 +323,9 @@ def app(
             return _refused(keeper, "kernel.bad_body")
         return await reply_to(request, args, began)
 
-    async def served(_: web.Request) -> web.Response:
+    async def served(request: web.Request) -> web.Response:
+        if os.environ.get("PROOF_REQUEST") and "hold" in request.query:
+            time.sleep(30)
         return web.json_response(contract)
 
     async def events(request: web.Request) -> web.StreamResponse:
