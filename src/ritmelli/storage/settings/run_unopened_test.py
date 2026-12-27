@@ -36,20 +36,29 @@ def opened(folder: Path, /) -> tuple[tuple[str, ...], float]:
 
 @pytest.mark.parametrize("damaged", [CUT, b"", bytes(40)])
 def test_a_file_that_does_not_open_is_marked_kept_beside_and_saved_over(
-    damaged: bytes, tmp_path: Path
+    damaged: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = planted(tmp_path, damaged)
     default = (MARKED, MixState().volume)
 
     assert [opened(tmp_path), opened(tmp_path)] == [default, default]
     assert (path.read_bytes(), beside(path)) == (damaged, {})
+    copy = Outside(path.with_name(FIRST), monkeypatch)
+    copy.reads = True
     save("mix.volume", 0.3)
+    copy.reads = False
     save("autoplay.on", False)
 
     values: dict[str, Json] = {"mix.volume": 0.3, "autoplay.on": False}
     assert beside(path) == {FIRST: damaged}
     assert disk.read(path) == {"version": 1, "values": values}
     assert opened(tmp_path) == ((), 0.3)
+    path.write_bytes(damaged)
+    opened(tmp_path)
+    path.unlink()
+    save("mix.volume", 0.4)
+    assert disk.read(path) == {"version": 1, "values": {"mix.volume": 0.4}}
+    assert beside(path) == {FIRST: damaged}
 
 
 def test_a_save_that_fails_keeps_its_choice_and_the_file_put_there_next_too(

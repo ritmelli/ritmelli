@@ -181,14 +181,15 @@ def _saved(now: Opened, /) -> Opened:
     def look() -> None:
         """A link keeps the file with no read and no room on the disk. One held against
         the swap gets none that it does not need."""
-        held.append(disk.contents(now.path))
+        seen = disk.contents(now.path)
+        held.append(seen)
         if unopened:
-            if why := _refusal(held[-1], held[0]):
+            if why := _refusal(seen, held[0]):
                 raise PermissionError(why)
             return
-        lacking[:] = [each for each in held[-1:] if isinstance(each, bytes)]
+        lacking[:] = [seen] if isinstance(seen, bytes) else []
         with suppress(OSError):
-            if beside := _beside(now, held[-1]):
+            if beside := _beside(now, seen):
                 os.replace(now.path, now.path)
                 os.link(now.path, beside)
             lacking.clear()
