@@ -9,8 +9,8 @@ import pytest
 from numpy.typing import NDArray
 
 from ritmelli.audio.raw_voice import area
-from ritmelli.audio.raw_voice.area import Area, AreaLayout, RawLook
-from ritmelli.audio.ring import Layout, Ring
+from ritmelli.audio.raw_voice.area import Area, AreaLayout
+from ritmelli.audio.ring import Layout, RawLook, Ring
 from ritmelli.audio.ring_test import opened
 from ritmelli.audio.ring_test import text as text
 
@@ -24,14 +24,15 @@ BOOT = 5_000_000_000
 
 class Bench:
     """The app on a ring and the filter on an area that the reader cannot write. Each
-    sample is its own frame number. The ring gets voice of another microphone too."""
+    sample is its own frame number."""
 
     def __init__(self, ring_text: str, area_text: str) -> None:
         self.now = BOOT
         _, self.app = opened(ring_text)
         ring = self.app.view(np.uint8), Layout.parse(ring_text)
         self.ring = Ring(*ring, lambda: self.now)
-        self.app["alvo"], self.app["pista_reservado"], self.app["voz"] = MIC, 7, 0.5
+        self.ring.target(MIC)
+        self.ring.session_voice(7)
         self.layout, data = AreaLayout.parse(area_text), json.loads(area_text)
         self.memory = np.zeros(self.layout.size, np.uint8)
         fields = data["RawVoiceArea"]["fields"]
@@ -65,13 +66,13 @@ class Bench:
         self.put("written", "<q", self.count)
 
     def everything_changes(self) -> None:
-        self.app["alvo"], self.app["pista_reservado"] = OTHER, 8
+        self.ring.session_voice(8)
+        self.ring.target(OTHER)
         self.ring.heartbeat(False)
         self.write(480, 8, OTHER)
         self.now += 7
 
     def look(self) -> tuple[bool, int, list[float]]:
-        self.app["voz_escrito"] += 480
         look = self.area.raw_voice()
         assert (look.stranger, look.pcm.dtype) == (False, np.float32)
         assert len(look.pcm) <= SAMPLES // 2
@@ -150,7 +151,8 @@ def test_a_block_of_another_permission_or_microphone_stays_out(bench: Bench) -> 
     assert bench.look() == (True, 44100, good)
     bench.write(30, 6, rate=16000)
     assert bench.look() == (True, 44100, [])
-    bench.app["alvo"], bench.app["pista_reservado"] = OTHER, 3_000_000_000
+    bench.ring.session_voice(3_000_000_000)
+    bench.ring.target(OTHER)
     first = bench.frame
     bench.write(480, rate=44100)
     bench.write(512, 3_000_000_000, OTHER, rate=16000)
@@ -165,23 +167,24 @@ def test_what_the_app_says_comes_from_the_ring_and_the_rest_from_the_area(
     bench: Bench,
 ) -> None:
     def said(look: RawLook) -> tuple[object, ...]:
-        assert look.ring[:3] == look[:3]
-        return *look[:6], len(look.pcm), *look.ring[3:]
+        return *look[:6], len(look.pcm)
 
-    bench.app["voz_batida"] = BOOT - 900
+    bench.app["voz_dono"], bench.app["voz_batida"] = 9, BOOT - 900
     bench.app["leitor"][0]["dono"][0] = 5
     bench.app["leitor"][0]["batida"][0] = BOOT
     bench.ring.heartbeat(False)
     bench.now += 40
     bench.write(480)
     bench.now += 13
-    assert said(bench.area.raw_voice()) == (7, MIC, 53, 13, (3,), False, 480, 953, True)
-    bench.app["alvo"], bench.app["pista_reservado"] = OTHER, 0
+    assert said(bench.area.raw_voice()) == (7, MIC, 53, 13, (3,), False, 480)
+    bench.ring.session_voice(0)
+    bench.ring.target(OTHER)
     bench.ring.heartbeat(True)
     bench.put("owner", "<I", 0)
     bench.now += 2
-    assert said(bench.area.raw_voice()) == (0, OTHER, 2, 15, (0,), False, 0, 955, True)
-    bench.app["alvo"], bench.app["pista_reservado"] = MIC, 7
+    assert said(bench.area.raw_voice()) == (0, OTHER, 2, 15, (0,), False, 0)
+    bench.ring.session_voice(7)
+    bench.ring.target(MIC)
     bench.write(480)
     bench.now += 30
     bench.meanwhile = [
@@ -199,11 +202,11 @@ def test_what_the_app_says_comes_from_the_ring_and_the_rest_from_the_area(
     bench.write(441, 6)
     bench.put("owner", "<IIq", 0, 0, BOOT)
     bench.now += 5
-    assert said(bench.area.raw_voice()) == (7, MIC, 67, 5, (0,), False, 480, 1020, True)
+    assert said(bench.area.raw_voice()) == (7, MIC, 67, 5, (0,), False, 480)
     bench.write(480)
     bench.now += 9
     bench.meanwhile = [bench.everything_changes]
-    assert said(bench.area.raw_voice()) == (7, MIC, 76, 7, (3,), False, 480, 1029, True)
+    assert said(bench.area.raw_voice()) == (7, MIC, 76, 7, (3,), False, 480)
 
 
 def test_a_look_is_whole_until_the_filter_may_have_come_round_to_it(

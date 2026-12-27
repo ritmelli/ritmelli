@@ -60,19 +60,23 @@
 #search ul { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
 #search li { display: grid; grid-template-columns: minmax(0, 1fr) 36px 44px; align-items: center; column-gap: 2px; }
 #search .line {
-  display: grid; grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: 60px; grid-column: 1 / 2; gap: 12px;
+  display: grid; grid-template-columns: 128px minmax(0, 1fr); grid-template-rows: 72px; grid-column: 1 / 2; gap: 14px;
   align-items: center; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; text-align: left;
 }
 #search div.line { grid-column: 1 / -1; }
 #search .cover {
-  grid-area: 1 / 1; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 4px;
-  background: var(--glass-opaque); box-shadow: 2px 2px 6px rgba(0, 0, 0, .4); container-type: inline-size;
+  grid-area: 1 / 1; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 3px;
+  background: var(--glass-opaque); box-shadow: 4px 3px 10px rgba(0, 0, 0, .4); container-type: inline-size;
   clip-path: inset(0 -14px 0 0 round 6px 0 0 6px);
+}
+#search .line > .time {
+  grid-area: 1 / 1; place-self: end; position: relative; margin: 4px; padding: 1px 5px; border-radius: 3px;
+  background: color-mix(in srgb, var(--glass-opaque) 85%, transparent); font-size: .75rem;
 }
 #search .words { min-width: 0; }
 #search .title {
   display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
-  font-size: .9375rem; font-weight: 600; line-height: 1.22;
+  font-size: .9375rem; font-weight: 600; line-height: 1.25;
 }
 #search [data-on-deck] .title { color: var(--accent); }
 #search .sub {
@@ -96,6 +100,7 @@
 @keyframes search-blink { 50% { opacity: .25; } }
 #search .from { overflow: hidden; text-overflow: ellipsis; }
 #search .failed { color: var(--ruby); }
+#search .sub .time { display: none; }
 #search :is(.save, .queue, .options, .quick-sounds) {
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
   background: none;
@@ -123,6 +128,14 @@
    them it would land past the end of the screen of the phone. */
 #search .more .retry { flex: none; }
 #search:not(.desk *) .more .retry { min-height: 44px; }
+@media (min-width: 900px) { #search .roll { max-height: 60vh; overflow-y: auto; } }
+@media (max-width: 720px) {
+  #search .line { grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: 60px; gap: 12px; }
+  #search .cover { border-radius: 4px; box-shadow: 2px 2px 6px rgba(0, 0, 0, .4); }
+  #search .title { line-height: 1.22; }
+  #search .line > .time { display: none; }
+  #search .sub .time { display: inline; }
+}
 /* On the phone the records of the shelf come first, then YouTube, each group under its title, as the approved
    prototype draws them. The line of the YouTube search, while it runs or when it fails, sits between the two groups,
    at their distance, so the records keep their place as it comes and goes. The piece draws a row for both panes of the
@@ -238,10 +251,13 @@
 }
 .desk #search .play svg { filter: drop-shadow(0 2px 6px rgb(0 0 0 / 45%)); }
 .desk #search .roll > ul > li:first-child .play { opacity: 1; }
+.desk #search .line > .time { display: none; }
 .desk #search .title {
-  display: block; color: white; font-size: 16.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis;
+  display: block; color: white; font-size: 16.5px; font-weight: 500; line-height: 1.22; white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .desk #search .sub { color: rgb(245 248 255 / 80%); font-size: 14px; }
+.desk #search .sub .time { display: inline; }
 .desk #search [data-on-deck] .title { color: var(--accent); }
 .desk #search :is(.save, .queue) { flex: none; width: auto; height: auto; border-radius: 999px; font-size: 14px; }
 .desk #search .queue {
