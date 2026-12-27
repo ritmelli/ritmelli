@@ -161,9 +161,9 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data = disk.encoded({**unknown, "version": VERSION, "values": values})
     gets = now.used.copy()
-    for name in (theirs[0].keys() - now.values.keys()) & now.fields.keys():
+    for name in set(theirs[0]).intersection(now.fields).difference(now.values):
         kind, at = now.fields[name]
-        fitted = decode(kind, {at: values[name]})
+        fitted = decode(kind, {at: theirs[0][name]})
         gets[name] = getattr(kind() if isinstance(fitted, Rejected) else fitted, at)
     with now.saves.saving(gets, emit):
         disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))

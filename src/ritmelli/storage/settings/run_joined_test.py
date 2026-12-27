@@ -89,7 +89,7 @@ def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
     assert failed.theirs == ({}, {})
-    path.write_bytes(whole({"autoplay.on": False, "mix.auto_level": "bad"}))
+    path.write_bytes(whole({"autoplay.on": False, "mix.auto_level": "bad", "x": 1}))
     save("mix.volume", 0.4)
     outside.fsync.side_effect = OSError(28, "No space left on device")
     for name, saved in (("autoplay.on", False), ("mix.auto_level", True)):
