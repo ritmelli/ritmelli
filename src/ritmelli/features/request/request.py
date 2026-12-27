@@ -1,6 +1,6 @@
 """Request: search songs for the text, and videos when no song comes back; pick one
-hit, and play it now or put it in the queue. A text that starts with the link of a video
-of YouTube, as LINK finds it, skips the songs: its hit is that video.
+hit, and play it now or put it in the queue. A text that starts with a YouTube address
+and links to a video skips the songs: its hit is the first such video.
 A hit the deck plays, loads or holds paused stays there, and goes on when paused.
 Otherwise a paused deck makes the mode now. A hit in the queue is never added twice:
 now plays that entry, queue answers with its place. For queue, a video only a similar
@@ -13,7 +13,7 @@ reply says what happened, with the title and the place."""
 from dataclasses import dataclass
 from typing import Literal
 
-from ritmelli.features.queue.ops.video_id import LINK
+from ritmelli.features.queue.ops.video_id import LINK, video_id
 from ritmelli.features.request.on_tracks_found import Requested
 from ritmelli.kernel import Command, Constant, Outcome, Rejected, Role, State, command
 from ritmelli.sources.effects import FindSongs, SearchTracks
@@ -50,8 +50,8 @@ class Request(Command):
         text = self.text.strip()
         if not text:
             return Outcome(state, rejected=Rejected("request.empty"))
-        if link := LINK.match(text.split()[0]):
-            video = f"https://youtu.be/{link[1]}"
+        if LINK.match(text.split()[0]) and (song := video_id(text)):
+            video = f"https://youtu.be/{song}"
             return Outcome(state, reply_on=SearchTracks(video, 1, 0, tag=self.mode))
         choice, hits = (
             ("another", OTHER_HITS)

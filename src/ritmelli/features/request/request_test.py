@@ -45,3 +45,5 @@ def test_another_searches_eight_over_exact_title_five_and_a_link_only_one() -> N
     assert run(State(), Request(WATCH, another=True)) == video
     assert run(State(), Request(MOBILE, exact_title=True)) == video
     assert run(State(), Request(MUSIC)) == run(State(), Request(GOOGLE)) == video
+    player = "https://www.youtube.com/embed/videoseries?list=x&v=zyxwvutsrqp"
+    assert run(State(), Request(f"{player} {SHORT}")) == video

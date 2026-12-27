@@ -69,13 +69,14 @@ class Runs:
         name = f"{command} of {given}"
         args = {"youtube_id" if given == SONGS.get(given) else "url": given}
         self.keeper.submit(command, {**args, "title": name}, Role.PC, "").result()
-        if song in self.shelf:
-            return
-        if song not in self.running:
+        if song in self.running:
+            self.left[song] = (self.left[song][0], 0)
+        elif song not in self.shelf:
             self.running.append(song)
             self.waiting = [each for each in self.waiting if each != song]
             self.left[song] = (name, 0)
-        self.left[song] = (self.left[song][0], 0)
+        else:
+            return
         self.written()
 
     def end(self, how: str, song: str, /) -> None:

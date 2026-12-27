@@ -63,7 +63,9 @@ def test_an_id_and_a_link_of_youtube_give_the_id(given: tuple[str, ...]) -> None
         ),
         (
             *map("".join, product(SITES, PATHS, PLAYERS)),
+            f"https://www.youtube.com/embed/videoseries?list=x#/watch?v={ID}",
             f"https://youtube.com.example.com/#/v/{ID}",
+            *(f"https://youtube.com{mark}next/v/{ID}" for mark in "?#"),
             f"https://www.youtube.com/redirect?q=https://example.com/v/{ID}",
             f"https://www.youtube.com/{ID}",
             f"https://www.youtube.com/@channel https://example.com/?v={ID}",

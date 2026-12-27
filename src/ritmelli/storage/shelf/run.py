@@ -2,6 +2,7 @@ import ntpath
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path, PureWindowsPath
+from typing import cast
 
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.kernel import Emit, State, message, runs
@@ -148,7 +149,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     files, cited = _files(shelf.records), _names(old)
     saves = Saves(here / NAME, None)
     memory[:] = [Opened(here, saves, shelf, files, cited, shelf.blocked or note, {})]
-    saves.kept = tuple(records), {**files}, left(file.STARTS)
+    saves.kept = tuple(records), {**files}, left()
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
 
@@ -173,6 +174,8 @@ def count_start() -> None:
     shelf, data = file.counted(now.shelf)
     disk.write(now.here / NAME, data)
     now.shelf = shelf
+    records, files, _ = cast(tuple[object, ...], now.saves.kept)
+    now.saves.kept = records, files, left(file.STARTS)
 
 
 def _delete(now: Opened, path: Path, /) -> None:

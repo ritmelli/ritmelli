@@ -14,7 +14,7 @@ const TOUCH = matchMedia("(pointer: coarse)");
 /**
  * A field that asks for a song, by its name or by the link of a YouTube video, and two keys, Add to queue and Play now.
  * Enter is Add to queue, so the easiest gesture does not cut the music other people hear. A text that starts with
- * http:// or https:// goes to the app only when it is the link of a video, and is refused here otherwise. The keys
+ * http:// or https:// goes to the app only when it starts on YouTube and links to a video. The keys
  * are off until send gives a reply, and keep the focus. A notice says what the app did. The text leaves the field once
  * the app takes the request, unless the person changed it meanwhile, and stays when the app refuses it or finds no
  * song. On a touch screen the field lets the focus go, which puts away the keyboard that would cover the notice.
