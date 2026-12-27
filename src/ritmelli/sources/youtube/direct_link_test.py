@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from yt_dlp.utils import UnavailableVideoError
 
-from ritmelli.sources.youtube import address, client
+from ritmelli.sources.youtube import address, attested, client
 from ritmelli.sources.youtube.address_test import slept as slept
 from ritmelli.sources.youtube.download import download
 from ritmelli.sources.youtube.download_test import no_real_priority as no_real_priority
@@ -62,17 +62,19 @@ def test_links_that_end_the_same_way_keep_their_own_sound_under_the_stream_id(
 
 cuts = list[int]()
 ID = "UGlrF9o9b-Q"
+M4A = f"https://youtu.be/{ID}"
 OLD, TUBE = (f"/{site}/{ID * 300}".encode() for site in ("BitChute", "Youtube"))
 
 
 @pytest.fixture
 def one_id(monkeypatch: pytest.MonkeyPatch, site: str) -> None:
-    """Two sites that give one id, each with its own sound."""
+    """Two sites that give one id, each with its own sound, and M4A gives it as .m4a."""
 
     def answer(self: Any, url: str) -> dict[str, str]:
         name = self.ie_key()
         sound = f"{site}{name}/{ID * 300}"
-        return {"id": self._match_id(url), "title": name, "url": sound, "ext": "webm"}
+        ext = "m4a" if url == M4A else "webm"
+        return {"id": self._match_id(url), "title": name, "url": sound, "ext": ext}
 
     monkeypatch.setattr(client, "kept_ydls", {})
     for extractor in ("bitchute.BitChuteIE", "youtube.YoutubeIE"):
@@ -80,7 +82,8 @@ def one_id(monkeypatch: pytest.MonkeyPatch, site: str) -> None:
 
 
 def kept(folder: Path) -> dict[str, bytes]:
-    return {each.name: each.read_bytes() for each in folder.iterdir()}
+    files = (each for each in folder.iterdir() if each != attested.place)
+    return {each.name: each.read_bytes() for each in files}
 
 
 def closed(_: float) -> None:
