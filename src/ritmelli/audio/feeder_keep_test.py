@@ -111,7 +111,7 @@ def test_the_list_starts_at_the_next_block_the_deck_plays_with_30_s_of_a_stream(
     stalls = ReadOut(music(*range(3010)))
     feeder = Feeder(deck, opener(stalls), int(AHEAD), int(STREAM_AHEAD), {})
     feeder.ask(Feed(1, "https://a", 0.0, False, False))
-    feeder.run(lambda: not stalls.closed.is_set())
+    feeder.run(lambda: not stalls.let_go.is_set())
     assert played == [0.0, 1.0, 2.0, 3.0, 4.0]
     assert kept == [(1, 0.0, 5, list(range(5, 3010)), False, None)]
 
