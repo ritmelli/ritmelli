@@ -18,6 +18,7 @@
  * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
 
+import { alone } from "../../presses.js";
 import { noReply } from "../../send.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -92,7 +93,7 @@ function waveform({ send, mirror }, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
   const reply = asking.then(() => {
-    if (!mirror.away && mirror.current) return send("waveform", { ref });
+    if (!mirror.away && mirror.current) return alone(() => send("waveform", { ref }));
     hush();
     return noReply();
   });

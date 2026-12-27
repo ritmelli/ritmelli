@@ -9,11 +9,14 @@ SOURCE = Path(__file__).resolve().parent.parent / "ui" / "src"
 PAGE = """
 const { stringify } = JSON;
 const timers = new Map();
-let [now, last, shown] = [0, 0, () => {}];
-globalThis.setTimeout = (fn, ms, ...given) => (timers.set(++last, [now + ms, () => fn(...given)]), last);
+let [now, last] = [0, 0];
+globalThis.setTimeout = (fn, ms = 0, ...given) => (timers.set(++last, [now + ms, () => fn(...given)]), last);
 globalThis.clearTimeout = (id) => timers.delete(id);
 globalThis.location = { reload() { throw Error("the page loaded again"); } };
-globalThis.document = { hidden: false, addEventListener: (_, fn) => { shown = fn; } };
+const heard = {};
+const does = (name, given) => { for (const fn of heard[name] ?? []) fn({ isTrusted: true, ...given }); };
+globalThis.addEventListener = (name, fn) => { (heard[name] ??= []).push(fn); };
+globalThis.document = { hidden: false, addEventListener };
 
 let [alive, closed, every, slow, delay, status] = [true, false, 1000 / 15, 0, 20, 200];
 let [role, made, streams, asks, sent] = ["phone", 0, 0, 0, 0];
@@ -68,8 +71,9 @@ async function pass(seconds) {
     if (due.length) await settled();
   }
 }
-const press = () => send("skip", {}).then((reply) => (reply.ok ? "done" : reply.error.key));
-function show(on) { document.hidden = !on; shown(); }
+const sends = () => send("skip", {}).then((reply) => (reply.ok ? "done" : reply.error.key));
+function press() { does("keydown", { code: "Enter" }); return sends(); }
+function show(on) { document.hidden = !on; does("visibilitychange"); }
 const say = (...given) => console.log(stringify(given));
 """
 

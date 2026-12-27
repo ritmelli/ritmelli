@@ -1,4 +1,5 @@
 import { notice, noticeDone } from "../../notice.js";
+import { alone, ofPress } from "../../presses.js";
 import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
@@ -142,7 +143,7 @@ export function mount(root, { send, mirror, t }) {
   const watchers = [false, true].map((early) => new IntersectionObserver(
     (entries) => {
       if (early && lit && !shelf.hidden) return;
-      if (entries.some((each) => each.isIntersecting)) next();
+      if (entries.some((each) => each.isIntersecting)) alone(next);
     },
     { scrollMargin: early ? "0px 0px 600px 0px" : "0px" },
   ));
@@ -645,9 +646,9 @@ export function mount(root, { send, mirror, t }) {
     const text = input.value.trim();
     if (PASTED.test(text)) look(text);
     else if (text.length >= FEWEST) {
-      timer = setTimeout(() => {
+      timer = setTimeout(ofPress(() => {
         if (fresh(text)) look(text);
-      }, PAUSE_MS);
+      }), PAUSE_MS);
     }
   });
   form.addEventListener("submit", (event) => {

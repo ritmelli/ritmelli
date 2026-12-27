@@ -19,6 +19,7 @@ import { answers, open } from "./transports/local.js";
  *   so read them at the moment of the act, as send does.
  * - mirror.current: false on a page back in view until its first new state, as the one it shows is of before. It stays
  *   true on the page of the pc, which keeps its connection out of view, and on a page with no state yet.
+ * - mirror.returns: how many times that first new state came, so what began at another count is of before.
  * - mirror.away: true while a page that has a state is out of view: it lets its connection go, so nothing tells it what
  *   is on the deck. It stays false on the page of the pc, and on a page with no state yet.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
@@ -38,6 +39,8 @@ import { answers, open } from "./transports/local.js";
  * Send only through send(name, args), which never rejects. A refusal comes back as {ok: false, error}, and so does no
  * reply, with the key NO_REPLY of ui/src/send.js: show it with notice(error), from ui/src/notice.js. noticeDone(text)
  * there says a success, such as a rename, with a text from t(key).
+ * send counts a command for the last press. One sent from a timer or after a reply goes in ofPress(fn) of
+ * ui/src/presses.js, to count for the press that asked for it, and one that no press asks for goes in alone(fn).
  * Each text is one table of texts.toml, with en and pt, such as ["deck.next"]. t(key, params) gives it in the language
  * of the browser, with each {name} taken from params.
  *
@@ -77,6 +80,7 @@ let rev = -1;
 let run = "";
 let online = true;
 let current = true;
+let returns = 0;
 /** @type {Readonly<Meter> | null} */
 let meter = null;
 let tries = 0;
@@ -97,6 +101,7 @@ export const mirror = Object.freeze({
   get rev() { return rev; },
   get online() { return online; },
   get current() { return current; },
+  get returns() { return returns; },
   get away() { return document.hidden && !keeps(); },
   get meter() { return meter; },
   /** @param {() => void} fn */
@@ -193,6 +198,7 @@ const page = {
     const seen = Object.entries(given.state).filter(([, slice]) => Object.keys(slice).length);
     ({ rev } = given);
     state = Object.freeze(Object.fromEntries(seen));
+    if (!current) returns += 1;
     current = true;
     tell();
     if (mirror.away) letGo();
