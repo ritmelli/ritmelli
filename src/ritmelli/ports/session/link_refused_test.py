@@ -3,7 +3,7 @@ from operator import methodcaller
 
 from ritmelli.ports.session.from_server import Welcome
 from ritmelli.ports.session.from_server_test import GIVEN, LATER, LATER_END
-from ritmelli.ports.session.link_test import PING, WELCOME, raw, told
+from ritmelli.ports.session.link_test import PING, WELCOME, told
 from ritmelli.ports.session.link_test import untold as untold
 from ritmelli.ports.session.relay_test import FROM_SERVER, SHARED
 
@@ -17,14 +17,11 @@ def test_a_close_of_the_relay_ends_the_session_or_only_drops_the_link() -> None:
     closes |= dict.fromkeys((1002, 1007, 1009, 4400), "refused")
     frames = [(b"\x88\x02" + n.to_bytes(2), due) for n, due in closes.items()]
     for frame, due in [*frames, (b"\x88\x00", "drop"), (PING, "drop")]:
-        cut = methodcaller("abort") if frame == PING else raw(frame)
-        assert told(0.0, cut)[:1] == [due]
-        assert told(WELCOME, cut)[:2] == [UP, due]
-        for last in (frame, PING * 2 + frame):
-            assert told(last=last)[:1] == [due]
-            assert told(WELCOME, last=last)[:2] == [UP, due]
-    for status in (302, 503):
-        assert told(status=status) == ["drop"]
+        cut = methodcaller("abort") if frame == PING else methodcaller("write", frame)
+        assert [*told(0.0, cut)[:1], *told(WELCOME, cut)[:2]] == [due, UP, due]
+        for end in (frame, PING * 2 + frame):
+            assert [*told(last=end)[:1], *told(WELCOME, last=end)[:2]] == [due, UP, due]
+    assert told(status=302) == told(status=503) == ["drop"]
 
 
 def test_a_message_that_breaks_the_protocol_ends_the_session() -> None:
@@ -33,7 +30,7 @@ def test_a_message_that_breaks_the_protocol_ends_the_session() -> None:
         assert told(WELCOME, text, END) == [UP, "refused", 4400]
     wrong = {b'\x82\x0d{"type": "a"}': 4400, b"\x81\x01\xff": 1007, b"\xf1\x00": 1002}
     for frame, code in [*wrong.items()]:
-        assert told(WELCOME, raw(frame)) == [UP, "refused", code]
+        assert told(WELCOME, methodcaller("write", frame)) == [UP, "refused", code]
 
 
 def test_a_message_past_the_limit_of_bytes_ends_the_session() -> None:
@@ -43,7 +40,7 @@ def test_a_message_past_the_limit_of_bytes_ends_the_session() -> None:
         for long in (text.ljust(8193), text.ljust(9 * 1024)):
             assert told(long, WELCOME, packs=packs) == ["refused", 1009]
             assert told(WELCOME, long, END, packs=packs) == [UP, "refused", 1009]
-    past = raw(b"\x81\x7e" + (8193).to_bytes(2))
+    past = methodcaller("write", b"\x81\x7e" + (8193).to_bytes(2))
     assert told(WELCOME, past) == [UP, "refused", 1009]
 
 
