@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/storage/shelf/waiting_order_test.py", "rule": "W505", "time": "2026-12-26T16:24:12+00:00", "tool": "ruff check"}
+    {"file": "src/ritmelli/storage/shelf/waiting_order_test.py", "rule": "W505", "time": "2026-12-26T16:24:12+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/storage/shelf/waiting_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T00:09:37+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "3ba14d22dee118f8edb61ab540d622cbaf55639696ce73cf366843b3ee2b9bdc"
+  "fingerprint": "ee60526bbebf1dd6126d8280fa1fcf521f18a5e686bd63c01b3f70679aeb55f9"
 }
