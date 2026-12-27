@@ -21,6 +21,7 @@ from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.aftermath import start as aftermath
 from ritmelli.machine.setup_choice import Refusal
 from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.window import run as window
@@ -150,7 +151,7 @@ def test_a_window_closed_by_hand_or_by_shutdown_saves_the_position_before_the_st
             posted(address, "shutdown", {})
 
     monkeypatch.setattr(run, "PORT", 0)
-    monkeypatch.setattr(run, "home_address", lambda: None)
+    monkeypatch.setattr(run, "routed_address", lambda: None)
     monkeypatch.setattr(run, "mixed_executors", mixed)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
@@ -183,6 +184,10 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
+    def read() -> Callable[[], None]:
+        happened.append("aftermath started")
+        return lambda: happened.append("aftermath stopped")
+
     def stall_watched() -> Callable[[], None]:
         threads = str(threading.enumerate())
         happened.append(("stall watch started", "run_until_complete" in threads))
@@ -210,6 +215,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(Keeper, "start", start)
     monkeypatch.setattr(Keeper, "stop", stop)
     monkeypatch.setattr(Keeper, "post", post)
+    monkeypatch.setattr(aftermath, "start", read)
     monkeypatch.setattr(stall_watch, "start", stall_watched)
     monkeypatch.setattr(watch, "start", watched)
     run.served(0).close()
@@ -222,12 +228,14 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         SoundStarted(),
         VoiceSoundStarted(),
         "keeper started",
+        "aftermath started",
         ("watch started", Keeper.snapshot, meter, tmp_path / "Ritmelli"),
         CoversDue(),
         ("stall watch started", True),
         "keeper stopped",
         "stall watch stopped",
         "watch stopped",
+        "aftermath stopped",
         "sound stopped",
         "closed",
     ]
