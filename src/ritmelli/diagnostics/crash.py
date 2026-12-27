@@ -6,12 +6,12 @@ of form is `other`, with none of the numbers that would tell which it was."""
 import re
 from typing import LiteralString, NamedTuple
 
-from ritmelli.diagnostics.calls import tell
+from ritmelli.diagnostics.calls import DEBUG_ID, tell
 
 FORMS = {
     "module": re.compile(r"[A-Za-z0-9_.-]+\.[A-Za-z]{3}"),
     "version": re.compile(r"[0-9]+(\.[0-9]+)*"),
-    "debug_id": re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+"),
+    "debug_id": DEBUG_ID,
 }
 TELLS_THE_MODULE = frozenset(("offset", "size", "stamp"))
 
