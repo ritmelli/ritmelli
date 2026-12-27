@@ -7,5 +7,9 @@ STREAM_DROPPED = Constant(
 )
 
 
+def end_begins(duration: float, /) -> float:
+    return duration - STREAM_DROPPED
+
+
 def near_end(seconds: float, duration: float | None, /) -> bool:
-    return bool(duration) and seconds >= duration - STREAM_DROPPED
+    return bool(duration) and seconds >= end_begins(duration)
