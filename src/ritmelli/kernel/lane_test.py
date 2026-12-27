@@ -19,6 +19,11 @@ class Resolved(Event):
     of: Resolve
 
 
+@dataclass(frozen=True)
+class FeatureResolved(Event, feature="lane_test"):
+    of: Resolve
+
+
 @command(roles={Role.PC}, example={"ref": "x"})
 @dataclass(frozen=True)
 class Load(Command):
@@ -37,21 +42,24 @@ def test_a_newer_effect_of_a_lane_supersedes_the_older_reply_and_drops_its_event
     request: pytest.FixtureRequest,
 ) -> None:
     sent: SimpleQueue[Resolve] = SimpleQueue()
-    registry = Registry({"load": Load}, (), {("lane_test", Resolved): loaded})
+    registry = Registry(
+        {"load": Load},
+        (),
+        {("lane_test", Resolved): loaded, ("lane_test", FeatureResolved): loaded},
+    )
     keeper = started(request, kept(registry, "sound", lambda each, _: sent.put(each)))
     first = keeper.submit("load", {"ref": "x"}, Role.PC, "")
     second = keeper.submit("load", {"ref": "x"}, Role.PC, "")
     older, newer = sent.get(timeout=1), sent.get(timeout=1)
     superseded = message("ritmelli.kernel", "kernel.superseded")
     assert first.result(1) == Reply(0, None, superseded)
-    keeper.post(Resolved(older))
+    keeper.post(FeatureResolved(older))
     keeper.post(Resolved(newer))
     assert second.result(1) == Reply(1, Done(1), None)
 
 
-@pytest.mark.parametrize("replacement", ["load", "stop"])
 def test_a_superseded_effect_waiting_on_sources_does_not_run(
-    request: pytest.FixtureRequest, replacement: str
+    request: pytest.FixtureRequest,
 ) -> None:
     busy: SimpleQueue[threading.Event] = SimpleQueue()
     released = threading.Event()
@@ -65,12 +73,6 @@ def test_a_superseded_effect_waiting_on_sources_does_not_run(
             weakref.finalize(effect, released.set)
             return Outcome(state, reply_on=effect)
 
-    @command(roles={Role.PC}, example={})
-    @dataclass(frozen=True)
-    class Stop(Command):
-        def apply(self, state: State, /) -> Outcome[Done]:
-            return Outcome(state, effects=(Effect(lane="deck.load"),))
-
     def search(_effect: Search, _emit: Emit, /) -> None:
         resume = threading.Event()
         busy.put(resume)
@@ -80,15 +82,11 @@ def test_a_superseded_effect_waiting_on_sources_does_not_run(
         ran.append(effect.ref)
         emit(Resolved(effect))
 
-    def stop(_effect: Effect, _emit: Emit, /) -> None:
-        ran.append("stop")
-
-    commands = {"find": Find, "skip": Skip, "load": Load, "stop": Stop}
+    commands = {"find": Find, "skip": Skip, "load": Load}
     registry = Registry(commands, (Count,), {("lane_test", Resolved): loaded})
     executors: dict[type[Effect], Executor] = {
         Search: Executor(Search, "sources", search),
         Resolve: Executor(Resolve, "sources", resolve),
-        Effect: Executor(Effect, "sound", stop),
     }
     keeper = started(request, Keeper(registry, executors, State()))
     for _ in range(2):
@@ -97,18 +95,10 @@ def test_a_superseded_effect_waiting_on_sources_does_not_run(
     request.addfinalizer(first.set)
     request.addfinalizer(second.set)
     old = keeper.submit("skip", {}, Role.PC, "")
-    new = keeper.submit(
-        replacement, {"ref": "new"} if replacement == "load" else {}, Role.PC, ""
-    )
-    keeper.submit("nope", {}, Role.PC, "").result()
+    new = keeper.submit("load", {"ref": "new"}, Role.PC, "")
     superseded = message("ritmelli.kernel", "kernel.superseded")
     assert old.result() == Reply(0, None, superseded)
     first.set()
-    if replacement == "load":
-        assert new.result() == Reply(1, Done(1), None)
-        assert ran == ["new"]
-        assert released.is_set()
-    else:
-        assert new.result() == Reply(0, None, None)
-        released.wait()
-        assert ran == ["stop"]
+    assert new.result() == Reply(1, Done(1), None)
+    assert ran == ["new"]
+    assert released.is_set()

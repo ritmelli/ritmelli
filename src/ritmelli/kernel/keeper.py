@@ -47,7 +47,6 @@ def _ran(job: Callable[[], None]) -> bool:
 def _drain(line: Line) -> None:
     while (job := line.get()) is not None:
         _ran(job)
-        del job
 
 
 def _said(refused: Rejected, module: str) -> Message:
@@ -217,9 +216,13 @@ class Keeper:
         else:
             self._rails[executor.rail].put(partial(self._run, executor.run, effect))
 
+    def _superseded(self, effect: object) -> bool:
+        lane = getattr(effect, "lane", None)
+        return lane is not None and self._lanes.get(lane) is not effect
+
     def _run(self, run: Callable[[Any, Emit], None], effect: Effect) -> None:
         try:
-            if effect.lane is not None and self._lanes.get(effect.lane) is not effect:
+            if self._superseded(effect):
                 return
             run(effect, self.post)
         except Exception as error:
@@ -231,8 +234,7 @@ class Keeper:
     def _arrive(self, event: Event) -> None:
         of = getattr(event, "of", None)
         emitter = self._emitted.pop(id(of), (None, ""))[1]
-        lane = getattr(of, "lane", None)
-        if lane is not None and self._lanes.get(lane) is not of:
+        if self._superseded(of):
             return
         reply = self._replies.take(of)
         feature = event.feature or emitter
