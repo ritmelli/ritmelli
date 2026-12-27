@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/storage/saves_test.py", "rule": "uv run pytest", "time": "2026-12-27T19:01:12+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/transports/run_downloads_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T19:14:52+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "ca5783572a9f9c03ef84c3cf35d366874266542668db9aef10b5be359ca36982"
+  "fingerprint": "845015990b8ea964833dfed9644495ce235ff8fef2b2c6debf82dd323001c553"
 }

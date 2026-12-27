@@ -213,9 +213,8 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
 
 
 def post_downloads_left(post: Emit, /) -> None:
-    """The downloads that the last runs did not end go on, once the disk has this start
-    in their count. An app that does not open asks for none, so this comes after the
-    port and the sound, which can fail."""
+    """Count retries on disk before asking for them. Wait for the port and sound
+    to open first so a failed launch costs no retry."""
     left = shelf.left()
     if not left:
         return

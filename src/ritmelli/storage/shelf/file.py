@@ -1,6 +1,8 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from ritmelli.features.queue.ops.video_id import video_id
+from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.kernel import Constant
 from ritmelli.kernel.codec import Json
 
@@ -25,15 +27,16 @@ class Shelf:
 
 
 def _left(rows: Json, /) -> tuple[Mapping[str, Json], ...]:
-    """The downloads that this start asks for again, as the file has them."""
-    left: list[Mapping[str, Json]] = []
+    """Keep one pending download per video, including links from older versions."""
+    left: dict[str, Mapping[str, Json]] = {}
     for row in rows if isinstance(rows, list) else ():
         match row:
-            case {"ref": str(), "label": str(), "starts": int(n)} if n < STARTS:
-                left.append(row)
+            case {"ref": str(ref), "label": str(), "starts": int(n)} if n < STARTS:
+                key = ref_by_video(ref, video_id(ref.partition(":")[2]))
+                left[key] = {**row, "ref": key}
             case _:
                 pass
-    return tuple(left)
+    return tuple(left.values())
 
 
 def opened(

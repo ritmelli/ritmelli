@@ -77,8 +77,14 @@ def test_a_row_of_another_shape_is_left_out_and_the_shelf_opens(tmp_path: Path) 
     shelf: dict[str, Any] = {"version": 1, "records": [record], "imported": []}
     disk.write(file, {**shelf, "downloads": 7})
     assert (run.opened(tmp_path, State())[1], run.left()) == ((), ())
-    disk.write(file, {**shelf, "downloads": [*bad, good]})
+    disk.write(file, {**shelf, "downloads": [good, *bad]})
     assert opened(tmp_path) == (DownloadAsked("youtube:a", "A"),)
     run.count_start()
     counted = {**shelf, "downloads": [{**good, "starts": 2}]}
     assert json.loads(file.read_bytes()) == counted
+    old = {**good, "ref": "youtube:https://www.youtube.com/live/abcdefghijk"}
+    video = DownloadAsked("youtube:abcdefghijk", "A")
+    disk.write(file, {**shelf, "downloads": [*rows(0, video), old]})
+    assert opened(tmp_path) == (video,)
+    run.count_start()
+    assert held(tmp_path) == [{**old, "ref": video.ref, "starts": 2}]
