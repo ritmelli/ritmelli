@@ -86,6 +86,16 @@ class Child:
             self._process.wait(timeout)
         return self._process.poll()
 
+    def follow(self, *threads: threading.Thread) -> None:
+        """Starts them. If one does not start, nobody else would end the child."""
+        try:
+            for thread in threads:
+                thread.start()
+        except Exception:
+            self.kill()
+            self.close()
+            raise
+
 
 def _open(argv: Sequence[str], stderr: int, priority: int) -> subprocess.Popen[bytes]:
     program = Path(argv[0])
@@ -177,9 +187,8 @@ def _listen(
             child.kill("late")
 
     teller = threading.Thread(target=tell, daemon=True)
-    teller.start()
-    for target in (hear,) if timeout is None else (hear, expire):
-        threading.Thread(target=target, daemon=True).start()
+    others = (hear,) if timeout is None else (hear, expire)
+    child.follow(teller, *(threading.Thread(target=t, daemon=True) for t in others))
     return child
 
 
