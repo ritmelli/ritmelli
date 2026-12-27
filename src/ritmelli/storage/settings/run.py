@@ -77,9 +77,10 @@ def _settings(held: disk.Held, /) -> Settings | disk.Unreadable:
 
 
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
-    """What another program has in the file, after the looks of a save. A look that is
-    refused, one that finds what the look before it found, or the bytes the run knows,
-    and a file that does not open change nothing."""
+    """What another program has in the file, after the looks of a save. Each look is
+    compared with the last one that worked, and the first with the bytes the run knows.
+    One that finds the same, one that is refused and a file that does not open change
+    nothing."""
     theirs = now.theirs
     read = (held for held in looks if not isinstance(held, disk.Unreadable))
     for seen, held in pairwise((now.known, *read)):

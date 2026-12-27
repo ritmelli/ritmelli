@@ -108,12 +108,13 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(
     rows = (
         (off, False, False, false),
         (off, False, True, false),
+        (None, False, False, false),
         (off, True, False, true),
         (whole(CHOSEN), False, False, none),
     )
     for last, refused, next_refused, after in rows:
+        outside.fsync.side_effect = partial(written, last or path.read_bytes(), refused)
         path.write_bytes(on)
-        outside.fsync.side_effect = partial(written, last, refused)
         for theirs in (true, after, after):
             save("mix.volume", 0.2)
             outside.reads = False
