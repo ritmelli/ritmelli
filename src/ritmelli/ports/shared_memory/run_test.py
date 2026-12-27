@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-from ritmelli.ports.shared_memory.run import open_existing, tick_ms
+from ritmelli.ports.shared_memory.run import open_existing, open_read_only, tick_ms
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows shared memory")
 
@@ -68,6 +68,20 @@ def test_close_unmaps_the_view_and_closes_the_handle_once() -> None:
         mapped.close()
         assert not mapped_at(address)
     assert open_existing(name, SIZE) is None
+
+
+def test_a_map_opened_read_only_takes_no_write_and_leaves_nothing_open() -> None:
+    name = unique()
+    with mmap.mmap(-1, SIZE, tagname=name) as made:
+        mapped = open_read_only(name, SIZE)
+        assert mapped is not None
+        made[-1] = 7
+        assert mapped.memory[-1] == 7
+        assert not mapped.memory.flags.writeable
+        assert not os.get_handle_inheritable(mapped.handle)
+        mapped.close()
+        assert open_read_only(name, SIZE + 1) is None
+    assert open_read_only(name, SIZE) is None
 
 
 def test_tick_ms_is_the_clock_the_filter_reads() -> None:

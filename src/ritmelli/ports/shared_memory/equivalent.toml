@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/ports/shared_memory/raw_voice_area.py"
+function = "made_by_windows"
+change = "88 -> 89"
+why = "88 bytes hold the longest owner: the 20 of the header and the 68 of the longest SID. One more stays unused."
