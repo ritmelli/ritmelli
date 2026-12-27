@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-NOW = ("plant the DLL", "plant the hook", "older DLL killed")
+NOW = ("older DLL halfway", "keys", "the setup over itself")
 pytestmark = [
     pytest.mark.skipif(
         sys.platform != "win32" or os.environ.get("GITHUB_ACTIONS") != "true",
