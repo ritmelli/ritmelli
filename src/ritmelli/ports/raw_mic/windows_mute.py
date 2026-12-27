@@ -1,6 +1,6 @@
 import math
 from collections.abc import Callable
-from time import perf_counter
+from time import perf_counter_ns
 from typing import NamedTuple
 
 from ritmelli import diagnostics
@@ -13,7 +13,7 @@ TargetRead = tuple[int, ReadMute]
 
 class Found(NamedTuple):
     target: int
-    began: float
+    began_ns: float
     shut: Blocked | None
     told: int
 
@@ -41,8 +41,10 @@ class WindowsMute:
             return None
         if last.target != target:
             return "windows_mute"
-        old = perf_counter() - last.began > MUTE_FRESH_S
-        if last.shut is None and (old or last.told > before):
+        if last.shut is None and (
+            (perf_counter_ns() - last.began_ns) * 1e-9 > MUTE_FRESH_S
+            or last.told > before
+        ):
             return "windows_mute"
         return last.shut
 
@@ -53,11 +55,11 @@ class WindowsMute:
         if target == 0:
             return None
         read: ReadMute | None = None
-        began, kept = -math.inf, None
+        began_ns, kept = -math.inf, None
         shut: Blocked | None = "windows_mute"
         try:
             read = held[1] if held and held[0] == target else self._mute_of(target)
-            began = perf_counter()
+            began_ns = perf_counter_ns()
             if self._target != target:
                 return None
             if read is None:
@@ -72,5 +74,5 @@ class WindowsMute:
                 return None
         self._shuts += shut is not None
         told = last.told if last.target == target else 0
-        self._last = Found(target, began, shut, self._shuts if shut else told)
+        self._last = Found(target, began_ns, shut, self._shuts if shut else told)
         return kept

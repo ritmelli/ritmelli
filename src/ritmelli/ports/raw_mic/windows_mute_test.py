@@ -18,7 +18,7 @@ from ritmelli.ports.win_volume.run import MicMute
 @pytest.fixture
 def now(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     clock = [50.0]
-    monkeypatch.setattr(windows_mute, "perf_counter", lambda: clock[0])
+    monkeypatch.setattr(windows_mute, "perf_counter_ns", lambda: round(clock[0] * 1e9))
     return clock
 
 
@@ -65,6 +65,12 @@ def test_a_read_that_hangs_shuts_and_its_late_answer_is_already_old(
     mute.read_once(held)
     assert mute.shut(7) is None
     now[0] += 0.0701
+    assert mute.shut(7) == "windows_mute"
+    now[0] = 86_400.0
+    mute.read_once(held)
+    now[0] += 0.07
+    assert mute.shut(7) is None
+    now[0] += 1e-9
     assert mute.shut(7) == "windows_mute"
 
 
@@ -121,7 +127,7 @@ def test_a_change_during_a_search_that_hangs_leaves_the_old_microphone_unread(
     begun, ends = SimpleQueue[str](), SimpleQueue[None]()
 
     def hangs(call: str) -> None:
-        begun.put(f"{call} in {current_thread().name}")
+        begun.put(call if current_thread() is worker else "")
         ends.get(timeout=1)
 
     def mute_of(target: int) -> ReadMute:
@@ -130,10 +136,11 @@ def test_a_change_during_a_search_that_hangs_leaves_the_old_microphone_unread(
 
     mute = WindowsMute(mute_of)
     mute.shut(7)
-    with ThreadPoolExecutor(1, "turns") as pool:
+    with ThreadPoolExecutor(1) as pool:
+        worker = pool.submit(current_thread).result()
         pool.submit(lambda: mute.read_once(mute.read_once(None)))
         for call in ("search 7", "search 263", "read 263"):
-            assert begun.get(timeout=1) == f"{call} in turns_0"
+            assert begun.get(timeout=1) == call
             assert mute.shut(263) == "windows_mute"
             ends.put(None)
     assert mute.shut(263) is None
@@ -148,16 +155,16 @@ def test_a_search_thrown_away_changes_no_look_and_one_that_fails_is_a_mute(
 
     read = mock.Mock(return_value=False)
     finds = mock.Mock(side_effect=[OSError("no answer"), None, read])
+    mute_of = mock.Mock(return_value=read)
+    mute = WindowsMute(mute_of)
+    mute.shut(263)
+    mute.read_once(None)
+    mute_of.side_effect = leaves
     for _ in range(3):
-        mute_of = mock.Mock(return_value=read)
-        mute = WindowsMute(mute_of)
-        mute.shut(263)
-        mute.read_once(None)
         assert mute.shut(7) == "windows_mute"
-        mute_of.side_effect = leaves
         assert (mute.read_once(None), mute.shut(263)) == (None, None)
-        mute_of.side_effect = OSError("no answer")
-        assert (mute.read_once(None), mute.shut(263)) == (None, "windows_mute")
+    mute_of.side_effect = OSError("no answer")
+    assert (mute.read_once(None), mute.shut(263)) == (None, "windows_mute")
     assert [each["where"] for each in recorded] == ["hear"] * 2
 
 

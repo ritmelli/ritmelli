@@ -20,7 +20,7 @@ class Interrupted(WindowsMute):
     def __init__(self) -> None:
         read = mock.Mock(side_effect=[False, True, False])
         super().__init__(lambda _target: read)
-        self.then: Callable[[], object] = dict
+        self.then: Callable[[], object]
         self.shut(7)
         self.held = self.read_once(None)
 
@@ -114,7 +114,7 @@ def test_a_turn_reads_only_the_microphone_in_use_as_the_read_begins() -> None:
     leaves.__getitem__.side_effect = (mute.shut(9) and x for x in (7,))
     assert (mute.read_once(leaves), searches) == ((263, read), [263, 7, 263])
     with mock.patch.object(
-        windows_mute, "perf_counter", side_effect=lambda: mute.shut(9) and 50.0
+        windows_mute, "perf_counter_ns", side_effect=lambda: mute.shut(9) and 0
     ):
         assert (mute.read_once(held), read.call_count) == (None, 3)
     mics = mock.Mock(side_effect=[None, *[mock.Mock(return_value=False)] * 3])
