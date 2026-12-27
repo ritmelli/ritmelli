@@ -44,8 +44,10 @@ function apart(name) {
  * opened the dialog.
  *
  * `stale` is the state the page had as the app went out of reach. The page hears that the app is back before the next
- * state comes, and the offer can be gone in that one, so nothing is drawn from the stale one. An answer that fails
- * meanwhile opens nothing over the card of the app out of reach: if the next state still holds the offer, it asks anew.
+ * state comes, and the offer can be gone in that one, so nothing is drawn from the stale one. Nor does an answer that
+ * fails meanwhile open anything over the card of the app out of reach. An offer from before that card is `old`: unless
+ * its answer arrives, it asks anew once the app is back, since its link can have failed and been opened again with no
+ * state to tell. While the app shuts down no offer shows: Escape would decline one under the card that says so.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -64,7 +66,7 @@ export function mount(root, { send, mirror, t }) {
   voiceText.textContent = t("offer.voice_text");
   yes.textContent = t("offer.join");
   refract(dialog, "floating");
-  let ask = { invite: "", until: -1, failed: false };
+  let ask = { invite: "", until: -1, failed: false, old: false };
   let stale = /** @type {Tools["mirror"]["state"] | null} */ (null);
   let press = { part: /** @type {Element | null} */ (null), ask };
 
@@ -84,11 +86,14 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function draw() {
-    if (!mirror.online) stale = mirror.state;
+    if (!mirror.online) {
+      ask.old = true;
+      stale = mirror.state;
+    }
     if (mirror.state === stale) return;
     const { offer, current, voice_ready: voiceReady } = mirror.state.session ?? {};
-    if (!offer) {
-      ask = { invite: "", until: -1, failed: false };
+    if (!offer || mirror.state.window?.closing) {
+      ask = { invite: "", until: -1, failed: false, old: false };
       dialog.close();
       return;
     }
@@ -107,11 +112,12 @@ export function mount(root, { send, mirror, t }) {
     label.style.visibility = yes.style.visibility = error ? "hidden" : "";
     yes.disabled = !place;
     no.textContent = t(error ? "offer.close" : "offer.not_now");
-    if (same && ask.until < 0 && (failed || !ask.failed)) {
+    const anew = (ask.old && dialog.open) || (ask.failed && !failed);
+    if (same && ask.until < 0 && !anew) {
       ask.failed = failed;
       return;
     }
-    ask = { invite, until: -1, failed };
+    ask = { invite, until: -1, failed, old: false };
     voice.checked = false;
     if (dialog.open) {
       title.focus();

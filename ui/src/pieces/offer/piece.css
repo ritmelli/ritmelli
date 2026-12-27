@@ -7,7 +7,6 @@
 #offer .roll {
   overflow-y: auto; margin-inline: -6px; padding-inline: 6px; scroll-padding-block: 6px; overflow-wrap: anywhere;
 }
-#offer h2 { outline: none; }
 #offer p { margin-top: 12px; }
 #offer label { display: grid; gap: 4px 10px; margin-top: 16px; font-size: 14px; }
 #offer small { grid-column: 2; font-size: 13px; color: var(--text-soft); }
