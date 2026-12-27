@@ -176,10 +176,11 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
     def look() -> None:
         """A link keeps the file with no read and no room on the disk. One held against
         the swap gets none that it does not need."""
-        held.append(disk.contents(now.path))
-        lacking[:] = [each for each in held[-1:] if isinstance(each, bytes)]
+        seen = disk.contents(now.path)
+        held.append(seen)
+        lacking[:] = [seen] if isinstance(seen, bytes) else []
         with suppress(OSError):
-            if beside := _beside(now, held[-1]):
+            if beside := _beside(now, seen):
                 os.replace(now.path, now.path)
                 os.link(now.path, beside)
             lacking.clear()
