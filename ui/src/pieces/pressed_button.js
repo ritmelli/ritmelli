@@ -1,3 +1,5 @@
+const MOST_PRESSES = 10;
+
 /**
  * Holds each click in `root` to the button its press began on: a click on another one does nothing. The browser clicks
  * what lies under a finger as it lifts, so a list that changed in between gives the click to another item, and a finger
@@ -5,9 +7,11 @@
  * again for the same item takes the click, and beside the buttons of an item only the item counts. A finger that lands
  * beside the items can still click the nearest button, so that press counts by what now lies at its point. During a view
  * transition the root of the page takes each press, whatever lies there, and its click acts.
- * Each pointer has its own press. WebKit gives the click of a finger as one of the mouse, so a click whose pointer has
- * no press counts as the click of the last press. A press goes at the next one after its click, as the label of a
- * control sends a second click with the first.
+ * Each pointer has its own press, which counts for one click: the label of a control sends a second one, which acts.
+ * WebKit gives the click of a finger as one of the mouse, so a click whose pointer has no press counts as the click of
+ * the last press. A press goes at the next one after its click. Only the main button of a mouse clicks, so no other one
+ * leaves a press. The click of a tap can come after the next tap, on a busy page, so the press of a drag, which has no
+ * click, is told from it only as MOST_PRESSES come after it, as many as two hands give at once.
  * @param {HTMLElement} root
  * @param {string} item
  */
@@ -23,14 +27,16 @@ export function clickPressedOnly(root, item) {
   /** @type {Press | undefined} */
   let last;
   document.addEventListener("pointerdown", (event) => {
-    for (const [id, { clicked }] of presses) if (clicked) presses.delete(id);
+    if (event.button > 0) return;
+    for (const [id, { clicked }] of presses) if (clicked || id === event.pointerId) presses.delete(id);
+    for (const id of [...presses.keys()].slice(0, 1 - MOST_PRESSES)) presses.delete(id);
     last = { event, on: named(event.target), clicked: false };
     presses.set(event.pointerId, last);
   }, true);
   document.addEventListener("pointercancel", (event) => presses.delete(event.pointerId), true);
   document.addEventListener("click", (event) => {
     const press = presses.get(event.pointerId) ?? last;
-    if (!press || !event.detail) return;
+    if (!press || press.clicked || !event.detail) return;
     press.clicked = true;
     const { target, clientX, clientY } = press.event;
     if (target === document.documentElement || !root.contains(/** @type {Node} */ (event.target))) return;
