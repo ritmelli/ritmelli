@@ -117,10 +117,10 @@ def slot(name: str) -> Callable[..., None]:
         if name == REGISTER:
             passed.QueryInterface(passed.__com_interface__)
             mic.listeners.append(listener)
-        while mic.meanwhile:
-            mic.mute(mic.meanwhile.pop(0))
         if name == "GetMute":
             passed[0] = mic.muted
+        while mic.meanwhile:
+            mic.mute(mic.meanwhile.pop(0))
 
     return called
 
@@ -208,9 +208,11 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "USB")
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
+    assert read() is False
     mic.muted = True
     assert read() is True
-    assert mic.called == ["Activate", REGISTER, "GetMute"]
+    assert mic.called == ["Activate", REGISTER, "GetMute", "GetMute"]
+    in_a_thread(mic.notify)
     mic.muted = False
     assert read() is False
     mic.unplugged = True
@@ -269,12 +271,14 @@ def test_a_lookup_windows_fails_finds_no_mute_and_the_next_one_does(
         (second, "id_failure", E_OUTOFMEMORY),
         (first, "unplugged", True),
     ]
+    looked_up = list[tuple[Any, bool]]()
     for failure in failures:
         with monkeypatch.context() as windows:
             windows.setattr(*failure)
-            assert mute.of(target_of(FIRST)) is None
+            failed = mute.of(target_of(FIRST))
             assert pc.alive() == 0
-        assert mute.of(target_of(FIRST)) is not None
+        looked_up.append((failed, mute.of(target_of(FIRST)) is not None))
+    assert (looked_up, pc.alive()) == ([(None, True)] * len(failures), 2)
     assert log == ["enter", *["create"] * 6]
     old = [run.MicMute().of(target_of(FIRST))]
     first.reached = lambda method: old.clear()
@@ -300,9 +304,7 @@ def test_an_error_of_the_program_is_not_taken_for_one_of_windows(
 
 
 @pytest.mark.timeout(40)
-def test_the_end_of_the_program_asks_windows_nothing_of_a_registration_still_held(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_shutdown_leaves_registrations_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).parents[3]))
     ended = run_process([sys.executable, "-c", ENDS_WITH_TWO_REGISTRATIONS], 30)
     assert ended == (0, f"Activate\n{REGISTER}\n" * 2)

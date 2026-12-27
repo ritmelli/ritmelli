@@ -131,11 +131,12 @@ def core_audio() -> SimpleNamespace:
 
     class MuteNotifications(COMObject):
         _com_interfaces_: ClassVar[list[Any]] = [callback]
-        count = 0
+        state: tuple[bool, object | None] = False, None
 
         def OnNotify(self, notification: Any) -> None:
-            if notification.contents.muted:
-                self.count += 1
+            muted = bool(notification.contents.muted)
+            held, latest = self.state
+            self.state = muted, object() if muted and not held else latest
 
     described = GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}")
     return SimpleNamespace(
@@ -253,11 +254,15 @@ class _Registration:
         if self.endpoint is None:
             return
         audio = core_audio()
-        self._mutes, self._seen = audio.MuteNotifications(), 0
+        self._mutes, self._seen = audio.MuteNotifications(), None
         self._listener = audio.Listener()
-        source = audio.Listener.from_param(self._mutes)
-        CopyComPointer(source, ctypes.byref(self._listener))
-        self.endpoint.RegisterControlChangeNotify(self._mutes)
+        try:
+            source = audio.Listener.from_param(self._mutes)
+            CopyComPointer(source, ctypes.byref(self._listener))
+            self.endpoint.RegisterControlChangeNotify(self._mutes)
+        except BaseException:
+            del self._listener, self.endpoint
+            raise
         self.end = finalize(self, _unless_windows_fails, self._unregister)
         self.end.atexit = False
         self._on_exit = ref(_own.life, self.end)
@@ -269,9 +274,13 @@ class _Registration:
             del self._listener, self.endpoint
 
     def muted(self) -> bool:
+        before = self._mutes.state
         now = bool(self.endpoint.GetMute())
-        last, self._seen = self._seen, self._mutes.count
-        return now or self._seen != last
+        current = self._mutes.state
+        if current is before:
+            self._mutes.state = now, current[1]
+        last, self._seen = self._seen, current[1]
+        return now or self._seen is not last
 
 
 _own = local()
