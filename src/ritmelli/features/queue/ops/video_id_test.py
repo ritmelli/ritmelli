@@ -66,6 +66,7 @@ def test_a_direct_link_keeps_its_address_but_identifies_the_video() -> None:
     for path in ("live", "v", "e", "#/e"):
         link = f"https://www.youtube.com/{path}/{ID}"
         assert video_id(link) is None
+        assert video_id(f"{link}?rv=bbbbbbbbbbb") is None
         assert direct_id(link) == ID
         assert direct_id(f"{link}/#t=30") == ID
         assert direct_id(f"{link}x") is None

@@ -11,6 +11,8 @@ ADDRESS = re.compile(
 
 
 def video_id(given: str, /) -> str | None:
+    if direct_id(given):
+        return None
     link = LINK.search(" ".join(filter(ADDRESS.match, given.split())))
     return link[1] if link else given if VIDEO.fullmatch(given) else None
 

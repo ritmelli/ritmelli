@@ -107,11 +107,13 @@ class Enqueue(Command):
 
     def _video(self, state: State, target: str, /) -> Entry | Rejected:
         video = video_id(target)
-        record = shelved(state, video) if video else None
-        if record:
-            return _entry_of(record)
         if not (video or target.startswith(("http://", "https://"))):
             return Rejected("queue.bad_video")
+        direct = direct_id(target)
+        known = direct or video
+        record = shelved(state, known) if known else None
+        if record:
+            return _entry_of(record)
         ref = f"youtube:{video or target}"
         title = self.title or target
         job = None if read_only(state) else ref
@@ -123,5 +125,5 @@ class Enqueue(Command):
             self.channel,
             self.thumb or thumb(video),
             job,
-            video=direct_id(target),
+            video=direct,
         )

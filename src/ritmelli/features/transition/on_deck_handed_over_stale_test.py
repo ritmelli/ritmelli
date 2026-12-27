@@ -26,6 +26,7 @@ from ritmelli.features.transition.state import (
     NextChanged,
     TransitionState,
 )
+from ritmelli.features.transition.tuning import PREPARE_S
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import AlbumTrack
 
@@ -40,7 +41,8 @@ def test_a_handover_of_another_arm_changes_nothing() -> None:
 def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None:
     pasted = replace(TWO, title="https://youtu.be/bbbbbbbbbbb")
     queue = QueueState(items=(pasted, THREE, SIMILAR))
-    old = replace(TWO, duration=200.0, channel="Channel", similar=True)
+    duration = 200.0
+    old = replace(TWO, duration=duration, channel="Channel", similar=True)
     armed = replace(ARMED, armed=Armed(old, PLAN))
     start = PLAYING.put(queue).put(armed).put(AutoplayState(found_of=ONE.ref))
     dropped = next_changed(start, NextChanged(swapped=True))
@@ -49,10 +51,10 @@ def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None
     handed = deck_handed_over(dropped.state, HANDED).state
     assert handed[QueueState].items == (THREE,)
     assert handed[AutoplayState] == AutoplayState(found_of=TWO.ref, seed_title="Two")
-    track = Track(TWO.ref, "Two", 200.0, "Channel", video="bbbbbbbbbbb")
+    track = Track(TWO.ref, "Two", duration, "Channel", video="bbbbbbbbbbb")
     assert handed[PlaybackState].track == track
     assert transition_ended(handed, ENDED).effects == (
-        MarkDeck(20.0, lane="transition.mark"),
+        MarkDeck(max(0.0, duration - PREPARE_S), lane="transition.mark"),
     )
 
 

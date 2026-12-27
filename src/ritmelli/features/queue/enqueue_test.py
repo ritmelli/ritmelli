@@ -61,6 +61,7 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         Enqueue(youtube_id="dQw4w9WgXcQ"),
         Enqueue(url="https://youtube.com/shorts/dQw4w9WgXcQ"),
         Enqueue(url="https://www.youtube.com/embed/dQw4w9WgXcQ"),
+        Enqueue(url="https://www.youtube.com/live/dQw4w9WgXcQ?rv=abcdefghijk"),
         Enqueue(url=WATCH),
         Enqueue(youtube_id="abcdefghijk", title="X", channel="C", thumb="T"),
         Enqueue(url=HTTP, duration=0.0),
@@ -73,6 +74,7 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
     moved = listed.put(QueueState((pinned,), next_qid=2))
     links = (
         "https://www.youtube.com/live/abcdefghijk?si=share",
+        "https://www.youtube.com/live/abcdefghijk?rv=dQw4w9WgXcQ",
         "https://www.youtube.com/v/abcdefghijk?version=3",
         "https://www.youtube.com/e/abcdefghijk?si=share",
         "https://www.youtube.com/v/abcdefghijk&hl=en&fs=1",
@@ -86,6 +88,7 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         ref = f"youtube:{link}"
         chosen.append((Entry("q2", ref, link, job=ref, video="abcdefghijk"),))
     assert [run(state, each).state[QueueState].items for state, each in cases] == [
+        (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),

@@ -5,5 +5,5 @@
     {"file": "tools/lint/command_scenarios_across_files_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:08:24+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/audio/voice_changer/converter_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:11:21+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "ae76c610bfd2197c9079d7b3363bce3fd5ee6d3f74159deb65803db969304c92"
+  "fingerprint": "e883bced996f93d81fdb3dbacdc93fe40f947315631a7437688d2f7aa49cb628"
 }
