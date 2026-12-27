@@ -223,9 +223,11 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     stopping.join.side_effect = thread.join
     monkeypatch.setattr(thread, "join", stopping.join)
     before = len(stopping.mock_calls)
-    stop()
-    asked = stopping.mock_calls[before:]
-    freed.set()
+    try:
+        stop()
+        asked = stopping.mock_calls[before:]
+    finally:
+        freed.set()
     thread.join()
     assert asked == [call.set(), call.join(LAST_TURN_S)]
     assert (thread.daemon, 0.9 < LAST_TURN_S <= 1.0) == (True, True)
