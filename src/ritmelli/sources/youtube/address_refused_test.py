@@ -68,10 +68,11 @@ def test_a_song_refused_on_the_fast_stream_asks_it_once_also_when_a_new_visitor_
         assert asked[4:] == ["attested-1"]
         now[0] += attested.REFUSAL
     assert slept == [1.0] * 4
-    youtube(monkeypatch, usual=lambda: UNAVAILABLE)
+    asked = youtube(monkeypatch, usual=lambda: UNAVAILABLE)
     attested.forget("visitor-0")
     with pytest.raises(RuntimeError, match="Video unavailable"):
         streams(1)
+    assert asked == ["usual", "visitor-2"]
     assert slept == [1.0] * 4
 
 

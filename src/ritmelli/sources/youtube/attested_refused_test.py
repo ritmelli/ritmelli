@@ -90,6 +90,10 @@ def test_a_refusal_and_a_run_of_edge_that_end_in_any_order_leave_the_new_visitor
         attested.forget("visitor-1")
         now[0] += 1
         assert attested.refusal_stands() == counts
+    plant("attested-3", now[0])
+    for refused in ("attested-3", "visitor-1"):
+        attested.forget(refused)
+        assert attested.visitor() is None
 
 
 def test_where_each_visitor_is_refused_edge_waits_ten_minutes_from_the_end_of_a_run(
