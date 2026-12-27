@@ -21,7 +21,7 @@ from ritmelli.storage.effects import AudioFound
 
 def play_stream(state: State, found: Resolved | AudioFound, /) -> Outcome[NowPlaying]:
     deck, video = state[PlaybackState], ref_by_id(state, found)
-    track = None if deck.track is None else filled(state, deck.track, found)
+    track = None if deck.track is None else filled(deck.track, found)
     prior = None if deck.track is None else deck.track.video
     prior_title = None if deck.track is None else deck.track.title
     duration = None if track is None else track.duration

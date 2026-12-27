@@ -16,7 +16,7 @@ EDITED = replace(
     SAME_VIDEO, id="r1", title="Uno", album_title="Uno, live", album_artist="Singer"
 )
 START = EMPTY.put(LibraryState(shelf=(EDITED, SAME_VIDEO)))
-TRACK = Track("shelf:r1", "One")
+TRACK = Track("shelf:r1", "One", video=VIDEO)
 ENTRY = Entry("q1", "shelf:r1", "One")
 IN_ALBUM = replace(ENTRY, album_title="One, live", album_artist="Band")
 SEARCHED = Entry("q2", f"youtube:{VIDEO}", "One (Video)")

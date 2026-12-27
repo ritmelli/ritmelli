@@ -17,13 +17,8 @@ SHELF = State().put(LibraryState(shelf=(replace(R1, tempo=TEMPO), R2)))
 ONE = Hit("youtube:dQw4w9WgXcQ", "One (video)", 181.0, None, None)
 TWO = Hit("youtube:abcdefghijk", "Two (video)", 201.0, None, None)
 NEW = Hit("youtube:zyxwvutsrqp", "New", 90.0, "Channel", "mock:thumb")
-NEW_TRACK = Track(
-    NEW.ref,
-    "New",
-    90.0,
-    "Channel",
-    "mock:thumb",
-    video="zyxwvutsrqp",
+NEW_TRACK = replace(
+    Track(NEW.ref, "New", 90.0, "Channel", "mock:thumb", video="zyxwvutsrqp"),
     from_youtube=True,
 )
 MEASURED = AutoplayState(analyzed=(VideoTempo(NEW.ref, TEMPO),))
@@ -33,14 +28,8 @@ SHELF_ONE = Track(
 ZERO = Track("mock:zero", "Zero")
 Q1 = Entry("q1", "mock:one", "One")
 SIMILAR = Entry("q2", "mock:two", "Two", similar=True)
-QUEUED = Entry(
-    "q5",
-    NEW.ref,
-    "New",
-    90.0,
-    "Channel",
-    "mock:thumb",
-    video=NEW_TRACK.video,
+QUEUED = replace(
+    Entry("q5", NEW.ref, "New", 90.0, "Channel", "mock:thumb", video=NEW_TRACK.video),
     from_youtube=True,
 )
 HEARD = Hit("youtube:heard123456", "Heard", 100.0, None, None)

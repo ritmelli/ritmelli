@@ -20,14 +20,17 @@ def test_the_resolved_stream_loads_the_deck_in_the_same_lane() -> None:
     )
 
 
-def test_a_record_with_no_file_is_as_sure_as_with_it_also_once_deleted() -> None:
-    mine = Record("r1", "Mine", 9.0, "private-keY", None, None, "")
-    track, missing = Track("shelf:r1", "Mine"), AudioMissing(FindAudio("r1"))
-    answer = Resolved(Resolve("youtube:private-keY"), "e.com/1", "private-keY")
-    for sure in (False, True):
+def test_a_record_with_no_file_is_as_sure_as_with_it_also_deleted_or_saved() -> None:
+    video, missing = "private-keY", AudioMissing(FindAudio("r1"))
+    mine = Record("r1", "Mine", 9.0, video, None, None, "")
+    answer = Resolved(Resolve(f"youtube:{video}"), "e.com/1", video)
+    saved = LibraryState(shelf=(replace(mine, id=video, from_youtube=True),))
+    for sure, named in ((False, None), (True, video)):
         shelf = LibraryState(shelf=(replace(mine, from_youtube=sure),))
-        deck = PlaybackState(replace(track, from_youtube=sure), "loading")
-        streamed = audio_missing(State().put(shelf).put(deck), missing).state
-        for left in (streamed, streamed.put(LibraryState())):
-            told = resolved(left, answer).state[PlaybackState].track
-            assert told and (told.title, told.from_youtube) == ("Mine", sure)
+        track = Track("shelf:r1", "Mine", 9.0, video=video, from_youtube=sure)
+        start = State().put(shelf).put(PlaybackState(track, "loading"))
+        streamed = audio_missing(start, missing).state
+        told = replace(track, ref=answer.of.ref, video=named)
+        assert streamed[PlaybackState].track == told
+        for left in (streamed, streamed.put(LibraryState()), streamed.put(saved)):
+            assert resolved(left, answer).state[PlaybackState].track == told

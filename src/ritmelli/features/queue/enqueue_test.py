@@ -23,14 +23,8 @@ R0 = Record("r0", "Zero", None, "private-keY", None, None, "2026-01-01T00:00:00"
 R1 = Record(
     "r1", "One", 180.0, "dQw4w9WgXcQ", "mock:cover", "Channel", R0.added, tempo=BPM
 )
-SHELVED = Entry(
-    "q0",
-    "shelf:r1",
-    "One",
-    180.0,
-    "Channel",
-    "mock:cover",
-    tempo=BPM,
+SHELVED = replace(
+    Entry("q0", "shelf:r1", "One", 180.0, "Channel", "mock:cover", tempo=BPM),
     video="dQw4w9WgXcQ",
     from_youtube=True,
 )
@@ -82,6 +76,7 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
     )
     heard = start.put(AutoplayState(analyzed=(VideoTempo(VIDEO, BPM),)))
     watched = Entry("q0", VIDEO, "", thumb=THUMB, job=VIDEO, tempo=BPM)
+    watched = replace(watched, video="abcdefghijk")
     assert [run(heard, each).state[QueueState].items for each in asked] == [
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),

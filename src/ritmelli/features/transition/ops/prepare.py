@@ -28,7 +28,7 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
     )
     planning = replace(transition, stage="planning")
     queue = state[QueueState]
-    head = filled(state, queue.items[0], found)
+    head = filled(queue.items[0], found)
     kept = replace(queue, items=(head, *queue.items[1:]))
     wanted = (ChannelWanted(),) if wants_channel(head) else ()
     preparing = PrepareTransition(load, lane="transition.plan")

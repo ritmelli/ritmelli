@@ -1,12 +1,12 @@
 from dataclasses import replace
 
-from ritmelli.features.library.state import Download, LibraryState, Record
-from ritmelli.features.queue.ops.from_youtube import (
-    from_youtube,
-    pasted_from_youtube,
-    youtube_answered,
-)
-from ritmelli.kernel import State
+from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.entry_of import entry_of
+from ritmelli.features.queue.ops.from_youtube import from_youtube, pasted_from_youtube
+from ritmelli.features.queue.ops.renamed import renamed
+from ritmelli.features.queue.ops.renamed_test import EDITED, START, VIDEO
+from ritmelli.features.queue.ops.track_of import track_of
+from ritmelli.features.queue.state import QueueState
 
 ID = "private-keY"
 
@@ -33,19 +33,13 @@ def test_a_pasted_link_is_sure_when_it_names_the_video_and_an_id_alone_is_not() 
     assert {each: pasted_from_youtube(each) for each in given} == given
 
 
-def test_an_answered_id_is_sure_if_asked_for_and_no_record_of_it_is_not() -> None:
-    ref, live = f"youtube:{ID}", f"youtube:https://www.youtube.com/live/{ID}"
-    job = Download(ref, "download", "", "running", 0.0, None, None, False, 0.0)
-    plain = Record("r1", "Mine", 180.0, ID, None, None, "")
-    sure, other = replace(plain, from_youtube=True), replace(plain, youtube_id="other")
-    asked = LibraryState(shelf=(sure, other), downloads=(replace(job, id=live), job))
-    given = (
-        (asked, (ref, ID), True),
-        (asked, (ref, "abcdefghijk"), False),
-        (asked, (live, ID), False),
-        (replace(asked, shelf=(sure, plain)), (ref, ID), False),
-        (replace(asked, downloads=asked.downloads[:1]), (ref, ID), False),
-        (LibraryState(unread=("library/shelf.json",)), (ref, ID), True),
-    )
-    told = [youtube_answered(State().put(library), *of) for library, of, _ in given]
-    assert told == [sure for *_, sure in given]
+def test_a_song_named_by_a_record_in_doubt_loses_its_id_and_the_queue_keeps_it_so() -> (
+    None
+):
+    song = Track(f"youtube:{VIDEO}", "One", video=VIDEO, from_youtube=True)
+    for sure, video in ((True, VIDEO), (False, None)):
+        start = START.put(PlaybackState(song)).put(QueueState((entry_of(song),)))
+        left = renamed(start, replace(EDITED, from_youtube=sure))
+        told = replace(song, title="Uno", video=video, from_youtube=sure)
+        assert left[PlaybackState].track == told
+        assert track_of(left, left[QueueState].items[0]) == told

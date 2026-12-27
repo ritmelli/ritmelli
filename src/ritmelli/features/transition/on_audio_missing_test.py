@@ -52,14 +52,13 @@ def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> No
 
 def test_the_next_song_is_as_sure_as_its_record_or_as_the_answer_to_its_id() -> None:
     answer = Resolved(Resolve(VIDEO), "memory:two", "AbcdefghijK")
-    bare, sure = replace(HEAD, ref=VIDEO), replace(HEAD, from_youtube=True)
-    closed = LibraryState(unread=("library/shelf.json",))
+    named = replace(HEAD, video="AbcdefghijK")
     cases = (
-        (HEAD, LibraryState(shelf=(RECORD,)), False),
-        (sure, LibraryState(shelf=(replace(RECORD, from_youtube=True),)), True),
-        (bare, closed, True),
+        (HEAD, False),
+        (replace(named, from_youtube=True), True),
+        (replace(named, ref=VIDEO), True),
     )
-    for head, library, told in cases:
-        start = PLAYING.put(library).put(QueueState(items=(head,))).put(FINDING)
+    for head, told in cases:
+        start = PLAYING.put(QueueState(items=(head,))).put(FINDING)
         ready = resolved(audio_missing(start, MISSING).state, answer).state
-        assert ready[QueueState].items == (replace(bare, from_youtube=told),)
+        assert ready[QueueState].items == (replace(head, ref=VIDEO, from_youtube=told),)

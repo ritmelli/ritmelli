@@ -40,4 +40,4 @@ role = "pc"
 command = "enqueue"
 args = {youtube_id = "abcdefghijk", title = "X"}
 reply = {ok = true, data = {qid = "q6", position = 5, playing = false}}
-state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4"}, {qid = "q5"}, {qid = "q6", ref = "youtube:abcdefghijk", thumb = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg", job = "youtube:abcdefghijk", from_youtube = false}, {qid = "q2"}], "library.downloads" = [{id = "youtube:abcdefghijk", label = "X", play = false}]}
+state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4"}, {qid = "q5"}, {qid = "q6", ref = "youtube:abcdefghijk", thumb = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg", job = "youtube:abcdefghijk", video = "abcdefghijk", from_youtube = false}, {qid = "q2"}], "library.downloads" = [{id = "youtube:abcdefghijk", label = "X", play = false}]}

@@ -119,5 +119,6 @@ class Enqueue(Command):
             self.thumb or thumb(video),
             job,
             tempo=tempo_of(state, ref),
+            video=video,
             from_youtube=pasted_from_youtube(target),
         )
