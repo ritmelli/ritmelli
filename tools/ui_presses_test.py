@@ -45,19 +45,20 @@ await wrong({
   "a tap": [no, () => down(one), () => { up(one); click(one); }],
   "a tap from before the page left": [() => down(one), no, () => { up(one); click(one); }],
   "the click of the first of two taps": [no, () => { down(one); up(one); }, () => { down(two); click(one); }],
+  "a tap in Safari": [no, () => { down(one); up(one); }, () => click(safari)],
   "a label": [no, () => down(one), () => { up(one); click(one); click(noPointer); }],
   "a drag beside another finger": [no, () => down(one), () => { down(two); does("pointermove", one); does("input"); }],
   "the end of that drag": [no, () => down(one), () => { down(two); up(one); does("change"); }],
   "a drag that the page takes back": [no, () => down(one), () => { down(two); does("pointercancel", one); }],
   "a held Enter": [no, () => does("keydown", enter), () => { tap(two); does("keydown", again); click(noPointer); }],
   "a Space let go": [no, () => does("keydown", space), () => { tap(two); does("keyup", space); click(noPointer); }],
-  "a key held since another page": [no, no, () => { tap(two); does("keydown", again); }],
+  "a key held since another page": [no, no, () => { tap(two); does("keydown", { ...again, code: "KeyA" }); }],
   "a timer": [no, () => { down(one); timer = ofPress(sends); }, () => { tap(two); return timer(); }],
   "what the page does for it": [no, () => tap(one), () => does("input", { isTrusted: false })],
 }, "send.no_reply");
 """
     )
-    assert told == [[12, []]]
+    assert told == [[13, []]]
 
 
 def test_a_press_that_begins_on_the_state_of_now_is_sent_whatever_came_before() -> None:
@@ -68,6 +69,7 @@ const old = () => { down(one); up(one); setTimeout(click, 10, one); };
 await wrong({
   "a tap": [no, old, () => tap(two)],
   "a tap in Safari": [no, old, () => { down(two); up(two); click(safari); }],
+  "a key in Safari after a drag": [no, () => { down(one); up(one); }, () => { does("keydown", enter); click({ detail: 0 }); }],
   "a key as the mouse passes": [no, old, () => { does("keydown", enter); does("pointermove", hover); }],
   "a key as an old timer ends": [no, () => { tap(one); timer = ofPress(sends); }, () => { does("keydown", enter); timer(); }],
   "a click with no pointer and no key": [no, old, () => click(noPointer)],
@@ -84,4 +86,4 @@ for (role of ["pc", "public"]) {
 }
 """
     )
-    assert told == [[12, []], [1, []], [1, []]]
+    assert told == [[13, []], [1, []], [1, []]]
