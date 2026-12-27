@@ -1,3 +1,4 @@
+import signal
 import threading
 from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
@@ -198,6 +199,23 @@ def test_as_the_app_closes_a_stall_already_told_may_end_and_no_new_one_is_told(
 
 
 @contextmanager
+def defer_timeout() -> Generator[None]:
+    """A timeout between registration and launch would strand an unstarted thread."""
+    alarm = getattr(signal, "SIGALRM", None)
+    if alarm is None or not callable(handler := signal.getsignal(alarm)):
+        yield
+        return
+    pending = Mock()
+    try:
+        signal.signal(alarm, pending)
+        yield
+    finally:
+        signal.signal(alarm, handler)
+        if pending.called:
+            signal.raise_signal(alarm)
+
+
+@contextmanager
 def held_watch(
     monkeypatch: pytest.MonkeyPatch,
     module: ModuleType,
@@ -211,8 +229,9 @@ def held_watch(
     class Worker(threading.Thread):
         @override
         def start(self) -> None:
-            workers.append(self)
-            super().start()
+            with defer_timeout():
+                super().start()
+                workers.append(self)
 
         @override
         def run(self) -> None:
@@ -225,9 +244,8 @@ def held_watch(
         stopped.set()
         freed.set()
         for worker in workers:
-            if worker.ident is not None or worker in threading.enumerate():
-                finished.wait()
-                worker.join()
+            finished.wait()
+            worker.join()
 
     monkeypatch.setattr(module, "Thread", Worker)
     try:
