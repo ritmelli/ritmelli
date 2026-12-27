@@ -1,6 +1,9 @@
 {
   "caught": [
-    {"file": "src/ritmelli/features/transition/on_waited_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T22:40:15+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/features/transition/on_waited_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T22:40:15+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-27T00:06:59+00:00", "tool": "lint-imports"},
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-27T00:07:45+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/transition/on_transition_failed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T00:07:45+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "2c9e74a4b1a0b926e467e3062329c9e58b227f1a8fd699269de3b996e4153dd6"
+  "fingerprint": "e371b08360a0fd8a43b9de17010b148826caf1ebc313d51bc792cb5c5e05e96b"
 }

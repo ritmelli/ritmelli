@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
@@ -48,6 +49,10 @@ def test_another_song_on_air_or_first_entry_or_a_stopped_deck_asks_nothing() -> 
         PLAYING.put(PlaybackState(ONE, "ended")),
     ):
         assert waited(state, ENDED) == Outcome(state)
+    played = went_ahead(FINDING, qid=AFTER.qid)
+    assert played is not None
+    due = played.state.put(TransitionState(stage="due"))
+    assert resolve_failed(played.state, OFFLINE) == Outcome(due)
 
 
 def test_a_wait_that_ends_in_another_stage_asks_nothing() -> None:
