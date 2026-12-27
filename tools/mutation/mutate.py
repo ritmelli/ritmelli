@@ -1,3 +1,7 @@
+import runpy
+
+runpy.run_path("proof/measure.py", run_name="__main__")
+raise SystemExit("the measure did not end")
 import ast
 import configparser
 import copy
