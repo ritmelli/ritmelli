@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import Track
-from ritmelli.kernel import Event, Role, shown, slice_
+from ritmelli.kernel import Event, Role, shown, slice_, unseen
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ class QueueState:
     history: tuple[Track, ...] = shown((), to={Role.PHONE})
     shuffle: bool = shown(False, to={Role.PHONE})
     built_order: tuple[str, ...] = ()
-    played: tuple[str, ...] = ()
+    played: tuple[str, ...] = unseen(())
     stopped_empty: bool = False
     next_qid: int = 0
     seed: int = 0
@@ -55,6 +55,10 @@ class DeckAsked(Event, feature="queue"):
     start: float
     repeat: bool
     paused: bool = False
+
+
+@dataclass(frozen=True)
+class StreamAsked(Event, feature="queue"): ...
 
 
 @dataclass(frozen=True)

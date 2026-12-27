@@ -12,7 +12,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
-from ritmelli.features.queue.ops.place import place
+from ritmelli.features.queue.ops.place import after_chosen, place
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.too_long import too_long
@@ -98,10 +98,13 @@ def _asked(state: State, track: Track, title: str, /) -> Outcome[Requested]:
 def _placed(state: State, entry: Entry, old: Entry | None, /) -> tuple[State, int]:
     if old is None:
         return place(*numbered(state, entry), False)
-    placed, at = place(state, replace(entry, qid=old.qid), False)
-    queue = placed[QueueState]
+    before, entry = state[QueueState], replace(entry, qid=old.qid)
+    placed, at = place(state, entry, False)
+    queue, was = placed[QueueState], before.items.index(old)
     items = tuple(each for each in queue.items if each != old)
     order = tuple(dict.fromkeys(queue.built_order))
+    if was < after_chosen(before):
+        at, items = was, (*before.items[:was], entry, *before.items[was + 1 :])
     return placed.put(replace(queue, items=items, built_order=order)), at
 
 
@@ -154,7 +157,7 @@ def answered(state: State, event: TracksFound | SongsFound, /) -> Outcome[Reques
     if on_deck and deck.status in ("loading", "playing", "paused"):
         going = resumed(state)
         said = Requested("already_playing", track.title, None)
-        return Outcome(going.state, effects=going.effects, result=said)
+        return Outcome(going.state, going.effects, going.events, result=said)
     now = mode == "now" or deck.status == "paused"
     return _queued(state, track, now)
 
