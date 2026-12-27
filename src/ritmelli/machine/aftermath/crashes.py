@@ -4,11 +4,11 @@ and of the programs that come with the app. A child of the app is ritmelli.exe t
 it tells it as the app. It names no module yet."""
 
 import contextlib
-import math
 import time
 from collections import deque
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
-from itertools import chain, takewhile
+from itertools import chain
 from pathlib import Path, PureWindowsPath
 from typing import LiteralString, NamedTuple
 from zlib import crc32
@@ -17,7 +17,7 @@ from ritmelli import diagnostics
 from ritmelli.diagnostics.journal import PULSE_S
 from ritmelli.kernel.codec import Json
 from ritmelli.machine import windows_log
-from ritmelli.machine.aftermath.readers import Opening, reads
+from ritmelli.machine.aftermath.readers import Opening, Retry, reads
 from ritmelli.machine.protected_folder import SYSTEM
 from ritmelli.machine.windows_log import Logged
 
@@ -46,6 +46,17 @@ def _bookmark(*last: Json) -> Json:
     return [*last, crc32(f"{last}".encode())]
 
 
+class Window(NamedTuple):
+    """Only events through the newest of the first read have to fit these bounds."""
+
+    began: float
+    until: float
+    through: list[Json]
+
+    def save(self, *last: Json) -> Json:
+        return _bookmark(*last, [self.began, self.until, *self.through])
+
+
 def _crash(logged: Logged, app: Path, /) -> Crash | None:
     """None for a program that is not ours, and for an event out of form. A task of ours
     runs as SYSTEM, and only the account tells it from the app."""
@@ -60,48 +71,75 @@ def _crash(logged: Logged, app: Path, /) -> Crash | None:
     return crash
 
 
-def _since_the_run_before() -> tuple[float, float]:
-    """The first and the last time a crash since the start of that run can have. An old
-    one whose time is still to come is past the last. With a start line that is damaged,
-    or past the last sign of life since the clock of the PC went back, the first is
-    PULSE_S before that sign, so the crash that ended the run is still in. The other
-    threads of the run go on while Windows logs that crash, so that sign can come before
-    it or after it. With no previous run, both bounds are infinite."""
+def _resume(bookmark: Json) -> tuple[list[Json] | None, Window | None]:
+    """The last event told and any window still to finish. None for the last event
+    means to skip the whole log on this first run. If even its newest event cannot
+    be read, the retry starts at the time of this attempt.
+
+    A damaged start line or a clock that went back leaves the last sign of life.
+    Windows can log the crash that ended the run on either side of that sign."""
+    if isinstance(bookmark, list) and _bookmark(*bookmark[:-1]) == bookmark:
+        match bookmark[:-1]:
+            case [*last, [float(began), float(until), *through]]:
+                return last, Window(began, until, through)
+            case last:
+                return last, None
     if not (before := diagnostics.previous()):
-        return math.inf, math.inf
+        now = time.time()
+        return None, Window(now, now, [])
     alive = before.last_alive
     began = alive - PULSE_S
     with contextlib.suppress(LookupError, TypeError, ValueError):
         at = (datetime.fromisoformat(before.start["at"]) - EPOCH).total_seconds()
         began = at if at <= alive else began
-    return began, max(time.time(), alive + PULSE_S)
+    return [], Window(began, alive + PULSE_S, [])
+
+
+def _new(
+    events: Iterable[Logged], last: list[Json], window: Window | None
+) -> Iterator[Logged]:
+    initial = False
+    for each in events:
+        position = [each.record, each.at]
+        if position == last:
+            break
+        if window:
+            if position == window.through:
+                initial = True
+            if initial and not window.began <= each.at <= window.until:
+                continue
+        yield each
 
 
 @reads("crashes")
-def crashes(opening: Opening, bookmark: Json, /) -> Json:
+def crashes(opening: Opening, bookmark: Json, /) -> Json | Retry:
     """An event is new until the one read last comes. Its number and its time together
     tell it, since the clock of the PC can go back and the numbers of the log can begin
     again. A log that no longer holds it is all new. With no good bookmark, what came
     since the run before this one began is new, also what a damaged one had told: twice
     is better than never. The oldest comes first, up to MOST, and the next read goes on
     from there."""
-    found = windows_log.events(SOURCE, CRASHED, opening.stopped)
-    newest = next(found, None)
-    last: list[Json] | None = None
-    if isinstance(bookmark, list) and _bookmark(*bookmark[:-1]) == bookmark:
-        last = bookmark[:-1]
-    listed = chain((newest,) if newest else (), found)
-    new = takewhile(lambda each: [each.record, each.at] != last, listed)
-    ours = filter(None, (_crash(each, opening.app) for each in new))
-    if last is None:
-        began, until = _since_the_run_before()
-        if began == math.inf:
-            ours = ()
-        else:
-            ours = (each for each in ours if began <= each.logged.at <= until)
-    told = deque(ours, MOST)
+    last, window = _resume(bookmark)
+    try:
+        found = windows_log.events(SOURCE, CRASHED, opening.stopped)
+        if not (newest := next(found, None)):
+            return _bookmark()
+        if last is None:
+            return _bookmark(newest.record, newest.at)
+        if window and not window.through:
+            through: list[Json] = [newest.record, newest.at]
+            window = Window(window.began, max(time.time(), window.until), through)
+        new = _new(chain((newest,), found), last, window)
+        ours = filter(None, (_crash(each, opening.app) for each in new))
+        told = deque(ours, MOST)
+    except OSError as error:
+        if last or not window:
+            raise
+        return Retry(window.save(), error)
     for _, process, exception, pid in reversed(told):
         opens = process in ("app", "system")
         diagnostics.crash(process, None, opens=opens, exception=exception, pid=pid)
-    end = told[0].logged if len(told) == MOST else newest
-    return _bookmark(*((end.record, end.at) if end else ()))
+    if len(told) == MOST:
+        end = told[0].logged
+        return (window.save if window else _bookmark)(end.record, end.at)
+    return _bookmark(newest.record, newest.at)

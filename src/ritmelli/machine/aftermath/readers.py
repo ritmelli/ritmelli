@@ -31,7 +31,14 @@ class Stopped(BaseException):
     it for an error of its own."""
 
 
-Reader = Callable[[Opening, Json], Json]
+class Retry(NamedTuple):
+    """Where to start again after an error, even if the app closes before then."""
+
+    bookmark: Json
+    error: OSError
+
+
+Reader = Callable[[Opening, Json], Json | Retry]
 
 readers: dict[str, Reader] = {}
 
