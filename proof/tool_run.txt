@@ -169,6 +169,17 @@ for what, mode, named, path in (
     print(f"note  {what}: exit {code}, out there: {there}, more than the clean page: {extra}, beside it {beside(here)}; {ascii(said[:230])}")
     held(f"{what}: nothing beside it, and no page or a whole one", not beside(here) and (not there or not clean.keys() - pages(here / "out").keys()))
 
+print("== a work tree above the clone")
+here = folder("above")
+os.environ["GIT_WORK_TREE"] = str(work)
+code, said, _ = tool(one, here, "out", *GIVEN)
+del os.environ["GIT_WORK_TREE"]
+held(f"GIT_WORK_TREE: exit {code}, equal: {pages(here / 'out') == clean}; {said}", pages(here / "out") == clean)
+git(one, "config", "core.worktree", str(work))
+code, said, _ = tool(one, here, "again", *GIVEN)
+git(one, "config", "--unset", "core.worktree")
+held(f"core.worktree: exit {code}, equal: {pages(here / 'again') == clean}; {said}", pages(here / "again") == clean)
+
 print("== refused")
 here = folder("refused")
 (here / "empty").mkdir()
