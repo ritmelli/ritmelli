@@ -1,12 +1,9 @@
 /* The report is a compact dialog of floating glass, which the approved prototype does not draw. Its title and its keys
    stay in view, and the rest scrolls in a box of its own where the window is too short for it, as with the whole report
-   open; the box keeps room for the focus ring. The two keys are alike, so neither answer stands out. */
+   open. The two keys are alike, so neither answer stands out. */
 #report-open[aria-disabled] { cursor: default; opacity: .45; }
-#report-dialog[open], #report-dialog form { display: flex; flex-direction: column; }
-#report-dialog form { min-height: 0; gap: 14px; }
-#report-dialog .scroll {
-  display: grid; gap: 14px; overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px;
-}
+#report-dialog form { gap: 14px; }
+#report-dialog .scroll { display: grid; gap: 14px; }
 #report-dialog label { display: grid; gap: 6px; }
 #report-dialog :is(label, p, summary) { font-size: 14px; color: var(--text-soft); }
 #report-dialog textarea {

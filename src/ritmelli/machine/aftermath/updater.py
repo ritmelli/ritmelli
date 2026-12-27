@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import re
-from typing import Any
+from typing import Any, BinaryIO
 
 from ritmelli import diagnostics
 from ritmelli.kernel.codec import Json
@@ -73,6 +73,20 @@ def _told(kept: dict[str, Any], /) -> dict[Number, int]:
     return {}
 
 
+def _capped(file: BinaryIO, /) -> bytes:
+    """Windows refuses the swap of a file open here, so it is measured by what is read,
+    and decoded once it closes."""
+    state = file.read(MOST_BYTES + 1)
+    if len(state) > MOST_BYTES:
+        raise ValueError
+    return state
+
+
+def read_state(opening: Opening, /) -> bytes:
+    with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
+        return _capped(file)
+
+
 @reads("updater")
 def updater(opening: Opening, bookmark: Json, /) -> Json:
     """The bookmark has a digest of the whole state, which holds the time of its last
@@ -82,17 +96,14 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     counts them. A round failed with an error, or when the task counts one more failed
     setup of a version ahead of this app, whatever it offers now. The time stays in a
     round under way, which has no error and brings a version ahead of this app, and in
-    one that offers again a setup already told. A PC with no network is no reason for a
-    report. Windows refuses the swap of a file open here, so it is measured and dated by
-    what is read, and decoded once it closes."""
+    one that offers again a setup already told, and its date is the one of the file that
+    was read. A PC with no network is no reason for a report."""
     try:
         with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
             now = int(os.fstat(file.fileno()).st_mtime)
-            data = file.read(MOST_BYTES + 1)
+            data = _capped(file)
     except FileNotFoundError:
         return bookmark
-    if len(data) > MOST_BYTES:
-        raise ValueError
     digest = hashlib.sha256(data).hexdigest()
     kept = bookmark if isinstance(bookmark, dict) else {}
     if kept.get("seen") == digest:
