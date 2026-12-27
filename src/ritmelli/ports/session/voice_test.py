@@ -95,12 +95,12 @@ class Session:
     began = asked = since = 0.0
     up_at: float | None = None
     again_at: float | None = None
-    nth, room, drawn, said = -1, 30.0, 1.0, ""
 
     def __init__(self, relay: Relay, audio_link: AudioLink) -> None:
         self.relay, self.audio_link = relay, audio_link
         self.raws: list[Raw] = []
         self.seen, self.texts = Counter[str](), count()
+        self.nth, self.room, self.drawn, self.said = -1, 30.0, 1.0, ""
         self.now = relay.now = asyncio.get_running_loop().time
         self.microphone = Microphone(Raw(), self.now)
         self.reasons, self.counted = [(self.now(), "")], self.now()
