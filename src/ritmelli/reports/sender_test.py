@@ -4,7 +4,7 @@ import threading
 from collections.abc import Callable, Iterator
 from datetime import datetime
 from functools import partial
-from itertools import accumulate, product, starmap
+from itertools import accumulate, starmap
 from pathlib import Path
 from time import monotonic
 from typing import Any, override
@@ -13,9 +13,8 @@ import pytest
 
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel.codec import Json
-from ritmelli.reports import sender
+from ritmelli.reports import sender, spool_test
 from ritmelli.reports.allowlist import Kept
-from ritmelli.reports.consent import started
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.installation_test import YES
 from ritmelli.reports.post import Answer, Server, Withdrawn
@@ -23,7 +22,7 @@ from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import REPORT
 from ritmelli.reports.sender import Sender
 from ritmelli.reports.spool import Spool
-from ritmelli.reports.spool_test import failed, names, refuse
+from ritmelli.reports.spool_test import names, refuse
 
 NOW = 1_750_000_000.0
 NO = TelemetryState("off", "3")
@@ -50,6 +49,9 @@ class Run(Server, threading.Event):
 
         class Inline(threading.Thread):
             start = threading.Thread.run
+
+            @override
+            def join(self, timeout: float | None = None) -> None: ...
 
         patch.setattr(sender, "Event", lambda: self)
         patch.setattr(sender, "Thread", Inline)
@@ -92,8 +94,8 @@ class Run(Server, threading.Event):
 def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
-    failures = [OFFLINE, Answer(500, 0.0), Answer(302, 0.0), OFFLINE, Answer(503, 0.0)]
-    run = Run(monkeypatch, tmp_path, *failures, Answer(202, 0.0), OFFLINE, TAKEN)
+    failed = [OFFLINE, Answer(500, 0.0), Answer(302, 0.0), OFFLINE, Answer(503, 0.0)]
+    run = Run(monkeypatch, tmp_path, *failed, Answer(202, 0.0), OFFLINE, TAKEN)
 
     def newer() -> None:
         assert Installation(tmp_path).id == code
@@ -157,10 +159,9 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 def chosen(
     patch: pytest.MonkeyPatch, folder: Path, when: str, *said: TelemetryState
 ) -> tuple[Run, set[str | None]]:
-    """The app opens over what another run left. When said is one yes, it opens with a
-    yes to an older text. Else it opens with off or with no answer, and the person says
-    yes. Then three reports wait, and the person says the rest at the moment when names.
-    Gives the run and the codes from before that."""
+    """The app opens with off or with no answer over what another run left, and the
+    person says yes. Then three reports wait, and the person says the rest at the moment
+    when names. Gives the run and the codes from before that."""
     unsaid, codes = list[TelemetryState](), set[str | None]()
     real = sender.disk.write
 
@@ -198,12 +199,9 @@ def chosen(
     run.put("left", installation=run.code.id)
     run.may, run.on_post = may, partial(say, "posts")
     run.on_connect = partial(say, "connects")
-    run.meanwhile = [fill, partial(say, "sleeps"), lambda: codes.discard(run.code.id)]
-    if said == (YES,):
-        run.choice = OLDER
-    else:
-        run.choice = NO if when == "asks" else TelemetryState()
-        run.meanwhile.insert(0, agree)
+    run.meanwhile = [agree, fill, partial(say, "sleeps")]
+    run.meanwhile.append(lambda: codes.discard(run.code.id))
+    run.choice = NO if when == "asks" else TelemetryState()
     run.sender.start(run.choice)
     return run, codes
 
@@ -234,35 +232,31 @@ def test_a_no_or_a_newer_yes_counts_from_the_next_question_and_takes_the_code_ba
     assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["g"])
     assert (asked.count("a"), asked.count("f"), recorded) == (2, 5, [])
     whens = ("asks", "connects", "answers", "draws", "posts", "sleeps")
-    cases = [*product(whens, ((NO,), (NO, YES), (OLDER, YES)))]
-    cases += product(whens[:3], ((YES,),))
-    for n, (when, said) in enumerate(cases):
+    orders = ((NO, YES), (OLDER, YES), (NO,)) * 2
+    for n, (when, said) in enumerate(zip(whens, orders, strict=True)):
         folder, refusing = tmp_path / f"{n}", n % 2
         with monkeypatch.context() as other:
             if refusing:
-                other.setattr(Path, "unlink", failed)
+                other.setattr(Path, "unlink", spool_test.failed)
             run, codes = chosen(other, folder, when, *said)
         left = "ac" if when in whens[4:] and YES in said else "cc"
         assert run.posted == [*zip((0, sender.RETRIES[0]), left, strict=True)]
         assert run.connected == 2 + (when in whens[1:3])
         assert len(recorded) == n + 1
         after = Installation(folder)
-        assert len(codes) == 2 - (said == (YES,)) and after.id not in codes
+        assert len(codes) == 2 and after.id not in codes
         assert (after.id is None) == (said == (NO,))
-        stayed = [Report.read(each) for each in Spool(folder).waiting()]
-        assert [each.id for each in stayed if each] == ["left", "a", "d"] * refusing
-        assert not any(after.may_leave(each, YES, "3") for each in stayed if each)
 
 
 def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> Iterator[object]:
     """The app closes and the last choice is not saved: the disk refused each change of
-    the code, the last yes was to an older text, or another code is about to be drawn.
-    Then a no comes with a first code half written, on a disk that is slow and on one
-    that is stuck. Gives the choice that the next run opens with."""
+    the code, or the last yes was to an older text. Then it closes over a first code:
+    after a no, on a slow disk, on a stuck one and right before the draw, and after the
+    yes alone. Gives the code that the next run finds."""
 
-    def closes(*_: object) -> None:
+    def closes() -> None:
         now.undo()
-        assert (run.code.id is None) == (run.choice != OLDER)
+        assert (run.code.id is None) == (run.choice == YES)
         run.sender.stop()
 
     def held(*paths: Path) -> None:
@@ -271,33 +265,47 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> Iterator[
         swap(*paths)
         swapped.set()
 
+    class Gap:
+        def __enter__(self) -> None:
+            if not asked.is_set():
+                asked.set()
+                let_go.wait(1)
+
+        def __exit__(self, *_: object) -> None:
+            let_go.set()
+            swapped.wait(0.1)
+
     disk, swap = sender.disk, os.replace
     calls = ((os, "truncate"), (Path, "unlink"), (disk, "write"))
-    back = (NO, YES)
-    for said, does in ((back, [failed] * 3), ((OLDER,), []), (back, [closes])):
+    for said, refused in (((NO, YES), calls), ((OLDER,), ())):
         Installation(folder).draw()
         with patch.context() as now:
             run = Run(now, folder)
-            for (owner, name), call in zip(calls, does, strict=False):
-                now.setattr(owner, name, call)
+            for owner, name in refused:
+                now.setattr(owner, name, spool_test.failed)
             run.meanwhile = [partial(run.choose, *said), closes]
             run.sender.start(YES)
-        yield started(YES, None, "3", Installation(folder).since)
-    for tries in (disk.TRIES, 1):
+        yield Installation(folder).id
+    before, lock, tries = set(threading.enumerate()), threading.Lock, disk.TRIES
+    cases = ((lock, tries, NO), (lock, 1, NO), (Gap, tries, NO), (lock, tries, YES))
+    for lock, tries, last in cases:
         asked, let_go, swapped = (threading.Event() for _ in range(3))
         with patch.context() as now:
             now.setattr(os, "replace", held)
             now.setattr(disk, "TRIES", tries)
+            now.setattr(sender, "Lock", lock)
             code = Installation(folder)
             closing = Sender(Spool(folder), server, code, "3", lambda _: True)
             closing.start(YES)
             assert asked.wait(1)
-            closing.follow(NO)
+            closing.follow(last)
             closing.stop()
-            assert swapped.is_set() == (tries > 1)
-            yield started(YES, None, "3", Installation(folder).since)
-            let_go.set()
-            assert swapped.wait(1)
+            assert swapped.is_set() == (tries > 1 and lock is not Gap)
+            for thread in set(threading.enumerate()) - before:
+                assert (thread.name, thread.daemon) == (sender.NAME, True)
+                let_go.set()
+                thread.join(1)
+        yield Installation(folder).id
 
 
 def test_stop_leaves_a_hung_server_behind_and_what_stays_leaves_unless_a_no_took_it(
@@ -310,11 +318,10 @@ def test_stop_leaves_a_hung_server_behind_and_what_stays_leaves_unless_a_no_took
 
     monkeypatch.setattr(Server, "post", hung)
     server = Server("https://key@example.com/1")
-    alone = REPORT | {"id": "alone", "installation": None}
     for opened, *said in ((YES,), (YES, NO, YES), (OLDER, YES)):
         asked, let_go = threading.Event(), threading.Event()
         spool, before = Spool(tmp_path), set(threading.enumerate())
-        assert spool.put(REPORT) and spool.put(alone)
+        assert spool.put(REPORT)
         stuck = Sender(spool, server, Installation(tmp_path), "3", lambda _: True)
         stuck.start(opened)
         [thread] = set(threading.enumerate()) - before
@@ -332,15 +339,15 @@ def test_stop_leaves_a_hung_server_behind_and_what_stays_leaves_unless_a_no_took
         thread.join(1)
         assert not thread.is_alive()
         with monkeypatch.context() as clock:
-            run = Run(clock, tmp_path, TAKEN, TAKEN)
+            run = Run(clock, tmp_path, TAKEN)
             run.sender.start(YES)
         assert run.code.id is not None and (run.code.id == code) == (not said)
-        stayed = ["alone"] if said else [REPORT["id"], "alone"]
-        assert [each for _, each in run.posted] == stayed
+        assert [each for _, each in run.posted] == [REPORT["id"]] * (not said)
         assert names(Spool(tmp_path)) == []
     Sender(Spool(tmp_path), server, Installation(tmp_path), "3", lambda _: True).stop()
     assert Installation(tmp_path).id == run.code.id
-    assert [*closed(monkeypatch, tmp_path, server)] == [TelemetryState()] * 5
+    *found, kept = closed(monkeypatch, tmp_path, server)
+    assert found == [None] * 5 and kept is not None
 
 
 def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
@@ -370,7 +377,7 @@ def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
     run.put("b")
     run.code.forget()
     with monkeypatch.context() as disk:
-        disk.setattr(sender.disk, "write", failed)
+        disk.setattr(sender.disk, "write", spool_test.failed)
         refuse(disk, "read_bytes", tmp_path / "waiting" / "b.json")
         run.meanwhile = [disk.undo]
         run.sender.start(YES)

@@ -49,8 +49,8 @@ class Installation:
         return code and code.since
 
     def draw(self) -> None:
-        """Another code each time, so nothing joins what left before a no to what leaves
-        after it. A disk that refuses the code leaves none."""
+        """Another code each time, so nothing joins what left before a no to what
+        leaves after it. A disk that refuses the code leaves none."""
         self.forget()
         code = Code(uuid.uuid4().hex, datetime.now(UTC))
         with suppress(OSError):

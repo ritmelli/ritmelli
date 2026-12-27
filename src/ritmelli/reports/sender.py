@@ -33,9 +33,9 @@ LONGEST_ASKED = Constant(
 
 
 class LastChoice(NamedTuple):
-    """What the person chose last, and how many choices of this run ended the code from
-    before them: each no, and each yes to the usage text the app shows. They count
-    whatever comes next, so a yes that goes and comes back is another choice."""
+    """What the person chose last, and how many choices ended the code from before them:
+    each one that is not a yes, also the one the app opens with, and each yes of this
+    run to the usage text the app shows. So a yes that comes back is another choice."""
 
     made: TelemetryState
     ended: int = 0
@@ -88,17 +88,20 @@ class Sender:
         self._woken.set()
 
     def stop(self) -> None:
-        """Does not wait for the network: what did not leave stays on disk. The next run
-        may open with an older choice, so a code that is not for the last one goes here,
-        also one the disk refused to delete. After a yes, the app then asks the person
-        again. No draw begins once this runs, and one that writes ends first, unless the
-        disk holds it for longer than a write tries."""
+        """Waits for the disk 1 s at most, and never for the network: what did not leave
+        stays on disk. No draw begins once this runs."""
         self._stopped = True
         self._woken.set()
-        if self._drawn_for != self._choice or self._installation.id is None:
-            if self._drawing.acquire(timeout=disk.TRIES * disk.STEP):
-                self._drawing.release()
-            self._take_back()
+        closing = Thread(target=self._close, name=NAME, daemon=True)
+        closing.start()
+        closing.join(disk.TRIES * disk.STEP)
+
+    def _close(self) -> None:
+        """A code that is not for the last choice goes, also one the disk refused to
+        delete: the next run may open with an older one. A begun draw ends first."""
+        with self._drawing:
+            if self._drawn_for != self._choice or self._installation.id is None:
+                self._take_back()
 
     def _run(self) -> None:
         """Never sleeps past the last of RETRIES: a report whose file the disk refused
@@ -128,9 +131,8 @@ class Sender:
         return 0.0
 
     def _settle(self, choice: LastChoice, /) -> None:
-        """A yes of this run to the usage text the app shows draws another code, also
-        with no no before it: what happened while that text had no answer comes before
-        the code."""
+        """Each yes of this run to the usage text the app shows draws another code, so
+        what happened while that text had no answer comes before the code."""
         if choice.ended > self._settled.ended:
             self._take_back()
         if self._installation.id is None and agreed(choice.made, self._shown):

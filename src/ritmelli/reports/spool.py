@@ -70,8 +70,7 @@ class Spool:
         path = self._waiting / f"{report['id']}.json"
         with self._lock:
             try:
-                every = self._kept()
-                automatic = [name for name, each in every if not each.get("by_person")]
+                automatic = [n for n, each in self._kept() if not each.get("by_person")]
                 files = files_in(self._waiting)
                 timed = oldest_first(files)
                 if not self._makes_room(automatic, len(files) + 1 - int(MOST_WAITING)):
