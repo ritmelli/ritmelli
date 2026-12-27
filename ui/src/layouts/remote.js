@@ -25,7 +25,8 @@ await document.fonts.load("1rem Inter").catch(() => {});
  * over the queue. This module ends only once each sheet of the page came or failed, its own and those of the pieces, and
  * then the font drawn where the system has none of its own, so on a page that is ready neither moves a key away from
  * under a press. The queue and the request add their sheets only as they mount, so it adds them before. A sheet that
- * failed is not waited for: only one still on its way has no `sheet`.
+ * failed is not waited for: only one still on its way has no `sheet`. The pane of the queue goes down under a press, of
+ * a mouse too, and in a small window remote.css keeps it in view to the end of that press.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -37,4 +38,5 @@ export function mount(root, tools) {
   }
   offline(root.appendChild(place("offline")), tools);
   pressUnderFinger(root, PRESSABLE);
+  pressUnderFinger(root, "#pane-queue", true);
 }

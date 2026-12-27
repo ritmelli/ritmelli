@@ -17,9 +17,9 @@
    Over a key, it lets the press through: no notice of this role has a key of its own. */
 [data-role="remote"] #notice { inset: var(--top) 50% auto var(--left); pointer-events: none; }
 /* The parts of the player stack in the column of the pane, no taller than the player with a title of one line and the
-   volume, which takes the 46px. A longer title shrinks the cover down to its small square, so the keys stay under the
-   hand that presses Next again. Then the pane scrolls. Under the name fitted-player, a low or narrow pane makes the
-   player give up more before that. */
+   46px under it: 44 of the volume, and 2 that round the sum up to 460. A longer title shrinks the cover down to its
+   small square, so the keys stay under the hand that presses Next again. Then the pane scrolls. Under the name
+   fitted-player, a low or narrow pane makes the player give up more before that. */
 #pane-player {
   display: flex; flex-direction: column; width: 100%; max-width: 480px; max-height: calc(var(--player-height) + 46px);
   margin-inline: auto; overflow-y: auto; container: player fitted-player / size; --player-gap: 4px;
@@ -43,14 +43,14 @@
    nothing, so the focus ring of the transport, at its edge there, shows whole. A notice has small letters, since a long
    one reaches the transport. The keyboard of a phone on its side may make the window this low too, so while a finger
    types a request, the field and the queue take the place of the player, and a notice goes to their foot, off the
-   field: a field that hides loses the focus and the keyboard closes. A press beside the field takes the focus from it
-   before the click, and a browser may drop :active before the click too, so the queue stays for the time of a double
-   tap after that: a key that hides under the finger sends nothing, and the second tap, on the player, would skip or
-   pause the song the first one played. The clip-path of the two panes waits only from one inset to the other, and
-   changes at once from or to the none of a larger window: the queue never lies over the player of a window made small,
-   and the player is back at once as the window grows. Unseen, the queue clips what it holds, which is wider than the
-   narrowest windows. Each of these rules is flat, since a phone browser that reads the rest of the sheet may read no
-   nested rule. */
+   field: a field that hides loses the focus and the keyboard closes. A key there that Tab reached keeps them too, as it
+   matches :focus-visible, which the field always does and a tapped key does not. So does a press on them, by the class
+   down, since a browser may drop :active before the click, and a key that hides under the finger sends nothing. After
+   all that they stay for the time of a double tap: its second tap, on the player, would skip or pause the song the
+   first one played. The clip-path of the two panes waits only from one inset to the other, and changes at once from or
+   to the none of a larger window: the queue never lies over the player of a window made small, and the player is back
+   at once as the window grows. Unseen, the queue clips what it holds, which is wider than the narrowest windows. Each
+   of these rules is flat, since a phone browser that reads the rest of the sheet may read no nested rule. */
 @media (max-height: 259.98px), (max-width: 319.98px) {
   [data-role="remote"] #app { grid-template-columns: minmax(0, 1fr); }
   [data-role="remote"] #notice { right: var(--right); font-size: 12px; }
@@ -62,10 +62,12 @@
       display: flex; visibility: hidden; overflow: clip; clip-path: inset(50%);
       transition-property: clip-path, visibility;
     }
-    #app:has(#pane-queue input:focus) > #pane-player { visibility: hidden; clip-path: inset(50%); transition: none; }
-    #app:has(#pane-queue input:focus) > #pane-queue {
+    #app:has(#pane-queue.down, #pane-queue :focus-visible) > #pane-player {
+      visibility: hidden; clip-path: inset(50%); transition: none;
+    }
+    #app:has(#pane-queue.down, #pane-queue :focus-visible) > #pane-queue {
       visibility: visible; overflow: visible; clip-path: inset(-99px); transition: none;
     }
-    #app:has(#pane-queue input:focus) ~ #notice { top: auto; bottom: var(--bottom); }
+    #app:has(#pane-queue.down, #pane-queue :focus-visible) ~ #notice { top: auto; bottom: var(--bottom); }
   }
 }
