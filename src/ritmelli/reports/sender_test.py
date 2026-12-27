@@ -4,11 +4,11 @@ import threading
 from collections.abc import Callable, Iterator
 from datetime import datetime
 from functools import partial
-from itertools import accumulate, starmap
+from itertools import accumulate, product, starmap
 from pathlib import Path
 from time import monotonic
 from typing import Any, override
-from unittest.mock import Mock
+from unittest.mock import patch
 
 import pytest
 
@@ -43,10 +43,10 @@ class Run(Server, threading.Event):
         threading.Event.__init__(self)
         self.spool, self.answers = Spool(root), [*answers]
         self.passed, self.posted = 0.0, list[tuple[float, str]]()
-        self.on_connect = self.on_post = nothing
-        self.code, self.meanwhile = Installation(root), list[Callable[[], None]]()
+        self.on_post, self.meanwhile = nothing, list[Callable[[], None]]()
+        self.on_connect, self.connected = nothing, 0
+        self.code, self.choice = Installation(root), YES
         self.may: Callable[[Report], bool] = lambda _: True
-        self.choice, self.connected = YES, 0
 
         class Inline(threading.Thread):
             start = threading.Thread.run
@@ -161,7 +161,6 @@ def chosen(
     patch: pytest.MonkeyPatch, folder: Path, when: str, *said: TelemetryState
 ) -> tuple[Run, set[str | None]]:
     """Open over an old code, agree, then change the choice at the named moment."""
-    unsaid, codes = list[TelemetryState](), set[str | None]()
     real = sender.disk.write
 
     def say(now: str) -> None:
@@ -180,12 +179,10 @@ def chosen(
 
     def agree() -> None:
         assert Installation(folder).id is None
-        unsaid[:] = said
         run.choose(YES)
 
     def fill() -> None:
         codes.add(run.code.id)
-        unsaid[:] = said
         for each in "cad" if said == (NO,) else "adc":
             code = None if each == "c" else run.code.id
             run.put(each, installation=code, by_person=each != "a")
@@ -197,9 +194,9 @@ def chosen(
         codes.discard(run.code.id)
 
     run = Run(patch, folder, OFFLINE, TAKEN)
-    patch.setattr(sender.disk, "write", write)
     run.code.draw()
-    codes.add(run.code.id)
+    unsaid, codes = list(said), {run.code.id}
+    patch.setattr(sender.disk, "write", write)
     run.put("left", installation=run.code.id)
     run.may, run.on_post = may, partial(say, "posts")
     run.on_connect = partial(say, "connects")
@@ -209,21 +206,26 @@ def chosen(
     return run, codes
 
 
-def withdrawn(patch: pytest.MonkeyPatch, folder: Path, last: TelemetryState) -> None:
+def withdrawn(folder: Path, last: TelemetryState, when: str) -> None:
+    def withdraw(*_: object) -> None:
+        run.choose(last)
+
     def clear() -> None:
-        if run.choice == YES:
-            run.choose(last)
+        if run.choice == YES and when != "clear":
+            during.setattr(os if when == "truncate" else Path, when, withdraw)
+        elif run.choice == YES:
+            withdraw()
         Spool.clear(run.spool)
 
-    run = Run(patch, folder, Answer(503, 0.0), TAKEN)
-    run.choice = NO
-    run.put("c", installation=None, by_person=True)
-    write = Mock(wraps=sender.disk.write)
-    patch.setattr(sender.disk, "write", write)
-    patch.setattr(run.spool, "clear", clear)
-    run.meanwhile = [partial(run.choose, YES), nothing, nothing]
-    run.sender.start(NO)
-    write.assert_not_called()
+    with pytest.MonkeyPatch.context() as during:
+        run = Run(during, folder, Answer(503, 0.0), TAKEN)
+        run.choice = NO
+        run.put("c", installation=None, by_person=True)
+        during.setattr(run.spool, "clear", clear)
+        run.meanwhile = [partial(run.choose, YES), nothing, nothing]
+        with patch("uuid.uuid4") as draw, patch.object(sender.disk, "write") as write:
+            run.sender.start(NO)
+    assert run.choice == last and not draw.called and not write.called
     assert run.posted == [(0, "c"), (sender.RETRIES[0], "c")]
 
 
@@ -268,9 +270,8 @@ def test_a_no_or_a_newer_yes_counts_from_the_next_question_and_takes_the_code_ba
         after = Installation(folder)
         assert len(codes) == 2 and after.id not in codes
         assert (after.id is None) == (said == (NO,))
-    for last in (NO, OLDER):
-        with monkeypatch.context() as during:
-            withdrawn(during, tmp_path / f"clear-{last.choice}", last)
+    for last, when in product((NO, OLDER), ("clear", "truncate", "unlink")):
+        withdrawn(tmp_path / f"{when}-{last.choice}", last, when)
 
 
 def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> Iterator[object]:
@@ -309,13 +310,7 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> Iterator[
             run.sender.start(YES)
         yield Installation(folder).id
     before, lock, tries = set(threading.enumerate()), threading.Lock, disk.TRIES
-    cases = (
-        (lock, tries, NO),
-        (lock, 1, NO),
-        (Gap, tries, NO),
-        (Gap, tries, YES),
-        (lock, tries, YES),
-    )
+    cases = ((lock, 1, NO), *product((Gap, lock), (tries,), (NO, YES)))
     for lock, tries, last in cases:
         asked, let_go, swapped = (threading.Event() for _ in range(3))
         with patch.context() as now:

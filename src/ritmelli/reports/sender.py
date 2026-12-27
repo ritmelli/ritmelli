@@ -119,8 +119,7 @@ class Sender:
     def _turn(self) -> float:
         """Sends one report, if there is one and its time came, and gives the seconds to
         the next turn."""
-        choice = self._choice
-        self._settle(choice)
+        self._settle(self._choice)
         report = self._oldest()
         if report is None:
             return math.inf
@@ -131,14 +130,15 @@ class Sender:
         return 0.0
 
     def _settle(self, choice: LastChoice, /) -> None:
-        """Draw a fresh code only if the yes still holds after clearing the queue."""
+        """Draw only if the yes still holds after clearing the queue and code file."""
         if choice.ended > self._settled.ended:
             self._take_back()
         if self._installation.id is None and agreed(choice.made, self._shown):
             with self._drawing:
-                if not self._stopped and self._choice == choice:
-                    self._installation.draw()
-                    self._drawn_for = choice
+                self._installation.draw(
+                    lambda: not self._stopped and self._choice == choice
+                )
+                self._drawn_for = choice
         self._settled = choice
 
     def _take_back(self) -> None:

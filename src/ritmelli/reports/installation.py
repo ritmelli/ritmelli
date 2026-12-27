@@ -4,6 +4,7 @@ of another, and nothing of the person. It exists only while the person says yes.
 import os
 import re
 import uuid
+from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -48,10 +49,12 @@ class Installation:
         code = self._code
         return code and code.since
 
-    def draw(self) -> None:
-        """Another code each time, so nothing joins what left before a no to what
+    def draw(self, may: Callable[[], bool] = lambda: True) -> None:
+        """A fresh code if still allowed, so nothing joins what left before a no to what
         leaves after it. A disk that refuses the code leaves none."""
         self.forget()
+        if not may():
+            return
         code = Code(uuid.uuid4().hex, datetime.now(UTC))
         with suppress(OSError):
             disk.write(self._path, {"id": code.id, "since": code.since.timestamp()})
