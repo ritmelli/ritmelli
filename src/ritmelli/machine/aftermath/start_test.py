@@ -26,8 +26,7 @@ def state(folder: Path, error: Exception, /, **others: object) -> bytes:
 
 def opened(app: Path, *states: bytes | None) -> list[float | None]:
     """The app opens, reads each state in a turn of its own, None for no file, and
-    closes. No wait is real, and the log of Windows is empty. Gives how long each wait
-    is."""
+    closes. No wait is real, and Windows logs no crash. Gives how long each wait is."""
     file, waits = app / "atualizacao" / run_state.NAME, list[float | None]()
     file.parent.mkdir(exist_ok=True)
 

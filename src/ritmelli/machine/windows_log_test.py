@@ -27,19 +27,20 @@ def xml(record: int, texts: str = "") -> str:
 
 
 class Wevtapi:
-    """The part of wevtapi.dll that reads a log: its events as XML, the oldest first, or
-    None for one that Windows cannot write so. It keeps which handles are open."""
+    """The part of wevtapi.dll that reads a log: its events as XML, the oldest first,
+    and the errors of the calls that fail. It keeps which handles are open."""
 
-    def __init__(self, *told: str | None, refuses: int = 0, ends: int = 259) -> None:
-        self.told, self.left = dict(enumerate(told, 1)), list[int]()
-        self.error, self.ends, self.open = refuses, ends, set[int]()
+    def __init__(self, *told: str, **errors: int) -> None:
+        self.told, self.left, self.error = dict(enumerate(told, 1)), list[int](), 0
+        self.open, self.errors = set[int](), {"next": 259, "size": 122, **errors}
 
         def query(session: None, path: str, asked: str, flags: int) -> int | None:
             assert (path, asked, flags & 0x3) == ("Application", QUERY, 0x1)
             assert vars(query) == {"restype": ctypes.c_void_p}
             self.left = sorted(self.told, reverse=not flags & 0x200)
-            self.open |= set() if refuses else {RESULTS}
-            return None if refuses else RESULTS
+            self.error = self.errors.get("query", 0)
+            self.open |= set() if self.error else {RESULTS}
+            return None if self.error else RESULTS
 
         self.EvtQuery = query
 
@@ -47,7 +48,7 @@ class Wevtapi:
         self, results: Any, room: int, event: Any, ms: int, flags: int, count: Any
     ) -> bool:
         assert (results.value, room, flags) == (RESULTS, 1, 0) and 0 < ms < 0xFFFFFFFF
-        self.error, more = self.ends, bool(self.left)
+        self.error, more = self.errors["next"], bool(self.left)
         if more:
             event.contents.value = self.left.pop()
             self.open.add(event.contents.value)
@@ -59,8 +60,9 @@ class Wevtapi:
     ) -> bool:
         assert (flags, 2 * len(text or "")) == (1, getattr(room, "value", room))
         told = self.told[event.value]
-        used.contents.value, n.contents.value = 2 * len(told or "") + 2, 0
-        if told is None or text is None or room.value < used.contents.value:
+        used.contents.value, n.contents.value = 2 * len(told) + 2, 0
+        if "text" in self.errors or len(text or "") <= len(told):
+            self.error = self.errors["size" if text is None else "text"]
             return False
         text.value = told
         return True
@@ -93,10 +95,8 @@ def test_an_event_reads_the_same_with_names_for_its_texts_and_with_none() -> Non
 
 
 def test_an_event_out_of_form_keeps_no_other_from_being_read() -> None:
-    refused = xml(2, "<Data>\x01</Data>")
-    parts = ("SystemTime", "EventRecordID")
-    lacking = [xml(3).replace(part, "Other") for part in parts]
-    found = read(Wevtapi(xml(1), refused, *lacking, None, xml(9)))
+    lacking = [xml(3).replace(each, "X") for each in ("SystemTime", "EventRecordID")]
+    found = read(Wevtapi(xml(1), xml(2, "<Data>\x01</Data>"), *lacking, xml(9)))
     assert [each.record for each in found] == [9, 1]
 
 
@@ -118,12 +118,9 @@ def test_the_sound_has_its_turn_after_each_event_and_the_app_that_closes_stops()
 
 
 def test_an_error_of_windows_is_no_end_of_the_log() -> None:
-    raised = list[tuple[object, ...]]()
-    for log in (Wevtapi(xml(1), refuses=5), Wevtapi(xml(1), ends=1460)):
-        with pytest.raises(OSError) as error:
-            read(log)
-        raised.append(error.value.args)
-    assert raised == [(5,), (1460,)]
+    for refused, error in {"query": 5, "next": 1460, "size": 8, "text": 14}.items():
+        with pytest.raises(OSError, match=f"^{error}$"):
+            read(Wevtapi(xml(1), **{refused: error}))
 
 
 def test_a_pc_with_no_windows_has_no_event(monkeypatch: pytest.MonkeyPatch) -> None:
