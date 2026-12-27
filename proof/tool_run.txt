@@ -1,0 +1,245 @@
+"""tool_run.txt WORK: runs tools/page.py of a clean clone of this checkout, on the system it is on, and prints what each
+run leaves. Run it with the Python of the environment of the checkout, from its top. WORK is a new folder."""
+
+import hashlib
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+WINDOWS = sys.platform == "win32"
+sys.stdout.reconfigure(encoding="utf-8")
+top = Path.cwd()
+work = Path(sys.argv[1]).absolute()
+GIVEN = ["--version", "9.9.9", "--link", "link/"]
+bad = []
+
+
+def git(where, *args, check=True):
+    return subprocess.run(["git", *args], cwd=where, capture_output=True, check=check).stdout
+
+
+def pages(out):
+    return {p.relative_to(out).as_posix(): p.read_bytes() for p in Path(out).rglob("*") if p.is_file()}
+
+
+def digest(files):
+    lines = "".join(f"{hashlib.sha256(files[name]).hexdigest()} {name}\n" for name in sorted(files))
+    return hashlib.sha256(lines.encode()).hexdigest()
+
+
+def command(clone, *args):
+    return [sys.executable, str(clone / "tools/page.py"), *args]
+
+
+def tool(clone, where, *args):
+    started = time.monotonic()
+    ran = subprocess.run(command(clone, *args), cwd=where, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    last = (ran.stderr.strip().splitlines() or ["(nothing said)"])[-1]
+    return ran.returncode, last.replace(str(work), "<work>"), time.monotonic() - started
+
+
+def beside(where):
+    return sorted(p.name[:14] for p in Path(where).iterdir() if p.name.startswith("ritmelli-page-"))
+
+
+def held(what, right):
+    print(("ok    " if right else "WRONG ") + what, flush=True)
+    if not right:
+        bad.append(what)
+
+
+def folder(name):
+    made = work / name
+    made.mkdir()
+    return made
+
+
+def wait_beside(where, seconds=60):
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        if beside(where):
+            return True
+    return False
+
+
+work.mkdir()
+print(sys.version, sys.platform, git(top, "--version").decode().strip())
+print("core.autocrlf:", git(top, "config", "core.autocrlf", check=False).decode().strip() or "not set")
+if WINDOWS:
+    import winreg
+
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+        print("LongPathsEnabled:", winreg.QueryValueEx(key, "LongPathsEnabled")[0])
+one = work / "one"
+subprocess.run(["git", "clone", "-q", str(top), str(one)], check=True)
+head = git(one, "rev-parse", "HEAD").decode().strip()
+print("head", head)
+
+print("== the page of a clean clone")
+here = folder("clean")
+code, said, took = tool(one, here, "out", *GIVEN)
+clean = pages(here / "out")
+held(f"exit {code}, {len(clean)} files, in {took:.1f} s; {said}", code == 0 and len(clean) > 100)
+print("digest of the page:", digest(clean))
+listed = [p for p in git(one, "ls-tree", "-r", "--name-only", "HEAD", "ui/src").decode().split("\n") if p and not p.endswith("/texts.toml")]
+other = [p for p in listed if clean.get(f"9.9.9/{p[3:]}") != git(one, "cat-file", "blob", f"HEAD:{p}")]
+held(f"{len(listed)} files of ui/src, {len(other)} with other bytes than in the commit {other[:3]}", not other)
+held("only out is there", sorted(os.listdir(here)) == ["out"])
+print("modes:", sorted({oct(p.stat().st_mode) for p in (here / "out").rglob("*")}))
+
+print("== the attributes of the clone, and its files")
+info = one / ".git/info"
+info.mkdir(exist_ok=True)
+for line in ("ui/src/main.js export-ignore", "src/ritmelli/features/queue/messages.toml export-ignore", "*.css text eol=crlf", "* text=auto eol=crlf"):
+    (info / "attributes").write_text(line + "\n")
+    git(one, "rm", "-rq", "--cached", ".")
+    git(one, "reset", "-q", "--hard")
+    crlf = sum(b"\r\n" in p.read_bytes() for p in (one / "ui/src").rglob("*.css"))
+    here = folder("attributes")
+    code, said, _ = tool(one, here, "out", *GIVEN)
+    held(f"{line}: {crlf} styles of the clone have CRLF; exit {code}, equal to the clean page: {pages(here / 'out') == clean}", pages(here / "out") == clean)
+    shutil.rmtree(here)
+(info / "attributes").unlink()
+git(one, "rm", "-rq", "--cached", ".")
+git(one, "reset", "-q", "--hard")
+(one / "ui/src/main.js").unlink()
+(one / "ui/src/stray.js").write_text("stray")
+here = folder("changed")
+code, said, _ = tool(one, here, "out", *GIVEN)
+held(f"a source deleted and one that is not in the commit: exit {code}, equal: {pages(here / 'out') == clean}", pages(here / "out") == clean)
+(one / "ui/src/stray.js").unlink()
+git(one, "reset", "-q", "--hard")
+print("git status after all runs:", git(one, "status", "--porcelain", "--ignored").decode().split() or "clean, with no bytecode")
+
+print("== names")
+here = folder("a página com espaço")
+code, said, _ = tool(one, here, "A saída", *GIVEN)
+held(f"a folder with spaces and accents: exit {code}; {said}", code == 0 and pages(here / "A saída") == clean)
+long = here
+while len(str(long)) < 200:
+    long = long / "a folder with a long name"
+long.mkdir(parents=True)
+code, said, _ = tool(one, long, "out", *GIVEN)
+print(f"note  a parent of {len(str(long))} letters: exit {code}, beside it {beside(long)}; {said[:200]}")
+
+print("== refused")
+here = folder("refused")
+(here / "empty").mkdir()
+(here / "full").mkdir()
+(here / "full/a").write_text("a")
+before = {p: (p.stat().st_ino, p.stat().st_mtime_ns) for p in here.rglob("*")}
+for why, args in (
+    ("already exists", ["empty", *GIVEN]),
+    ("already exists", ["full", *GIVEN]),
+    ("already exists", ["full/a", *GIVEN]),
+    ("is in a folder that does not exist", ["no/out", *GIVEN]),
+    ("is not three numbers", ["out", "--version", "v9.9.9", "--link", "link/"]),
+    ("does not end in /", ["out", "--version", "9.9.9", "--link", "link"]),
+    ("does not end in /", ["out", "--version", "9.9.9", "--link", "a\\link\\"]),
+):
+    code, said, _ = tool(one, here, *args)
+    same = {p: (p.stat().st_ino, p.stat().st_mtime_ns) for p in here.rglob("*")} == before
+    held(f"{args}: exit {code}, all as it was: {same}; {said}", code == 2 and same and why in said)
+
+print("== no commit to read")
+bare = work / "bare"
+shutil.copytree(one, bare, ignore=shutil.ignore_patterns(".git"))
+here = folder("none")
+code, said, _ = tool(bare, here, "out", *GIVEN)
+held(f"a copy with no .git: exit {code}, left {os.listdir(here)}; {said}", code == 1 and said.startswith("no page written") and not os.listdir(here))
+lost = work / "lost"
+subprocess.run(["git", "-c", "fetch.unpackLimit=1000000", "clone", "-q", "--no-local", "--depth", "1", top.as_uri(), str(lost)], check=True)
+git(lost, "config", "gc.auto", "0")
+for pack in [*(lost / ".git/objects/pack").glob("*.pack")]:
+    aside = work / "aside.pack"
+    shutil.move(pack, aside)
+    for each in (lost / ".git/objects/pack").glob(pack.stem + ".*"):
+        os.chmod(each, 0o600)
+        each.unlink()
+    os.chmod(aside, 0o600)
+    with open(aside, "rb") as held_pack:
+        subprocess.run(["git", "unpack-objects", "-q"], cwd=lost, stdin=held_pack, check=True)
+name = git(lost, "rev-parse", "HEAD:ui/src/main.js").decode().strip()
+blob = lost / ".git/objects" / name[:2] / name[2:]
+os.chmod(blob, 0o600)
+blob.unlink()
+code, said, _ = tool(lost, here, "out", *GIVEN)
+held(f"the object of a file deleted: exit {code}, left {os.listdir(here)}; {said}", code == 1 and "does not have every file" in said and not os.listdir(here))
+
+print("== a folder that comes while the tool runs")
+for file in ("", "theirs"):
+    here = folder(f"meanwhile{file}")
+    run = subprocess.Popen(command(one, "out", *GIVEN), cwd=here, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    came = wait_beside(here)
+    (here / "out").mkdir()
+    if file:
+        (here / "out" / file).write_text("theirs")
+    number = (here / "out").stat().st_ino
+    said = run.communicate()[0].decode("utf-8", "replace").strip().splitlines()[-1]
+    same = (here / "out").stat().st_ino == number and os.listdir(here / "out") == ([file] if file else [])
+    held(f"{'with a file in it' if file else 'empty'}: came in time {came}, exit {run.returncode}, the same folder as it was: {same}, beside it {beside(here)}; {said.replace(str(work), '<work>')[:160]}", came and run.returncode == 1 and same and not beside(here))
+
+print("== pairs that start at once, to one folder")
+first, second = ["--version", "1.2.3", "--link", "other/"], ["--version", "2.3.4", "--link", "link/"]
+here = folder("alone")
+tool(one, here, "first", *first)
+tool(one, here, "second", *second)
+alone = [pages(here / "first"), pages(here / "second")]
+seen = {}
+for number in range(10):
+    here = folder(f"pair{number}")
+    runs = [subprocess.Popen(command(one, "out", *given), cwd=here, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for given in (first, second)]
+    said = [run.communicate()[0].decode("utf-8", "replace").strip().splitlines()[-1:] for run in runs]
+    codes = sorted(run.returncode for run in runs)
+    result = (tuple(codes), pages(here / "out") in alone, tuple(beside(here)))
+    seen[result] = seen.get(result, 0) + 1
+    right = codes[0] == 0 and codes[1] in (1, 2) and result[1] and not result[2]
+    if not right:
+        held(f"pair {number}: {result} {said}", False)
+print("ok    " if all(r[0][0] == 0 and r[1] and not r[2] for r in seen) else "WRONG ", {str(k): v for k, v in seen.items()})
+
+print("== killed midway, and the next run")
+here = folder("killed")
+run = subprocess.Popen(command(one, "out", *GIVEN), cwd=here, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+wait_beside(here)
+time.sleep(0.2)
+run.kill()
+run.wait()
+held(f"killed: exit {run.returncode}, out there: {(here / 'out').exists()}, beside it {beside(here)}", not (here / "out").exists())
+code, said, _ = tool(one, here, "out", *GIVEN)
+held(f"the next run: exit {code}, equal: {pages(here / 'out') == clean}", pages(here / "out") == clean)
+
+print("== Ctrl+C in a console, at several moments")
+PRESS = """
+import os, signal, subprocess, sys, time
+from pathlib import Path
+wait, log, *argv = sys.argv[1:]
+with open(log, "wb") as said:
+    run = subprocess.Popen(argv, stdout=said, stderr=said)
+    until = time.monotonic() + 60
+    while time.monotonic() < until and not list(Path().glob("ritmelli-page-*")): pass
+    time.sleep(float(wait))
+    was = run.poll()
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    if sys.platform == "win32": os.kill(0, signal.CTRL_C_EVENT)
+    else: run.send_signal(signal.SIGINT)
+    print(was, run.wait(), file=open(log + ".code", "w"))
+"""
+for moment in (0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 2):
+    here = folder(f"stopped{moment}")
+    log = work / f"stopped{moment}.log"
+    flags = {"creationflags": subprocess.CREATE_NEW_CONSOLE} if WINDOWS else {"start_new_session": True}
+    subprocess.run([sys.executable, "-c", PRESS, str(moment), str(log), *command(one, "out", *GIVEN)], cwd=here, **flags)
+    was, code = Path(f"{log}.code").read_text().split()
+    there = (here / "out").exists()
+    said = (log.read_text("utf-8", "replace").strip().splitlines() or ["(nothing said)"])[-1]
+    left = [str(p.relative_to(here))[-60:] for p in here.rglob("*") if p.is_file() and "ritmelli-page-" in str(p)]
+    right = not beside(here) and (not there or pages(here / "out") == clean)
+    held(f"{moment} s after its folder came: ended before it {was}, exit {code}, out there: {there}, beside it {beside(here)} with {len(left)} files {left[:2]}; {said[:100]}", right)
+
+print("WRONG:", bad if bad else "nothing")
+sys.exit(bool(bad))

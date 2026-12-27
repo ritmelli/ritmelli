@@ -1,0 +1,67 @@
+"""cuts.py: one change by hand at a time, in the tool or in one of its two pieces, and which tests of tools/ fail with it."""
+import os, re, subprocess, sys
+from pathlib import Path
+
+PAGE, FILES, MOVE = "tools/page.py", "tools/commit_files.py", "tools/new_folder_move.py"
+TEST = "tools/page_test.py"
+CALL = "    from commit_files import committed\n"
+ARCHIVE = '''    def committed(root):
+        import io, tarfile
+        from check import ran
+        from commit_files import NO_PAGE
+
+        try:
+            done = ran(root, [*"git --git-dir=.git %sarchive HEAD LICENSE src ui".split()])
+        except FileNotFoundError:
+            sys.exit(f"{NO_PAGE} is not on this PC")
+        if done.returncode:
+            sys.exit(f"{NO_PAGE} does not give the list of its files")
+        with tarfile.open(fileobj=io.BytesIO(done.stdout)) as tar:
+            return {each.name: tar.extractfile(each).read() for each in tar if each.isfile()}
+'''
+IMPORT = "    from new_folder_move import moved\n\n"
+WROTE = '    planted(ui.parent, {".git/info/attributes": "main.js export-ignore"})\n'
+CUTS = {
+    "nothing changed": [],
+    "the tool reads with a plain git archive": [(PAGE, CALL, ARCHIVE % "")],
+    "the tool reads with the git archive of before, core.attributesFile emptied": [(PAGE, CALL, ARCHIVE % "-c core.attributesFile= ")],
+    "the same, and no .git/info/attributes in the test": [(PAGE, CALL, ARCHIVE % "-c core.attributesFile= "), (TEST, WROTE, "")],
+    "the tool moves with os.rename, by the name moved": [(PAGE, IMPORT, "    from os import rename as moved\n\n")],
+    "the tool moves with Path.rename": [(PAGE, 'moved(beside / "page", folder)', '(beside / "page").rename(folder)'), (PAGE, IMPORT, "")],
+    "the tool loads the move only when it moves": [(PAGE, IMPORT, ""), (PAGE, "            moved(beside", "            from new_folder_move import moved\n            moved(beside")],
+    "the tool reads the files of the clone": [(PAGE, "committed(ROOT)", '{p.relative_to(ROOT).as_posix(): p.read_bytes() for d in ("LICENSE", "src", "ui") for p in [ROOT / d, *(ROOT / d).rglob("*")] if p.is_file()}')],
+    "bytecode saved": [(PAGE, "sys.dont_write_bytecode = True", "sys.dont_write_bytecode = False")],
+    "piece: git archive, plain": [(FILES, "    rows = [", "    import tarfile\n    from io import BytesIO as B\n    with tarfile.open(fileobj=B(ran(root, [*GIT, 'archive', 'HEAD', 'LICENSE', 'src', 'ui']).stdout)) as tar:\n        return {e.name: tar.extractfile(e).read() for e in tar if e.isfile()}\n    rows = [")],
+    "piece: git archive, core.attributesFile emptied": [(FILES, "    rows = [", "    import tarfile\n    from io import BytesIO as B\n    with tarfile.open(fileobj=B(ran(root, [*GIT, '-c', 'core.attributesFile=', 'archive', 'HEAD', 'LICENSE', 'src', 'ui']).stdout)) as tar:\n        return {e.name: tar.extractfile(e).read() for e in tar if e.isfile()}\n    rows = [")],
+    "piece: replaced objects read": [(FILES, ', "--no-replace-objects")', ")")],
+    "piece: exit code of cat-file not read": [(FILES, "read.returncode or ", "")],
+    "piece: missing not read": [(FILES, ' or told[1] == b"missing"', "")],
+    "piece: cat-file with no time limit": [(FILES, "timeout=GIT_TIMEOUT", "timeout=None")],
+    "piece: the plain rename on Linux": [(MOVE, 'if sys.platform == "win32":', "if True:")],
+    "piece: a check, then the plain rename": [(MOVE, "    rename = ctypes", "    if folder.exists():\n        raise FileExistsError(17, 'File exists', str(folder))\n    return page.rename(folder)\n    rename = ctypes")],
+    "piece: the plain rename when the system has no such move": [(MOVE, "        code = ctypes.get_errno()\n", "        code = ctypes.get_errno()\n        if code == 22:\n            return page.rename(folder)\n")],
+    "piece: no flag": [(MOVE, "RENAME_NOREPLACE = 1", "RENAME_NOREPLACE = 0")],
+}
+kept = {path: Path(path).read_text("utf-8") for path in (PAGE, FILES, MOVE, TEST)}
+run = os.environ.get("TESTS_WITH", "").split() or [sys.executable]
+only = sys.argv[1:]
+for name, changes in CUTS.items():
+    if only and not any(word in name for word in only):
+        continue
+    now = dict(kept)
+    for path, old, new in changes:
+        assert now[path].count(old) == 1, (name, now[path].count(old))
+        now[path] = now[path].replace(old, new)
+    for path, text in now.items():
+        Path(path).write_text(text, "utf-8", newline="")
+    if "TESTS_WITH" in os.environ:
+        slow = now[TEST].replace("mark.timeout(10)", "mark.timeout(200)").replace("timeout=10)", "timeout=150)")
+        Path(TEST).write_text(slow, "utf-8", newline="")
+    tests = [TEST] if "TESTS_WITH" in os.environ else [TEST, "tools/commit_files_test.py", "tools/new_folder_move_test.py"]
+    asked = [*run, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests]
+    out = subprocess.run(asked, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace").stdout
+    failed = [f"{m[1]}: {m[2][5:50]}" for m in re.finditer(r"^(?:FAILED|ERROR) tools/(\w+)_test.py(?:::(\S+))?", out.replace("\r", ""), re.M) if m[2]]
+    ended = re.search(r"\d+ (passed|failed).* in ", out)
+    print(("DID NOT END " + out[-600:] if not ended else "caught  " if failed else "PASSES  ") + name + " | " + "; ".join(failed) + " | " + (out.replace("\r", "").strip().splitlines() or ["nothing"])[-1], flush=True)
+for path, text in kept.items():
+    Path(path).write_text(text, "utf-8", newline="")
