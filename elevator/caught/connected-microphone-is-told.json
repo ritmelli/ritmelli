@@ -2,5 +2,5 @@
   "caught": [
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T20:54:55+00:00", "tool": "python tools/proof/prove.py"}
   ],
-  "fingerprint": "587723ed88575d6317b0af5a4befa9739326f5b1934ee6d87b472c956c2b96e1"
+  "fingerprint": "401b65253a97c07038b08b80a540e66110301c211d7a0c7261cd84b20efd4b3b"
 }

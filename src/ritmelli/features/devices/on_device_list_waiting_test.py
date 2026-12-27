@@ -85,9 +85,9 @@ def test_a_mic_that_waited_is_prepared_also_with_a_choice_on_its_way() -> None:
 
 
 def test_each_mic_that_waited_is_answered() -> None:
-    usb = mic_checked(State().put(NO_INPUT), UNFILTERED)
-    desk = mic_checked(usb.state, MicChecked("Desk", False))
-    again = mic_checked(desk.state, MicChecked("USB", False))
+    desk = mic_checked(State().put(NO_INPUT), MicChecked("Desk", False))
+    usb = mic_checked(desk.state, UNFILTERED)
+    again = mic_checked(usb.state, MicChecked("USB", False))
     ready = mic_checked(again.state, FILTERED)
     assert ready.state[DevicesState].mics_waiting == ("Desk",)
     failed = mic_setup_ended(ready.state, FAILED)
