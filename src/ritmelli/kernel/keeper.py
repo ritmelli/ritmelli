@@ -47,6 +47,7 @@ def _ran(job: Callable[[], None]) -> bool:
 def _drain(line: Line) -> None:
     while (job := line.get()) is not None:
         _ran(job)
+        del job
 
 
 def _said(refused: Rejected, module: str) -> Message:
@@ -92,7 +93,8 @@ class Keeper:
             thread.start()
 
     def stop(self) -> None:
-        """Runs what the inbox already holds, and then each effect it sent, to the end.
+        """Drains the inbox and waits for the rails to finish their work.
+        A queued effect whose lane moved on is skipped even during shutdown.
         Only the rail that asks the outside is not waited for: its answer would reach
         nobody."""
         self._inbox.put(self._end_rails)
@@ -197,8 +199,10 @@ class Keeper:
     def _send(self, feature: str, effect: Effect) -> None:
         if effect.lane is not None:
             superseded = message("ritmelli.kernel", "kernel.superseded")
-            self._fail(self._lanes.get(effect.lane), superseded)
+            previous = self._lanes.get(effect.lane)
             self._lanes[effect.lane] = effect
+            self._emitted.pop(id(previous), None)
+            self._fail(previous, superseded)
         if (feature, type(effect)) in self._awaited:
             self._emitted[id(effect)] = (effect, feature)
         elif type(effect) in self._answered:
@@ -215,6 +219,8 @@ class Keeper:
 
     def _run(self, run: Callable[[Any, Emit], None], effect: Effect) -> None:
         try:
+            if effect.lane is not None and self._lanes.get(effect.lane) is not effect:
+                return
             run(effect, self.post)
         except Exception as error:
             reason = f"{type(effect).__name__}: {error!r}"
