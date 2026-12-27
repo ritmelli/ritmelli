@@ -54,7 +54,8 @@ def test_a_file_that_is_missing_or_not_a_bare_name_is_never_found_nor_deleted(
     run.opened(tmp_path, State())
     for find in finds:
         run.find_audio(find, events.append)
-    run.save_shelf(SaveShelf(()), events.append)
+    left = tuple(find.record for find in finds)
+    run.save_shelf(SaveShelf((), waiting=left), events.append)
     for find in finds:
         run.delete_audio(DeleteAudio(find.record, in_use=False), events.append)
 
@@ -75,7 +76,7 @@ def test_a_new_record_takes_only_a_bare_file_name_and_its_file_goes_once_it_left
     after_refused = (here / "shelf.json").read_bytes()
     run.save_shelf(SaveShelf((NEW,), (BARE,)), events.append)
     (here / "fixture0001.webm").write_text("fixture0001.webm")
-    run.save_shelf(SaveShelf(()), events.append)
+    run.save_shelf(SaveShelf((), waiting=("fixture0001",)), events.append)
     for _ in range(2):
         run.delete_audio(DeleteAudio("fixture0001", in_use=False), events.append)
 
@@ -98,10 +99,11 @@ def test_the_file_of_an_imported_record_stays_while_the_old_file_lists_it_in_any
     (here / "x.WEBM").write_text("x.WEBM")
     events: list[Event] = []
     run.opened(tmp_path, State())
-    run.save_shelf(SaveShelf(()), events.append)
+    run.save_shelf(SaveShelf((), waiting=("fixture0001",)), events.append)
     run.delete_audio(DeleteAudio("fixture0001", in_use=False), events.append)
 
     assert (here / "x.WEBM").read_text("utf-8") == "x.WEBM"
+    assert "waiting" not in (here / "shelf.json").read_text("utf-8")
 
 
 def test_the_file_of_a_record_back_on_the_shelf_stays(tmp_path: Path) -> None:
@@ -110,7 +112,7 @@ def test_the_file_of_a_record_back_on_the_shelf_stays(tmp_path: Path) -> None:
     run.opened(tmp_path, State())
     run.save_shelf(SaveShelf((NEW,), (BARE,)), events.append)
     audio.write_text("fixture0001.webm")
-    run.save_shelf(SaveShelf(()), events.append)
+    run.save_shelf(SaveShelf((), waiting=("fixture0001",)), events.append)
     run.save_shelf(SaveShelf((NEW,)), events.append)
     run.delete_audio(DeleteAudio("fixture0001", in_use=False), events.append)
 
@@ -128,7 +130,8 @@ def test_nothing_is_deleted_when_the_old_file_or_the_shelf_file_did_not_open(
     (here / "library.json").write_bytes(b'[{"id": "fixture0002"')
     disk.write(here / "shelf.json", {"version": 1, "records": [saved], "imported": []})
     run.opened(tmp_path, State())
-    run.save_shelf(SaveShelf(()), events.append)
+    run.save_shelf(SaveShelf((), waiting=("fixture0001",)), events.append)
+    assert "waiting" not in (here / "shelf.json").read_text("utf-8")
     with pytest.raises(RuntimeError) as cut:
         run.delete_audio(DeleteAudio("fixture0001", in_use=False), events.append)
     (here / "library.json").write_bytes(b"[]")

@@ -259,6 +259,8 @@ def served(port: int, invite: str | None = None, /) -> Served:
         stop_aftermath()
         voice_changer.stop()
         stop_sound()
+        for note in shelf.delete_waiting():
+            print(note, file=sys.stderr)
         children.close()
 
     return Served(given, hosts, runner, loop, close, keeper.post)

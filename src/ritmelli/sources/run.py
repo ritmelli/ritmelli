@@ -348,7 +348,7 @@ def find_album_track(effect: FindAlbumTrack, emit: Emit, /) -> None:
     )
 
 
-@runs(DownloadAudio, rail="sources")
+@runs(DownloadAudio, rail="storage")
 def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
     if downloads is None:
         emit(DownloadFailed(effect, "no download folder"))
