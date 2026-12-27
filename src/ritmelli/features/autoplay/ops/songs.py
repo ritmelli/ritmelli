@@ -9,6 +9,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
+from ritmelli.sources.effects import AlbumTrack
 
 CREDITS_FROM = frozenset({"ft", "feat", "featuring", "prod"})
 NOT_THE_SONG = frozenset(
@@ -36,12 +37,9 @@ def song(title: str, /) -> str:
     return " ".join(sorted(words)) if len(words) >= 2 else ""
 
 
-def songs(item: Entry | Track, /) -> tuple[str, ...]:
-    titles = (
-        (item.title, f"{item.channel} - {item.title}")
-        if item.channel
-        else (item.title,)
-    )
+def songs(item: Entry | Track | AlbumTrack, /) -> tuple[str, ...]:
+    channel = item.artist if isinstance(item, AlbumTrack) else item.channel
+    titles = (item.title, f"{channel} - {item.title}") if channel else (item.title,)
     return tuple(key for key in map(song, titles) if key)
 
 
@@ -61,6 +59,6 @@ def leave_out_songs(state: State, items: Iterable[Entry | Track], /) -> State:
     for each in items:
         heard += songs(each)
         if album := known.get(video_of(state, video_left(state, each.ref), each.video)):
-            heard += songs(Track(album.ref, album.title, channel=album.artist))
+            heard += songs(album)
     left = tuple(dict.fromkeys((*autoplay.left_out_songs, *heard)))
     return state.put(replace(autoplay, left_out_songs=left))

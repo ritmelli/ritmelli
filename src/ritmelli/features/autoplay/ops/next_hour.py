@@ -11,11 +11,24 @@ from ritmelli.features.queue.state import Entry
 from ritmelli.kernel import State
 
 
-def _listed(state: State, /) -> list[tuple[set[str], Entry]]:
+def places(state: State, /) -> dict[str, int]:
+    backwards = [*enumerate(state[AutoplayState].found)][::-1]
+    return {
+        ref: at
+        for at, each in backwards
+        for ref in with_album_tracks(state, {each.hit.ref})
+    }
+
+
+def left_to_add(state: State, /) -> list[Entry]:
     autoplay = state[AutoplayState]
     tracks = {each.ref: each.track for each in autoplay.looked_up}
     known = known_songs(state)
-    listed: list[tuple[set[str], Entry]] = []
+    out, held, free = left_out(state), held_songs(state), list[Entry]()
+    for video, album in tracks.items():
+        if album and video in out:
+            held.update(songs(album))
+    out = with_album_tracks(state, out)
     for each in autoplay.found:
         hit = each.hit
         entry = Entry(
@@ -30,22 +43,13 @@ def _listed(state: State, /) -> list[tuple[set[str], Entry]]:
             tempo=tempo_of(state, hit.ref),
             seed_title=autoplay.seed_title,
         )
-        track = None if hit.ref in known else tracks.get(hit.ref)
         refs = with_album_tracks(state, {hit.ref})
-        listed.append((refs, swapped(state, entry, track)))
-    return listed
-
-
-def places(state: State, /) -> dict[str, int]:
-    backwards = [*enumerate(_listed(state))][::-1]
-    return {ref: at for at, (refs, _) in backwards for ref in refs}
-
-
-def left_to_add(state: State, /) -> list[Entry]:
-    out, held, free = left_out(state), held_songs(state), list[Entry]()
-    out = with_album_tracks(state, out)
-    for refs, entry in _listed(state):
-        keys = songs(entry)
+        track = tracks.get(hit.ref)
+        if track and hit.ref in known:
+            keys = songs(entry) + songs(track)
+        else:
+            entry = swapped(state, entry, track)
+            keys = songs(entry)
         if out.isdisjoint(refs) and held.isdisjoint(keys):
             free.append(entry)
             held.update(keys)

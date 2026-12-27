@@ -4,6 +4,7 @@ from ritmelli.features.autoplay.on_album_track_found import swap_for_album_track
 from ritmelli.features.autoplay.on_album_track_found_test import ALBUM
 from ritmelli.features.autoplay.on_similar_found import similar_found
 from ritmelli.features.autoplay.on_similar_found_test import ASKED, similar
+from ritmelli.features.autoplay.ops.next_hour import left_to_add
 from ritmelli.features.autoplay.ops.refuse import refuse_with_songs
 from ritmelli.features.autoplay.ops.swap_test import CLIP, SAVED
 from ritmelli.features.autoplay.state import AutoplayState
@@ -50,3 +51,15 @@ def test_a_saved_mix_entry_keeps_its_recording_and_leaves_out_its_album_track() 
     radio = SimilarFound(replace(ASKED, ref=seed.ref), (song, other))
     after = similar_found(follow(late, seed), radio).state
     assert [each.ref for each in after[QueueState].items] == [other.hit.ref]
+    third = Similar(replace(song.hit, ref="youtube:third000001"), "song")
+    listed_again = replace(radio, tracks=(*mix.tracks, third))
+    once = similar_found(follow(kept, seed), listed_again).state
+    assert [each.ref for each in once[QueueState].items] == [CLIP]
+    assert left_to_add(once) == []
+    offered = similar_found(follow(kept, seed), replace(radio, tracks=(third,))).state
+    (gone,) = offered[QueueState].items
+    refused = refuse_with_songs(offered.put(QueueState()), (gone,))
+    last = Track("youtube:seed0000003", "Last")
+    again = SimilarFound(replace(ASKED, ref=last.ref), (*mix.tracks, other))
+    refilled = similar_found(follow(refused, last), again).state
+    assert [each.ref for each in refilled[QueueState].items] == [other.hit.ref]
