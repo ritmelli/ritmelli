@@ -43,6 +43,8 @@ class _Reader(AudioEvent):
 
 
 class Sound(BaseSound):
+    last_target = 0
+    snapshot: Callable[[], None] | None = None
     _reading: Opened | None = None
 
     def reading(self, opening: Opened | None) -> None:
@@ -66,6 +68,7 @@ LIVE_INPUT = r"Local\RitmelliLiveInput"
 TARGET_WHILE_CLOSED = -1
 one_mic_setup = threading.Lock()
 _one_open = threading.Lock()
+_mapping = threading.Lock()
 _opened: Opened | None = None
 _sound: Sound | None = None
 
@@ -132,52 +135,72 @@ def deliver(event: AudioEvent, post: Emit) -> None:
         on_event(event)
 
 
+class _PresetRing(Ring):
+    _request: tuple[int, ...] = ()
+
+    def preset(self, data: bytes) -> int:
+        self._request = super().preset(data), self._now_ms(), 1
+        return self._request[0]
+
+    def preset_state(self) -> tuple[int, int]:
+        done, error = super().preset_state()
+        first, sent, asks = self._request
+        if done == self._seq[0]:
+            return first, error
+        now = self._now_ms()
+        if asks < PRESET_ASKS and now - sent >= PRESET_AGAIN_MS:
+            self._request = first, now, asks + 1
+            super().preset(bytes(self._preset[: self._preset_size[0]]))
+        return done, error
+
+
 def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | None:
-    class _RingOfEachOpening(Ring):
-        _opening: Opened | None = None
+    class _RingOfEachOpening(_PresetRing):
+        _lap: tuple[Opened | None, set[object] | None] | None = None
         _seen: tuple[int, ...] | None = None
         _there: set[object] | None = None
-        _asks: tuple[int, ...] = ()
+
+        def snapshot(self) -> None:
+            self._there = set(self._slots.tolist())
 
         def target(self, value: int) -> None:
-            super().target(_last_target)
-            self._opening = _opened if value > 0 else None
+            super().target(sound.last_target)
+            self._lap = (_opened, self._there) if value > 0 else None
             self._seen = None
 
         def readers(self) -> tuple[int, ...]:
             if self._seen is None:
                 slots = self._slots[self._alive()]
                 self._seen = tuple(map(int, slots["dono"]))
-                if self._opening is None:
-                    self._there = set(self._slots.tolist())
-                elif self._there and not self._there.issuperset(slots.tolist()):
-                    self._there = None
-                sound.reading(self._opening if self._seen and not self._there else None)
+                if self._lap is not None:
+                    opening, before = self._lap
+                    if before:
+                        if before.issuperset(slots.tolist()):
+                            return self._seen
+                        before.clear()
+                    sound.reading(opening if self._seen else None)
             return self._seen
 
-        def preset(self, data: bytes) -> int:
-            self._asks = (self._now_ms(),)
-            return super().preset(data)
-
-        def preset_state(self) -> tuple[int, int]:
-            done, error = super().preset_state()
-            now, asks = self._now_ms(), len(self._asks)
-            if done == self._seq[0]:
-                return done - 2 * (asks - 1), error
-            if asks < PRESET_ASKS and now - self._asks[-1] >= PRESET_AGAIN_MS:
-                self._asks = (*self._asks, now)
-                super().preset(bytes(self._preset[: self._preset_size[0]]))
-            return done, error
-
-    return open_mapped(
+    mapped = open_mapped(
         layout.map,
         layout.size,
         lambda memory: _RingOfEachOpening(memory, layout, tick_ms),
     )
+    if mapped is None:
+        return None
+    ring, unmap = mapped
+    sound.snapshot = ring.snapshot
+
+    def close() -> None:
+        with _mapping:
+            sound.snapshot = None
+        unmap()
+
+    return ring, close
 
 
 def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
-    global _opened, _sound, _last_target
+    global _opened, _sound
     above_normal()
     layout = Layout.parse(setup.layout.read_text("utf-8"))
     sound = _sound = Sound(
@@ -197,11 +220,10 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     try:
         opened, target = _open(sd, setup.mic, setup.headphones)
     except Exception as error:
-        _last_target = 0
         diagnostics.fault(error, "devices_at_start")
         post(DevicesNotOpened(str(error)))
     else:
-        _opened, _last_target = opened, target
+        _opened, sound.last_target = opened, target
         sound.use(opened.device, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
@@ -218,10 +240,10 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     )
 
     def stop() -> None:
-        global _opened, _sound, _last_target
+        global _opened, _sound
         stop_watch()
         stop_volume()
-        _last_target = 0
+        sound.last_target = 0
         sound.stop()
         loudness.stop()
         analysis.close()
@@ -237,7 +259,7 @@ def started() -> bool:
 
 
 def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
-    global _opened, _last_target
+    global _opened
     if _sound is None:
         raise RuntimeError("the sound is not started")
     _sound.use(Nothing(), TARGET_WHILE_CLOSED)
@@ -248,7 +270,10 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
 
     rescan(sd)
     opened, target = _open(sd, mic, headphones)
-    _last_target, _opened = target, opened
+    with _mapping:
+        if _sound.snapshot is not None:
+            _sound.snapshot()
+    _sound.last_target, _opened = target, opened
     _sound.use(opened.device, target)
     return opened, target
 

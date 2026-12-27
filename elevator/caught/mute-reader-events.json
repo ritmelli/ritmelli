@@ -1,6 +1,8 @@
 {
   "caught": [
-    {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "packed-module-constants", "time": "2026-12-27T19:32:31+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "packed-module-constants", "time": "2026-12-27T19:32:31+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/audio/voice_changer/converter_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:13:17+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/diagnostics/box_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:13:17+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "940c3f7e64a6db6e72dc5a91004ab93f6113af372ec1c7c6aaa230c7b63336e0"
+  "fingerprint": "57910acd1f3b93c29929032c764d1910f6f63c03f333ea5905242ffbc0838899"
 }

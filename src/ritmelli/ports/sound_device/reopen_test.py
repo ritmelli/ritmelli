@@ -9,10 +9,10 @@ import pytest
 
 from ritmelli.audio.device import Device
 from ritmelli.audio.sound import Sound
-from ritmelli.kernel import Emit, Event
+from ritmelli.kernel import Event
 from ritmelli.ports.sound_device import start
 from ritmelli.ports.sound_device.start import SoundSetup
-from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Mapping, Pc, voiced
+from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Pc, voiced
 from ritmelli.ports.sound_device.wasapi import Opened
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows audio devices")
@@ -49,8 +49,6 @@ def started(
     log: list[str],
     outcomes: Iterable[Opened | Exception],
     targets: Iterable[int | Exception],
-    mapping: Mapping | None = None,
-    post: Emit = lambda _event: None,
 ) -> Callable[[], None]:
     left = iter(outcomes)
 
@@ -61,13 +59,13 @@ def started(
             raise outcome
         return outcome
 
-    pc = Pc(monkeypatch, mapping, voiced(lambda: None), 0)
+    pc = Pc(monkeypatch, None, voiced(lambda: None), 0)
     pc.open_devices.side_effect = open_devices
     pc.target_of_mic.side_effect = targets
     monkeypatch.setattr(start, "_sound", None)
     layout = request.config.rootpath / "filter/abi/ring.layout.json"
     setup = SoundSetup("in 1", "out 1", FFMPEG, layout, None, None, None)
-    stop = start.start(post, setup)
+    stop = start.start(list[Event]().append, setup)
     request.addfinalizer(stop)
     return stop
 
