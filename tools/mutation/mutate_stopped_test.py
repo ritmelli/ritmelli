@@ -38,7 +38,7 @@ from pathlib import Path
 def test_reads():
     held = Path("port")
     port = held.read_text() if held.exists() else "0"
-    with subprocess.Popen([sys.executable, "-c", {HOLDER!r}, port], stdout=subprocess.PIPE) as helper:
+    with subprocess.Popen([sys.executable, "-c", {HOLDER!r}, port], stdout=subprocess.PIPE, start_new_session=True) as helper:
         try:
             for _ in range(getattr(values, "READS", 1)):
                 reply = helper.stdout.readline().strip()
@@ -103,6 +103,7 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
     ready = tmp_path / "ready"
 
     def timed_out(process: subprocess.Popen[bytes], timeout: float) -> None:
+        assert timeout == mutate.TESTS_TIMEOUT
         until = time.monotonic() + 10
         while not ready.exists() and time.monotonic() < until:
             time.sleep(0.01)
@@ -111,7 +112,8 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
 
     with monkeypatch.context() as patch:
         patch.setattr(subprocess.Popen, "communicate", timed_out)
-        assert mutate.failure(tmp_path, [test]) == b"the tests ran past 120 s\n"
+        caught = mutate.failure(tmp_path, [test])
+        assert caught == f"the tests ran past {mutate.TESTS_TIMEOUT:.0f} s\n".encode()
     values.write_text("pass\n", "utf-8")
     assert mutate.failure(tmp_path, [test]) is None
 
@@ -124,16 +126,23 @@ def test_a_stop_during_cleanup_waits_for_the_copy_and_restores_the_handlers(
     before = signal.getsignal(sent)
     folders: list[Path] = []
 
-    def interrupt(folder: tempfile.TemporaryDirectory[str]) -> None:
-        folders.append(Path(folder.name))
+    def stop() -> None:
         handler = signal.getsignal(sent)
         assert callable(handler)
         handler(sent, None)
+
+    def during_run(*_: object) -> None:
+        with pytest.raises(KeyboardInterrupt):
+            stop()
+
+    def interrupt(folder: tempfile.TemporaryDirectory[str]) -> None:
+        stop()
         cleanup(folder)
+        folders.append(Path(folder.name))
 
     monkeypatch.setattr(mutate, "changed", mock.Mock(return_value={"file.py": {1}}))
     monkeypatch.setattr(mutate, "copied", mock.Mock(return_value=tmp_path))
-    monkeypatch.setattr(mutate, "survivors", mock.Mock(return_value=[]))
+    monkeypatch.setattr(mutate, "survivors", during_run)
     monkeypatch.setattr(tempfile.TemporaryDirectory, "cleanup", interrupt)
     made = mock.Mock(wraps=tempfile.TemporaryDirectory)
     monkeypatch.setattr(tempfile, "TemporaryDirectory", made)
@@ -144,11 +153,8 @@ def test_a_stop_during_cleanup_waits_for_the_copy_and_restores_the_handlers(
     assert len(folders) == 1 and not folders[0].exists()
 
 
-def test_a_job_refused_before_pytest_can_run_stops_the_check(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_refused_job_stops_pytest(monkeypatch: pytest.MonkeyPatch) -> None:
     process = mock.Mock()
-    monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(mutate, "windows_job", mock.Mock(return_value=None))
     with pytest.raises(OSError, match="Windows refused the job for pytest"):
         mutate.isolate(process)

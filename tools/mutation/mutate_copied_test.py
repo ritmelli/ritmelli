@@ -3,12 +3,15 @@ import os
 import signal
 import subprocess
 import sys
+from ctypes import Array, c_uint32
 from pathlib import Path
 from unittest import mock
+from unittest.mock import call
 
 import mutate
 import pytest
 from mutate_stopped_test import KINDS, PYTEST_INI
+from mutate_test import TOOL
 
 FILES = {
     ".gitignore": "filter/apo/saida/\nfilter/bench/out/\nbuild/\n",
@@ -47,33 +50,63 @@ def test_a_stop_during_launch_or_exit_ends_the_group_before_it_escapes(
         assert callable(handler)
         handler(signal.SIGINT, None)
 
-    def starting(*args: object, **options: int) -> object:
-        assert (options["process_group"], options["creationflags"]) == (0, 0)
+    def starting(command: list[str], **options: int) -> object:
+        assert command[:4] == [sys.executable, "-B", str(TOOL), "--pytest"]
+        assert (options["start_new_session"], options["creationflags"]) == (True, 0)
         if at_launch:
             interrupt()
         return process
 
+    process.wait.return_value = -signal.SIGTERM
     if not at_launch:
-        process.wait.side_effect = interrupt
-    kill = mock.Mock(side_effect=[None, None, ProcessLookupError])
-    clock = mock.Mock()
-    clock.monotonic.side_effect = [10.0, 11.0]
-    monkeypatch.setattr(mutate, "time", clock)
+        process.terminate.side_effect = interrupt
     monkeypatch.setattr(subprocess, "Popen", starting)
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(signal, "SIGKILL", 9, raising=False)
-    monkeypatch.setattr(os, "kill", kill)
     with pytest.raises(KeyboardInterrupt):
         mutate.failure(tmp_path, [tmp_path / "test.py"])
     assert process.communicate.called is not at_launch
+    process.terminate.assert_called_once_with()
     process.wait.assert_called_once_with(timeout=mutate.TESTS_TIMEOUT)
-    assert kill.call_args_list == [
-        mock.call(-321, 9),
-        mock.call(-321, 0),
-        mock.call(-321, 0),
+    process.terminate.side_effect = None
+    for code in (0, mutate.TEST_FAILED):
+        process.wait.return_value = code
+        mutate.finish(process, None)
+    process.wait.return_value = 1
+    with pytest.raises(RuntimeError, match="pytest supervision failed"):
+        mutate.finish(process, None)
+
+
+def test_the_linux_supervisor_reaps_each_generation_even_on_a_stop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    libc, calls = mock.Mock(), mock.MagicMock()
+    worker = calls.open.return_value.__enter__.return_value
+    worker.wait.side_effect = KeyboardInterrupt
+    worker.returncode = -9
+    libc.prctl.return_value = 0
+    monkeypatch.setattr(ctypes, "CDLL", mock.Mock(return_value=libc))
+    monkeypatch.setattr(subprocess, "Popen", calls.open)
+    monkeypatch.setattr(os, "waitpid", calls.wait)
+    monkeypatch.setattr(mutate, "terminate", calls.end)
+    children = mock.Mock()
+    children.read_text.side_effect = ["318 712 ", "819 ", "", ""]
+    monkeypatch.setattr(mutate, "Path", path := mock.Mock(return_value=children))
+    args = ["--pytest", "test"]
+    assert ctypes.c_ubyte(mutate.run(args)).value == mutate.TEST_FAILED
+    children.read_text.assert_called_with("utf-8")
+    path.assert_called_once_with("/proc/thread-self/children")
+    libc.prctl.assert_called_once_with(36, 1, 0, 0, 0)
+    calls.open.assert_called_once_with(["test"])
+    worker.kill.assert_called_once_with()
+    assert calls.mock_calls[-6:] == [
+        item for p in (318, 712, 819) for item in (call.end(p), call.wait(p, 0))
     ]
-    [pause] = clock.sleep.call_args_list
-    assert 0 < pause.args[0] < 1
+    worker.wait.side_effect = None
+    worker.returncode = 0
+    assert mutate.run(args) == 0
+    libc.prctl.return_value = -1
+    with pytest.raises(OSError, match="cannot adopt"):
+        mutate.run(args)
 
 
 def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
@@ -87,22 +120,17 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
     steps = mock.Mock()
     steps.job.return_value = job
 
-    def query(
-        handle: int,
-        kind: int,
-        counts: ctypes.Array[ctypes.c_uint32],
-        size: int,
-        out: None,
-    ) -> int:
-        assert (handle, kind, len(counts), size, out) == (123, 1, 12, 48, None)
-        counts[10] = 1
+    def query(h: int, kind: int, counts: Array[c_uint32], size: int, out: None) -> int:
+        assert (h, kind, len(counts), size, out) == (123, 1, 12, 48, None)
+        counts[10] = next(left)
         return 1
 
     kernel = mock.Mock()
     kernel.QueryInformationJobObject.side_effect = query
     load = mock.Mock(return_value=kernel)
     clock = mock.Mock()
-    clock.monotonic.side_effect = [0.0, mutate.TESTS_TIMEOUT]
+    left = iter([2, 1])
+    clock.monotonic.side_effect = [0.0, mutate.TESTS_TIMEOUT - 1, mutate.TESTS_TIMEOUT]
     monkeypatch.setattr(mutate, "time", clock)
     monkeypatch.setattr(subprocess, "Popen", opened)
     monkeypatch.setattr(sys, "platform", "win32")
@@ -111,18 +139,22 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
     monkeypatch.setattr(ctypes, "WinDLL", load, raising=False)
     with pytest.raises(TimeoutError, match="programs started by pytest"):
         mutate.failure(tmp_path, [tmp_path / "test.py"])
-    assert opened.call_args.kwargs["creationflags"] == 4
-    assert steps.mock_calls == [
-        mock.call.job(321),
-        mock.call.resume(321),
-        mock.call.job().end(),
-    ]
+    assert opened.call_args.kwargs["creationflags"] == mutate.CREATE_SUSPENDED
+    assert opened.call_args.args[0][:3] == [sys.executable, "-B", "-m"]
+    process.wait.assert_called_once_with(timeout=mutate.TESTS_TIMEOUT)
+    [pause] = clock.sleep.call_args_list
+    assert 0 < pause.args[0] < 1
+    assert steps.mock_calls == [call.job(321), call.resume(321), call.job().end()]
     load.assert_called_once_with("kernel32")
+    clock.monotonic.side_effect = None
+    clock.monotonic.return_value = 0
+    left = iter([0])
+    mutate.finish(process, job)
     kernel.QueryInformationJobObject.side_effect = None
     kernel.QueryInformationJobObject.return_value = 0
     monkeypatch.setattr(ctypes, "WinError", OSError, raising=False)
     with pytest.raises(OSError):
-        mutate.active(job)
+        mutate.finish(process, job)
 
 
 @pytest.mark.timeout(10)

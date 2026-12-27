@@ -1,6 +1,5 @@
 import ast
 import configparser
-import contextlib
 import copy
 import ctypes
 import os
@@ -12,7 +11,8 @@ import sys
 import tempfile
 import time
 import tomllib
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from fnmatch import fnmatchcase
 from itertools import pairwise
 from pathlib import Path
@@ -45,6 +45,8 @@ GIT_TIMEOUT = 60.0
 TESTS_TIMEOUT = 120.0
 JOB_ACCOUNTING = 1
 ACTIVE_PROCESSES = 10
+SET_CHILD_SUBREAPER = 36
+TEST_FAILED = 255
 
 
 def collected(root: Path) -> list[str]:
@@ -233,27 +235,58 @@ def mutant(source: bytes, node: Node, new: str) -> bytes:
     return source[:start] + new.encode() + source[end:]
 
 
-@contextlib.contextmanager
-def defer_interrupt() -> Generator[None]:
-    interrupted = False
+@contextmanager
+def defer_interrupt() -> Generator[Callable[[], AbstractContextManager[None]]]:
+    pending = immediate = False
 
-    def later(_signum: int, _frame: object) -> None:
-        nonlocal interrupted
-        interrupted = True
+    def stop(_signum: int, _frame: object) -> None:
+        nonlocal pending
+        if immediate:
+            raise KeyboardInterrupt
+        pending = True
 
-    before = {s: signal.signal(s, later) for s in (signal.SIGINT, signal.SIGTERM)}
+    @contextmanager
+    def allow() -> Generator[None]:
+        nonlocal immediate
+        immediate = True
+        try:
+            if pending:
+                raise KeyboardInterrupt
+            yield
+        finally:
+            immediate = False
+
+    before = {s: signal.signal(s, stop) for s in (signal.SIGINT, signal.SIGTERM)}
     try:
-        yield
+        yield allow
     finally:
         for s, handler in before.items():
             signal.signal(s, handler)
-    if interrupted:
+    if pending:
         raise KeyboardInterrupt
 
 
-def isolate(process: subprocess.Popen[bytes]) -> WindowsJob | int:
-    if sys.platform != "win32":
-        return -process.pid
+def run(args: list[str]) -> int:
+    if args[0] != "--pytest":
+        return main(Path.cwd(), args[0])
+    if ctypes.CDLL(None).prctl(SET_CHILD_SUBREAPER, 1, 0, 0, 0):
+        raise OSError("cannot adopt programs started by pytest")
+    children = Path("/proc/thread-self/children")
+    with defer_interrupt() as allow:
+        with subprocess.Popen(args[1:]) as worker:
+            try:
+                with allow():
+                    worker.wait()
+            except KeyboardInterrupt:
+                worker.kill()
+        while left := children.read_text("utf-8").split():
+            for pid in map(int, left):
+                terminate(pid)
+                os.waitpid(pid, 0)
+    return TEST_FAILED if worker.returncode else 0
+
+
+def isolate(process: subprocess.Popen[bytes]) -> WindowsJob:
     try:
         job = windows_job(process.pid)
         if job is None:
@@ -265,52 +298,53 @@ def isolate(process: subprocess.Popen[bytes]) -> WindowsJob | int:
         raise
 
 
-def active(target: WindowsJob | int) -> bool:
-    if isinstance(target, int):
-        try:
-            os.kill(target, 0)
-        except ProcessLookupError:
-            return False
-        return True
+def finish(process: subprocess.Popen[bytes], job: WindowsJob | None) -> None:
+    if job is None:
+        process.terminate()
+        if process.wait(timeout=TESTS_TIMEOUT) not in (0, TEST_FAILED, -signal.SIGTERM):
+            raise RuntimeError("pytest supervision failed")
+        return
+    job.end()
+    process.wait(timeout=TESTS_TIMEOUT)
     counts = (ctypes.c_uint32 * 12)()
     query = ctypes.WinDLL("kernel32").QueryInformationJobObject
-    if not query(target.handle, JOB_ACCOUNTING, counts, ctypes.sizeof(counts), None):
-        raise ctypes.WinError()
-    return bool(counts[ACTIVE_PROCESSES])
-
-
-@defer_interrupt()
-def finish(process: subprocess.Popen[bytes], target: WindowsJob | int) -> None:
-    terminate(target)
-    process.wait(timeout=TESTS_TIMEOUT)
     deadline = time.monotonic() + TESTS_TIMEOUT
-    while active(target):
+    while query(job.handle, JOB_ACCOUNTING, counts, ctypes.sizeof(counts), None):
+        if not counts[ACTIVE_PROCESSES]:
+            return
         if time.monotonic() >= deadline:
             raise TimeoutError("programs started by pytest are still running")
         time.sleep(0.01)
+    raise ctypes.WinError()
 
 
 def failure(root: Path, tests: list[Path]) -> bytes | None:
     if not tests:
         return None
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
-    flags = CREATE_SUSPENDED if sys.platform == "win32" else 0
-    with contextlib.ExitStack() as stack:
-        with defer_interrupt():
-            started = subprocess.Popen(
-                pytest,
-                cwd=root,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                process_group=0,
-                creationflags=flags,
-            )
-            process = stack.enter_context(started)
-            stack.callback(finish, process, isolate(process))
+    windows = sys.platform == "win32"
+    command = (
+        pytest if windows else [sys.executable, "-B", __file__, "--pytest", *pytest]
+    )
+    with (
+        defer_interrupt() as allow,
+        subprocess.Popen(
+            command,
+            cwd=root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            start_new_session=not windows,
+            creationflags=CREATE_SUSPENDED if windows else 0,
+        ) as process,
+    ):
+        job = isolate(process) if windows else None
         try:
-            output, _ = process.communicate(timeout=TESTS_TIMEOUT)
+            with allow():
+                output, _ = process.communicate(timeout=TESTS_TIMEOUT)
         except subprocess.TimeoutExpired:
             return f"the tests ran past {TESTS_TIMEOUT:.0f} s\n".encode()
+        finally:
+            finish(process, job)
         return output if process.returncode else None
 
 
@@ -386,17 +420,16 @@ def main(root: Path, base: str) -> int:
     survived = False
     for path, numbers in changed(root, base).items():
         equivalent = central | equivalents(root / Path(path).parent / "equivalent.toml")
-        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        try:
-            first = copied(root, Path(folder.name))
-            left = survivors(first, path, numbers, equivalent)
+        with (
+            defer_interrupt() as allow,
+            tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder,
+            allow(),
+        ):
+            left = survivors(copied(root, Path(folder)), path, numbers, equivalent)
             survived |= bool(left)
-        finally:
-            with defer_interrupt():
-                folder.cleanup()
     return 1 if survived else 0
 
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, signal.default_int_handler)
-    sys.exit(main(Path.cwd(), sys.argv[1]))
+    sys.exit(run(sys.argv[1:]))
