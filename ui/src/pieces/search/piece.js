@@ -8,7 +8,7 @@ import { LINK } from "../link.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
-import { quick, short as shortSound } from "../quick/piece.js";
+import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
 import { downloadOf, paintSave, pressSave, saveButton, saveLook, videoOf } from "../save/button.js";
 import { seen } from "../seen.js";
@@ -448,7 +448,7 @@ export function mount(root, { send, mirror, t }) {
       const record = mirror.state.library?.shelf.find((each) => each.id === key.dataset.id);
       if (!record) continue;
       const on = quick(record);
-      key.disabled = shortSound(record);
+      key.disabled = short(record);
       key.setAttribute("aria-pressed", String(on));
       key.title = t(key.disabled ? "quick.title" : on ? "shelf.remove_quick" : "shelf.add_quick");
     }
