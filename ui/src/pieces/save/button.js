@@ -137,17 +137,17 @@ export function paintTrackSave(button, state, t) {
  */
 export function pressSave(button, { send, mirror, t }) {
   /** @type {(done: string) => (reply: Reply) => void} */
-  const said = (done) => (reply) => (reply.ok ? noticeDone(t(done)) : notice(reply.error));
+  const told = (done) => (reply) => (reply.ok ? noticeDone(t(done)) : notice(reply.error));
   const { look, kept } = saveLook(mirror.state, button.dataset.video);
   if (look === "downloading") {
     noticeDone(t("save.already_downloading"));
     return;
   }
   if (!kept) {
-    send("save", saveArgs(button)).then(said("save.started"));
+    send("save", saveArgs(button)).then(told("save.started"));
     return;
   }
-  const undo = () => send("restore", { id: kept.id }).then(said("save.restored"));
+  const undo = () => send("restore", { id: kept.id }).then(told("save.restored"));
   send("delete", { id: kept.id }).then((reply) => {
     if (!reply.ok) notice(reply.error);
     else noticeDone(t("save.removed"), { label: t("save.undo"), run: undo });
