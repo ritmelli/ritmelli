@@ -22,6 +22,7 @@ NO_INPUT = DevicesState(
 ONLY_THE_DEFAULT = DeviceListChanged((), ("Phones",), "Usb", "Phones")
 BACK = replace(ONLY_THE_DEFAULT, inputs=("Usb",))
 UNFILTERED = MicChecked("Usb", False)
+FILTERED = MicChecked("Usb", True)
 FAILED = MicSetupEnded(RunMicSetup("Usb"), "the task ran past 92 s")
 
 
@@ -30,7 +31,7 @@ def said(state: State) -> tuple[str, object] | None:
     return None if error is None else (error.key, error.params)
 
 
-def test_a_mic_opened_between_two_reads_of_the_list_is_prepared_once_listed() -> None:
+def test_a_mic_needs_setup_on_return_unless_a_new_check_finds_the_filter() -> None:
     waits = mic_checked(State().put(NO_INPUT), UNFILTERED)
     first = device_list_changed(waits.state, ONLY_THE_DEFAULT)
     back = device_list_changed(first.state, BACK)
@@ -40,6 +41,10 @@ def test_a_mic_opened_between_two_reads_of_the_list_is_prepared_once_listed() ->
     assert back.effects == (RunMicSetup("Usb"),)
     assert said(back.state) == ("devices.mic_setup_running", {"name": "Usb"})
     assert later.effects == ()
+    ready = mic_checked(waits.state, FILTERED)
+    returned = device_list_changed(ready.state, BACK)
+    assert returned.effects == (OpenDevices("default", "default"),)
+    assert said(returned.state) is None
 
 
 def test_a_setup_that_failed_with_no_input_listed_is_said_once_the_mic_is_back() -> (
@@ -66,6 +71,10 @@ def test_only_a_mic_checked_after_its_setup_is_said_not_ready_once_it_is_back() 
     assert said(prepared.state) == ("devices.mic_setup_running", {"name": "Usb"})
     assert said(waits.state) is None
     assert said(unprepared.state) == ("devices.mic_not_ready", {"name": "Usb"})
+    first = device_list_changed(waits.state, ONLY_THE_DEFAULT)
+    ready = mic_checked(first.state, FILTERED)
+    back = device_list_changed(ready.state, BACK)
+    assert (back.effects, said(back.state)) == ((), None)
 
 
 def test_a_mic_that_waited_is_prepared_also_with_a_choice_on_its_way() -> None:
@@ -76,8 +85,12 @@ def test_a_mic_that_waited_is_prepared_also_with_a_choice_on_its_way() -> None:
 
 
 def test_each_mic_that_waited_is_answered() -> None:
-    waits = mic_checked(State().put(NO_INPUT), MicChecked("Desk", False))
-    failed = mic_setup_ended(waits.state, FAILED)
+    usb = mic_checked(State().put(NO_INPUT), UNFILTERED)
+    desk = mic_checked(usb.state, MicChecked("Desk", False))
+    again = mic_checked(desk.state, MicChecked("USB", False))
+    ready = mic_checked(again.state, FILTERED)
+    assert ready.state[DevicesState].mics_waiting == ("Desk",)
+    failed = mic_setup_ended(ready.state, FAILED)
     back = device_list_changed(failed.state, BACK)
     assert back.effects == (OpenDevices("default", "default"), RunMicSetup("Desk"))
     assert said(back.state) == ("devices.mic_not_ready", {"name": "Usb"})
