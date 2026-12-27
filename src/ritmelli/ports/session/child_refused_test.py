@@ -13,28 +13,24 @@ from ritmelli.ports.session.local_app_test import TOKEN
 from ritmelli.ports.session.relay_test import FROM_SERVER, SHARED, Relay
 from ritmelli.transports.http_local import REMOTE
 
+GOOD = STOP, FROM_SERVER["nobody used it"], FROM_SERVER["the call ended"]
+TEXTS = [*map(json.dumps, GOOD), *(e["text"] for e in SHARED["refused_from_server"])]
+ASK, IDLE, OVER, *BAD = (b"\x81\x7e" + len(t).to_bytes(2) + t.encode() for t in TEXTS)
+FULL = ASK * 102
+CLOGS = (FULL, None), (FULL + IDLE, "idle"), (FULL + BAD[0], "refused")
+DROPS = (b"", None), (ASK + OVER, "call_ended"), (b"\x88\x02\x11\x31", "expired")
+STAYS = (ASK, None), (ASK + OVER, "call_ended"), *((each, "refused") for each in BAD)
+KINDS = (True, False, CLOGS), (False, True, DROPS), (False, False, STAYS)
+WAYS = [(c, frames, g, why) for c, g, each in KINDS for frames, why in each]
+
 
 @pytest.mark.timeout(30)
 def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Where the relay lets go, the snapshot fails before the child reads a thing. If
-    not, it fails with a reply, or once the link is over, as one aiohttp still packs."""
-    says, reads, broken = Link.say, Link.messages, SHARED["refused_from_server"]
-    good = STOP, FROM_SERVER["nobody used it"], FROM_SERVER["the call ended"]
-    texts = map(str.encode, [*map(json.dumps, good), *(e["text"] for e in broken)])
-    stop, idle, over, *bad = (b"\x81\x7e" + len(t).to_bytes(2) + t for t in texts)
-    ways = [(False, each, False, "refused") for each in bad]
-    ways += [
-        (False, b"", True, None),
-        (True, stop * 102, False, None),
-        (True, stop * 102 + idle, False, "idle"),
-        (True, stop * 102 + bad[0], False, "refused"),
-        (False, stop, False, None),
-        (False, stop + over, False, "call_ended"),
-        (False, stop + over, True, "call_ended"),
-        (False, b"\x88\x02" + (4401).to_bytes(2), True, "expired"),
-    ]
+    not, with a reply, or while aiohttp packs it, or never, if replies wait too."""
+    says, read, ways = Link.say, Link.messages, [*WAYS]
 
     async def said(bench: Bench) -> None:
         clogged, frames, lets_go, reason = ways.pop()
@@ -55,18 +51,21 @@ def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
             raise drop
 
         monkeypatch.setattr(Link, "say", say)
-        if lets_go:
-            monkeypatch.setattr(Link, "messages", asyncio.StreamReader)
+        monkeypatch.setattr(Link, "messages", asyncio.StreamReader if lets_go else read)
         await bench.heard(2)
         socket, wire = bench.relay.open[-1]
         loop = asyncio.get_running_loop()
         monkeypatch.setattr(loop, "time", loop.time if clogged else lambda: 0)
-        monkeypatch.setattr(Link, "messages", reads)
+        monkeypatch.setattr(Link, "messages", read)
         wire.write(frames)
         if lets_go:
             wire.close()
+        await until(lambda: "_ended()" not in str(asyncio.all_tasks()))
+        await until(lambda: False, 10)
+        if not clogged:
+            failed.set_exception(drop)
         assert (await bench.ended, bench.said) == (reason, ["linked"])
-        failed.set_exception(drop)
+        assert "say()" not in str(asyncio.all_tasks())
         assert len(bench.relay.requests) == 1
         await until(lambda: socket.closed)
         assert lets_go or socket.close_code == (4400 if reason == "refused" else 1000)

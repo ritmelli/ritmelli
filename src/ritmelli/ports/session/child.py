@@ -29,12 +29,15 @@ class Asked(NamedTuple):
     invite: str
 
 
-async def first[T](*works: Coroutine[Any, Any, T]) -> T:
-    """What the first of them to end gives or raises. The others are cancelled."""
+async def first[T](*works: Coroutine[Any, Any, T], grace: float = 0) -> T:
+    """What the first to end gives or raises. On a cancel, they get `grace` seconds."""
     tasks = [asyncio.create_task(work) for work in works]
     try:
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         return next(task for task in tasks if task.done()).result()
+    except asyncio.CancelledError:
+        await asyncio.wait(tasks, timeout=grace)
+        raise
     finally:
         for task in tasks:
             task.cancel()
@@ -51,8 +54,7 @@ class Child:
         self._states = States(self._show, Cut.shortened, clock.now, clock.sleep)
         rev, allows = self._states.rev, Pace(clock.now).allows
         self._commands = Commands(self._app.post, self._reply, rev, allows)
-        self._caps = asyncio.Queue[dict[str, Any]]()
-        self._goodbye = ""
+        self._caps, self._goodbye = asyncio.Queue[dict[str, Any]](), ""
 
     async def run(self, left: asyncio.Queue[str]) -> str | None:
         """The reason put in left, or the one of the link, which has none after a drop.
@@ -77,10 +79,10 @@ class Child:
 
     async def _linked(self) -> str | None:
         """What came before a failure is still read: an `end` in it is the reason."""
-        caps, code = await self._caps.get(), 1000
+        caps, code, link = await self._caps.get(), 1000, self._link
         try:
             with suppress(OSError):
-                await self._link.open(invite=self._invite, resume=None)
+                await link.open(invite=self._invite, resume=None)
                 try:
                     return await first(self._ended(up=True), self._tell(caps))
                 except OSError:
@@ -93,10 +95,7 @@ class Child:
             return "refused"
         finally:
             await self._commands.close()
-            if self._goodbye:
-                await self._link.end(self._goodbye)
-            else:
-                await self._link.close(code)
+            await (link.end(self._goodbye) if self._goodbye else link.close(code))
 
     async def _ended(self, *, up: bool) -> str:
         """The reason in the `end`. Its wait lets replies out from behind a snapshot."""
@@ -113,13 +112,10 @@ class Child:
         await self._states.run()
 
     async def _show(self, snapshot: str) -> None:
-        """The app gives its caps again when the child is back to it after a drop. A
-        long snapshot is still packed after its cancel: a failure there is read here."""
+        """The app gives its caps again when the child is back to it after a drop."""
         while not self._caps.empty():
             await self._link.say(self._caps.get_nowait())
-        sent = asyncio.gather(self._link.say(snapshot), return_exceptions=True)
-        if failed := (await asyncio.shield(sent))[0]:
-            raise failed
+        await first(self._link.say(snapshot), grace=PACK_S)
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
         with suppress(OSError):
