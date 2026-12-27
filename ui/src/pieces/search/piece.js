@@ -1,4 +1,5 @@
 import { notice, noticeDone } from "../../notice.js";
+import { alone, ofPress } from "../../presses.js";
 import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
@@ -9,7 +10,7 @@ import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { clickPressedOnly } from "../pressed_button.js";
 import { noticeQueued } from "../queue/queued.js";
-import { quick, short as shortSound } from "../quick/piece.js";
+import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
 import { downloadOf, paintSave, pressSave, saveButton, saveLook, videoOf } from "../save/button.js";
 import { seen } from "../seen.js";
@@ -37,7 +38,6 @@ const DRY = 2;
 const PASTED = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
 const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
-const NARROW = matchMedia("(max-width: 899.98px)");
 const COMPACT = matchMedia("(max-width: 999.98px)");
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
@@ -143,7 +143,7 @@ export function mount(root, { send, mirror, t }) {
   const watchers = [false, true].map((early) => new IntersectionObserver(
     (entries) => {
       if (early && lit && !shelf.hidden) return;
-      if (entries.some((each) => each.isIntersecting)) next();
+      if (entries.some((each) => each.isIntersecting)) alone(next);
     },
     { scrollMargin: early ? "0px 0px 600px 0px" : "0px" },
   ));
@@ -199,11 +199,11 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * Whether open results hold an entry of history, so a back closes them before their pane: on a narrow screen, in the
-   * Shelf pane of the phone, where they lie over the shelf. In another pane a back closes the pane.
+   * Whether open results hold an entry of history, so a back closes them before their pane: in the Shelf pane of the
+   * phone, where they lie over the shelf. In another pane a back closes the pane.
    */
   function holdsEntry() {
-    return NARROW.matches && pane === "shelf";
+    return pane === "shelf";
   }
 
   /** @param {string} text */
@@ -450,7 +450,7 @@ export function mount(root, { send, mirror, t }) {
       const record = mirror.state.library?.shelf.find((each) => each.id === key.dataset.id);
       if (!record) continue;
       const on = quick(record);
-      key.disabled = shortSound(record);
+      key.disabled = short(record);
       key.setAttribute("aria-pressed", String(on));
       key.title = t(key.disabled ? "quick.title" : on ? "shelf.remove_quick" : "shelf.add_quick");
     }
@@ -490,10 +490,7 @@ export function mount(root, { send, mirror, t }) {
     sub.append(made("span", "lamp"), made("span", "from", from));
     words.append(Object.assign(made("span", "title", title), { title: name }), sub);
     line.append(cover({ ref, title: link && !thumb ? from : title, thumb }, false), words);
-    if (duration) {
-      sub.append(made("span", "time", `· ${clock(duration)}`));
-      line.append(made("span", "time", clock(duration)));
-    }
+    if (duration) sub.append(made("span", "time", `· ${clock(duration)}`));
     li.append(line);
     if (!video && !id) return li;
     if (lit) line.append(Object.assign(made("span", "play"), { innerHTML: icon("play") }));
@@ -577,7 +574,6 @@ export function mount(root, { send, mirror, t }) {
     return HAS_MENU ? [options, tick] : [tick];
   }
 
-  const short = lit ? COMPACT : NARROW;
   /** Writes the prompt of the pane, the width and YouTube down in the field, and names the field with the same text. */
   const showPrompt = () => {
     const key = youtubeDown
@@ -586,7 +582,7 @@ export function mount(root, { send, mirror, t }) {
         ? "search.prompt_song"
         : pane === "shelf"
           ? "search.prompt_shelf"
-          : short.matches
+          : COMPACT.matches
             ? "search.prompt_short"
             : "search.prompt";
     const words = t(key);
@@ -606,7 +602,7 @@ export function mount(root, { send, mirror, t }) {
     showPrompt();
   }
 
-  short.addEventListener("change", showPrompt);
+  COMPACT.addEventListener("change", showPrompt);
   pick(".pill .short").textContent = t("search.pill_short");
   pick(".pill .badge > span").textContent = t("search.youtube_down.badge");
   showDown();
@@ -631,7 +627,7 @@ export function mount(root, { send, mirror, t }) {
   show();
   const clear = pick(".clear");
   clear.title = t("search.clear");
-  short.addEventListener("change", () => {
+  COMPACT.addEventListener("change", () => {
     if (document.activeElement === clear && !seen(clear)) input.focus();
   });
   clear.addEventListener("click", () => {
@@ -647,9 +643,9 @@ export function mount(root, { send, mirror, t }) {
     const text = input.value.trim();
     if (PASTED.test(text)) look(text);
     else if (text.length >= FEWEST) {
-      timer = setTimeout(() => {
+      timer = setTimeout(ofPress(() => {
         if (fresh(text)) look(text);
-      }, PAUSE_MS);
+      }), PAUSE_MS);
     }
   });
   form.addEventListener("submit", (event) => {

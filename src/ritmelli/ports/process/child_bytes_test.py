@@ -56,16 +56,21 @@ def test_spawn_opens_as_open_child_with_no_stderr(
         def wait(self, timeout: float | None) -> int:
             return 0
 
+        def poll(self) -> int:
+            return 0
+
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(subprocess, "Popen", Popen)
     spawn([sys.executable])
-    open_child([sys.executable], lambda _: None, lambda _: None, None)
+    changer = [sys.executable, "--voice-changer"]
+    open_child(changer, lambda _: None, lambda _: None, None)
     flags = [
         (options["creationflags"], getattr(options["startupinfo"], "dwFlags", None))
         for options in opened
     ]
     assert flags == [OPENED[platform]] * 2
     assert opened[0]["stderr"] == subprocess.DEVNULL
+    assert [options["process_group"] for options in opened] == [None, 0]
 
 
 @on_windows
