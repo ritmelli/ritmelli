@@ -1,3 +1,4 @@
+import http.client
 import http.server
 import json
 import ssl
@@ -15,6 +16,7 @@ from ritmelli.kernel import Event
 from ritmelli.ports.invite import run
 from ritmelli.ports.invite.effects import InviteFound, InviteRefused, InviteUnreached
 from ritmelli.ports.invite.mock_test import LANE, SIGNS
+from ritmelli.ports.invite.run import find_invite
 from ritmelli.update.download_test import local_url
 
 INVITE = "_Saturday-0123456789_aBcDeFgHiJkLmNoPqRsTuVwXyZ-"
@@ -73,7 +75,7 @@ def local_relay(
 
 def send(invite: str, lane: str | None) -> tuple[Any, SimpleQueue[Any]]:
     sent, told = run.FindInvite(invite, lane=lane), SimpleQueue[Any]()
-    run.find_invite(sent, lambda event: told.put((event, threading.current_thread())))
+    find_invite(sent, lambda event: told.put((event, threading.current_thread())))
     return sent, told
 
 
@@ -132,9 +134,15 @@ def test_any_other_status_is_no_answer_even_with_a_place() -> None:
     for status in (201, 202, 203, 206, 400, 401, 403, 410, 429, 500, 503):
         sent, event = answer(status, GOOD)
         assert event == InviteUnreached(sent)
-    for Relay.early in (HINT * 11, HINT.replace(b"103", b"101")):
+    Relay.early = HINT.replace(b"103", b"101")
+    sent, event = answer(200, GOOD)
+    assert event == InviteUnreached(sent)
+    Relay.early = HINT * 11
+    reply = http.client.HTTPResponse
+    with patch.object(reply, "begin", autospec=True, side_effect=reply.begin) as reads:
         sent, event = answer(200, GOOD)
-        assert event == InviteUnreached(sent)
+    assert event == InviteUnreached(sent)
+    assert reads.call_count == (run.MOST_INTERIM + 1) * len(ASKED)
 
 
 def test_a_text_that_is_blank_absent_or_no_text_is_no_answer() -> None:
