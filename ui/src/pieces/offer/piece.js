@@ -39,9 +39,8 @@ function apart(name) {
  * `ask` is the last lookup the dialog showed, a new object for each one and each time a refusal opens the dialog again,
  * so a press from before that is old. The same invite with no error, after it `failed`, is another lookup: the person
  * opened the link again. `until` is the revision of the state from which that invite asks again: -1 until the app
- * replies to the answer, and then the one of the reply, since a state from before it still holds the offer. The browser
- * sends the close event of a dialog a frame later, or only once the page is seen again: by then another offer can have
- * opened the dialog.
+ * replies to the answer, and then the one of the reply, since a state from before it still holds the offer. By the late
+ * close event that openModal tells of, another offer can have opened the dialog.
  *
  * `stale` is the state the page had as the app went out of reach. The page hears that the app is back before the next
  * state comes, and the offer can be gone in that one, so nothing is drawn from the stale one. Nor does an answer that

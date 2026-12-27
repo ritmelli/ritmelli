@@ -4,6 +4,7 @@ import "./second_press.js";
 const STEPS = /** @type {const} */ (["flight", "search", "slide", "pane"]);
 /** The notice, as the sheets write it too. Its box throws as it is made when it does not match. */
 export const NOTICE = "#notice";
+const SHOWN_NOTICE = `${NOTICE}:popover-open:not([hidden])`;
 const MODAL = "dialog:modal";
 /**
  * The notice and a record in flight are popovers on the desk only to show over what is open. The notice takes no key,
@@ -152,13 +153,17 @@ export function openMenu(box, source, point) {
 }
 
 /**
+ * Whether a press is on the veil of a dialog. The notice over the veil is inert under a modal dialog, so a press on it
+ * lands on the veil too, and does nothing.
  * @param {HTMLDialogElement} dialog
  * @param {MouseEvent} event
  */
 function onVeil(dialog, event) {
-  const box = dialog.getBoundingClientRect();
   const { clientX: x, clientY: y } = event;
-  return event.target === dialog && !(box.left <= x && x <= box.right && box.top <= y && y <= box.bottom);
+  return event.target === dialog && ![dialog, document.querySelector(SHOWN_NOTICE)].some((each) => {
+    const box = each?.getBoundingClientRect();
+    return box && box.left <= x && x <= box.right && box.top <= y && y <= box.bottom;
+  });
 }
 
 /** @param {HTMLDialogElement} dialog */
