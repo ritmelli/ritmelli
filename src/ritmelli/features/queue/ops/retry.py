@@ -3,7 +3,7 @@ from dataclasses import replace
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.ops.near_end import end_begins, near_end
+from ritmelli.features.queue.ops.near_end import end_begins
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Constant, Outcome, Result, State
@@ -25,8 +25,8 @@ def retry(state: State, seconds: float, /) -> Outcome[Result] | None:
     track = deck.track
     if (
         track is None
-        or dropped_before(track, queue.retries) is None
-        or near_end(seconds, track.duration)
+        or (before := dropped_before(track, queue.retries)) is None
+        or seconds >= before
     ):
         return None
     state, resolve = load(state, track, seconds, deck.repeat)

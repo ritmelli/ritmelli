@@ -11,5 +11,5 @@
     {"file": "src/ritmelli/health/rules/ended_early_transition_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:15:44+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/health/rules/gave_up_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:15:44+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "090d2c8662bd7df28e524de5654a7ae82a91e60b907ebf2ae73834b6268fabb5"
+  "fingerprint": "921ffc4d0f668eb6b75b1be063b1f54355305f30c5a33191fe351dfa0a77ae8a"
 }
