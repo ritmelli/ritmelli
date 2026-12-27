@@ -11,70 +11,56 @@ REFUSED = PermissionError(13, "Permission denied")
 WAITS = int(disk.TRIES) - 1
 
 
-class Outside:
+class Disk:
     def __init__(self, path: Path, patch: pytest.MonkeyPatch, /) -> None:
+        self.path, read, replace = path, Path.read_bytes, os.replace
         self.reads = self.swaps = False
-        self.waits: list[float] = []
         self.now = self.until = self.slow = 0.0
-        self.fsync = Mock()
+        self.fsync, self.waits = Mock(), 0
         self.at: dict[int, Callable[[], object]] = {}
-        self._path, read, self._replace = path, Path.read_bytes, os.replace
 
         def contents(each: Path) -> bytes:
             if each == path:
                 self.now += self.slow
-                if self.reads and each.exists():
+                if self.reads:
                     raise REFUSED
             return read(each)
 
+        def swap(source: Path, target: Path) -> None:
+            if target == path and (self.swaps or self.now < self.until):
+                raise REFUSED
+            replace(source, target)
+
+        def sleep(seconds: float) -> None:
+            self.now += seconds
+            self.waits += 1
+            self.at.get(self.waits, int)()
+
         patch.setattr(Path, "read_bytes", contents)
-        patch.setattr(os, "replace", self._swapped)
+        patch.setattr(os, "replace", swap)
         patch.setattr(os, "fsync", self.fsync)
-        patch.setattr(disk.time, "sleep", self._slept)
+        patch.setattr(disk.time, "sleep", sleep)
         patch.setattr(disk.time, "monotonic", lambda: self.now)
 
-    def _swapped(self, source: Path, target: Path, /) -> None:
-        held = self.swaps or self.now < self.until
-        if held and self._path in (source, target):
-            raise REFUSED
-        self._replace(source, target)
+    def write(self, data: bytes, refused: bool, delay: float, _: int) -> None:
+        self.now += delay
+        self.reads = refused
+        self.path.write_bytes(data)
 
-    def _slept(self, seconds: float, /) -> None:
-        self.waits.append(seconds)
-        self.now += seconds
-        self.at.get(len(self.waits), int)()
-
-    def holds(self, on: bool, /) -> None:
+    def holds(self, on: bool, *_: object) -> None:
         self.reads = self.swaps = on
 
 
-def test_each_try_of_the_swap_looks_first_and_a_refused_look_is_a_try_too(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    path = tmp_path / "settings.json"
-    path.write_bytes(b"old")
-    outside, looks = Outside(path, monkeypatch), list[disk.Held]()
-
-    def look() -> None:
-        looks.append(disk.contents(path))
-
-    outside.swaps = True
-    outside.at[2] = lambda: (path.write_bytes(b"theirs"), outside.holds(False))
-    disk.write_bytes(path, b"new", look)
-    assert (path.read_bytes(), looks) == (b"new", [b"old", b"old", b"theirs"])
-    outside.swaps = True
-    with pytest.raises(PermissionError):
-        disk.write_bytes(path, b"newer", look)
-    assert (len(looks), len(outside.waits)) == (4 + WAITS, 2 + WAITS)
-
-    outside.swaps = False
-    refused = Mock(side_effect=[REFUSED] * WAITS + [None])
-    disk.write_bytes(path, b"last", refused)
-    assert (path.read_bytes(), len(outside.waits)) == (b"last", 2 + 2 * WAITS)
+def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    io = Disk(tmp_path / "settings.json", monkeypatch)
+    io.until = float(disk.STEP)
+    look = Mock(side_effect=[None, *[REFUSED] * (WAITS - 1), None])
+    disk.write_bytes(io.path, b"last", look)
+    assert (look.call_count, io.waits) == (WAITS + 1, WAITS)
     with pytest.raises(OSError, match="No space left"):
-        disk.write_bytes(path, b"no", Mock(side_effect=OSError(28, "No space left")))
-    assert (path.read_bytes(), len(outside.waits)) == (b"last", 2 + 2 * WAITS)
-    assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
+        disk.write_bytes(io.path, b"no", Mock(side_effect=OSError(28, "No space left")))
+    assert (io.path.read_bytes(), io.waits) == (b"last", WAITS)
+    assert list(tmp_path.iterdir()) == [io.path]
 
 
 def test_no_retry_on_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -24,11 +24,11 @@ class Saves:
 
     @contextmanager
     def saving(self, gets: object, emit: Emit, /) -> Generator[None]:
-        unsaved = gets != self.kept
         try:
             yield
-            self.kept, unsaved = gets, False
+            self.kept = gets
         finally:
+            unsaved = gets != self.kept
             if unsaved != self.unsaved:
                 self.unsaved = unsaved
                 emit(SaveTurned("/".join(self.path.parts[-2:]), unsaved))

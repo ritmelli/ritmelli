@@ -24,7 +24,7 @@ class Opened(NamedTuple):
     saves: Saves
     fields: Fields
     values: dict[str, Json]
-    used: dict[str, object]
+    base: Mapping[str, object]
     unknown: dict[str, Json]
     known: disk.Held
     theirs: Settings
@@ -76,12 +76,11 @@ def _settings(held: disk.Held, /) -> Settings | disk.Unreadable:
 
 
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
-    """Compare each successful read with the previous one, starting with the
-    bytes the run knows. Ignore files that do not open."""
+    """An unchanged file leaves an edit seen during the last swap pending."""
     theirs = now.theirs
     read = (held for held in looks if not isinstance(held, disk.Unreadable))
     for seen, held in pairwise((now.known, *read)):
-        settings = theirs if held == seen else _settings(held)
+        settings = theirs if held == seen and held is not None else _settings(held)
         if not isinstance(settings, disk.Unreadable):
             theirs = settings
     return theirs
@@ -131,9 +130,24 @@ def opened(
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
     used = {name: getattr(state[kind], at) for name, (kind, at) in fields.items()}
-    saves = Saves(path, {**used})
-    memory[:] = [Opened(saves, fields, values, used, unknown, held, ({}, {}), blocked)]
+    legacy = old_pedal | choices
+    base = {n: legacy.get(n, getattr(k(), at)) for n, (k, at) in fields.items()}
+    saves = Saves(path, used)
+    memory[:] = [Opened(saves, fields, values, base, unknown, held, ({}, {}), blocked)]
     return state, tuple(notes)
+
+
+def _effective(now: Opened, values: dict[str, Json]) -> dict[str, object]:
+    gets = dict(now.base)
+    for name in set(values).intersection(now.fields):
+        kind, at = now.fields[name]
+        fitted = decode(kind, {at: values[name]})
+        gets[name] = getattr(kind() if isinstance(fitted, Rejected) else fitted, at)
+    return gets
+
+
+def _unchanged(old: dict[str, Json], seen: dict[str, Json]) -> dict[str, Json]:
+    return {k: seen[k] for k, v in old.items() if k in seen and v == seen[k]}
 
 
 @runs(SaveSettings, rail="storage")
@@ -154,17 +168,20 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             f"{LIBRARY}/{NAME} is blocked in this run ({now.blocked}):"
             " no setting is saved"
         )
-    now.values[effect.name] = now.used[effect.name] = effect.value
+    now.values[effect.name] = effect.value
     path = now.saves.path
     held = [disk.contents(path)]
     theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data = disk.encoded({**unknown, "version": VERSION, "values": values})
-    gets = now.used.copy()
-    for name in set(theirs[0]).intersection(now.fields).difference(now.values):
-        kind, at = now.fields[name]
-        fitted = decode(kind, {at: theirs[0][name]})
-        gets[name] = getattr(kind() if isinstance(fitted, Rejected) else fitted, at)
-    with now.saves.saving(gets, emit):
-        disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
+    with now.saves.saving(_effective(now, values), emit):
+        try:
+            disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
+        except OSError:
+            seen = _theirs(now, held)
+            if seen is not now.theirs:
+                now.saves.kept = _effective(now, seen[0])
+                kept, extra = map(_unchanged, now.theirs, seen)
+                memory[0] = now._replace(known=None, theirs=(kept, extra))
+            raise
     memory[0] = now._replace(known=data, theirs=_theirs(now, held))
