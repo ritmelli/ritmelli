@@ -15,7 +15,8 @@ def wanted_lookups(state: State, /) -> set[str]:
         return set()
     items = state[QueueState].items
     queued = {video_of(state, each.ref) for each in items if each.similar}
-    return (queued | {each.ref for each in hour_ahead(state)}) - known_songs(state)
+    wanted = queued | {each.ref for each in hour_ahead(state)}
+    return wanted - known_songs(state, for_lookup=True)
 
 
 def next_album_lookups(state: State, /) -> Outcome[Result]:

@@ -5,10 +5,12 @@ from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import State
 
 
-def known_songs(state: State, /) -> set[str]:
+def known_songs(state: State, /, *, for_lookup: bool = False) -> set[str]:
     kinds = {each.hit.ref: each.kind for each in state[AutoplayState].found}
     songs = {ref for ref, kind in kinds.items() if kind == "song"}
-    songs |= {ref for ref, kind in kinds.items() if not kind and played(state, ref)}
+    if not for_lookup:
+        mix = (ref for ref, kind in kinds.items() if kind is None)
+        songs.update(ref for ref in mix if played(state, ref))
     for each in state[QueueState].items:
         video = video_of(state, each.ref)
         saved = each.ref != video and each.kind is None and video not in kinds
