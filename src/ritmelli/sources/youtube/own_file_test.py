@@ -53,7 +53,7 @@ def test_a_video_of_youtube_has_no_byte_of_what_was_in_a_folder_it_may_not_list(
 def test_a_cut_download_of_youtube_takes_away_its_own_files_and_no_other(
     one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    unlink, refused = Path.unlink, list[Path]()
+    unlink, refused = Path.unlink, False
     others = {f"{ID}.webm.part": OLD[:9], f"{ID}~{'0' * 16}.webm.part": TUBE[:9]}
     for name, data in others.items():
         (tmp_path / name).write_bytes(data)
@@ -64,8 +64,9 @@ def test_a_cut_download_of_youtube_takes_away_its_own_files_and_no_other(
         unlink(file)
 
     def first_held(file: Path) -> None:
+        nonlocal refused
         if not refused:
-            refused.append(file)
+            refused = True
             denied()
         unlink(file)
 
