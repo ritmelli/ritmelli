@@ -115,15 +115,15 @@ def opened(
         old_pedal = {}
     path = folder / LIBRARY / NAME
     held = disk.contents(path)
-    settings = _settings(held)
-    if isinstance(settings, disk.Unreadable):
-        notes.append(
-            f"{LIBRARY}/{NAME} is blocked ({settings.reason}):"
-            " none of its settings come in this run, and none is saved"
-        )
-        values, unknown, blocked = {}, {}, settings.reason
-    else:
-        values, unknown, blocked = *settings, None
+    match _settings(held):
+        case disk.Unreadable(reason):
+            notes.append(
+                f"{LIBRARY}/{NAME} is blocked ({reason}):"
+                " none of its settings come in this run, and none is saved"
+            )
+            values, unknown, blocked = {}, {}, reason
+        case values, unknown:
+            blocked = None
     for name, value in {**old_pedal, **choices, **values}.items():
         if name not in fields:
             notes.append(f"setting {name}: no slice has this field. {LEFT_OUT}")
@@ -162,5 +162,6 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data = disk.encoded({**unknown, "version": VERSION, "values": values})
-    disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
+    with now.saves.saving({**now.used}, emit):
+        disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
     memory[0] = now._replace(known=data, theirs=_theirs(now, held))

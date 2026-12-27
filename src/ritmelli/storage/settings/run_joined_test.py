@@ -9,11 +9,11 @@ import pytest
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.mix.state import MixState
-from ritmelli.kernel import State
+from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.disk_before_test import REFUSED, Outside
-from ritmelli.storage.effects import SaveSettings
+from ritmelli.storage.effects import SaveSettings, SaveTurned
 from ritmelli.storage.settings import run
 
 SLICES = (AutoplayState, DevicesState, MixState)
@@ -74,13 +74,16 @@ def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
     path = opened(tmp_path)
     outside = Outside(path, monkeypatch)
     path.write_bytes(whole({"autoplay.on": False}))
+    events: list[Event] = []
     outside.swaps = True
     with pytest.raises(PermissionError):
-        save("mix.volume", 0.4)
+        run.save_settings(SaveSettings("mix.volume", 0.4), events.append)
+    assert events == [SaveTurned("library/settings.json", True)]
     outside.swaps = False
     path.write_bytes(whole({"autoplay.on": True}))
-    save("devices.chosen_mic", "Desk mic")
+    run.save_settings(SaveSettings("devices.chosen_mic", "Desk mic"), events.append)
 
+    assert events[1:] == [SaveTurned("library/settings.json", False)]
     values = {"mix.volume": 0.4, "devices.chosen_mic": "Desk mic", "autoplay.on": True}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 

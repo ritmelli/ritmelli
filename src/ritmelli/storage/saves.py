@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,9 +19,14 @@ class Saves:
     unsaved: bool = False
 
     def write(self, data: Json, gets: object, emit: Emit, /) -> None:
+        with self.saving(gets, emit):
+            disk.write(self.path, data)
+
+    @contextmanager
+    def saving(self, gets: object, emit: Emit, /) -> Iterator[None]:
         unsaved = gets != self.kept
         try:
-            disk.write(self.path, data)
+            yield
             self.kept, unsaved = gets, False
         finally:
             if unsaved != self.unsaved:
