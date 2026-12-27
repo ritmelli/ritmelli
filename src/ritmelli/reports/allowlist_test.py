@@ -106,6 +106,8 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
         "skip",
         "DeckStarted",
         "OpenDevices",
+        "aftermath",
+        "aftermath.bookmarks",
         "aftermath.updater",
         "stall-watch",
         "window.closed",
