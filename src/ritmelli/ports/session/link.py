@@ -70,9 +70,8 @@ class Link:
                     return
 
     async def end(self, reason: str) -> None:
-        """Says the last thing and closes, also when cancelled. If it is down, nobody
-        hears. It is sure to wait for the relay only while `messages` is still read: who
-        stops reading first loses the answer, and the `end` may not arrive."""
+        """Sends and closes even if cancelled. Cancelling a pending read first can
+        skip the wait for the relay's answer, and the `end` may not arrive."""
         self._ended = self._ended or 1000
         ends = asyncio.ensure_future(self._end(reason))
         try:

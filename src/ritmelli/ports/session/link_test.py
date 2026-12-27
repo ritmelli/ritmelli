@@ -21,6 +21,7 @@ type Logged = pytest.LogCaptureFixture
 WELCOME = json.dumps(FROM_SERVER["welcome"])
 LATER = '{"type": "later"}'
 PING = b"\x89\x00"
+STALLED = WELCOME, methodcaller("pause_reading")
 
 
 @pytest.fixture(autouse=True)
@@ -32,8 +33,6 @@ def untold(capfd: Printed, caplog: Logged, recorded: object) -> Iterator[None]:
 
 
 class Scripted(RawTestServer):
-    """Says, waits or acts, after the hello unless the first acts. Or gives a status."""
-
     def __init__(self, *frames: Frame, status: int = 101, packs: bool = True) -> None:
         super().__init__(self.served)
         self.frames, self.late, self.status, self.packs = frames, 0.0, status, packs
@@ -58,21 +57,25 @@ class Scripted(RawTestServer):
         return ws
 
 
-async def tls_kept(asked: ClientRequest, send: ClientHandlerType) -> ClientResponse:
-    assert asked.ssl is True
-    return await send(asked)
-
-
 def use(relay: RawTestServer | Relay, used: Callable[[New], Awaitable[None]]) -> None:
+    async def connect(asked: ClientRequest, send: ClientHandlerType) -> ClientResponse:
+        assert asked.ssl is True
+        reply = await send(asked)
+        if isinstance(relay, Scripted) and relay.frames == STALLED:
+            out = reply.connection and reply.connection.protocol
+            assert out is not None and out.transport
+            out.transport.set_write_buffer_limits(2**26)
+            out.pause_writing()
+        return reply
+
     async def served() -> None:
-        async with relay, ClientSession(middlewares=(tls_kept,)) as session:
+        async with relay, ClientSession(middlewares=(connect,)) as session:
             await used(lambda app: link.Link(str(relay.make_url("")), app, session))
 
     asyncio.run(served())
 
 
 def told(*frames: Frame, last: bytes = b"", **how: Any) -> list[object]:
-    """What the link reads, how it ends, the code of the close. A last cuts the link."""
     heard: list[object] = []
 
     def leave(wire: asyncio.Transport) -> None:
@@ -127,7 +130,7 @@ def test_what_the_pc_says_reaches_the_relay_as_the_file_has_it() -> None:
 
 
 def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> None:
-    at, near, pause, big = 0.0, 9.5, methodcaller("pause_reading"), "x" * 2**24
+    at, near, big = 0.0, 9.5, "x" * 2**24
 
     async def after(due: float, waits: Awaitable[object], drops: bool = True) -> None:
         nonlocal at
@@ -151,20 +154,18 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
         await after(2 * link.OPEN_S - 1, opened(near - 0.5, 5.0, LATER, 4.0, LATER))
         quiet = await opened(0.0, WELCOME, methodcaller("write", PING))
         await after(65, asyncio.wait_for(anext(quiet.messages()), 65))
-        one = await opened(0.0, WELCOME, pause)
+        one = await opened(0.0, *STALLED)
         says, other = (asyncio.ensure_future(one.say(big)) for _ in range(2))
         asyncio.get_running_loop().call_later(1, says.cancel)
         await after(link.HEARTBEAT_S * 1.5, anext(one.messages()))
-        assert says.cancelled()
-        with pytest.raises(asyncio.CancelledError):
-            await other
-        one = await opened(0.0, WELCOME, pause)
+        assert says.cancelled() and other.cancelled()
+        one = await opened(0.0, *STALLED)
         late = asyncio.ensure_future(one.say(LATER))
         await after(link.CLOSE_S * 2, asyncio.wait_for(one.end(big), 2.5), drops=False)
         assert isinstance(late.exception(), OSError)
-        slow = await opened(0.0, WELCOME, pause, 0.75, methodcaller("resume_reading"))
+        slow = await opened(0.0, *STALLED, 0.75, methodcaller("resume_reading"))
         await after(0.75, slow.end("idle"), drops=False)
-        slow = await opened(0.0, WELCOME, pause, 0.75, methodcaller("resume_reading"))
+        slow = await opened(0.0, *STALLED, 0.75, methodcaller("resume_reading"))
         both = anext(slow.messages()), slow.end("idle")
         await after(0.75, asyncio.gather(*both, return_exceptions=True), drops=False)
         await after(link.OPEN_S + 0.25, opened(0.0, near, "{", 0.75), drops=False)
