@@ -116,7 +116,7 @@ def test_the_invite_goes_in_the_body_and_its_place_and_who_made_it_come_back() -
 def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
     kept = "\U0001f469\u200d\U0001f4bb\ufe0f  \u0928\u0940\u20dd\u02b0\u01c5\u2167\xbd1"
     kept += "_-(\xab\xbb)+$^\U0001fae9\uf8ff\ud800e\u0301"
-    place = f"\0\u2028 {kept}{'x' * 22}\u2029\u2028{'x' * 49}\xa0y\u2029"
+    place = f"\0\u2028 {kept}{'x' * 22}\u2029\u0085\u2028{'x' * 49}\xa0y\u2029"
     by = f"\u2029\u3000{kept}\r\n\u2028\u2029{'n' * 100}\u2028"
     sent, event = answer(200, json.dumps({"place": place, "by": by}, indent=1).encode())
     assert event == InviteFound(sent, place=kept + "x" * 71, by=kept + "n" * 72)
@@ -125,8 +125,8 @@ def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
 def test_a_404_is_an_invite_that_was_used_or_expired() -> None:
     for Relay.early in (b"", HINT, HINT + HINT.replace(b"103", b"199")):
         for body in (b"{}", b""):
-            sent, event = answer(404, body)
-            assert event == InviteRefused(sent)
+            for sent, event in (answer(404, body), answer(404, body, len(body))):
+                assert event == InviteRefused(sent)
 
 
 def test_any_other_status_is_no_answer_even_with_a_place() -> None:
