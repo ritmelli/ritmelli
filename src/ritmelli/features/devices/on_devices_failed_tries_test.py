@@ -36,6 +36,6 @@ def test_a_list_or_last_refusal_tries_again(done: Outcome[Result], opens: int) -
             done = waited(done.state, Waited(effect, "2026-01-01T00:00:00+00:00"))
         else:
             assert isinstance(effect, OpenDevices)
-            asked += 1
+            asked += effect.headphones is not None
             done = devices_failed(done.state, DevicesFailed(effect, "busy"))
     assert asked == opens
