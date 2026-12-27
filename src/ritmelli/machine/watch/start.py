@@ -12,6 +12,7 @@ from threading import Event, Thread
 from typing import LiteralString, NamedTuple
 
 from ritmelli import diagnostics
+from ritmelli.machine.watch.jobs import Jobs
 from ritmelli.machine.watch.parts import Part, parts
 from ritmelli.machine.watch.tuning import (
     LAST_TURN_S,
@@ -61,7 +62,7 @@ class StallWatch:
     it tells only that a stall already told is over."""
 
     def __init__(self, watched: Sequence[Part], now: Clocks, /) -> None:
-        self._parts, self._before = watched, now
+        self._parts, self._jobs, self._before = watched, Jobs(), now
         self._quiet_until = defaultdict[str, float](float)
 
     def turn(self, now: Clocks, /, *, last: bool) -> None:
@@ -80,14 +81,14 @@ class StallWatch:
         if asleep > LONG_TURN_S and not last:
             slept = partial(diagnostics.reason, lasted_seconds=asleep)
             self._tell(slept, "app.slept", asleep)
-        for part in self._parts:
+        for part in (*self._parts, *self._jobs.threads(now.awake)):
             if real >= LONG_TURN_S:
                 part.skip(now.awake, turn)
             if part.told or not last:
                 part.see(now.awake)
 
     def _tell(
-        self, tell: Callable[[LiteralString], None], code: LiteralString, lasted: float
+        self, tell: Callable[..., object], code: LiteralString, lasted: float
     ) -> None:
         if lasted >= QUIET_S or self._before.awake >= self._quiet_until[code]:
             tell(code)
