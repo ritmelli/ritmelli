@@ -5,6 +5,30 @@ change = "left[count] + SLACK >= 1 -> left[count] + SLACK > 1"
 why = "Only a count exactly SLACK under one credit tells them apart. SLACK is there for float steps, far smaller than it, and that command passes a moment later."
 
 [[mutant]]
+file = "src/ritmelli/ports/session/audio_link.py"
+function = "<module>"
+change = "('again', 'next_link', 'never') -> ('next_link', 'never')"
+why = "Only pyright reads the values of After: no code checks an answer against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/audio_link.py"
+function = "<module>"
+change = "('again', 'next_link', 'never') -> ('again', 'never')"
+why = "Only pyright reads the values of After: no code checks an answer against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/audio_link.py"
+function = "<module>"
+change = "('again', 'next_link', 'never') -> ('again', 'next_link')"
+why = "Only pyright reads the values of After: no code checks an answer against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/frames.py"
+function = "<module>"
+change = "1 -> 2"
+why = "It is the one sample over 48000 that ROOM holds. No block of at most one second needs a second one, and room that nothing fills changes no sound. It is the only 1 at the module level of frames.py."
+
+[[mutant]]
 file = "src/ritmelli/ports/session/lines.py"
 function = "ChildLine.event_of"
 change = "return None -> pass"
