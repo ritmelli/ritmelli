@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/machine/watch/start_test.py", "rule": "reportDeprecated", "time": "2026-12-27T22:21:26+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "fb37696c2497dd823c0c6f90a770c172993ddaf75e0e8389952e1d47ee7acd1c"
+  "fingerprint": "cfa25f25ce951696d38a52a0e5f1690eacfb4569bba76caf1cb5ee732a2daa34"
 }

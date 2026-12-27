@@ -83,7 +83,7 @@ def test_a_plan_armed_after_the_end_is_too_late_and_a_cancelled_one_is_not(
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.Ended)
         sound.arm(started(late, 3))
-        assert c.closed.wait()
+        c.closed.wait()
     no_beat = ("transition.no_beat_short_end", {"ready_whole": True, "near_end": True})
     assert reasons(recorded) == [no_beat, no_beat, ("transition.too_late", {})]
 
@@ -137,6 +137,7 @@ def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_noth
             return replace(VOLUME, reason="no_end")
 
         monkeypatch.setattr("ritmelli.audio.sound.plan", dropped)
+        assert polls.rested(1)
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
         assert polls.rested(2)
         sound.prepare(next_track(3, TITLE), (None, None), told)

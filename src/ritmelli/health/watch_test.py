@@ -20,6 +20,7 @@ from ritmelli.health.episode_test import look
 from ritmelli.health.rule import Check, Look, Rule, Wrong
 from ritmelli.kernel import State
 from ritmelli.kernel.keeper import Snapshot
+from ritmelli.machine.watch.start_test import held_watch
 
 NOW = Snapshot(7, State())
 FOLDER = Path("data")
@@ -148,16 +149,13 @@ def test_stop_gives_up_on_a_rule_that_hangs(
     only(monkeypatch, slow)
     stopped = threading.Event()
     monkeypatch.setattr(watch, "Event", lambda: stopped)
-    try:
-        thread, stop = started(lambda: meter(0, 0.0))
+    with held_watch(monkeypatch, watch, stopped, freed) as workers:
+        stop = watch.start(lambda: NOW, lambda: meter(0, 0.0), FOLDER)
+        [thread] = workers
         join = Mock(wraps=thread.join)
         monkeypatch.setattr(thread, "join", join)
-        assert hung.wait()
+        hung.wait()
         stop()
         asked = join.mock_calls[:]
         assert stopped.is_set()
-    finally:
-        stopped.set()
-        freed.set()
-    thread.join()
     assert (asked, watch.STOP_S < 2) == ([call(watch.STOP_S)], True)

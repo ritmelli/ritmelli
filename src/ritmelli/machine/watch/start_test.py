@@ -1,7 +1,8 @@
 import threading
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from typing import Any, override
 from unittest.mock import Mock, call
 
@@ -196,6 +197,42 @@ def test_as_the_app_closes_a_stall_already_told_may_end_and_no_new_one_is_told(
     assert pc.told(0.0, 0.0, 0.0, sound=broken) == [STALL, ("fault", None)]
 
 
+@contextmanager
+def held_watch(
+    monkeypatch: pytest.MonkeyPatch,
+    module: ModuleType,
+    stopped: threading.Event,
+    freed: threading.Event,
+) -> Generator[list[threading.Thread]]:
+    """After an interrupted join, a second join can return before the worker exits."""
+    workers: list[threading.Thread] = []
+    finished = threading.Event()
+
+    class Worker(threading.Thread):
+        @override
+        def start(self) -> None:
+            workers.append(self)
+            super().start()
+
+        @override
+        def run(self) -> None:
+            try:
+                super().run()
+            finally:
+                finished.set()
+
+    monkeypatch.setattr(module, "Thread", Worker)
+    try:
+        yield workers
+    finally:
+        stopped.set()
+        freed.set()
+        for worker in workers:
+            if worker.ident is not None:
+                finished.wait()
+                worker.join()
+
+
 @pytest.mark.timeout(10)
 def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_hangs(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
@@ -218,21 +255,18 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     monkeypatch.setattr(start, "Event", lambda: stopping)
     only = Mock(return_value=[Part("stall.sound", 3.0, ask, 0.0)])
     monkeypatch.setattr(start, "parts", only)
-    try:
+    with held_watch(monkeypatch, start, stopped, freed) as workers:
         stop = start.start(Mock())
-        assert hung.wait()
-        [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
+        [thread] = workers
+        hung.wait()
         stopping.join.side_effect = thread.join
         monkeypatch.setattr(thread, "join", stopping.join)
         before = len(stopping.mock_calls)
         stop()
         asked = stopping.mock_calls[before:]
-    finally:
-        stopped.set()
-        freed.set()
-    thread.join()
     assert asked == [call.set(), call.join(LAST_TURN_S)]
-    assert (thread.daemon, 0.9 < LAST_TURN_S <= 1.0) == (True, True)
+    assert (thread.name, thread.daemon) == (start.NAME, True)
+    assert 0.9 < LAST_TURN_S <= 1.0
     [fault] = recorded
     assert fault["opens"]
     assert (fault["where"], fault["fault"]["type"]) == ("stall-watch", "LookupError")
