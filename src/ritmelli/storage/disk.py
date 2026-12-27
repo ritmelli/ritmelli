@@ -26,6 +26,10 @@ class Unreadable:
 type Held = bytes | Unreadable | None
 
 
+def read(path: Path, /) -> Json | Unreadable | None:
+    return parsed(contents(path))
+
+
 def contents(path: Path, /) -> Held:
     try:
         return path.read_bytes()
@@ -43,10 +47,6 @@ def parsed(held: Held, /) -> Json | Unreadable | None:
     except ValueError as error:
         return Unreadable(str(error))
     return Unreadable("its JSON is null") if data is None else data
-
-
-def read(path: Path, /) -> Json | Unreadable | None:
-    return parsed(contents(path))
 
 
 def versioned(

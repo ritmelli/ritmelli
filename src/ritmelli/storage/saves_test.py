@@ -1,5 +1,5 @@
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
@@ -54,7 +54,7 @@ def test_each_failed_write_raises_and_a_file_is_unsaved_while_a_start_would_diff
     full: Sequence[str] = ()
     write_bytes = disk.write_bytes
 
-    def written(path: Path, data: bytes, /, *before: Callable[[], object]) -> None:
+    def written(path: Path, data: bytes, /, *before: Any) -> None:
         if path.relative_to(tmp_path).as_posix() in full:
             raise OSError(draw.choice((5, 13, 28)), "The write failed")
         write_bytes(path, data, *before)

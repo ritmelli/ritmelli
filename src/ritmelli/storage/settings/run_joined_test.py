@@ -3,13 +3,14 @@ import tempfile
 from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import DEFAULT, Mock
 
 import pytest
 
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.mix.state import MixState
+from ritmelli.features.voice.state import VoiceState
 from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
@@ -18,7 +19,7 @@ from ritmelli.storage.effects import SaveTurned
 from ritmelli.storage.saves_test import SETTINGS, save
 from ritmelli.storage.settings import run
 
-SLICES = (AutoplayState, DevicesState, MixState)
+SLICES = (AutoplayState, DevicesState, MixState, VoiceState)
 CHOSEN: dict[str, Json] = {"mix.volume": 0.2, "devices.chosen_mic": "Usb mic"}
 ON: dict[str, Json] = {"autoplay.on": True}
 OFF: dict[str, Json] = {"autoplay.on": False}
@@ -33,7 +34,7 @@ def whole(values: dict[str, Json], /, **other: Json) -> bytes:
 @pytest.fixture
 def io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Disk:
     path = tmp_path / SETTINGS
-    disk.write(path.with_name("config.json"), {"volume_auto": False})
+    disk.write(path.with_name("config.json"), {"volume_auto": False, "auto": True})
     path.write_bytes(whole(CHOSEN, later=7))
     run.opened(tmp_path, SLICES, State())
     return Disk(path, monkeypatch)
@@ -78,6 +79,7 @@ def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
     path.write_bytes(whole({**OFF, "mix.auto_level": "bad", "x": 1}))
     choose("mix.volume", 0.4)
     io.fsync.side_effect = FULL
+    path.with_name("pedal_voz.json").write_text("{")
     for name, saved in (("autoplay.on", False), ("mix.auto_level", True)):
         choose(name, saved, fail=FULL)
         choose(name, not saved, True, fail=FULL)
@@ -86,33 +88,45 @@ def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
 
 def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
     path = io.path
-    for current, change in ((ON, False), (EMPTY, False), (ON, True)):
+    for current in (ON, EMPTY, None):
         path.write_bytes(whole({"mix.volume": 0.4}))
         run.opened(tmp_path, SLICES, State())
-        path.write_bytes(whole({"mix.volume": 0.4, **OFF}, other=2))
+        path.write_bytes(whole({"mix.volume": 0.4, **OFF}, other=2, more=1))
         choose("mix.volume", 0.35)
-        copied = path.read_bytes()
+        if current is None:
+            break
         path.write_bytes(whole({"mix.volume": 0.35, **current}, other=2))
         io.fsync.side_effect = FULL
-        if change:
-            break
         choose("mix.volume", 0.25, True, fail=FULL)
         choose("mix.volume", 0.35, False, fail=FULL)
         choose("mix.volume", 0.3, True, fail=FULL)
-        io.fsync.side_effect = None
-        io.reads = True
+        io.fsync.side_effect, io.reads = None, True
         choose("mix.volume", 0.25, False)
         io.reads = False
         choose("mix.volume", 0.2)
         assert run.opened(tmp_path, SLICES, State())[0][AutoplayState].on
         assert disk.read(path) == json.loads(whole({"mix.volume": 0.2}, other=2))
-    choose("autoplay.on", False, True, fail=FULL)
+    copied, io.swaps = path.read_bytes(), True
+    choose("mix.volume", 0.25, True, fail=REFUSED)
+    io.at[io.waits + 1] = partial(path.write_bytes, whole({"mix.volume": 0.35}))
+    choose("mix.volume", 0.35, False, fail=REFUSED)
+    path.write_bytes(copied)
+    io.at[io.waits + 1] = partial(path.write_bytes, whole({"mix.volume": 0.35, **ON}))
+    choose("autoplay.on", False, True, fail=REFUSED)
+    io.fsync.side_effect = FULL
+    choose("autoplay.on", False, fail=FULL)
     path.write_bytes(copied)
     choose("autoplay.on", False, False, fail=FULL)
+    path.with_name("config.json").write_text('{"auto":false,"volume_auto":false}')
+    path.write_bytes(whole({"mix.volume": 0.35}))
+    choose("autoplay.on", False, fail=FULL)
+    choose("autoplay.on", True, True, fail=FULL)
     path.unlink()
-    choose("mix.volume", MixState().volume, True, fail=FULL)
-    choose("autoplay.on", True, False, fail=FULL)
+    choose("mix.volume", MixState().volume, fail=FULL)
+    choose("autoplay.on", False, False, fail=FULL)
     choose("mix.auto_level", False, fail=FULL)
+    path.with_name("pedal_voz.json").write_text('{"voz":"high"}')
+    choose("voice.pedal_voice", "high", fail=FULL)
 
 
 def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None:
@@ -139,8 +153,10 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
     io.at[2] = lambda: (path.write_bytes(b"{"), io.holds(False))
     io.at[3] = partial(io.holds, False)
     choose("mix.volume", 0.2)
+    io.fsync.side_effect = FULL
+    choose("mix.volume", 0.3, True, fail=FULL)
     io.fsync.side_effect = partial(io.holds, True)
-    choose("mix.volume", 0.2)
+    choose("mix.volume", 0.2, False)
     io.fsync.side_effect = None
     choose("mix.volume", 0.2)
     assert (io.waits, disk.read(path)) == (3, json.loads(whole(CHOSEN | OFF, later=7)))
@@ -152,14 +168,8 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
 def test_a_save_writes_once_and_has_every_try_of_the_swap_whatever_happens_meanwhile(
     io: Disk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path, mkstemp = io.path, tempfile.mkstemp
-
-    def only_one(prefix: str, suffix: str, dir: Path) -> tuple[int, str]:
-        if [*path.parent.glob("*.tmp")]:
-            raise FULL
-        return mkstemp(prefix=prefix, suffix=suffix, dir=dir)
-
-    monkeypatch.setattr(tempfile, "mkstemp", only_one)
+    path, create = io.path, Mock(wraps=tempfile.mkstemp)
+    monkeypatch.setattr(tempfile, "mkstemp", create)
     monkeypatch.setattr(Path, "unlink", Mock(side_effect=REFUSED))
     same, spaced, theirs = (whole(CHOSEN), whole(CHOSEN) + b"\n", whole({"other.a": 1}))
     rows = (
@@ -173,8 +183,8 @@ def test_a_save_writes_once_and_has_every_try_of_the_swap_whatever_happens_meanw
         (0.0, 1.2, 0.0, theirs, False),
     )
     for n, (read, write, until, data, refused) in enumerate(rows):
-        io.now, io.slow, io.until = 0.0, read, until
-        io.reads = refused
+        create.side_effect = [DEFAULT, FULL]
+        io.now, io.slow, io.until, io.reads = 0.0, read, until, refused
         io.fsync.side_effect = partial(io.write, data, False, write)
         choose("mix.volume", n / 10)
         values = {**CHOSEN, "mix.volume": n / 10}

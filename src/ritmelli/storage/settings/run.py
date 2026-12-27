@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
-from typing import Any, NamedTuple, get_type_hints
+from typing import Any, NamedTuple, cast, get_type_hints
 
 from ritmelli.kernel import Emit, Rejected, State, message, runs
 from ritmelli.kernel.codec import Json, decode
@@ -24,7 +24,6 @@ class Opened(NamedTuple):
     saves: Saves
     fields: Fields
     values: dict[str, Json]
-    base: Mapping[str, object]
     unknown: dict[str, Json]
     known: disk.Held
     theirs: Settings
@@ -62,17 +61,11 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
-def _settings(held: disk.Held, /) -> Settings | disk.Unreadable:
+def _settings(held: disk.Held) -> dict[str, Json] | disk.Unreadable | None:
     data = disk.parsed(held)
-    if not isinstance(data, disk.Unreadable | None):
-        data = disk.versioned(data, VERSION, {"values": dict})
-    match data:
-        case disk.Unreadable():
-            return data
-        case {"values": dict(values), **unknown}:
-            return values, unknown
-        case _:
-            return {}, {}
+    if isinstance(data, disk.Unreadable | None):
+        return data
+    return disk.versioned(data, VERSION, {"values": dict})
 
 
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
@@ -80,9 +73,11 @@ def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
     theirs = now.theirs
     read = (held for held in looks if not isinstance(held, disk.Unreadable))
     for seen, held in pairwise((now.known, *read)):
-        settings = theirs if held == seen and held is not None else _settings(held)
-        if not isinstance(settings, disk.Unreadable):
-            theirs = settings
+        if held == seen and held is not None:
+            continue
+        if not isinstance(data := _settings(held), disk.Unreadable):
+            extra = data or {}
+            theirs = cast(dict[str, Json], extra.pop("values", {})), extra
     return theirs
 
 
@@ -119,8 +114,10 @@ def opened(
                 " none of its settings come in this run, and none is saved"
             )
             values, unknown, blocked = {}, {}, reason
-        case values, unknown:
+        case {"version": _, "values": dict(values), **unknown}:
             blocked = None
+        case _:
+            values, unknown, blocked = {}, {}, None
     for name, value in {**old_pedal, **choices, **values}.items():
         if name not in fields:
             notes.append(f"setting {name}: no slice has this field. {LEFT_OUT}")
@@ -129,21 +126,24 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    used = {name: getattr(state[kind], at) for name, (kind, at) in fields.items()}
-    legacy = old_pedal | choices
-    base = {n: legacy.get(n, getattr(k(), at)) for n, (k, at) in fields.items()}
-    saves = Saves(path, used)
-    memory[:] = [Opened(saves, fields, values, base, unknown, held, ({}, {}), blocked)]
+    saves = Saves(path, values.copy())
+    memory[:] = [Opened(saves, fields, values, unknown, held, ({}, {}), blocked)]
     return state, tuple(notes)
 
 
-def _effective(now: Opened, values: dict[str, Json]) -> dict[str, object]:
-    gets = dict(now.base)
-    for name in set(values).intersection(now.fields):
+def _unsaved(now: Opened, proposed: dict[str, Json]) -> bool:
+    folder = now.saves.path.parent.parent
+    legacy: dict[str, Json] = {}
+    for data in (_old_pedal(folder), _choices(folder)):
+        legacy.update(data if isinstance(data, dict) else {})
+
+    def effective(values: dict[str, Json], name: str) -> object:
         kind, at = now.fields[name]
-        fitted = decode(kind, {at: values[name]})
-        gets[name] = getattr(kind() if isinstance(fitted, Rejected) else fitted, at)
-    return gets
+        fit = decode(kind, {at: values[name]}) if name in values else kind()
+        return getattr(kind() if isinstance(fit, Rejected) else fit, at)
+
+    saved, live = legacy | cast(dict[str, Json], now.saves.kept), legacy | proposed
+    return any(effective(saved, n) != effective(live, n) for n in now.fields)
 
 
 def _unchanged(old: dict[str, Json], seen: dict[str, Json]) -> dict[str, Json]:
@@ -174,14 +174,16 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data = disk.encoded({**unknown, "version": VERSION, "values": values})
-    with now.saves.saving(_effective(now, values), emit):
-        try:
-            disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
-        except OSError:
-            seen = _theirs(now, held)
-            if seen is not now.theirs:
-                now.saves.kept = _effective(now, seen[0])
-                kept, extra = map(_unchanged, now.theirs, seen)
-                memory[0] = now._replace(known=None, theirs=(kept, extra))
-            raise
+    try:
+        disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
+    except OSError:
+        seen = _theirs(now, held)
+        if seen is not now.theirs:
+            now.saves.kept = seen[0]
+            kept, extra = map(_unchanged, now.theirs, seen)
+            memory[0] = now._replace(known=None, theirs=(kept, extra))
+        now.saves.turn(_unsaved(now, seen[0] | now.values), emit)
+        raise
+    now.saves.kept = values
     memory[0] = now._replace(known=data, theirs=_theirs(now, held))
+    now.saves.turn(False, emit)

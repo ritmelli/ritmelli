@@ -1,5 +1,3 @@
-from collections.abc import Generator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,16 +17,14 @@ class Saves:
     unsaved: bool = False
 
     def write(self, data: Json, gets: object, emit: Emit, /) -> None:
-        with self.saving(gets, emit):
-            disk.write(self.path, data)
-
-    @contextmanager
-    def saving(self, gets: object, emit: Emit, /) -> Generator[None]:
+        unsaved = gets != self.kept
         try:
-            yield
-            self.kept = gets
+            disk.write(self.path, data)
+            self.kept, unsaved = gets, False
         finally:
-            unsaved = gets != self.kept
-            if unsaved != self.unsaved:
-                self.unsaved = unsaved
-                emit(SaveTurned("/".join(self.path.parts[-2:]), unsaved))
+            self.turn(unsaved, emit)
+
+    def turn(self, unsaved: bool, emit: Emit, /) -> None:
+        if unsaved != self.unsaved:
+            self.unsaved = unsaved
+            emit(SaveTurned("/".join(self.path.parts[-2:]), unsaved))

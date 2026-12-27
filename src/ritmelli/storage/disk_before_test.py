@@ -1,7 +1,7 @@
 import os
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -63,8 +63,7 @@ def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     assert list(tmp_path.iterdir()) == [io.path]
 
 
-def test_no_retry_on_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    refused = Mock(side_effect=REFUSED)
-    monkeypatch.setattr(Path, "read_bytes", refused)
-    assert disk.read(tmp_path) == disk.Unreadable(str(REFUSED))
-    refused.assert_called_once_with()
+def test_no_retry_on_read(tmp_path: Path) -> None:
+    with patch.object(Path, "read_bytes", side_effect=REFUSED) as read:
+        assert disk.read(tmp_path) == disk.Unreadable(str(REFUSED))
+        read.assert_called_once_with()
