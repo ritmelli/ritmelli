@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from ritmelli.audio import messages
+from ritmelli.audio import a_to_b_test, messages, tuning
 from ritmelli.audio.a_to_b_test import Gate, Polls, Told, next_track, rigged
 from ritmelli.audio.beat.downbeat_test import planted
 from ritmelli.audio.core.deck import Deck
@@ -11,9 +11,11 @@ from ritmelli.audio.core.meters import Levels
 from ritmelli.audio.effects import Plan
 from ritmelli.audio.feeder import Feed
 from ritmelli.audio.feeder_test import Tape, music, opener
+from ritmelli.audio.growing import Growing
 from ritmelli.audio.lap_test import no_dll
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound import Metered, Sound
+from ritmelli.audio.sound_reason_test import Records
 from ritmelli.audio.sound_test import Realtime, drawer, reading
 from ritmelli.audio.transition.planner import Planned, plan
 
@@ -92,3 +94,43 @@ def test_the_planner_plans_with_the_downbeat_model_given_to_the_sound(
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
         assert told.wait(Planned)
     assert heard == [model]
+
+
+@pytest.mark.parametrize(("start", "n"), [(145, 1999), (145, 2000), (134, 3100)])
+def test_a_failed_download_hands_over_only_from_the_retry_cutoff(
+    text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records, start: int, n: int
+) -> None:
+    advance = a_to_b_test.manual_playback(monkeypatch)
+    monkeypatch.setattr("ritmelli.audio.sound.STREAM_AHEAD", tuning.STREAM_AHEAD)
+    told, first = Told(), Tape(music(0.25), None)
+    polls, a = Polls(monkeypatch, told), Gate(music(*[0.25] * n), 100, OSError())
+    ready = int(tuning.NEXT_AHEAD)
+    b = Gate(music(*[0.25] * ready), ready)
+    with rigged(text, told, opener(first, a, b), advance=advance) as (sound, _):
+        assert first.closed.wait(1)
+        sound.feed(0, Feed(3, Growing("part"), start, False, False, retry_before=165))
+        sound.send(messages.Load(3, 0, 3, start))
+        advance(1)
+        assert a.allow(100)
+        advance(1)
+        sound.prepare(next_track(4, "b"), (None, None), told)
+        assert b.allow(ready) and a.allow(n) and polls.quiet() and a.allow(n + 1)
+        if n == 1999:
+            assert a.closed.wait(1) and polls.quiet()
+            advance(n)
+            [ended] = told.wait(messages.Ended)
+            assert ended.seconds == 164.99 and not told.of(Planned)
+            sound.send(messages.Load(5, 0, 5, ended.seconds))
+            advance(1)
+            assert polls.quiet()
+            sound.drop()
+            assert polls.rested(2)
+        else:
+            [planned] = told.wait(Planned)
+            assert planned.file_end == 165
+            sound.arm(a_to_b_test.started(planned, 4))
+            advance(n - 150)
+            assert a.closed.wait(1)
+            advance(150)
+            assert told.wait(messages.HandedOver) and not told.of(messages.Ended)
+    assert all(event.get("code") != "transition.next_not_ready" for event in recorded)

@@ -9,12 +9,11 @@ from ritmelli.audio import growing
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.deck_test import value
 from ritmelli.audio.feeder import Feed, Feeder
-from ritmelli.audio.feeder_keep_test import Polls, values
+from ritmelli.audio.feeder_repeat_test import Polled
 from ritmelli.audio.feeder_test import Tape, feeding, music, opener
 from ritmelli.audio.growing import Growing
 from ritmelli.audio.waveform import Waveforms
 from ritmelli.audio.waveform_test import noise
-from ritmelli.diagnostics.calls_test import Told
 
 
 def test_a_reader_waits_at_the_current_end_and_drains_the_last_bytes(
@@ -95,29 +94,16 @@ def test_a_growing_file_keeps_its_waveform_and_loudness_like_a_remote_stream() -
 
 
 def test_a_failed_transfer_keeps_the_audio_already_buffered_without_looping() -> None:
-    deck = Deck(4)
+    deck = Polled(4)
+    deck.end(0, 1)
+    deck.rewind()
     tape = Tape(music(1.0), RuntimeError("exit code 1"))
     feeder = Feeder(deck, opener(tape), 4, 4, {})
     with feeding(feeder):
         deck.switch(1, 0.0)
         feeder.ask(Feed(1, Growing("partial.webm"), 0.0, False, True))
         assert tape.closed.wait(1)
+        assert deck.polls.get(timeout=1) and not deck.polls.get(timeout=1)
+    assert not feeder.cut
     assert [value(deck), value(deck)] == [1.0, None]
     assert deck.failed == "exit code 1" and not deck.ended
-
-
-@pytest.mark.parametrize(("start", "ended"), [(164.97, False), (164.98, True)])
-def test_a_failed_transfer_can_hand_over_at_the_retry_cutoff(
-    monkeypatch: pytest.MonkeyPatch, recorded: Told, start: float, ended: bool
-) -> None:
-    polls, deck = Polls(monkeypatch), Deck(1)
-    deck.switch(1, start)
-    tape = Tape(music(1.0, 2.0), RuntimeError("exit code 1"))
-    feeder = Feeder(deck, opener(tape), 1, 1, {})
-    with feeding(feeder):
-        feeder.keep(1)
-        feeder.ask(Feed(1, Growing("part"), start, False, False, retry_before=165.0))
-        assert polls.until(lambda: bool(recorded)) and polls.passed(1)
-        kept = feeder.kept()
-    assert kept is not None and values(kept.blocks) == [1.0, 2.0]
-    assert kept.ended is ended

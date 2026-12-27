@@ -388,7 +388,7 @@ class Feeder:
         finally:
             self._decoder = None
             decoder.close()
-        rewound = bool(frames) and self._until(feed, partial(self._rewound, reading))
+        rewound = reading.sent and self._until(feed, partial(self._rewound, reading))
         return reading.feed if rewound else None
 
     def _read(self, reading: Reading, decoder: Swappable) -> tuple[int, str]:
@@ -501,7 +501,7 @@ class Feeder:
         self._serve(reading)
         if reading.waiting and self._drained(reading):
             self._deck.end(reading.feed.generation, reading.sent)
-        return self._deck.clear_end()
+        return self._deck.clear_end() and self._deck.failed is None
 
     def _serve(self, reading: Reading) -> None:
         reading.measuring.aim()

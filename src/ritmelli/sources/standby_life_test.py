@@ -13,20 +13,11 @@ from ritmelli.sources import children, standby
 from ritmelli.sources.effects import Resolved
 from ritmelli.sources.prepare_test import EARLY
 from ritmelli.sources.run_test import STREAM
-from ritmelli.sources.skip_pending_test import stopped
-from ritmelli.sources.skip_test import BACKUP, delayed
+from ritmelli.sources.skip_test import delayed
 from ritmelli.sources.standby_test import DECK, prepared
 
-PLAYED = Resolved(DECK, STREAM)
 OTHER = replace(DECK, ref="youtube:bbbbbbbbbbb")
-
-
-@pytest.fixture
-def now(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    moment = [0.0]
-    monkeypatch.setattr(children, "clock", lambda: moment[0])
-    monkeypatch.setattr(growing, "monotonic", children.clock)
-    return moment
+PLAYED = Resolved(OTHER, STREAM)
 
 
 def reading(hit: Resolved | None) -> Generator[bytes]:
@@ -54,83 +45,54 @@ class Download:
         end, self._now[0] = self._now[0], kept
         return end
 
-
-def test_only_a_read_extends_the_download_even_between_polls(
-    monkeypatch: pytest.MonkeyPatch, now: list[float]
-) -> None:
-    calls, limit = delayed(monkeypatch), standby.PREPARE
-    standby.prepare(EARLY, lambda: True)
-    [download] = [Download(call, now) for call in calls]
-    assert download.left() == standby.RECHECK and download.ends() == limit
-    now[0] = limit - 0.375
-    download.piece()
-    hit = prepared(DECK)
-    assert download.ends() == limit
-    now[0] = limit - standby.RECHECK
-    assert download.left() == standby.RECHECK
-    now[0] = limit - 0.2
-    blocks = reading(hit)
-    now[0] = closed = limit - 0.005
-    blocks.close()
-    now[0] = limit
-    assert download.ends() == closed + standby.SEEK
-
-
-@pytest.mark.parametrize("refused", (False, True))
-def test_past_its_limit_a_download_lasts_while_the_deck_reads_it_and_pieces_come(
-    monkeypatch: pytest.MonkeyPatch, now: list[float], refused: bool
-) -> None:
-    calls = delayed(monkeypatch)
-    if refused:
-        assert standby.audio(DECK, "abcdefghijk", lambda: None, lambda: PLAYED)
-    else:
-        standby.prepare(EARLY, lambda: True)
-    [download] = [Download(call, now) for call in calls]
-    limit = standby.WAIT if refused else standby.PREPARE
-    now[0] = 1.375
-    download.piece()
-    hit = prepared(BACKUP if refused else DECK)
-    blocks = reading(hit)
-    assert download.ends() == limit
-    now[0] = limit - 0.375
-    for _ in range(4):
-        piece = download.piece()
-        assert download.ends() == piece + FREEZE_S
-        now[0] = piece + FREEZE_S - 0.125
-    piece = download.piece()
-    for closed in (0.625, FREEZE_S - 0.625):
-        now[0] = piece + closed
-        assert download.left() == standby.RECHECK
-        blocks.close()
-        assert download.ends() == piece + min(closed + standby.SEEK, FREEZE_S)
-        now[0] = piece + min(closed + EXIT_S + 0.5, FREEZE_S - 0.125)
+    def read_between_polls(self, hit: Resolved | None) -> None:
+        assert self.ends() == standby.WAIT
+        self._now[0] = standby.WAIT - standby.RECHECK
+        assert self.left() == standby.RECHECK
+        self._now[0] = standby.WAIT - 0.2
         blocks = reading(hit)
-        assert download.ends() == piece + FREEZE_S
-    blocks.close()
-    now[0] += FREEZE_S / 2
-    download.piece()
-    assert download.left() <= 0
+        self._now[0] = closed = standby.WAIT - 0.005
+        blocks.close()
+        self._now[0] = standby.WAIT
+        assert self.ends() == closed + standby.SEEK
 
 
-def test_two_downloads_at_once_have_each_its_own_reader_and_pieces(
-    monkeypatch: pytest.MonkeyPatch, now: list[float]
-) -> None:
-    calls = delayed(monkeypatch)
+def test_two_downloads_extend_independently(monkeypatch: pytest.MonkeyPatch) -> None:
+    now, calls = [0.0], delayed(monkeypatch)
+    monkeypatch.setattr(children, "clock", lambda: now[0])
+    monkeypatch.setattr(growing, "monotonic", children.clock)
     standby.prepare(EARLY, lambda: True)
-    assert standby.audio(OTHER, "bbbbbbbbbbb", stopped) is None
+    assert standby.audio(OTHER, "bbbbbbbbbbb", lambda: None, lambda: PLAYED)
     first, second = (Download(call, now) for call in calls)
-    now[0] = standby.WAIT - 1.0
-    piece, later = first.piece(), second.piece()
-    reads, reads_too = reading(prepared(DECK)), reading(prepared(OTHER))
-    while now[0] < 2 * standby.PREPARE:
-        now[0] += 2.125
+    assert second.left() == standby.RECHECK and first.ends() == standby.PREPARE
+    now[0] = standby.WAIT - 0.375
+    first.piece()
+    second.piece()
+    hit, refused = prepared(DECK), prepared(replace(OTHER, stream_error="403"))
+    second.read_between_polls(refused)
+    reads, reads_too = reading(hit), reading(refused)
+    assert first.ends() == standby.PREPARE
+    while True:
         piece = first.piece()
         now[0] += 1.25
-        assert first.left() > 0 and second.left() > 0
         later = second.piece()
+        if later >= 2 * standby.PREPARE:
+            break
+        now[0] += 2.125
+        assert first.left() > 0 and second.left() > 0
     assert (first.ends(), second.ends()) == (piece + FREEZE_S, later + FREEZE_S)
     reads_too.close()
     assert (first.ends(), second.ends()) == (piece + FREEZE_S, later + standby.SEEK)
-    second.piece()
+    for closed in (0.625, FREEZE_S - 0.625):
+        piece = first.piece()
+        now[0] = piece + closed
+        assert first.left() == standby.RECHECK
+        reads.close()
+        assert first.ends() == piece + min(closed + standby.SEEK, FREEZE_S)
+        now[0] = piece + min(closed + EXIT_S + 0.5, FREEZE_S - 0.125)
+        reads = reading(hit)
+        assert first.ends() == piece + FREEZE_S
     reads.close()
-    assert first.ends() == now[0] + standby.SEEK
+    now[0] += FREEZE_S / 2
+    first.piece()
+    assert first.left() <= 0

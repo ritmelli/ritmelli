@@ -17,7 +17,7 @@ from ritmelli.audio.a_to_b_test import (
 )
 from ritmelli.audio.effects import Plan
 from ritmelli.audio.feeder import Feed, OpenDecoder
-from ritmelli.audio.feeder_test import Tape, music, opener
+from ritmelli.audio.feeder_test import Tape, music
 from ritmelli.audio.growing import Growing
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound_journal_test import planned
@@ -156,38 +156,28 @@ def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_noth
     assert recorded == []
 
 
-def test_the_next_was_not_ready_for_a_track_sought_past_its_end_and_not_for_a_cut_one(
+def test_a_seek_past_the_end_after_a_cut_still_reports_an_unready_track(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records
 ) -> None:
     told, broken = Told(), Growing("broken.webm")
-    error = OSError("the download failed during playback")
-    cut, whole = Gate(music(*[0.25] * 50), 50, error), Gate(music(*[0.25] * 100), 101)
-    polls, slow = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 50)
-    coming, left = Growing("coming.webm"), Gate(music(*[0.25] * 50), 50, error)
-    tapes = opener(Tape(music(0.25), None), cut, whole, left, slow, Tape(music(), None))
-    with rigged(text, told, tapes) as (sound, _):
-        assert told.wait(messages.Started)
+    a = Gate(music(*[0.25] * 50), 50, OSError("the download failed during playback"))
+    polls, b = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 50)
+    tapes = {"a.webm": Tape(music(0.25), None), broken: a, TITLE: b}
+    tapes["past"] = Tape(music(), None)
+    with rigged(text, told, named(tapes)) as (sound, _):
         sound.feed(0, Feed(3, broken, 60.0, False, False, retry_before=165.0))
         sound.send(messages.Load(3, 0, 3, 60.0))
-        assert told.wait(messages.Started, 2)[1:]
+        assert a.allow(50) and told.wait(messages.Started)
         sound.prepare(next_track(4, TITLE), (None, None), told)
-        assert whole.allow(101) and polls.quiet() and cut.allow(51)
-        assert told.wait(messages.Ended) and polls.quiet()
-        sound.feed(0, Feed(5, coming, 60.5, False, False, retry_before=165.0))
-        sound.send(messages.Load(5, 0, 5, 60.5))
-        assert told.wait(messages.Started, 3)[2:]
+        assert b.allow(50) and polls.quiet()
+        sound.feed(0, Feed(5, "past", 90.0, False, False))
+        assert a.closed.wait(1) and polls.quiet()
+        sound.send(messages.Jump(5, 0, 5, 90.0))
+        assert told.wait(messages.Ended)
         sound.drop()
         assert polls.rested(2)
-        sound.prepare(next_track(6, LINK), (None, None), told)
-        assert slow.allow(50) and polls.quiet()
-        sound.feed(0, Feed(7, "past_the_end.webm", 90.0, False, False))
-        assert left.closed.wait(1) and polls.quiet()
-        sound.send(messages.Jump(7, 0, 7, 90.0))
-        assert told.wait(messages.Ended, 2)[1:]
-        sound.drop()
-        assert polls.rested(3)
     part = {"ready_whole": False, "ready_seconds": 0.5}
-    assert reasons(recorded, "feeder.read") == [("transition.next_not_ready", part)]
+    assert reasons(recorded) == [("transition.next_not_ready", part)]
 
 
 def raising(error: Exception) -> Callable[..., Planned | Plan]:

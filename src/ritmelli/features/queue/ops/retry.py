@@ -3,7 +3,7 @@ from dataclasses import replace
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.ops.near_end import STREAM_DROPPED
+from ritmelli.features.queue.ops.near_end import cutoff
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Constant, Outcome, Result, State
@@ -15,7 +15,7 @@ STREAM_RETRIES = Constant(
 
 def retry_before(track: Track, retries: int, /) -> float:
     if track.duration and track.ref.startswith("youtube:") and retries < STREAM_RETRIES:
-        return track.duration - STREAM_DROPPED
+        return cutoff(track.duration)
     return 0.0
 
 

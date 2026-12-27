@@ -128,6 +128,8 @@ def test_a_new_ask_plays_the_new_track_whole(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_a_decoder_with_no_audio_fails_its_generation_and_says_why() -> None:
     deck = Deck(2)
+    deck.end(0, 1)
+    deck.rewind()
     empty, broken = Tape(music(), None), Tape(music(), RuntimeError("exit code 1"))
     feeder = Feeder(deck, opener(empty, broken), 2, 2, {})
     with feeding(feeder):
@@ -138,6 +140,7 @@ def test_a_decoder_with_no_audio_fails_its_generation_and_says_why() -> None:
         deck.switch(2, 0.0)
         feeder.ask(Feed(2, "a.webm", 0.0, False, False))
         assert broken.closed.wait(1)
+    assert deck.clear_end()
     assert [first, deck.failed] == ["the decoder gave no audio", "exit code 1"]
 
 
