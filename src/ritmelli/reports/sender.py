@@ -1,6 +1,5 @@
-"""The thread that sends the reports that wait in the spool, and that draws and forgets
-the installation code as the person chooses. A failure never reaches the person: the
-journal counts it, and a report the server may still take waits on disk."""
+"""The thread that sends the reports that wait in the spool. A failure never reaches the
+person: the journal counts it, and a report the server may still take waits on disk."""
 
 import math
 from collections.abc import Callable
@@ -44,8 +43,7 @@ class LastChoice(NamedTuple):
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
     all that wait, right before the post once more about that one, and again on the open
-    connection. A report that may not leave goes from the disk. shown is the version of
-    the usage text the app shows."""
+    connection. A report that may not leave goes from the disk."""
 
     def __init__(
         self,
@@ -81,10 +79,11 @@ class Sender:
         if telemetry != self._choice.made:
             ends = telemetry.choice != "on" or agreed(telemetry, self._shown)
             self._choice = LastChoice(telemetry, self._choice.ended + ends)
-            self._woken.set()
+            self.wake()
 
     def wake(self) -> None:
-        """For a new report. A wait after a failure stays as long as it was."""
+        """For a new report or another choice of the person. A wait after a failure
+        stays as long as it was."""
         self._woken.set()
 
     def stop(self) -> None:
@@ -119,7 +118,7 @@ class Sender:
 
     def _turn(self) -> float:
         """Sends one report, if there is one and its time came, and gives the seconds to
-        the next turn. A choice made since the turn began starts another one."""
+        the next turn."""
         choice = self._choice
         self._settle(choice)
         report = self._oldest()
@@ -132,13 +131,12 @@ class Sender:
         return 0.0
 
     def _settle(self, choice: LastChoice, /) -> None:
-        """Each yes of this run to the usage text the app shows draws another code, so
-        what happened while that text had no answer comes before the code."""
+        """Draw a fresh code only if the yes still holds after clearing the queue."""
         if choice.ended > self._settled.ended:
             self._take_back()
         if self._installation.id is None and agreed(choice.made, self._shown):
             with self._drawing:
-                if not self._stopped:
+                if not self._stopped and self._choice == choice:
                     self._installation.draw()
                     self._drawn_for = choice
         self._settled = choice

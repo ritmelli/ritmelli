@@ -8,6 +8,7 @@ from itertools import accumulate, starmap
 from pathlib import Path
 from time import monotonic
 from typing import Any, override
+from unittest.mock import Mock
 
 import pytest
 
@@ -159,9 +160,7 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 def chosen(
     patch: pytest.MonkeyPatch, folder: Path, when: str, *said: TelemetryState
 ) -> tuple[Run, set[str | None]]:
-    """The app opens with off or with no answer over what another run left, and the
-    person says yes. Then three reports wait, and the person says the rest at the moment
-    when names. Gives the run and the codes from before that."""
+    """Open over an old code, agree, then change the choice at the named moment."""
     unsaid, codes = list[TelemetryState](), set[str | None]()
     real = sender.disk.write
 
@@ -192,6 +191,11 @@ def chosen(
             run.put(each, installation=code, by_person=each != "a")
         run.sender.wake()
 
+    def retry() -> None:
+        if when == "sleeps":
+            assert run.passed == 0 and Installation(folder).id is None
+        codes.discard(run.code.id)
+
     run = Run(patch, folder, OFFLINE, TAKEN)
     patch.setattr(sender.disk, "write", write)
     run.code.draw()
@@ -199,11 +203,28 @@ def chosen(
     run.put("left", installation=run.code.id)
     run.may, run.on_post = may, partial(say, "posts")
     run.on_connect = partial(say, "connects")
-    run.meanwhile = [agree, fill, partial(say, "sleeps")]
-    run.meanwhile.append(lambda: codes.discard(run.code.id))
+    run.meanwhile = [agree, fill, partial(say, "sleeps"), retry]
     run.choice = NO if when == "asks" else TelemetryState()
     run.sender.start(run.choice)
     return run, codes
+
+
+def withdrawn(patch: pytest.MonkeyPatch, folder: Path, last: TelemetryState) -> None:
+    def clear() -> None:
+        if run.choice == YES:
+            run.choose(last)
+        Spool.clear(run.spool)
+
+    run = Run(patch, folder, Answer(503, 0.0), TAKEN)
+    run.choice = NO
+    run.put("c", installation=None, by_person=True)
+    write = Mock(wraps=sender.disk.write)
+    patch.setattr(sender.disk, "write", write)
+    patch.setattr(run.spool, "clear", clear)
+    run.meanwhile = [partial(run.choose, YES), nothing, nothing]
+    run.sender.start(NO)
+    write.assert_not_called()
+    assert run.posted == [(0, "c"), (sender.RETRIES[0], "c")]
 
 
 def test_a_no_or_a_newer_yes_counts_from_the_next_question_and_takes_the_code_back(
@@ -231,6 +252,7 @@ def test_a_no_or_a_newer_yes_counts_from_the_next_question_and_takes_the_code_ba
     run.sender.start(YES)
     assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["g"])
     assert (asked.count("a"), asked.count("f"), recorded) == (2, 5, [])
+
     whens = ("asks", "connects", "answers", "draws", "posts", "sleeps")
     orders = ((NO, YES), (OLDER, YES), (NO,)) * 2
     for n, (when, said) in enumerate(zip(whens, orders, strict=True)):
@@ -246,13 +268,13 @@ def test_a_no_or_a_newer_yes_counts_from_the_next_question_and_takes_the_code_ba
         after = Installation(folder)
         assert len(codes) == 2 and after.id not in codes
         assert (after.id is None) == (said == (NO,))
+    for last in (NO, OLDER):
+        with monkeypatch.context() as during:
+            withdrawn(during, tmp_path / f"clear-{last.choice}", last)
 
 
 def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> Iterator[object]:
-    """The app closes and the last choice is not saved: the disk refused each change of
-    the code, or the last yes was to an older text. Then it closes over a first code:
-    after a no, on a slow disk, on a stuck one and right before the draw, and after the
-    yes alone. Gives the code that the next run finds."""
+    """Give the code found on restart after each race between a choice and shutdown."""
 
     def closes() -> None:
         now.undo()
@@ -287,7 +309,13 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> Iterator[
             run.sender.start(YES)
         yield Installation(folder).id
     before, lock, tries = set(threading.enumerate()), threading.Lock, disk.TRIES
-    cases = ((lock, tries, NO), (lock, 1, NO), (Gap, tries, NO), (lock, tries, YES))
+    cases = (
+        (lock, tries, NO),
+        (lock, 1, NO),
+        (Gap, tries, NO),
+        (Gap, tries, YES),
+        (lock, tries, YES),
+    )
     for lock, tries, last in cases:
         asked, let_go, swapped = (threading.Event() for _ in range(3))
         with patch.context() as now:
@@ -308,46 +336,66 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> Iterator[
         yield Installation(folder).id
 
 
-def test_stop_leaves_a_hung_server_behind_and_what_stays_leaves_unless_a_no_took_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def held_post(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, http: Server, *said: TelemetryState
+) -> Run:
+    opened, *changes = said
+    asked, let_go = threading.Event(), threading.Event()
+
     def hung(*_: object) -> Answer:
         asked.set()
         let_go.wait()
         return OFFLINE
 
     monkeypatch.setattr(Server, "post", hung)
+    spool, before = Spool(tmp_path), set(threading.enumerate())
+    assert spool.put(REPORT)
+    stuck = Sender(spool, http, Installation(tmp_path), "3", lambda _: True)
+    stuck.start(opened)
+    [thread] = set(threading.enumerate()) - before
+    assert (thread.name, thread.daemon) == (sender.NAME, True)
+    assert asked.wait(1)
+    code = Installation(tmp_path).id
+    for each in changes:
+        stuck.follow(each)
+    assert code is not None and Installation(tmp_path).id == code
+    began = monotonic()
+    stuck.stop()
+    assert monotonic() - began < 1
+    assert Installation(tmp_path).id == (None if changes else code)
+    let_go.set()
+    thread.join(1)
+    assert not thread.is_alive()
+    run = Run(monkeypatch, tmp_path, TAKEN)
+    run.sender.start(YES)
+    assert run.code.id is not None and (run.code.id == code) == (not changes)
+    assert [each for _, each in run.posted] == [REPORT["id"]] * (not changes)
+    assert names(Spool(tmp_path)) == []
+    return run
+
+
+def test_stop_leaves_a_hung_server_behind_and_what_stays_leaves_unless_a_no_took_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     server = Server("https://key@example.com/1")
-    for opened, *said in ((YES,), (YES, NO, YES), (OLDER, YES)):
-        asked, let_go = threading.Event(), threading.Event()
-        spool, before = Spool(tmp_path), set(threading.enumerate())
-        assert spool.put(REPORT)
-        stuck = Sender(spool, server, Installation(tmp_path), "3", lambda _: True)
-        stuck.start(opened)
-        [thread] = set(threading.enumerate()) - before
-        assert (thread.name, thread.daemon) == (sender.NAME, True)
-        assert asked.wait(1)
-        code = Installation(tmp_path).id
-        for each in said:
-            stuck.follow(each)
-        assert code is not None and Installation(tmp_path).id == code
-        began = monotonic()
-        stuck.stop()
-        assert monotonic() - began < 1
-        assert Installation(tmp_path).id == (None if said else code)
-        let_go.set()
-        thread.join(1)
-        assert not thread.is_alive()
+    for choices in ((YES,), (YES, NO, YES), (OLDER, YES)):
         with monkeypatch.context() as clock:
-            run = Run(clock, tmp_path, TAKEN)
-            run.sender.start(YES)
-        assert run.code.id is not None and (run.code.id == code) == (not said)
-        assert [each for _, each in run.posted] == [REPORT["id"]] * (not said)
-        assert names(Spool(tmp_path)) == []
+            run = held_post(tmp_path, clock, server, *choices)
     Sender(Spool(tmp_path), server, Installation(tmp_path), "3", lambda _: True).stop()
     assert Installation(tmp_path).id == run.code.id
+
+    def clear() -> None:
+        assert Installation(tmp_path).id is None
+        Spool.clear(run.spool)
+
     *found, kept = closed(monkeypatch, tmp_path, server)
-    assert found == [None] * 5 and kept is not None
+    assert found == [None] * 6 and kept is not None
+    run = Run(monkeypatch, tmp_path)
+    run.put("a", installation=run.code.id)
+    monkeypatch.setattr(run.spool, "clear", clear)
+    monkeypatch.setattr(run.sender, "_run", run.sender.stop)
+    run.sender.start(NO)
+    assert Installation(tmp_path).id is None and not names(Spool(tmp_path))
 
 
 def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
