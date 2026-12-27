@@ -81,8 +81,7 @@ def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_at
 ) -> None:
     monkeypatch.setattr(address, "breaker", 0)
     monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
-    seconds = map(float, range(50_000, 51_000))
-    monkeypatch.setattr(attested, "clock", seconds.__next__)
+    monkeypatch.setattr(attested, "clock", map(float, range(50_000, 51_000)).__next__)
     plant_music(monkeypatch, FakeMusic("visitor-1", {}))
     trusted = {"attested-1"}
 

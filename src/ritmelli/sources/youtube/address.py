@@ -119,9 +119,7 @@ def _usual_error(failed: list[Failure]) -> Exception:
 
 
 def _attempt(target: str, audio: str, off: bool, failed: list[Failure]) -> Given:
-    """Asks one stream and then the other until one answers, the fast one last when it
-    is off as the song starts. The breaker skips it, and so does its "not a bot" in
-    this song, also when a new visitor came since."""
+    """Keep the starting order, skipping fast after a refusal in this song."""
     global breaker
     before = breaker
     refused = any(path.fast and failures.kind(error) == "bot" for path, error in failed)

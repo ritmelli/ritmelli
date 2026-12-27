@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/sources/youtube/attested.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-27T18:55:58+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/sources/youtube/attested.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-27T18:55:58+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/sources/youtube/address_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-27T19:09:52+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "b75703f78c7962f143bf7730b895277fe9315ccb35d39231fd625c2fcb023c8a"
+  "fingerprint": "e25dd241b15a94d50a8655dfecbcffd86bb93d503c5e91ef6191a9e18acae1f2"
 }

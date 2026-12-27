@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -122,13 +123,9 @@ def test_a_video_error_on_both_streams_stops_and_keeps_the_fast_one_on(
     assert address.resolve(OTHER)["stream"] == STREAM
     assert [fake.asked for fake in made] == [[WATCH, WATCH, other], [WATCH, WATCH]]
     assert slept == []
-    answers = iter([FORBIDDEN, FORBIDDEN, aged, aged, FORBIDDEN, aged])
-
-    def answer(_: dict[str, Any]) -> object:
-        return next(answers)
-
+    answers = Mock(side_effect=[FORBIDDEN, FORBIDDEN, aged, aged, FORBIDDEN, aged])
     plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in (1, 2)))
-    plant_youtube_dl(monkeypatch, {WATCH: answer})
+    plant_youtube_dl(monkeypatch, {WATCH: answers})
     for failures_in_a_row in (1, 2):
         with pytest.raises(RuntimeError, match="confirm your age"):
             address.resolve(VIDEO)

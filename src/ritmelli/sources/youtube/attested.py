@@ -5,8 +5,7 @@ then plays with Chrome in place of HeadlessChrome. Every child shares it through
 file, since a child lives at most an hour. A thread attests, since a child answers one
 request after the other; one a killed child left running starts again past TIMEOUT.
 Each one that ends tells how, and a child that can start none, with no Edge or no use
-of the file, tells that once. The last one that YouTube refused serves no more: a file
-of its own keeps it for every child."""
+of the file, tells that once. A second file shares refusals across children."""
 
 import contextlib
 import math
@@ -84,8 +83,7 @@ def edge() -> Path | None:
 
 
 def _refusal() -> tuple[float, str]:
-    """The newer of the one in the file and the one this child met, for a file that it
-    cannot write or read. One of the future does not count: the clock went back."""
+    """Use the latest local or shared refusal that is not in the future."""
     known = [NEVER, refused_here]
     match disk.read(refusal_place):
         case {"visitor": str() as refused, "at": float() as at}:
@@ -190,13 +188,15 @@ def refresh() -> None:
 def forget(asked: str) -> None:
     """Serialize writers from the visitor check through the last rename attempt."""
     global refused_here
-    now = clock()
-    lock = str(refusal_place.with_suffix(".lock"))
-    with contextlib.suppress(OSError), locked_file(lock, "a"):
-        kept = _read()
+    with contextlib.suppress(OSError), contextlib.ExitStack() as stack:
+        lock, held = str(refusal_place.with_suffix(".lock")), None
+        with contextlib.suppress(OSError):
+            held = stack.enter_context(locked_file(lock, "a"))
+        kept, now = _read(), clock()
         if not isinstance(kept, disk.Unreadable):
             found, at, _ = kept
             if found not in (None, asked) and now - at < TRUST:
                 return
-        disk.write(refusal_place, {"visitor": asked, "at": now})
-    refused_here = now, asked
+        refused_here = now, asked
+        if held is not None:
+            disk.write(refusal_place, {"visitor": asked, "at": now})

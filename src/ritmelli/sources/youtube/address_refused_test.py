@@ -84,14 +84,12 @@ def test_a_child_refused_with_the_file_held_or_broken_does_not_ask_twice(
     assert asked == ["visitor-1", *["usual"] * 2, "attested-1", *["usual"] * 5]
 
 
-def test_a_refusal_between_two_other_failures_keeps_the_count(
-    monkeypatch: pytest.MonkeyPatch, now: list[float]
-) -> None:
+def test_refusal_keeps_the_failure_count(monkeypatch: pytest.MonkeyPatch) -> None:
     for error in (FORBIDDEN, edge.NOT_A_BOT):
         youtube(monkeypatch, other=error)
         assert streams(1) == {edge.USUAL["url"]}
         assert address.breaker == 1
-    edge.plant("attested-1", now[0])
+    edge.plant("attested-1", START)
     asked = youtube(monkeypatch, other=FORBIDDEN)
     assert streams(2) == {edge.USUAL["url"]}
     assert asked == ["attested-1", "usual", "usual"]

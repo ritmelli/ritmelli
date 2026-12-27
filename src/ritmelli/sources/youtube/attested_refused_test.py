@@ -50,17 +50,17 @@ def test_a_refusal_and_a_run_of_edge_that_end_in_any_order_leave_the_new_visitor
     monkeypatch: pytest.MonkeyPatch, now: list[float], attested_apart: edge.Begun
 ) -> None:
     monkeypatch.setattr(attested, "run", edge.edge_run([], edge.PAGE, edge.PLAYED))
-    swap = attested.os.replace
+    read, swap = attested.disk.read, attested.os.replace
+    lock = str(attested.refusal_place.with_suffix(".lock"))
 
-    def retry(source: str, target: Path) -> None:
-        if target == attested.refusal_place:
-            if attested_apart:
+    def guarded(path: Path, target: Path | None = None) -> object:
+        if target != attested.place:
+            if target is not None and attested_apart:
                 attested_apart.pop()()
                 raise PermissionError
-            lock = str(target.with_suffix(".lock"))
             with pytest.raises(BlockingIOError), locked_file(lock, "a", block=False):
                 pass
-        swap(source, target)
+        return read(path) if target is None else swap(path, target)
 
     for counts in (False, True):
         attested.refresh()
@@ -68,7 +68,8 @@ def test_a_refusal_and_a_run_of_edge_that_end_in_any_order_leave_the_new_visitor
         if not counts:
             attested_apart.pop()()
         with monkeypatch.context() as meanwhile:
-            meanwhile.setattr(attested.os, "replace", retry)
+            meanwhile.setattr(attested.disk, "read", guarded)
+            meanwhile.setattr(attested.os, "replace", guarded)
             attested.forget("visitor-1")
         assert attested.visitor() == "attested-1" and not edge.kept()["running"]
         assert not attested.refusal_stands()
@@ -86,17 +87,24 @@ def test_a_refusal_and_a_run_of_edge_that_end_in_any_order_leave_the_new_visitor
         attested.forget(refused)
         attested.refused_here = attested.NEVER
         assert attested.visitor() is None
+    monkeypatch.setattr(attested, "locked_file", edge.refused)
+    attested.forget("visitor-1")
+    assert attested.visitor() is None
+    edge.plant("attested-4", now[0])
+    attested.forget("attested-4")
+    assert attested.visitor() is None
+    attested.refused_here = attested.NEVER
+    assert attested.visitor() == "attested-4"
 
 
 def test_where_each_visitor_is_refused_edge_waits_ten_minutes_from_the_end_of_a_run(
     monkeypatch: pytest.MonkeyPatch, now: list[float], attested_apart: edge.Begun
 ) -> None:
     asked = youtube(monkeypatch)
-    clock_back = (10_800, 10_810, 0, 10, 20)
     for program, songs, edges, fast in (
         (edge.PROGRAM, (0, 10, 3608, 3620, 3650, 3700), [0, 3608], [0, 10, 3620]),
         (edge.PROGRAM, range(0, 1801, 180), [0, 720, 1440], [0, 180, 900, 1620]),
-        (edge.PROGRAM, clock_back, [10_800, 10], [10_800, 10_810, 0, 20]),
+        (edge.PROGRAM, (10800, 10810, 0, 10, 20), [10800, 10], [10800, 10810, 0, 20]),
         (None, (0, 3599, 3600, 3610), [], [0, 3600]),
     ):
         monkeypatch.setattr(attested, "edge", lambda program=program: program)
