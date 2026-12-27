@@ -24,7 +24,6 @@ from ritmelli.reports.allowlist_test import SECRETS
 
 @pytest.fixture
 def result(kept: Callable[[], Record], tmp_path: Path) -> Path:
-    """The file that a mic setup with nothing wrong left."""
     assert mic_setup.main(["instala-todos"]) == 0
     return tmp_path / "microfone" / "result.json"
 
@@ -39,8 +38,7 @@ def before_growth(file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def told(app: Path, recorded: Told, state: bytes | None = None) -> list[object]:
-    """The app opens twice and reads twice each time, with that state of the update
-    task. Gives where each fault is and what each reason holds, with no secret."""
+    """Check for secrets in records and bookmarks over two reads per opening."""
     recorded.clear()
     for _ in range(2):
         opened(app, state, state)
@@ -73,6 +71,13 @@ def test_each_error_of_the_check_is_told_also_when_the_mic_setup_went_well(
     result.write_text(json.dumps(left), "ascii")
     assert told(tmp_path, recorded) == [("mic_check", "mic_check")] * 2
     assert [each["opens"] for each in recorded] == [False, True]
+
+
+def test_the_final_swap_retries_after_a_read(kept: Callable[[], Record]) -> None:
+    swaps = [mock.DEFAULT, PermissionError(13, TEXT), mock.DEFAULT]
+    with mock.patch.object(os, "replace", wraps=os.replace, side_effect=swaps):
+        assert mic_setup.main(["instala-todos"]) == 0
+    assert kept()["ended"] is True
 
 
 def test_a_mic_setup_with_no_end_is_told_once_its_time_is_over(

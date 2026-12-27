@@ -1,5 +1,4 @@
-"""The mic setup runs as administrator or as SYSTEM and has no journal. It saves how it
-went next to the filter, once as it starts and once as it ends."""
+"""The mic setup has no journal. It saves a result when it starts and when it ends."""
 
 import hashlib
 import json
@@ -19,8 +18,7 @@ LONGEST_S = Constant(300.0, "s", why="Windows ends the mic task that runs past i
 
 
 def _told(result: Any, /) -> bool:
-    """False, with nothing told, for a mic setup that may still run. An `at` that far in
-    the future is of a clock set back since, which tells no age."""
+    """Wait only for a recent start. The clock may have moved back since then."""
     match result:
         case {"ended": False, "at": at, "by_task": bool(by_task)}:
             age = datetime.now(UTC) - datetime.fromisoformat(at)
@@ -46,9 +44,8 @@ def _told(result: Any, /) -> bool:
 
 @reads("mic_setup")
 def mic_setup(opening: Opening, bookmark: Json, /) -> Json:
-    """The bookmark is a digest of the whole result, which holds the time it began. One
-    that is not whole tells its error once too: the next mic setup can be months away.
-    The file is one line with no end: past MOST_BYTES it is cut, so it is not whole."""
+    """The digest includes the start time. Even a damaged result is told once.
+    The file is one line with no end, cut at MOST_BYTES."""
     file = (opening.app / FILTER_LOG).parents[1] / RESULT
     try:
         told = b"".join(islice(lines(file, opening.stopped), MOST_BYTES // LONGEST))

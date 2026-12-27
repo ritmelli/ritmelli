@@ -50,6 +50,10 @@ def test_each_line_of_ours_is_told_once_and_without_what_comes_after_it(
     assert told(tmp_path, recorded, named()) == [NO_VOICES, UNPROTECTED, FAILED]
     for state in (named(quando="later"), None, named()):
         assert told(tmp_path, recorded, state) == []
+    (folder / LOG).write_bytes(log(FOLDER, began="01.234"))
+    assert told(tmp_path, recorded, named()) == [UNPROTECTED]
+    (folder / LOG).write_bytes(log(FOLDER, FOLDER, f"{EXITS}9", began="01.234"))
+    assert told(tmp_path, recorded, named()) == [FAILED]
     scripts = "".join(each.read_text("utf-8-sig") for each in INSTALLER.glob("*.iss"))
     assert all(f"\n    Log('{text}' + " in scripts for text in (VOICES, FOLDER, EXITS))
 
@@ -110,8 +114,7 @@ def test_a_name_that_is_not_the_one_of_a_setup_log_reads_nothing(
 def test_a_damaged_state_is_told_by_its_own_reader_and_names_no_log(
     folder: Path, tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One that grows once its size was taken still looks small by its path, and Windows
-    refuses one while the update task swaps it."""
+    """A state can grow after the size check or be locked during a swap on Windows."""
     (folder / LOG).write_bytes(log(VOICES))
     state = folder / run_state.NAME
     state.write_bytes(named())

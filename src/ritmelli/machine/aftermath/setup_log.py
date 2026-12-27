@@ -1,6 +1,4 @@
-"""Only the log of a setup that the update task started says what went wrong, and the
-state of the task names it. A line can hold a folder or the name of the user, so all
-that leaves the log is which line of ours it has, and the exit code of the setup."""
+"""Report only known codes and exit numbers. The setup log can name the user."""
 
 import hashlib
 import json
@@ -38,10 +36,8 @@ def _named(opening: Opening, /) -> Path | None:
 
 @reads("setup_log")
 def setup_log(opening: Opening, bookmark: Json, /) -> Json:
-    """The bookmark is a digest of the first line, which holds the time the setup began,
-    and the one of `follow`, which alone would take a second setup of the same version,
-    in the same file again, for the first. With no bookmark, the log is still the one of
-    the last setup, so all of it is read. No setup renames its log to a copy."""
+    """A new start time in the first line resets both the place and the codes already
+    told. Another setup of the same version can reuse the same file."""
     log = _named(opening)
     if log is None or not log.exists():
         return bookmark
@@ -50,10 +46,10 @@ def setup_log(opening: Opening, bookmark: Json, /) -> Json:
         return bookmark
     began = hashlib.sha256(first).hexdigest()
     match bookmark:
-        case [kept, place] if kept == began:
-            pass
+        case [kept, place, *codes] if kept == began:
+            told = [code for code in OURS if code in codes]
         case _:
-            place = []
+            place, told = [], []
     found = dict[LiteralString, dict[str, int]]()
 
     def find(block: bytes) -> None:
@@ -63,5 +59,7 @@ def setup_log(opening: Opening, bookmark: Json, /) -> Json:
 
     place = follow(log, log.with_name(f"{log.name}.1"), place, opening.stopped, find)
     for code, numbers in found.items():
-        diagnostics.reason(code, **numbers)
-    return [began, place]
+        if code not in told:
+            diagnostics.reason(code, **numbers)
+            told.append(code)
+    return [began, place, *told]
