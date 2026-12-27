@@ -6,7 +6,12 @@ from typing import NamedTuple
 
 from ritmelli import diagnostics
 from ritmelli.audio.raw_voice.gate import Blocked
-from ritmelli.ports.raw_mic.tuning import MUTE_FRESH_S, MUTE_HANG_S, MUTE_POLL_S
+from ritmelli.ports.raw_mic.tuning import (
+    MUTE_FRESH_S,
+    MUTE_HANG_S,
+    MUTE_POLL_S,
+    MUTE_SEARCH_S,
+)
 
 ReadMute = Callable[[], bool | None]
 TargetRead = tuple[int, ReadMute]
@@ -17,16 +22,17 @@ class Found(NamedTuple):
     began: float
     shut: Blocked | None
     told: int
+    again: float
 
 
 class WindowsMute:
     """Whether Windows lets the voice of a microphone leave. `mute_of` gives the read
-    of its mute, or None for one that has none now: no voice leaves, and the next turn
-    asks again. Only the thread of `keep` calls them, since a read can hang, and only
-    another thread calls `shut`."""
+    of its mute, or None for one that has none now: no voice leaves, and a turn asks
+    again MUTE_SEARCH_S later. Only the thread of `keep` calls them, since a read can
+    hang, and only another thread calls `shut`."""
 
     _target = 0
-    _last = Found(_target, -math.inf, None, 0)
+    _last = Found(_target, -math.inf, None, 0, -math.inf)
 
     def __init__(self, mute_of: Callable[[int], ReadMute | None]) -> None:
         self._mute_of = mute_of
@@ -67,9 +73,12 @@ class WindowsMute:
             held = self.turn(held)
 
     def turn(self, held: TargetRead | None) -> TargetRead | None:
-        """Reads the mute of the target, with the read that the last turn gave."""
+        """Reads the mute of the target, with the read that the last turn gave. After a
+        turn that gave none, the ones that come before `again` do nothing, unless the
+        microphone changed."""
         target, began, kept = self._target, -math.inf, None
-        if target == 0:
+        same = self._last.target == target
+        if target == 0 or (same and perf_counter() < self._last.again):
             return None
         shut: Blocked | None = "windows_mute"
         try:
@@ -86,6 +95,8 @@ class WindowsMute:
         except Exception as error:
             diagnostics.fault(error, "hear")
         self._shuts += shut is not None
-        told = self._last.told if self._last.target == target else 0
-        self._last = Found(target, began, shut, told if shut is None else self._shuts)
+        told = self._last.told if same else 0
+        told = told if shut is None else self._shuts
+        again = -math.inf if kept else perf_counter() + MUTE_SEARCH_S
+        self._last = Found(target, began, shut, told, again)
         return kept
