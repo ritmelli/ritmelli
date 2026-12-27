@@ -1,9 +1,9 @@
 /**
  * The waveforms of the page, kept by ref. The page sends one waveform request at a time, and it never sends a second
  * request for a waveform still on the way. The tabs of one browser take turns, so they have one request on the way
- * between them, except where the page has no locks: over plain HTTP, as on a phone, or with its site data blocked. A
- * request whose turn comes with its track neither on the deck nor named is not sent. A waveform kept for one of the
- * refs a piece names serves the deck when that track goes on air.
+ * between them, except where the browser gives the page no locks: at the network address, as on a phone, or with its
+ * site data blocked. A request whose turn comes with its track neither on the deck nor named is not sent. A waveform
+ * kept for one of the refs a piece names serves the deck when that track goes on air.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
@@ -87,6 +87,14 @@ export function onWave(fn) {
 }
 
 /**
+ * Whether ref is on the deck or named.
+ * @param {string} ref
+ */
+function wanted(ref) {
+  return ref === onDeck || named.has(ref);
+}
+
+/**
  * Runs send in the turn of this page, which lasts until the reply. mine is false for a page out of view with the turn
  * at another tab, and for one that left the view while it waited. With no locks, send runs at once.
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
@@ -112,14 +120,14 @@ function waveform({ send }, ref) {
   if (pending) return pending;
   const reply = asking.then(() => inTurn((mine) => {
     if (!mine) hush();
-    return ref === onDeck || named.has(ref) ? send("waveform", { ref }) : noReply();
+    return wanted(ref) ? send("waveform", { ref }) : noReply();
   }));
   asking = reply;
   const wave = reply.then((got) => {
     waiting.delete(ref);
     if (!got.ok) return null;
     const shape = shaped(/** @type {{columns: string}} */ (got.data).columns);
-    if (ref === onDeck || named.has(ref)) {
+    if (wanted(ref)) {
       waves.set(ref, shape);
       for (const fn of listeners) queueMicrotask(fn);
     }
@@ -162,7 +170,7 @@ export function ask(tools, ...refs) {
   const before = named;
   named = new Set(refs.filter(Boolean));
   for (const each of named) if (!before.has(each) && !waves.has(each)) waveform(tools, each);
-  for (const each of waves.keys()) if (each !== onDeck && !named.has(each)) waves.delete(each);
+  for (const each of waves.keys()) if (!wanted(each)) waves.delete(each);
 }
 
 export function hush() {
