@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.mic_ready import mic_ready
 from ritmelli.features.devices.ops.mic_unfiltered import mic_unfiltered
 from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.state import DevicesState
@@ -13,7 +14,7 @@ def mic_setup_ended(state: State, event: MicSetupEnded, /) -> Outcome[Result]:
     mics = tuple(dict.fromkeys((*devices.mic_setup_for, event.of.mic)))
     ended = replace(devices, mic_setup_for=mics)
     if event.error is None:
-        checked = replace(ended, silent_checked=True)
+        checked = mic_ready(ended, event.of.mic)
         every = CheckDevices(only_recorded=False)
         if devices.choosing is not None:
             answer_opens_again = replace(checked, list_reopens=-1)
