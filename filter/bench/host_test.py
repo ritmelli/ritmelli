@@ -107,7 +107,7 @@ def test_the_vendor_runs_and_then_come_the_voice_effect_the_mute_and_the_music(
     plays(ring, host, voice[9], quiet)
     plays(ring, host, voice[9], halved[9] + quiet)
     plays(ring, host, voice[9], quiet, mute=True)
-    plays(ring, host, voice[9], quiet, track=mono)
+    plays(ring, host, voice[9], quiet, track=voice[2, :, 0])
     ring.preset(b"")
     plays(ring, host, quiet, quiet, mute=True, track=voice[1, :, 0], silent=True)
     plays(ring, host, quiet, mono[:, None] + quiet, mute=False, track=mono, silent=True)
@@ -169,6 +169,7 @@ def test_a_host_passes_for_its_vendor_lets_go_of_it_and_adds_nothing_elsewhere(
     dll().bench_fail_registration()
     for call, error in (
         (host.clsid, E_OUTOFMEMORY),
+        (lambda: host.voice_only(on=True), apo.INVALID_ARGUMENT),
         (host.lock, apo.APO_LOCKED),
         (lambda: opened(MICROPHONE, host=True, rate=1), apo.FORMAT_NOT_SUPPORTED),
     ):

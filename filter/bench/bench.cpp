@@ -58,7 +58,7 @@ extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
 
 // Gives in `made` an instance for a microphone of this rate and channels, open as bench_lock opens it. When Windows
 // refuses the format, or the filter refuses to start, returns the error and leaves nothing behind. With no
-// `microphone` GUID the instance cannot identify its microphone. Set `host` to open a host with a fake vendor effect.
+// `microphone`, the GUID as "{...}", the instance does not know which one it is on
 extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float rate, unsigned channels,
                                                     unsigned max_frames, const wchar_t* microphone, int host,
                                                     Bench** made) {
@@ -106,12 +106,14 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
     return S_OK;
 }
 
-// In audiodg.exe the registry tells the filter to leave effects and music to the host.
-extern "C" __declspec(dllexport) void bench_voice_only(Bench* bench, int on) {
-    static_cast<CMicFx*>(bench->filter.Get())->BancaSoVoz(on != 0);
+extern "C" __declspec(dllexport) HRESULT bench_voice_only(Bench* bench, int on) {
+    if (auto* filter = dynamic_cast<CMicFx*>(bench->filter.Get())) {
+        filter->BancaSoVoz(on != 0);
+        return S_OK;
+    }
+    return E_INVALIDARG;
 }
 
-// The interfaces the instance answers for, a bit for each, the first one the highest. The fake vendor has only that one
 extern "C" __declspec(dllexport) unsigned bench_answers(Bench* bench) {
     const IID asked[] = {__uuidof(IApoAcousticEchoCancellation), __uuidof(IApoAcousticEchoCancellation2),
                          __uuidof(IAudioSystemEffects2), __uuidof(IAudioSystemEffects3),
