@@ -5,7 +5,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any, Protocol, Self
+from typing import Any, NamedTuple, Protocol, Self
 
 import numpy as np
 from numpy.typing import DTypeLike, NDArray
@@ -51,6 +51,7 @@ RING: dict[str, DTypeLike] = {
     "alvo": "<u4",
     "voz_taxa": "<u4",
     "voz_escrito": "<i8",
+    "voz_batida": "<i8",
     "fx_escrito": "<i8",
     "preset_seq": "<u4",
     "preset_n": "<u4",
@@ -93,6 +94,18 @@ def laid_out(struct: Any, kinds: dict[str, DTypeLike]) -> np.dtype[np.void]:
             "itemsize": struct["size"],
         }
     )
+
+
+class RawVoiceState(NamedTuple):
+    """What the ring says of the raw voice, with no sound in it. The ages are of the
+    last heartbeat of the app and of the last voice the filter wrote. With `stranger`,
+    a live copy of the filter does not know its microphone."""
+
+    permission: int
+    target: int
+    app_ms: int
+    voice_ms: int
+    stranger: bool
 
 
 @dataclass
@@ -139,6 +152,7 @@ class Ring:
             )
         self._written: NDArray[np.int64] = record["escrito"]
         self._heartbeat: NDArray[np.int64] = record["batida_app"]
+        self._voice_heartbeat: NDArray[np.int64] = record["voz_batida"]
         self._mute: NDArray[np.uint32] = record["sem_voz"]
         self._target: NDArray[np.uint32] = record["alvo"]
         self._data: NDArray[np.float32] = record["dados"][0]
@@ -210,6 +224,21 @@ class Ring:
 
     def voice_rate(self) -> int:
         return int(self._voice_rate[0])
+
+    def voice_state(self) -> RawVoiceState:
+        """Reads each heartbeat before what its writer had written ahead of it. A new
+        one of the app never comes with an older permission, nor a new one of the voice
+        without the slot its copy already held."""
+        app_beat, permission = int(self._heartbeat[0]), self.voice_permission()
+        target, voice_beat = int(self._target[0]), int(self._voice_heartbeat[0])
+        now = self._now_ms()
+        return RawVoiceState(
+            permission,
+            target,
+            app_ms=now - app_beat,
+            voice_ms=now - voice_beat,
+            stranger=any(self._slots[index]["ep"] == 0 for index in self._alive()),
+        )
 
     def preset(self, data: bytes) -> int:
         if len(data) > len(self._preset):
