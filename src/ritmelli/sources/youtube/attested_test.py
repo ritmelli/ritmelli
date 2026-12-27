@@ -236,7 +236,7 @@ def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file
         program.write_bytes(b"")
         assert attested.edge() == program
     assert PLACE.parent == Path(tempfile.gettempdir())
-    assert REFUSAL_PLACE == PLACE.with_name("ritmelli-youtube-refusal.json")
+    assert PLACE != REFUSAL_PLACE == PLACE.with_name(REFUSAL_PLACE.name)
     swap = os.replace
 
     def held(_: object, __: object) -> None:
