@@ -276,10 +276,9 @@ _own = local()
 
 
 def _end_unread(asks: object) -> None:
-    for (mute, read), registration in [*getattr(_own, "held", {}).items()]:
+    for (mute, read), ended in [*getattr(_own, "held", {}).items()]:
         if mute() is asks or not (mute() or read()):
-            registration.end()
-            _own.held = {key: each for key, each in _own.held.items() if each.end.alive}
+            _own.held.pop((mute, read), ended).end()
 
 
 class MicMute:

@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/ports/win_volume/mute_notifications_test.py", "rule": "PLR0915", "time": "2026-12-26T21:19:58+00:00", "tool": "ruff check"}
+    {"file": "src/ritmelli/ports/win_volume/mute_notifications_test.py", "rule": "PLR0915", "time": "2026-12-26T21:19:58+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/win_volume/mic_mute_test.py", "rule": "RUF061", "time": "2026-12-27T02:14:31+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "12330b0e69b7c8baac2932543b62041b17a02b16e8d4e0f8d9bff07acf56f5d8"
+  "fingerprint": "fcc931088c15603aba99b43af7a5fa88eccfd53af5b927e0d07930444913712b"
 }

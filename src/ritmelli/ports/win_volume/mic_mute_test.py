@@ -278,6 +278,14 @@ def test_a_lookup_windows_fails_finds_no_mute_and_the_next_one_does(
         looked_up.append((failed, alive, mute.of(target_of(FIRST)) is not None))
     assert looked_up == [(None, 0, True)] * len(failures)
     assert log == ["enter", *["create"] * 6]
+    old = [run.MicMute().of(target_of(FIRST))]
+    first.reached = lambda method: old.clear()
+    old.append(mute.of(target_of(FIRST)))
+    monkeypatch.setattr(run.core_audio().IAudioEndpointVolume, UNREGISTER, None)
+    with pytest.raises(TypeError):
+        mute.of(target_of(FIRST))
+    assert [read() for read in old if read] == [None]
+    first.listeners.clear()
 
 
 def test_an_error_of_the_program_is_not_taken_for_one_of_windows(

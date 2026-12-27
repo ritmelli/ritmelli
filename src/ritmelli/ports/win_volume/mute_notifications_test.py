@@ -180,8 +180,7 @@ def test_a_thread_that_ends_has_ended_its_notifications(
 
 
 def test_a_registration_windows_refuses_gives_no_read_and_ends_nothing(pc: Pc) -> None:
-    pc.plug(SECOND, "USB")
-    mic = pc.plug(FIRST, "USB")
+    _, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "USB")
     mic.failing = REGISTER
     assert run.MicMute().of(target_of(FIRST)) is None
     assert (mic.called, pc.alive()) == (["Activate", REGISTER], 0)
