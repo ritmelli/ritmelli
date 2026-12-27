@@ -30,7 +30,7 @@ que preveem a coleta de dados de uso pela Microsoft.
 ## Dados de uso e relatórios de erro
 
 A tela do Ritmelli pergunta e guarda localmente a sua escolha sobre o envio de dados de uso e relatórios de erro (que
-você pode alterar depois em **Microfone e fone**).
+você pode alterar depois em **Dispositivos de áudio**).
 
 A partir da versão 1.0.0, o Ritmelli **não envia dados de uso nem relatórios de erro**, mesmo com a escolha ligada.
 Quando o envio voltar, este texto será atualizado antes, na mesma versão.
@@ -44,9 +44,8 @@ som e código aleatório da instalação) para o PostHog (mantidos por até 1 an
 
 Behling Informática Ltda., que publica o Ritmelli. Para tirar dúvidas sobre privacidade ou solicitar a exclusão de dados
 enviados por versões anteriores da linha 0.x (informando o código da instalação em
-`%LOCALAPPDATA%\Ritmelli\metricas.json`, se o arquivo existir),
-[abra uma issue](https://github.com/ritmelli/ritmelli/issues) sem incluir dados pessoais; a resposta será dada na
-própria issue.
+`%LOCALAPPDATA%\Ritmelli\metricas.json`, se o arquivo existir), escreva para
+[christianbehlingaraujo@gmail.com](mailto:christianbehlingaraujo@gmail.com).
 
 ---
 
@@ -80,7 +79,7 @@ Ritmelli folder), which provide for Microsoft collecting usage data.
 ## Usage data and error reports
 
 Ritmelli's interface asks and saves your choice about sending usage data and error reports locally (you can change it
-later in **Mic and headphones**).
+later in **Audio devices**).
 
 From version 1.0.0, Ritmelli **does not send usage data or error reports**, even when that option is turned on. When
 sending returns, this policy will be updated first, in the same version.
@@ -94,5 +93,4 @@ days), both stored in the European Union; full details are in the
 
 Behling Informática Ltda., the publisher of Ritmelli. For questions about privacy, or to request the deletion of data
 sent by earlier 0.x versions (please include the installation ID from `%LOCALAPPDATA%\Ritmelli\metricas.json`, if that
-file exists), [open an issue](https://github.com/ritmelli/ritmelli/issues) without including any personal data; we will
-reply there.
+file exists), write to [christianbehlingaraujo@gmail.com](mailto:christianbehlingaraujo@gmail.com).

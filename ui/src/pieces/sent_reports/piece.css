@@ -1,14 +1,8 @@
 /* The reports sent, in a dialog of floating glass with the head of the dialog of the audio devices. The head stays in
-   view, and the list scrolls in a box of its own, which keeps room for the focus ring around its rows. The rule of the
-   box names the dialog, so inside another dialog, whose sheet sizes each dialog in it, this one keeps its own size. */
-dialog#sent-reports { width: min(520px, 100vw - 32px); padding: 22px 24px; border-radius: 30px; }
-#sent-reports[open], #sent-reports form { display: flex; flex-direction: column; }
-#sent-reports form { min-height: 0; }
+   view, and the list scrolls in a box of its own. */
+#sent-reports { width: 520px; }
 #sent-reports header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-#sent-reports h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; color: white; }
 #sent-reports .close { display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; }
-#sent-reports .close svg { width: 17px; height: 17px; stroke-width: 2; }
-#sent-reports .scroll { overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
 #sent-reports :is(p, small) { font-size: 14px; color: var(--text-soft); }
 
 /* The mark that says a row opens sits in the margin of its texts, so they line up under each other. */

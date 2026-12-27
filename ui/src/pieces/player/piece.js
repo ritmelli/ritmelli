@@ -2,7 +2,7 @@ import { told } from "../../notice.js";
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { picture } from "../cover.js";
-import { clock, liveTransition, paceText, pairOf, transitionText } from "../deck/air.js";
+import { clock, deckStatus, liveTransition, paceText, pairOf, transitionText } from "../deck/air.js";
 import { carousel } from "../deck/carousel.js";
 import { pageKeys } from "../deck/keys.js";
 import { seekBar } from "../deck/seek.js";
@@ -129,7 +129,7 @@ export function mount(root, tools) {
   function tick() {
     seeking.tick();
     showLeft();
-    const still = mirror.state.playback?.status === "playing" && !mirror.meter;
+    const still = deckStatus(mirror) === "playing" && !mirror.meter;
     root.toggleAttribute("data-untimed", still && !mirror.caps.includes("toggle"));
   }
 
@@ -198,4 +198,5 @@ export function mount(root, tools) {
   for (const each of root.children) if (each !== over) watch.observe(each);
   document.addEventListener("ritmelli:pane", fit);
   draw();
+  return { crossing: over };
 }

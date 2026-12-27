@@ -21,6 +21,7 @@
   flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 75%, transparent);
 }
 #pairing .away .dot { background: rgb(235 242 255 / 35%); box-shadow: none; }
+@media (forced-colors: active) { #pairing .capsule .dot { forced-color-adjust: none; box-shadow: 0 0 0 1px CanvasText; } }
 #pairing .screen h1 { margin-top: 32px; font-size: 24px; font-weight: 600; letter-spacing: -.032em; color: var(--text); }
 #pairing .how { max-width: 286px; margin-top: 7px; font-size: 15px; line-height: 1.35; text-wrap: balance; }
 

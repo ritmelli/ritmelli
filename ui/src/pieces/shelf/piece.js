@@ -4,6 +4,7 @@ import { counted } from "../counted.js";
 import { cover } from "../cover.js";
 import { icon, iconOf } from "../icons.js";
 import { openMenu, openModal } from "../overlay.js";
+import { partOf } from "../part.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
@@ -79,6 +80,14 @@ function item(name, drawing, text = "") {
 }
 
 /**
+ * Whether a click on `target` plays a record: anywhere on the button that holds its cover, its song and its artist.
+ * @param {EventTarget | null} target
+ */
+export function playsRecord(target) {
+  return target instanceof Element && Boolean(target.closest(".records .play"));
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -111,7 +120,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
   const [unreadFiles, recordCount, records, empty, menu, heading, head, orders] =
     ["files", "count", "records", "empty", "menu", "heading", "head", "order"].map(part);
-  const unread = /** @type {HTMLElement} */ (unreadFiles.parentElement);
+  const unread = partOf(root, "#shelf-unread");
   refract(unread, "floating");
   const titleRow = /** @type {HTMLElement} */ (recordCount.parentElement);
   const [toResume, toPlayNow, toPlayNext, toQueue, toQuick, toRename, toYoutube, toDelete] = menu.querySelectorAll("button");
@@ -351,7 +360,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       const inMenu = HAS_MENU && menu.matches(":popover-open") ? shelf.find((each) => each.id === menuId) : undefined;
       if (!inMenu) menu.hidePopover?.();
       const kept = records.contains(document.activeElement) ? document.activeElement?.closest("li[data-id]") : null;
-      const part = document.activeElement?.matches(".more") ? ".more" : ".play";
+      const control = document.activeElement?.matches(".more") ? ".more" : ".play";
       const at = kept ? [...records.children].indexOf(kept) : -1;
       const id = kept?.getAttribute("data-id") ?? "";
       const moved = !(inMenu && document.activeElement === opener) && order === "all" && kept?.hasAttribute("data-on-deck") !== onDeck(id);
@@ -361,7 +370,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
         if (onCard) giveBack(inMenu, opener);
         opened(inMenu, opener);
       }
-      if (kept) again(moved ? "" : id, at, part)?.focus({ preventScroll: true });
+      if (kept) again(moved ? "" : id, at, control)?.focus({ preventScroll: true });
       syncDrag();
       recordCount.textContent = counted(t, shelf.length, "shelf.record_count_one", "shelf.record_count");
       unreadFiles.replaceChildren(...files.map(warning));
@@ -378,8 +387,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     }
     if (held && !records.contains(document.activeElement)) {
       const card = downloadItems.find((li) => li.dataset.download === held);
-      const record = mirror.state.library?.downloads.find((each) => each.id === held)?.record_id ?? "";
-      (card?.querySelector("button") ?? card ?? again(record, -1, ".play"))?.focus({ preventScroll: true });
+      const recordId = mirror.state.library?.downloads.find((each) => each.id === held)?.record_id ?? "";
+      (card?.querySelector("button") ?? card ?? again(recordId, -1, ".play"))?.focus({ preventScroll: true });
     }
     empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || !unread.hidden;
     titleRow.hidden = !empty.hidden;
@@ -557,4 +566,5 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   openMenuOnHold();
   mirror.subscribe(draw);
   draw();
+  return { unread, files: unreadFiles, records };
 }

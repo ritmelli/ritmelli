@@ -79,6 +79,7 @@ state = {"queue.items" = [], "playback.status" = "playing"}
   seed on the same data folder. A script with it runs the app with `--data` on a new folder, where `storage` writes.
 - `reply` checks `ok`, `data` or `error`, and `status`, the HTTP code, which a refusal writes. `state` checks each
   `<subject>.<field>` that `pc` sees within 2 s after the reply. TOML has no null: check a `None` through another field.
+  A field its slice marks with `unseen(...)` reaches no page, so no `state` can check it.
 - The Proof step also sends the `example` of each filled command as each of its roles but `public`, for a 200 or 409.
 
 ## The Check and the PR

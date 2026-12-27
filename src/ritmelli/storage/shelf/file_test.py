@@ -14,7 +14,8 @@ def test_the_first_open_takes_each_old_record_once_by_id_in_order() -> None:
 
     shelf = file.opened(None, [second, first, again])
 
-    assert shelf == Shelf((second, first), ("fixture0002", "fixture0001"), {}, (), None)
+    ids = ("fixture0002", "fixture0001")
+    assert shelf == Shelf((second, first), ids, {}, (), None, ())
 
 
 def test_an_id_imported_or_saved_stays_out_and_a_new_old_one_comes_last() -> None:
@@ -34,7 +35,7 @@ def test_an_id_imported_or_saved_stays_out_and_a_new_old_one_comes_last() -> Non
     shelf = file.opened(new, old)
 
     assert shelf == Shelf(
-        (saved, added), ("fixture0001", "fixture0002", "fixture0003"), {}, (), None
+        (saved, added), ("fixture0001", "fixture0002", "fixture0003"), {}, (), None, ()
     )
 
 
@@ -48,9 +49,9 @@ def test_a_row_with_no_text_id_goes_aside_and_comes_back_as_it_was() -> None:
     }
 
     shelf = file.opened(new, None)
-    _, data = file.written(shelf, [{"id": "fixture0001", "title": "Kept"}], {})
+    _, data = file.written(shelf, [{"id": "fixture0001", "title": "Kept"}], {}, (), ())
 
-    assert shelf == Shelf((record,), (), {}, (number, "fixture0002"), None)
+    assert shelf == Shelf((record,), (), {}, (number, "fixture0002"), None, ())
     assert data["records"] == [record, number, "fixture0002"]
 
 
@@ -74,6 +75,8 @@ def test_written_keeps_the_order_and_every_key_it_does_not_know() -> None:
         file.opened(new, None),
         fields,
         {"fixture0004": "fixture0004.webm", "fixture0001": "fixture0001.m4a"},
+        (),
+        (),
     )
 
     assert data == {
@@ -87,7 +90,7 @@ def test_written_keeps_the_order_and_every_key_it_does_not_know() -> None:
         "imported": ["fixture0001", "fixture0002"],
         "theme": {"dark": True},
     }
-    assert file.written(after, fields, {}) == (after, data)
+    assert file.written(after, fields, {}, (), ()) == (after, data)
 
 
 def test_blocked_gives_the_shelf_of_the_old_file_alone_with_the_reason() -> None:
@@ -101,6 +104,7 @@ def test_blocked_gives_the_shelf_of_the_old_file_alone_with_the_reason() -> None
         {},
         (),
         "library/shelf.json is version 2, newer than 1",
+        (),
     )
 
 

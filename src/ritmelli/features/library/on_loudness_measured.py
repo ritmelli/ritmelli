@@ -19,7 +19,7 @@ def loudness_measured(state: State, event: LoudnessMeasured, /) -> Outcome[Resul
     record = played(state, ref)
     if record is None:
         video = video_left(state, ref)
-        loudness = loudness_for(library, video, event.lufs)
+        loudness = loudness_for(state, video, event.lufs)
         kept = state.put(replace(library, loudness=loudness))
         return Outcome(kept, effects=(SaveLoudness(loudness),))
     shelf = tuple(

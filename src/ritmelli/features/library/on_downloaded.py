@@ -30,6 +30,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
         hit.thumb,
         hit.channel,
         event.added,
+        source_title=hit.title,
         from_youtube=event.of.ref == hit.ref and from_youtube(hit.ref),
     )
     shelf = library.shelf
@@ -45,7 +46,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     state = state.put(
         replace(library, shelf=shelf, downloads=downloads, youtube_down=False)
     )
-    saved = SaveShelf(shelf, (AudioFile(video, event.file),))
+    saved = SaveShelf(shelf, (AudioFile(video, event.file),), ended=(event.of.ref,))
     track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
     if deck is not None and deck.ref == track.ref and not record.from_youtube:

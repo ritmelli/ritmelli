@@ -17,12 +17,14 @@ CABLE = "CABLE Output"
         (("Usb", CABLE), ("Mic", "Usb", CABLE), 1),
         (("Mic", "Usb", CABLE), ("Mic", CABLE), 0),
         (("Mic", CABLE), (CABLE,), 0),
+        ((), (CABLE,), 0),
     ],
 )
 def test_with_a_cable_as_the_default_the_first_physical_microphone_is_followed(
     before: tuple[str, ...], after: tuple[str, ...], opens: int
 ) -> None:
-    devices = DevicesState(inputs=before, default_input=CABLE, list_read=True)
+    listed_before = DevicesState(inputs=before, default_input=CABLE, list_read=True)
+    devices = replace(listed_before, active_mic=next(iter(before), None))
     listed = replace(devices, inputs=after, list_reopens=opens)
     event = DeviceListChanged(after, (), CABLE, None)
     assert device_list_changed(State().put(devices), event) == Outcome(

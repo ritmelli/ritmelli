@@ -12,7 +12,6 @@ import pytest
 
 from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.audio.run import meter
-from ritmelli.diagnostics.calls import Record
 from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import SoundStarted
 from ritmelli.features.voice.state import VoiceSoundStarted
@@ -22,7 +21,9 @@ from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.aftermath import start as aftermath
 from ritmelli.machine.setup_choice import Refusal
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
 from ritmelli.reports.installation import Installation
@@ -30,16 +31,21 @@ from ritmelli.sources import children, mock
 from ritmelli.sources.effects import FindSimilar
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
+from ritmelli.transports.run_journal_test import told
 from ritmelli.transports.run_test import asked, cold, heard, quiet
 from ritmelli.transports.run_test import first as first
 
 V070 = Path(__file__).parents[1] / "storage" / "legacy" / "fixtures" / "v0.7.0"
 
 
-def posted(address: str, name: str, args: dict[str, str]) -> None:
+def sent(address: str, name: str, args: dict[str, str]) -> HTTPConnection:
     connection = HTTPConnection(address, timeout=1)
     connection.request("POST", f"/api/command/{name}", json.dumps(args))
-    connection.getresponse().read()
+    return connection
+
+
+def posted(address: str, name: str, args: dict[str, str]) -> None:
+    sent(address, name, args).getresponse().read()
 
 
 def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to_errors(
@@ -145,7 +151,7 @@ def test_a_window_closed_by_hand_or_by_shutdown_saves_the_position_before_the_st
             posted(address, "shutdown", {})
 
     monkeypatch.setattr(run, "PORT", 0)
-    monkeypatch.setattr(run, "home_address", lambda: None)
+    monkeypatch.setattr(run, "routed_address", lambda: None)
     monkeypatch.setattr(run, "mixed_executors", mixed)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
@@ -178,6 +184,15 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
+    def read() -> Callable[[], None]:
+        happened.append("aftermath started")
+        return lambda: happened.append("aftermath stopped")
+
+    def stall_watched() -> Callable[[], None]:
+        threads = str(threading.enumerate())
+        happened.append(("stall watch started", "run_until_complete" in threads))
+        return lambda: happened.append("stall watch stopped")
+
     def watched(
         snapshot: object, read: object, data_folder: Path, /
     ) -> Callable[[], None]:
@@ -200,6 +215,8 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(Keeper, "start", start)
     monkeypatch.setattr(Keeper, "stop", stop)
     monkeypatch.setattr(Keeper, "post", post)
+    monkeypatch.setattr(aftermath, "start", read)
+    monkeypatch.setattr(stall_watch, "start", stall_watched)
     monkeypatch.setattr(watch, "start", watched)
     run.served(0).close()
     shown = LibraryState(unread=("library/library.json",))
@@ -211,22 +228,26 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         SoundStarted(),
         VoiceSoundStarted(),
         "keeper started",
+        "aftermath started",
         ("watch started", Keeper.snapshot, meter, tmp_path / "Ritmelli"),
         CoversDue(),
+        ("stall watch started", True),
         "keeper stopped",
+        "stall watch stopped",
         "watch stopped",
+        "aftermath stopped",
         "sound stopped",
         "closed",
     ]
 
 
 def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
-    first: list[object], recorded: list[Record], monkeypatch: pytest.MonkeyPatch
+    first: list[object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def show(*_: object) -> None:
         logging.getLogger("aiohttp.server").error("x", exc_info=LookupError())
 
     monkeypatch.setattr(window, "show", show)
     assert run.main([]) == 0
-    faults = [told["where"] for told in recorded if told["kind"] == "fault"]
+    faults = [each["where"] for each in told(tmp_path) if each["kind"] == "fault"]
     assert faults == ["aiohttp.server"]

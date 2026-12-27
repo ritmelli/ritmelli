@@ -69,14 +69,6 @@
   background: var(--glass-opaque); box-shadow: 4px 3px 10px rgba(0, 0, 0, .4); container-type: inline-size;
   clip-path: inset(0 -14px 0 0 round 6px 0 0 6px);
 }
-#search .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-#search .cover :is(.ball, .ring) { position: absolute; border-radius: 50%; }
-#search .cover .ring { border: 1.8cqw solid; opacity: .9; }
-#search .cover .name {
-  position: absolute; left: 9cqw; right: 9cqw; bottom: 9cqw; overflow: hidden; overflow-wrap: anywhere;
-  font-weight: 800; font-size: 15cqw; line-height: .92; letter-spacing: -.01em;
-  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
-}
 #search .line > .time {
   grid-area: 1 / 1; place-self: end; position: relative; margin: 4px; padding: 1px 5px; border-radius: 3px;
   background: color-mix(in srgb, var(--glass-opaque) 85%, transparent); font-size: .75rem;
@@ -95,6 +87,10 @@
   display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%;
   background: var(--accent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
 }
+/* In a contrast theme an edge in the background of the theme shows the lamp over a cover, where it lies on the phone. */
+@media (forced-colors: active) {
+  #search .lamp { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1px Canvas; }
+}
 #search .sub .lamp { width: 8px; height: 8px; }
 #search .status .lamp { margin-right: 9px; vertical-align: 1px; }
 #search li:not([data-on-deck]) .lamp { display: none; }
@@ -105,7 +101,7 @@
 #search .from { overflow: hidden; text-overflow: ellipsis; }
 #search .failed { color: var(--ruby); }
 #search .sub .time { display: none; }
-#search :is(.save, .queue, .options) {
+#search :is(.save, .queue, .options, .quick-sounds) {
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
   background: none;
 }
@@ -218,9 +214,10 @@
 }
 /* On the desk the results are the rows of the prototype: a YouTube group, its first row lit, then records of the
    shelf. A row is its cover, with a play mark on hover, its title over its channel and length, then on its right the
-   save key and + Queue last. The save key holds Download, the ring of the download with the percent inside, and On
-   the shelf, one over the other, and shows the one of its look: it keeps the width of the widest, so no look moves
-   it. A search that finds nothing says so under a magnifier. */
+   save key, or the key of the quick sounds for a record of the shelf, and + Queue last. The save key holds Download, the
+   ring of the download with the percent inside, and On the shelf, one over the other, and shows the one of its look: it
+   keeps the width of the widest, so no look moves it. The bolt of a quick sound is filled, on a light disc where a press
+   takes it out. A search that finds nothing says so under a magnifier. */
 .desk #search .group { margin: 5px 14px 7px; font-size: 14px; font-weight: 600; color: rgb(255 255 255 / 88%); }
 /* When both groups show, the last line of YouTube shares the shelf heading's row. Keep the padding for focus
    outlines inside the card's own padding. */
@@ -265,13 +262,21 @@
 .desk #search :is(.save, .queue) { flex: none; width: auto; height: auto; border-radius: 999px; font-size: 14px; }
 .desk #search .queue {
   padding: 6px 14px 7px; border: 1px solid rgb(255 255 255 / 15%); color: white;
-  background: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
+  background: var(--glass-key-fill);
   box-shadow: inset 0 1px rgb(255 255 255 / 7%);
+}
+.desk #search .quick-sounds { width: 36px; height: 36px; }
+.desk #search .quick-sounds[aria-pressed="true"] svg { fill: currentColor; }
+.desk #search .quick-sounds[aria-pressed="true"]:enabled { background: rgb(255 255 255 / 18%); }
+@media (forced-colors: active) {
+  .desk #search .quick-sounds[aria-pressed="true"] {
+    outline-color: CanvasText; background: Highlight !important; color: HighlightText !important;
+  }
 }
 .desk #search .save { justify-items: end; background: none; }
 .desk #search .queue > * { grid-area: 1 / 1; }
 .desk #search :is(.get, .kept) { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
-.desk #search :is(.get, .percent) { color: rgb(242 246 255 / 90%); }
+.desk #search :is(.get, .percent, .quick-sounds) { color: rgb(242 246 255 / 90%); }
 .desk #search .get { padding: 6px 8px; }
 .desk #search .kept {
   padding: 6px 14px; border: 1px solid rgb(255 255 255 / 20%); background: rgb(255 255 255 / 10%);
@@ -285,7 +290,7 @@
 @media (hover: hover) {
   .desk #search li:hover { background: rgb(255 255 255 / 8%); }
   .desk #search li:hover .play { opacity: 1; }
-  .desk #search .save:hover > :is(.get, .kept), .desk #search .queue:hover {
+  .desk #search .save:hover > :is(.get, .kept), .desk #search :is(.queue, .quick-sounds:enabled):hover {
     background: rgb(255 255 255 / 20%); color: white;
   }
 }
