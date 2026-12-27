@@ -253,7 +253,7 @@ def test_a_relay_that_never_answers_holds_neither_the_start_nor_the_end() -> Non
         failing = started(link, bad, relay.resume)
         lost = started(link, out := Voice(TimeoutError()), relay.resume)
         ending = started(link, voice := Voice(stamp(0)), relay.resume)
-        voice.last = PART * 10**6
+        out.last = voice.last = PART * 10**6
         while voice.left or bad.left or out.left:
             await asyncio.sleep(0)
         ending.cancel()
