@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/library/delete.py", "rule": "W505", "time": "2026-12-27T01:48:28+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/storage/shelf/waiting_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T03:05:47+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "2d5ed61b1bb973d927bf75d0838f5683593d56fd445530019c48063fdc8f2035"
+  "fingerprint": "9b0ea34cf271663a91332160a744388e93f4df4564f07ac37c0bef729fafb72c"
 }

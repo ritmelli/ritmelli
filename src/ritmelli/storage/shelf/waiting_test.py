@@ -11,7 +11,7 @@ import pytest
 from ritmelli.features.library.state import DownloadAsked, Record
 from ritmelli.kernel import State
 from ritmelli.kernel.codec import Json
-from ritmelli.storage import disk
+from ritmelli.storage import disk, effects
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import run
 from ritmelli.storage.shelf.file import WaitingFile
@@ -43,8 +43,10 @@ def deleted(folder: Path, *names: str) -> Path:
 def refused(patch: pytest.MonkeyPatch, effect: SaveShelf, code: int = EACCES) -> None:
     with patch.context() as refusing:
         refusing.setattr(disk, "write", Mock(side_effect=OSError(code, "refused")))
+        tell = Mock()
         with pytest.raises(OSError, match="refused"):
-            run.save_shelf(effect, unheard)
+            run.save_shelf(effect, tell)
+        tell.assert_called_once_with(effects.SaveTurned("library/shelf.json", True))
 
 
 def there(library: Path, /) -> set[str]:
@@ -90,7 +92,9 @@ def test_a_file_stays_while_a_download_asked_for_may_be_of_its_song(
     for ref in (f"youtube:{ONE}", "youtube:https://e.com/live/a"):
         library, asked = deleted(tmp_path, ONE, TWO), (DownloadAsked(ref, "T"),)
         refused(monkeypatch, SaveShelf((), asked=asked))
-        run.save_shelf(SaveShelf(()), unheard)
+        tell = Mock()
+        run.save_shelf(SaveShelf(()), tell)
+        tell.assert_called_once_with(effects.SaveTurned("library/shelf.json", False))
         run.delete_audio(DeleteAudio(ONE, in_use=True), unheard)
         run.audio_released(AudioReleased(str(library / f"{ONE}.webm")), unheard)
         for _ in range(3):
