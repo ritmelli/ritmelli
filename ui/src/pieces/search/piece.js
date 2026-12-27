@@ -139,7 +139,7 @@ function guardTaps(roll) {
   }, true);
   document.addEventListener("pointercancel", (event) => taps.delete(event.pointerId), true);
   document.addEventListener("click", (event) => {
-    const id = ["touch", "pen"].includes(event.pointerType) ? event.pointerId : lifted;
+    const id = event.buttons || ["touch", "pen"].includes(event.pointerType) ? event.pointerId : lifted;
     if (id === undefined || !event.detail) return;
     const tap = taps.get(id);
     if (!tap) return;
