@@ -18,6 +18,7 @@ import { notice, noticeDone } from "../../notice.js";
 
 /** @import { LibraryRecord, State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
+/** @import { Action } from "../../notice.js" */
 /** @import { Reply } from "../../send.js" */
 
 const SAVE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
@@ -136,8 +137,8 @@ export function paintTrackSave(button, state, t) {
  * @param {Tools} tools
  */
 export function pressSave(button, { send, mirror, t }) {
-  /** @type {(done: string) => (reply: Reply) => void} */
-  const told = (done) => (reply) => (reply.ok ? noticeDone(t(done)) : notice(reply.error));
+  /** @type {(done: string, action?: Action) => (reply: Reply) => void} */
+  const told = (done, action) => (reply) => (reply.ok ? noticeDone(t(done), action) : notice(reply.error));
   const { look, kept } = saveLook(mirror.state, button.dataset.video);
   if (look === "downloading") {
     noticeDone(t("save.already_downloading"));
@@ -148,10 +149,7 @@ export function pressSave(button, { send, mirror, t }) {
     return;
   }
   const undo = () => send("restore", { id: kept.id }).then(told("save.restored"));
-  send("delete", { id: kept.id }).then((reply) => {
-    if (!reply.ok) notice(reply.error);
-    else noticeDone(t("save.removed"), { label: t("save.undo"), run: undo });
-  });
+  send("delete", { id: kept.id }).then(told("save.removed", { label: t("save.undo"), run: undo }));
 }
 
 /**
