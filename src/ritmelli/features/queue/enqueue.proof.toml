@@ -12,7 +12,7 @@ next_qid = 3
 items = [
     {qid = "q0", ref = "youtube:dQw4w9WgXcQ", title = "One", similar = true},
     {qid = "q1", ref = "mock:one", title = "One"},
-    {qid = "q2", ref = "mock:two", title = "Two", similar = true},
+    {qid = "q2", ref = "youtube:bbbbbbbbbbb", title = "Two", similar = true},
 ]
 
 [[step]]
@@ -32,13 +32,13 @@ state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4", ref = "shelf:
 [[step]]
 role = "pc"
 command = "enqueue"
-args = {url = "https://youtu.be/dQw4w9WgXcQ"}
+args = {url = "https://youtu.be/bbbbbbbbbbb"}
 reply = {ok = true, data = {qid = "q5", position = 4, playing = false}}
-state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4"}, {qid = "q5", ref = "shelf:r1"}, {qid = "q2"}]}
+state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4"}, {qid = "q5", ref = "youtube:bbbbbbbbbbb", similar = false}]}
 
 [[step]]
 role = "pc"
 command = "enqueue"
 args = {youtube_id = "abcdefghijk", title = "X"}
 reply = {ok = true, data = {qid = "q6", position = 5, playing = false}}
-state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4"}, {qid = "q5"}, {qid = "q6", ref = "youtube:abcdefghijk", thumb = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg", job = "youtube:abcdefghijk"}, {qid = "q2"}], "library.downloads" = [{id = "youtube:abcdefghijk", label = "X", play = false}]}
+state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4"}, {qid = "q5"}, {qid = "q6", ref = "youtube:abcdefghijk", thumb = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg", job = "youtube:abcdefghijk"}], "library.downloads" = [{id = "youtube:bbbbbbbbbbb"}, {id = "youtube:abcdefghijk", label = "X", play = false}]}

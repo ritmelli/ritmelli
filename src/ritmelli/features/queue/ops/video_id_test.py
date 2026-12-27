@@ -1,6 +1,6 @@
 import pytest
 
-from ritmelli.features.queue.ops.video_id import video_id
+from ritmelli.features.queue.ops.video_id import live_id, video_id
 
 ID = "dQw4w9_gX-Q"
 
@@ -51,9 +51,6 @@ def test_an_id_and_a_link_of_youtube_give_the_id(given: tuple[str, ...]) -> None
             f"https://example.com/www.youtube.com/embed/{ID}",
             f"https://example.com?u=www.youtube.com/embed/{ID}",
             f"https://example.com#www.youtube.com/embed/{ID}",
-        ),
-        (
-            f"https://www.youtube.com/live/{ID}",
             f"https://www.youtube.com/@channel https://example.com/?v={ID}",
             "thunderstruck",
         ),
@@ -63,3 +60,13 @@ def test_a_link_of_another_site_or_a_text_with_no_id_gives_none(
     given: tuple[str, ...],
 ) -> None:
     assert [video_id(text) for text in given] == [None] * len(given)
+
+
+def test_a_direct_live_link_keeps_its_address_but_identifies_the_video() -> None:
+    link = f"https://www.youtube.com/live/{ID}"
+    assert video_id(link) is None
+    assert live_id(link) == ID
+    assert live_id(f"{link}/#t=30") == ID
+    assert live_id(f"{link}x") is None
+    assert live_id(f"https://example.com/live/{ID}") is None
+    assert live_id(f"https://youtube.com/redirect?url=/live/{ID}") is None

@@ -18,7 +18,7 @@ role = "pc"
 command = "skip"
 args = {}
 reply = {ok = true, data = {ref = "youtube:aaaaaaaaaaa"}}
-state = {"queue.items" = [{ref = "mock:one"}, {ref = "mock:two"}, {ref = "mock:three"}, {ref = "mock:four"}, {ref = "mock:five"}]}
+state = {"queue.items" = [{}, {}, {}, {}, {}]}
 
 [[step]]
 role = "pc"

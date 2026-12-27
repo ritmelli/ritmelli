@@ -1,22 +1,36 @@
 from dataclasses import replace
 
 from ritmelli.features.autoplay.ops.with_album_tracks import with_album_tracks
+from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.video_of import video_of
-from ritmelli.features.queue.state import QueueState
+from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 
 
-def drop_similar(state: State, video: str | None = None, /) -> State:
+def _drop(state: State, similar: set[str], /) -> State:
     queue = state[QueueState]
-    similar = {
-        item.qid
-        for item in queue.items
-        if item.similar
-        and (video is None or video_of(state, item.ref, item.video) == video)
-    }
     items = tuple(item for item in queue.items if item.qid not in similar)
     order = tuple(qid for qid in queue.built_order if qid not in similar)
     return state.put(replace(queue, items=items, built_order=order))
+
+
+def drop_similar(state: State, /) -> State:
+    return _drop(state, {item.qid for item in state[QueueState].items if item.similar})
+
+
+def replace_similar(state: State, entry: Entry, /) -> tuple[State, Entry]:
+    video = video_of(state, entry.ref, entry.video)
+    similar = {
+        item.qid
+        for item in state[QueueState].items
+        if item.similar and video_of(state, item.ref, item.video) == video
+    }
+    left = _drop(state, similar)
+    armed = state[TransitionState].armed
+    if armed and armed.entry.qid in similar:
+        return left, replace(entry, qid=armed.entry.qid)
+    return numbered(left, entry)
 
 
 def drop_unpinned(state: State, playing: str, /) -> State:
