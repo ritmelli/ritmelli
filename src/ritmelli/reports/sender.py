@@ -88,8 +88,9 @@ class Sender:
         self._woken.set()
 
     def stop(self) -> None:
-        """Waits for the disk 1 s at most, and never for the network: what did not leave
-        stays on disk. No draw begins once this runs."""
+        """Waits for the disk at most as long as a write tries, and never for the
+        network. What did not leave stays on disk, except each report with a code that
+        is not for the last choice. No draw begins once this runs."""
         self._stopped = True
         self._woken.set()
         closing = Thread(target=self._close, name=NAME, daemon=True)
