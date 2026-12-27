@@ -3,5 +3,5 @@
     {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-26T16:23:20+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/features/queue/ops/drop_similar_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T16:54:13+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "bb69ea6b802b6cdbc3a3d2fc3c16108e80853392f1c49665ed69bf108b590428"
+  "fingerprint": "e0ca6b7480335c08a2f9e4d52ed167c27ea0e65cde2399c342824ee4a725a8a2"
 }
