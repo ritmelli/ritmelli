@@ -43,7 +43,7 @@ class Opened:
         return self.providers
 
     def get_inputs(self) -> list[SimpleNamespace]:
-        return [SimpleNamespace(name="x"), SimpleNamespace(name="y")]
+        return [SimpleNamespace(name=name, shape=[1]) for name in "xy"]
 
     def disable_fallback(self) -> None:
         self.asked.append("disable_fallback")
@@ -51,6 +51,7 @@ class Opened:
     def run(
         self, names: None, feed: dict[str, NDArray[np.float32]]
     ) -> list[NDArray[np.float32]]:
+        self.asked.append("run")
         return [feed["x"] + feed["y"]]
 
 
@@ -110,6 +111,27 @@ def test_the_import_turns_the_telemetry_off(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(onnxruntime, "disable_telemetry_events", off)
     runpy.run_path(session.__file__)
     assert calls == ["off"]
+
+
+def test_the_telemetry_is_turned_off_again_right_before_each_open_and_each_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = Opened(CARD)
+
+    def off() -> None:
+        opened.asked.append("off")
+
+    monkeypatch.setattr(onnxruntime, "disable_telemetry_events", off)
+    monkeypatch.setattr(onnxruntime, "InferenceSession", opened)
+    path = identity(tmp_path)
+    session.on_cpu(path, 1)
+    on_card = session.on_card(path, fixed=True)
+    assert opened.asked == ["off", CPU, "off", CPU, "off", CARD, "disable_fallback"]
+    opened.asked.clear()
+    one = np.ones(2, np.float32)
+    on_card.run({"x": one, "y": one})
+    on_card.run({"x": one, "y": one})
+    assert opened.asked == ["off", "run", "off", "run"]
 
 
 def test_a_cpu_session_has_no_arena_no_memory_pattern_and_no_spinning(

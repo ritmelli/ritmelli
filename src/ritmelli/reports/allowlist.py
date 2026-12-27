@@ -41,6 +41,7 @@ PLACES = (
     " _check_apart _copy _decode _expire _reserve _tell aftermath.updater stall-watch"
     " aftermath"
     " aftermath.bookmarks"
+    " aftermath.updater_silent"
     " ritmelli-reports"
 ).split()
 VERSION = re.compile(r"[0-9.]+")

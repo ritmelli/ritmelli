@@ -56,6 +56,7 @@ class Pc:
         self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /, *after: int
     ) -> None:
         self.recorded, self.patch, self.after = recorded, monkeypatch, after
+        self.loop = Mock(is_running=lambda: False)
 
     def told(
         self,
@@ -117,14 +118,17 @@ class Pc:
         self.patch.setattr(start, "time", SimpleNamespace(**clocks))
         record_with(put)
 
-        def watched(began: float, /) -> list[Part]:
-            return [scripted(sound, began)] if isinstance(sound, str) else parts(began)
+        def watched(loop: Any, began: float, /) -> list[Part]:
+            if isinstance(sound, str):
+                return [scripted(sound, began)]
+            return parts(loop, began)
 
         meters = iter(sound)
         self.patch.setattr(start, "parts", watched)
         self.patch.setattr(audio, "meter", lambda: next(meters, sound[-1]))
         self.recorded.clear()
-        stop = start.start()
+        self.loop.reset_mock()
+        stop = start.start(self.loop)
         assert ended.wait(1)
         stop()
         lines = self.recorded
@@ -163,8 +167,9 @@ def test_a_night_asleep_is_no_part_of_a_stall_and_the_wait_starts_over(pc: Pc) -
     again = pc.told(0.0, 0.0, NIGHT, 0.0, 0.0, 0.0, sound="xxxxxxx")
     assert again == [SLEPT, STALL]
     assert pc.told(2.0, sound="x") == [suspended(3.0)]
+    assert pc.told(1.9996, sound="x") == [suspended(3.0)]
     assert pc.told(0.0, 1.5, sound="xxx") == [("stall.sound", {"seconds": 3.5})]
-    due = [("stall.sound", {"seconds": pytest.approx(3.99)})]
+    due = [("stall.sound", {"seconds": 3.99})]
     assert pc.told(1.99, 0.0, sound=silence(7)) == due
     quiet = [STALL, over(4.0), SLEPT, ("stall.sound", {"seconds": 60.75})]
     script = "xxx." + "x" * 62
@@ -212,7 +217,7 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     monkeypatch.setattr(start, "Event", lambda: stopping)
     only = Mock(return_value=[Part("stall.sound", 3.0, ask, 0.0)])
     monkeypatch.setattr(start, "parts", only)
-    stop = start.start()
+    stop = start.start(Mock())
     assert hung.wait(5)
     [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
     stopping.join.side_effect = thread.join
