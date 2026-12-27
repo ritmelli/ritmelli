@@ -2,6 +2,7 @@
 run leaves. Run it with the Python of the environment of the checkout, from its top. WORK is a new folder."""
 
 import hashlib
+import json
 import os
 import shutil
 import signal
@@ -85,6 +86,8 @@ code, said, took = tool(one, here, "out", *GIVEN)
 clean = pages(here / "out")
 held(f"exit {code}, {len(clean)} files, in {took:.1f} s; {said}", code == 0 and len(clean) > 100)
 print("digest of the page:", digest(clean))
+alike = {name: json.dumps(json.loads(data), sort_keys=True).encode() if name.endswith(".json") else data for name, data in clean.items()}
+print("digest with the keys of each json in order:", digest(alike))
 listed = [p for p in git(one, "ls-tree", "-r", "--name-only", "HEAD", "ui/src").decode().split("\n") if p and not p.endswith("/texts.toml")]
 other = [p for p in listed if clean.get(f"9.9.9/{p[3:]}") != git(one, "cat-file", "blob", f"HEAD:{p}")]
 held(f"{len(listed)} files of ui/src, {len(other)} with other bytes than in the commit {other[:3]}", not other)
@@ -125,6 +128,46 @@ while len(str(long)) < 200:
 long.mkdir(parents=True)
 code, said, _ = tool(one, long, "out", *GIVEN)
 print(f"note  a parent of {len(str(long))} letters: exit {code}, beside it {beside(long)}; {said[:200]}")
+
+if WINDOWS:
+    keep = r"SYSTEM\CurrentControlSet\Control\FileSystem"
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, keep, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, "LongPathsEnabled", 0, winreg.REG_DWORD, 0)
+    try:
+        for size in (100, 125, 217):
+            deep = folder(f"d{size}")
+            deep = deep / ("x" * (size - len(str(deep)) - 1))
+            deep.mkdir()
+            code, said, _ = tool(one, deep, "out", *GIVEN)
+            there = (deep / "out").exists()
+            held(f"no long paths, a parent of {len(str(deep))} letters: exit {code}, out there: {there}, beside it {beside(deep)}; {said[:200]}", not beside(deep) and (not there or pages(deep / "out") == clean))
+    finally:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, keep, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.SetValueEx(key, "LongPathsEnabled", 0, winreg.REG_DWORD, 1)
+
+print("== a commit with other names and other modes")
+strange = work / "strange"
+subprocess.run(["git", "clone", "-q", str(one), str(strange)], check=True)
+main_js = git(strange, "rev-parse", "HEAD:ui/src/main.js").strip()
+start = git(strange, "rev-parse", "HEAD").decode().strip()
+for what, mode, named, path in (
+    ("a byte that is not UTF-8", b"100644", main_js, b"ui/src/caf\xe9.js"),
+    ("a tab", b"100644", main_js, b"ui/src/a\tb.js"),
+    ("a link", b"120000", main_js, b"ui/src/link.js"),
+    ("a submodule with its commit", b"160000", start.encode(), b"ui/vendor"),
+    ("a submodule with no commit", b"160000", b"1" * 40, b"ui/vendor"),
+):
+    git(strange, "read-tree", start)
+    subprocess.run(["git", "-c", "core.protectNTFS=false", "update-index", "-z", "--index-info"], cwd=strange, input=mode + b" " + named + b"\t" + path + b"\0", check=True)
+    tree = git(strange, "write-tree").decode().strip()
+    made = git(strange, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit-tree", tree, "-p", start, "-m", "x").decode().strip()
+    git(strange, "update-ref", "HEAD", made)
+    here = folder(f"strange {what}")
+    code, said, _ = tool(strange, here, "out", *GIVEN)
+    there = (here / "out").exists()
+    extra = sorted(ascii(n) for n in pages(here / "out").keys() - clean.keys()) if there else []
+    print(f"note  {what}: exit {code}, out there: {there}, more than the clean page: {extra}, beside it {beside(here)}; {ascii(said[:230])}")
+    held(f"{what}: nothing beside it, and no page or a whole one", not beside(here) and (not there or not clean.keys() - pages(here / "out").keys()))
 
 print("== refused")
 here = folder("refused")
@@ -229,7 +272,7 @@ with open(log, "wb") as said:
     else: run.send_signal(signal.SIGINT)
     print(was, run.wait(), file=open(log + ".code", "w"))
 """
-for moment in (0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 2):
+for moment in (0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 1.4, 1.5, 1.6, 1.7, 1.8, 2):
     here = folder(f"stopped{moment}")
     log = work / f"stopped{moment}.log"
     flags = {"creationflags": subprocess.CREATE_NEW_CONSOLE} if WINDOWS else {"start_new_session": True}
