@@ -73,6 +73,6 @@ class WindowsMute:
             if read is None and self._target != target:
                 return None
         self._shuts += shut is not None
-        told = last.told if last.target == target else 0
-        self._last = Found(target, began_ns, shut, self._shuts if shut else told)
+        told = self._shuts if shut else (last.told if last.target == target else 0)
+        self._last = Found(target, began_ns, shut, told)
         return kept
