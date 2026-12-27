@@ -6,7 +6,7 @@ from ritmelli.kernel import State
 
 def known_songs(state: State, /) -> set[str]:
     found = state[AutoplayState].found
-    listed = {each.hit.ref for each in found}
+    listed = {each.hit.ref for each in found if each.kind}
     songs = {each.hit.ref for each in found if each.kind == "song"}
     for each in state[QueueState].items:
         video = video_of(state, each.ref)
