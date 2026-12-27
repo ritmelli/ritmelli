@@ -35,3 +35,13 @@ def test_a_song_looked_up_for_a_mix_enters_as_itself_or_not_at_all() -> None:
     assert [each.ref for each in left_to_add(listed)] == [CAND.hit.ref]
     assert places(listed) == {CAND.hit.ref: 0, other.ref: 0}
     assert left_to_add(listed.put(QueueState(played=(other.ref,)))) == []
+
+
+def test_a_saved_song_of_a_mix_that_left_the_queue_comes_back_as_itself() -> None:
+    album = AlbumTrack("youtube:album000001", "Album", "Artist", None, 238.0)
+    row = Similar(Hit(CLIP, "Clip", 200.0, None, None), None)
+    looked_up = (VideoAlbumTrack(CLIP, album),)
+    mix = AutoplayState(found=(row,), looked_up=looked_up)
+    starts = (State(), SAVED.put(QueueState()))
+    entered = [left_to_add(each.put(mix)) for each in starts]
+    assert [[each.ref for each in new] for new in entered] == [[album.ref], [CLIP]]

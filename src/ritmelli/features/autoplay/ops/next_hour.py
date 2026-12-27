@@ -1,3 +1,4 @@
+from ritmelli.features.autoplay.ops.known_songs import known_songs
 from ritmelli.features.autoplay.ops.left_out import left_out
 from ritmelli.features.autoplay.ops.songs import held_songs, songs
 from ritmelli.features.autoplay.ops.swap import swapped
@@ -11,7 +12,8 @@ from ritmelli.kernel import State
 
 def _listed(state: State, /) -> list[tuple[set[str], Entry]]:
     autoplay = state[AutoplayState]
-    known = {each.ref: each.track for each in autoplay.looked_up}
+    tracks = {each.ref: each.track for each in autoplay.looked_up}
+    known = known_songs(state)
     listed: list[tuple[set[str], Entry]] = []
     for each in autoplay.found:
         hit = each.hit
@@ -27,9 +29,9 @@ def _listed(state: State, /) -> list[tuple[set[str], Entry]]:
             tempo=tempo_of(state, hit.ref),
             seed_title=autoplay.seed_title,
         )
-        track = known.get(hit.ref)
+        track = tracks.get(hit.ref)
         refs = {hit.ref, track.ref} if track else {hit.ref}
-        own = entry if each.kind == "song" else swapped(state, entry, track)
+        own = entry if hit.ref in known else swapped(state, entry, track)
         listed.append((refs, own))
     return listed
 
