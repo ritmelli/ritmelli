@@ -49,7 +49,29 @@ def closed_once(tree: Path, data: Path) -> tuple[float, list[dict]]:
         each.start()
     asked = time.monotonic()
     user32.PostMessageW(window, WM_SYSCOMMAND, SC_CLOSE, 0)
-    code = app.wait(40)
+    try:
+        code = app.wait(40)
+    except subprocess.TimeoutExpired:
+        stop.set()
+        print("STILL OPEN after 40 s:", tree.name, data.name, flush=True)
+        titles = []
+        each_window = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def one(hwnd, _):
+            text = ctypes.create_unicode_buffer(64)
+            user32.GetWindowTextW(hwnd, text, 64)
+            if user32.IsWindowVisible(hwnd) and text.value:
+                titles.append((hwnd, text.value))
+            return True
+        user32.EnumWindows(each_window(one), 0)
+        print("closed window", window, "visible windows", titles, flush=True)
+        for log in sorted((data / "Ritmelli/logs").glob("*")):
+            print("--", log.name, log.read_text("utf-8", "replace")[-2500:], flush=True)
+        pids = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-Process pythonw).Id"], capture_output=True, encoding="utf-8").stdout.split()
+        for pid in pids:
+            dump = subprocess.run(["uvx", "py-spy", "dump", "--pid", pid], capture_output=True, encoding="utf-8", errors="replace")
+            print("-- stacks of", pid, dump.stdout[-7000:], dump.stderr[-300:], flush=True)
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(app.pid)], capture_output=True)
+        return 40.0, []
     took = time.monotonic() - asked
     stop.set()
     for each in clients:
@@ -67,6 +89,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         data.mkdir()
         took, kept = closed_once(tree, data)
         times[tree].append(took)
+        print('ROW', turn, tree.name, round(took, 2), flush=True)
         opened[tree] += any(each["opens"] and each["where"] not in NO_SOUND for each in kept)
         faults.update({(tree, f"{each['where']} {each['fault']['type']} in {last['function']} of {last['file']}, opens {each['opens']}") for each in kept for last in each["fault"]["frames"][-1:]})
 for tree in TREES:
