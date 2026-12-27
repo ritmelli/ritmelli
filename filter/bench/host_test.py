@@ -19,8 +19,7 @@ from ritmelli.machine.installed import FILTER_CLSID, HOST_CLSIDS
 from ritmelli.ports.voice_dll.run_test import RATE_DIFFERS
 from ritmelli.ports.win_volume.mic_mute_test import E_OUTOFMEMORY
 
-HALF = np.float32(0.5)
-TENTH = np.float32(0.1)
+HALF, TENTH = np.float32(0.5), np.float32(0.1)
 TONE = tone(440, 0.1, 2 * BLOCK / RATE, RATE)
 AT_44100 = tone(440, 0.1, 441 / 44100, 44100)
 LATE = np.array(((STAGES["delay"][0], 3), (BLOCK / RATE, 0, 1)), "2u4,3f8").tobytes()
@@ -60,10 +59,11 @@ def halving(rate: int, late: bytes = b"") -> bytes:
 
 
 def check_mono_mix(ring: Ring, host: Bench, voice: NDArray[np.float32]) -> None:
-    ring.voice_track_write(np.tile(TONE, 2))
-    ring.write(np.column_stack([TONE, np.zeros_like(TONE)]))
-    ring.write(np.column_stack([TONE, TONE * HALF]))
-    heard = np.array(host.block(voice)[0], np.float32)
+    ring.voice_track_write(left := np.tile(TONE, 2))
+    ring.write(np.column_stack([left, np.hstack([np.zeros_like(TONE), TONE * HALF])]))
+    samples, marked = host.block(voice)
+    assert not marked
+    heard = np.array(samples, np.float32)
     assert_allclose(heard[70:441], 1.5 * AT_44100[70:], atol=1e-4)
     assert_allclose(heard[2 * 441 + 70 :], 1.75 * AT_44100[70:], atol=1e-4)
 
