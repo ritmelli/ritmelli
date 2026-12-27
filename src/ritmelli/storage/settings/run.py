@@ -1,6 +1,7 @@
+import os
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import replace
-from functools import partial
 from itertools import count
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
@@ -75,33 +76,29 @@ def _settings(
             return {}, {}
 
 
-def _joined(now: Opened, held: disk.Held, /) -> tuple[bytes, Opened]:
-    """What the save writes, and the memory once it is written. The settings of a file
-    that opens join those of the run, which win."""
-    values, unknown = now.values, now.unknown
-    settings = _settings(held)
-    if not isinstance(settings, disk.Unreadable):
-        values, unknown = {**settings[0], **values}, {**settings[1], **unknown}
-    data = disk.encoded({**unknown, "version": VERSION, "values": values})
-    return data, now._replace(values=values, unknown=unknown, known=data)
+def _joined(now: Opened, *contents: disk.Held) -> Opened:
+    """The settings of each content that opens join those of the run, which win. Of two
+    contents, the last one wins."""
+    values, unknown = dict[str, Json](), dict[str, Json]()
+    for held in contents:
+        settings = _settings(held)
+        if not isinstance(settings, disk.Unreadable):
+            values |= settings[0]
+            unknown |= settings[1]
+    return now._replace(values=values | now.values, unknown=unknown | now.unknown)
 
 
-def _keep_beside(now: Opened, held: disk.Held, /) -> None:
-    """A file that the run neither opened nor wrote gets a name of its own, once."""
+def _beside(now: Opened, held: disk.Held, /) -> Path | None:
+    """The free name for a file that the run neither opened nor wrote. None: the file is
+    of the run, or another name has it already."""
     if held is None or held == now.known:
-        return
-    for n in count(1):
-        beside = now.path.with_name(f"{BESIDE}-{n}.json")
-        match disk.contents(beside):
-            case None:
-                disk.keep(now.path, held, beside)
-                return
-            case bytes(there) if there == held:
-                return
-            case disk.Unreadable() if beside.samefile(now.path):
-                return
-            case _:
-                pass
+        return None
+    names = (now.path.with_name(f"{BESIDE}-{n}.json") for n in count(1))
+    while (there := disk.contents(beside := next(names))) is not None:
+        unread = isinstance(there, disk.Unreadable)
+        if beside.samefile(now.path) if unread else there == held:
+            return None
+    return beside
 
 
 def opened(
@@ -170,6 +167,21 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    memory[0] = disk.rewrite(
-        now.path, partial(_joined, now), partial(_keep_beside, now)
-    )
+    held = [disk.contents(now.path)]
+    joined = _joined(now, *held)
+    data = disk.encoded({**joined.unknown, "version": VERSION, "values": joined.values})
+
+    def look() -> None:
+        """A link keeps the file with no read and no room on the disk. One held against
+        the swap gets none that it does not need."""
+        held.append(disk.contents(now.path))
+        with suppress(OSError):
+            if beside := _beside(now, held[-1]):
+                os.replace(now.path, now.path)
+                os.link(now.path, beside)
+
+    disk.write_bytes(now.path, data, look)
+    memory[0] = _joined(now, held[0], held[-1])._replace(known=data)
+    with suppress(OSError):
+        if isinstance(held[-1], bytes) and (beside := _beside(now, held[-1])):
+            disk.write_bytes(beside, held[-1])
