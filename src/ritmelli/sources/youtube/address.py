@@ -29,9 +29,13 @@ sleep = time.sleep
 breaker = 0
 
 
+def fast_off() -> bool:
+    return breaker >= TRIP or attested.refusal_stands()
+
+
 def fast_visitor() -> tuple[str, bool]:
     """The visitor that the fast stream sends, and whether Edge attested it. One read
-    says both: between two, it can expire, or another process can drop it."""
+    says both: between two, it can expire, or be refused to another process."""
     asked = attested.visitor()
     visitor = asked or client.music().headers.get("X-Goog-Visitor-Id")
     if not visitor:
@@ -88,39 +92,47 @@ class StreamPath(NamedTuple):
 
 
 type Failure = tuple[StreamPath, Exception]
+type Given = tuple[StreamPath, dict[str, str | float | None]]
 
-USUAL = StreamPath(fast=False, attested=False)
+
+def _ask(target: str, audio: str, fast: bool, failed: list[Failure]) -> Given | None:
+    global breaker
+    visitor, trusted = "", False
+    try:
+        if fast:
+            visitor, trusted = fast_visitor()
+        found = _stream(target, stream_options(fast, visitor) | {"format": audio})
+    except Exception as error:
+        failed.append((StreamPath(fast, trusted), error))
+        failures.unexplained(error, "resolve")
+        if fast and failures.kind(error) == "bot":
+            attested.forget(visitor)
+        elif fast:
+            breaker += 1
+        return None
+    breaker = 0 if fast else breaker
+    return StreamPath(fast, trusted), found
 
 
-def _attempt(
-    target: str, audio: str, failed: list[Failure]
-) -> tuple[StreamPath, dict[str, str | float | None]]:
+def _usual_error(failed: list[Failure]) -> Exception:
+    return [error for path, error in failed if not path.fast][-1]
+
+
+def _attempt(target: str, audio: str, off: bool, failed: list[Failure]) -> Given:
+    """Asks one stream and then the other until one answers, the fast one last when it
+    is off as the song starts. The breaker skips it, and so does its "not a bot" in
+    this song, also when a new visitor came since."""
     global breaker
     before = breaker
-    fast = ""
-    if breaker < TRIP:
-        visitor, trusted = None, False
-        try:
-            visitor, trusted = fast_visitor()
-            found = _stream(target, stream_options(True, visitor))
-        except Exception as error:
-            failed.append((StreamPath(fast=True, attested=trusted), error))
-            failures.unexplained(error, "resolve")
-            fast = str(error)
-            if failures.kind(error) == "bot":
-                breaker = int(TRIP)
-                attested.forget(visitor)
-            else:
-                breaker += 1
-        else:
-            breaker = 0
-            return StreamPath(fast=True, attested=trusted), found
-    try:
-        return USUAL, _stream(target, stream_options(False) | {"format": audio})
-    except Exception as error:
-        if errors.video_error(fast) and errors.video_error(str(error)):
-            breaker = before
-        raise
+    refused = any(path.fast and failures.kind(error) == "bot" for path, error in failed)
+    for fast in (not off, off):
+        if fast and (breaker >= TRIP or refused):
+            continue
+        if given := _ask(target, audio, fast, failed):
+            return given
+    if all(errors.video_error(str(error)) for _, error in failed[-2:]):
+        breaker = before
+    raise _usual_error(failed)
 
 
 def _tell(failed: list[Failure], recovered: bool) -> None:
@@ -143,16 +155,14 @@ def resolve(text: str) -> dict[str, str | float | None]:
     refuses the audio later, to ffmpeg, only that record says how its address came."""
     target = ids.target(text)
     attested.refresh()
-    fast_off = breaker >= TRIP
+    off = fast_off()
     failed: list[Failure] = []
     for audio in ATTEMPTS:
         if failed:
             sleep(PAUSE)
         try:
-            path, found = _attempt(target, audio, failed)
+            path, found = _attempt(target, audio, off, failed)
         except Exception as error:
-            failed.append((USUAL, error))
-            failures.unexplained(error, "resolve")
             if errors.video_error(str(error)):
                 break
             client.forget()
@@ -163,9 +173,9 @@ def resolve(text: str) -> dict[str, str | float | None]:
                 fast=path.fast,
                 attested=path.attested,
                 tries=len(failed) + 1,
-                fast_off=fast_off,
+                fast_off=off,
                 yt_dlp=failures.VERSION,
             )
             return found
     _tell(failed, recovered=False)
-    raise failed[-1][1]
+    raise _usual_error(failed)

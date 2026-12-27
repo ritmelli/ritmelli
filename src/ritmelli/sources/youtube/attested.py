@@ -5,9 +5,11 @@ then plays with Chrome in place of HeadlessChrome. Every child shares it through
 file, since a child lives at most an hour. A thread attests, since a child answers one
 request after the other; one a killed child left running starts again past TIMEOUT.
 Each one that ends tells how, and a child that can start none, with no Edge or no use
-of the file, tells that once."""
+of the file, tells that once. The last one that YouTube refused serves no more: a file
+of its own keeps it for every child."""
 
 import contextlib
+import math
 import os
 import re
 import shutil
@@ -36,11 +38,15 @@ FOLDER_PREFIX = "ritmelli-edge-"
 BUDGET = Constant(20000, "ms", why="Edge attested within it on the owner's PC.")
 TIMEOUT = Constant(60, "s", why="The slowest attestation took 6.4 s on the owner's PC.")
 TRUST = Constant(2400, "s", why="An attested visitor still passed 54 min later.")
-RETRY = Constant(600, "s", why="Where the attestation fails, Edge runs once in it.")
+RETRY = Constant(600, "s", why="While no visitor serves, Edge runs once in it.")
+REFUSAL = Constant(3600, "s", why="The life of a child, which kept it until it ended.")
+NEVER = (-math.inf, "")
 
 place = Path(tempfile.gettempdir()) / "ritmelli-youtube-visitor.json"
+refusal_place = place.with_name("ritmelli-youtube-refusal.json")
 clock = time.time
 told: set[str] = set()
+refused_here = NEVER
 
 
 def start(work: Callable[[], None]) -> None:
@@ -75,12 +81,28 @@ def edge() -> Path | None:
     return next((program for program in programs if program.is_file()), None)
 
 
+def _refusal() -> tuple[float, str]:
+    """The newer of the one in the file and the one this child met, for a file that it
+    cannot write or read. One of the future does not count: the clock went back."""
+    known = [NEVER, refused_here]
+    match disk.read(refusal_place):
+        case {"visitor": str() as refused, "at": float() as at}:
+            known.append((at, refused))
+        case _:
+            pass
+    return max(each for each in known if each[0] <= clock())
+
+
 def visitor() -> str | None:
     kept = _read()
     if isinstance(kept, disk.Unreadable):
         return None
     found, at, _ = kept
-    return found if clock() - at < TRUST else None
+    return found if found != _refusal()[1] and clock() - at < TRUST else None
+
+
+def refusal_stands() -> bool:
+    return visitor() is None and clock() - _refusal()[0] < REFUSAL
 
 
 def _sweep() -> None:
@@ -149,11 +171,13 @@ def refresh() -> None:
     if program is None:
         _tell_once("youtube.attest_no_edge")
         return
+    if visitor() is not None:
+        return
     kept = _read()
     if not isinstance(kept, disk.Unreadable):
-        found, at, running = kept
-        wait = TIMEOUT if running else TRUST if found is not None else RETRY
-        if clock() - at < wait:
+        _, at, running = kept
+        wait = TIMEOUT if running else RETRY
+        if 0 <= clock() - at < wait:
             return
         if _write(None, clock(), running=True):
             start(lambda: attest(program))
@@ -161,7 +185,15 @@ def refresh() -> None:
     _tell_once("youtube.attest_file_held")
 
 
-def forget(asked: str | None) -> None:
-    kept = _read()
-    if asked is not None and not isinstance(kept, disk.Unreadable) and asked == kept[0]:
-        _write(None, 0.0, running=False)
+def forget(asked: str) -> None:
+    """Keeps that YouTube refused this visitor, unless the file of the visitor has
+    another one that did not expire."""
+    global refused_here
+    kept, now = _read(), clock()
+    if not isinstance(kept, disk.Unreadable):
+        found, at, _ = kept
+        if found not in (None, asked) and now - at < TRUST:
+            return
+    refused_here = now, asked
+    with contextlib.suppress(OSError):
+        disk.write(refusal_place, {"visitor": asked, "at": now})

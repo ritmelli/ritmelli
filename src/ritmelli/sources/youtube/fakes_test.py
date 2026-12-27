@@ -110,6 +110,8 @@ def attested_apart(
     monkeypatch.setattr(attested, "start", started.append)
     monkeypatch.setattr(attested, "run", no_edge)
     monkeypatch.setattr(attested, "told", set[str]())
+    monkeypatch.setattr(attested, "refusal_place", tmp_path / "refusal.json")
+    monkeypatch.setattr(attested, "refused_here", attested.refused_here)
     return started
 
 

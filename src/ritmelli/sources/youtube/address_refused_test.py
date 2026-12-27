@@ -1,0 +1,92 @@
+import pytest
+
+from ritmelli.sources.youtube import attested
+from ritmelli.sources.youtube.address_test import FORBIDDEN, UNAVAILABLE
+from ritmelli.sources.youtube.address_test import slept as slept
+from ritmelli.sources.youtube.attested_refused_test import START, streams, youtube
+from ritmelli.sources.youtube.attested_refused_test import now as now
+from ritmelli.sources.youtube.attested_test import (
+    FAST,
+    NOT_A_BOT,
+    USUAL,
+    plant,
+    refused,
+)
+from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music
+from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
+
+
+@pytest.mark.parametrize("error", [FORBIDDEN, NOT_A_BOT])
+def test_a_song_that_the_usual_stream_fails_plays_at_once_through_the_fast_one(
+    error: Exception, monkeypatch: pytest.MonkeyPatch, slept: list[float]
+) -> None:
+    asked = youtube(monkeypatch, "visitor-1", usual=lambda: error)
+    attested.forget("visitor-0")
+    assert streams(2) == {FAST["url"]}
+    assert asked == ["usual", "visitor-1"] * 2
+    assert slept == []
+    plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in (1, 2)))
+    asked = youtube(monkeypatch, "visitor-2", other=FORBIDDEN, usual=lambda: error)
+    assert streams(1) == {FAST["url"]}
+    assert asked == ["usual", "visitor-1", "usual", "visitor-2"]
+    assert slept == [1.0]
+    assert attested.refused_here == (START, "visitor-0")
+
+
+def test_a_song_looks_only_at_its_start_whether_another_child_was_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refused_meanwhile() -> object:
+        attested.disk.write(
+            attested.refusal_place, {"visitor": "visitor-0", "at": START}
+        )
+        return FORBIDDEN
+
+    plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in (1, 2)))
+    asked = youtube(monkeypatch, "visitor-2", other=FORBIDDEN, usual=refused_meanwhile)
+    assert streams(2) == {FAST["url"]}
+    assert asked == ["visitor-1", "usual", "visitor-2", "usual", "visitor-2"]
+
+
+def test_a_song_refused_on_the_fast_stream_asks_it_once_also_when_a_new_visitor_comes(
+    monkeypatch: pytest.MonkeyPatch, slept: list[float], now: list[float]
+) -> None:
+    def edge_ends_meanwhile() -> object:
+        if asked.count("usual") == 2:
+            plant("attested-1", now[0])
+        return FORBIDDEN
+
+    asked = youtube(monkeypatch, "attested-1", usual=edge_ends_meanwhile)
+    attested.forget("visitor-0")
+    for order in (["usual", "visitor-1"], ["visitor-1", "usual"]):
+        plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in (1, 2, 3)))
+        asked.clear()
+        with pytest.raises(RuntimeError, match="403"):
+            streams(1)
+        assert asked == [*order, "usual", "usual"]
+        assert streams(1) == {FAST["url"]}
+        assert asked[4:] == ["attested-1"]
+        now[0] += attested.REFUSAL
+    assert slept == [1.0] * 4
+    youtube(monkeypatch, usual=lambda: UNAVAILABLE)
+    attested.forget("visitor-0")
+    with pytest.raises(RuntimeError, match="Video unavailable"):
+        streams(1)
+    assert slept == [1.0] * 4
+
+
+def test_a_child_refused_with_the_file_held_or_broken_does_not_ask_twice(
+    monkeypatch: pytest.MonkeyPatch, now: list[float]
+) -> None:
+    asked = youtube(monkeypatch)
+    attested.place.write_text("{", encoding="utf-8")
+    assert streams(2) == {USUAL["url"]}
+    plant("attested-1", now[0])
+    now[0] += 1
+    monkeypatch.setattr(attested.disk, "TRIES", 1)
+    monkeypatch.setattr(attested.os, "replace", refused)
+    assert streams(2) == {USUAL["url"]}
+    for broken in ("{", '{"visitor": "v", "at": "x"}', '{"visitor": 1, "at": 50001.0}'):
+        attested.refusal_place.write_text(broken, encoding="utf-8")
+        assert streams(1) == {USUAL["url"]}
+    assert asked == ["visitor-1", *["usual"] * 2, "attested-1", *["usual"] * 5]

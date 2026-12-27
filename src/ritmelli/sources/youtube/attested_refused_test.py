@@ -1,0 +1,123 @@
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from ritmelli.sources.youtube import address, attested
+from ritmelli.sources.youtube.address_test import slept as slept
+from ritmelli.sources.youtube.attested_test import (
+    FAST,
+    NOT_A_BOT,
+    PAGE,
+    PLAYED,
+    PROGRAM,
+    USUAL,
+    VIDEO,
+    WATCH,
+    edge_run,
+    kept,
+    plant,
+)
+from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
+from ritmelli.sources.youtube.fakes_test import plant_youtube_dl
+
+START = 50_000.0
+
+
+@pytest.fixture(autouse=True)
+def now(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    at = [START]
+    monkeypatch.setattr(attested, "clock", lambda: at[0])
+    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
+    return at
+
+
+def youtube(
+    monkeypatch: pytest.MonkeyPatch,
+    *trusted: str,
+    other: object = NOT_A_BOT,
+    usual: Callable[[], object] = lambda: USUAL,
+) -> list[str]:
+    asked: list[str] = []
+
+    def answer(options: dict[str, Any]) -> object:
+        if "extractor_args" not in options:
+            asked.append("usual")
+            return usual()
+        [visitor] = options["extractor_args"]["youtube"]["visitor_data"]
+        asked.append(visitor)
+        return FAST if visitor in trusted else other
+
+    plant_youtube_dl(monkeypatch, {WATCH: answer})
+    return asked
+
+
+def streams(songs: int) -> set[object]:
+    return {address.resolve(VIDEO)["stream"] for _ in range(songs)}
+
+
+def test_a_refusal_and_a_run_of_edge_that_end_in_any_order_leave_the_new_visitor(
+    monkeypatch: pytest.MonkeyPatch,
+    now: list[float],
+    attested_apart: list[Callable[[], None]],
+) -> None:
+    monkeypatch.setattr(attested, "run", edge_run([], PAGE, PLAYED))
+    read = attested.disk.read
+
+    def edge_ends_before(path: Path) -> object:
+        attested_apart.pop()()
+        return read(path)
+
+    def edge_ends_after(path: Path) -> object:
+        found = read(path)
+        attested_apart.pop()()
+        return found
+
+    for reading, counts in ((edge_ends_before, False), (edge_ends_after, True)):
+        attested.refresh()
+        assert kept()["running"]
+        with monkeypatch.context() as meanwhile:
+            meanwhile.setattr(attested.disk, "read", reading)
+            attested.forget("visitor-1")
+        assert (kept()["visitor"], kept()["running"]) == ("attested-1", False)
+        assert not attested.refusal_stands()
+        now[0] += attested.TRUST
+        assert attested.refusal_stands() == counts
+        now[0] += attested.REFUSAL
+    for age, counts in ((attested.TRUST - 1, False), (attested.TRUST, True)):
+        plant("attested-2", now[0] - age)
+        attested.forget("visitor-1")
+        now[0] += 1
+        assert attested.refusal_stands() == counts
+
+
+def test_where_each_visitor_is_refused_edge_waits_ten_minutes_from_the_end_of_a_run(
+    monkeypatch: pytest.MonkeyPatch,
+    now: list[float],
+    attested_apart: list[Callable[[], None]],
+) -> None:
+    asked = youtube(monkeypatch)
+    clock_back = (10_800, 10_810, 0, 10, 20)
+    for program, songs, edges, fast in (
+        (PROGRAM, (0, 10, 3608, 3620, 3650, 3700), [0, 3608], [0, 10, 3620]),
+        (PROGRAM, range(0, 1801, 180), [0, 720, 1440], [0, 180, 900, 1620]),
+        (PROGRAM, clock_back, [10_800, 10], [10_800, 10_810, 0, 20]),
+        (None, (0, 3599, 3600, 3610), [], [0, 3600]),
+    ):
+        monkeypatch.setattr(attested, "edge", lambda program=program: program)
+        start = now[0] + 100_000
+        ran: list[float] = []
+        fast_asked: list[float] = []
+        for at in songs:
+            now[0] = start + at
+            asked.clear()
+            assert streams(1) == {USUAL["url"]}
+            fast_asked += [at] * (len(asked) - 1)
+            while attested_apart:
+                ran.append(at)
+                now[0] += 6
+                page = PAGE.replace("-1", f"-{now[0]}")
+                monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
+                attested_apart.pop()()
+        assert (ran, fast_asked) == (edges, fast)

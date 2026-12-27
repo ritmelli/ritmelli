@@ -27,6 +27,7 @@ PLAYED = b'{"url":"https://www.youtube.com/api/stats/atr?ns=yt"}'
 SHOWN = "<html><body>Mozilla/5.0 (Windows) HeadlessChrome/158 Edg/158</body></html>"
 PROBE = "data:text/html,<script>document.write(navigator.userAgent)</script>"
 PLACE = attested.place
+REFUSAL_PLACE = attested.refusal_place
 START = attested.start
 
 Begun = list[Callable[[], None]]
@@ -80,6 +81,8 @@ def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_at
 ) -> None:
     monkeypatch.setattr(address, "breaker", 0)
     monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
+    seconds = map(float, range(50_000, 51_000))
+    monkeypatch.setattr(attested, "clock", seconds.__next__)
     plant_music(monkeypatch, FakeMusic("visitor-1", {}))
     trusted = {"attested-1"}
 
@@ -92,15 +95,20 @@ def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_at
     made = plant_youtube_dl(monkeypatch, {WATCH: by_visitor})
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
     assert (len(attested_apart), kept()["running"]) == (1, True)
+    children = [attested.NEVER, attested.refused_here]
+    monkeypatch.setattr(attested, "refused_here", children[0])
+    assert address.resolve(VIDEO)["stream"] == USUAL["url"]
+    assert [each.asked for each in made] == [[WATCH], [WATCH, WATCH]]
     plant("attested-1", attested.clock())
-    monkeypatch.setattr(address, "breaker", 0)
-    assert address.resolve(VIDEO)["stream"] == FAST["url"]
+    for refused_here in children:
+        monkeypatch.setattr(attested, "refused_here", refused_here)
+        assert address.resolve(VIDEO)["stream"] == FAST["url"]
     fast = made[-1].options["extractor_args"]["youtube"]
     assert fast["visitor_data"] == ["attested-1"]
     trusted.clear()
-    monkeypatch.setattr(address, "breaker", 0)
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    assert kept() == {"visitor": None, "at": 0.0, "running": False}
+    monkeypatch.setattr(attested, "refused_here", children[1])
+    assert (kept()["visitor"], attested.visitor()) == ("attested-1", None)
 
 
 def test_an_attestation_keeps_the_visitor_only_when_the_player_sent_its_attestation(
@@ -182,6 +190,7 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
     monkeypatch.setattr(attested, "start", START)
     monkeypatch.setattr(attested.threading, "Thread", thread)
     attested.refresh()
+    attested.refresh()
     for wait, page in ((60.0, "<html></html>"), (600.0, PAGE), (2400.0, PAGE)):
         now[0] += wait - 1
         attested.refresh()
@@ -227,6 +236,7 @@ def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file
         program.write_bytes(b"")
         assert attested.edge() == program
     assert PLACE.parent == Path(tempfile.gettempdir())
+    assert REFUSAL_PLACE == PLACE.with_name("ritmelli-youtube-refusal.json")
     swap = os.replace
 
     def held(_: object, __: object) -> None:
