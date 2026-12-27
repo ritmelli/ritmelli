@@ -10,6 +10,7 @@ from ritmelli.storage import disk
 from ritmelli.storage.effects import SaveSettings
 from ritmelli.storage.legacy import config, pedal
 from ritmelli.storage.legacy.folder import LIBRARY
+from ritmelli.storage.saves import Saves
 
 NAME = "settings.json"
 VERSION = 1
@@ -20,9 +21,10 @@ type Settings = tuple[dict[str, Json], dict[str, Json]]
 
 
 class Opened(NamedTuple):
-    path: Path
+    saves: Saves
     fields: Fields
     values: dict[str, Json]
+    used: dict[str, object]
     unknown: dict[str, Json]
     known: disk.Held
     theirs: Settings
@@ -130,12 +132,14 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    memory[:] = [Opened(path, fields, values, unknown, held, ({}, {}), blocked)]
+    used = {name: getattr(state[kind], at) for name, (kind, at) in fields.items()}
+    saves = Saves(path, {**used})
+    memory[:] = [Opened(saves, fields, values, used, unknown, held, ({}, {}), blocked)]
     return state, tuple(notes)
 
 
 @runs(SaveSettings, rail="storage")
-def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
+def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     if not memory:
         raise RuntimeError(
             "storage is not opened: SaveSettings came before storage.settings.run.opened"
@@ -152,10 +156,11 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
             f"{LIBRARY}/{NAME} is blocked in this run ({now.blocked}):"
             " no setting is saved"
         )
-    now.values[effect.name] = effect.value
-    held = [disk.contents(now.path)]
+    now.values[effect.name] = now.used[effect.name] = effect.value
+    path = now.saves.path
+    held = [disk.contents(path)]
     theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data = disk.encoded({**unknown, "version": VERSION, "values": values})
-    disk.write_bytes(now.path, data, lambda: held.append(disk.contents(now.path)))
+    disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
     memory[0] = now._replace(known=data, theirs=_theirs(now, held))

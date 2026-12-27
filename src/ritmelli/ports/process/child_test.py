@@ -6,8 +6,9 @@ import signal
 import subprocess
 import sys
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -23,15 +24,34 @@ sys.stderr.buffer.write(os.getcwd().encode() + bytes([32, 255, 10]))
 FOREVER = "import sys; sys.stdin.read()"
 PID = 4242
 HANDLE = 44
-FLAGS = {"win32": (0x08000000, 0x80), "linux": (0, None)}
+JOB = 88
+REFUSES_A_JOB = {
+    "CreateJobObjectW": JOB,
+    "SetInformationJobObject": 1,
+    "OpenProcess": HANDLE,
+    "AssignProcessToJobObject": 0,
+}
+FLAGS = {"win32": (0x08000004, 0x80), "linux": (0, None)}
 KILLS = {
     "win32": [
+        ("WinDLL", "kernel32"),
+        ("CreateJobObjectW", None, None),
+        ("OpenProcess", mock.ANY, False, PID),
+        ("SetInformationJobObject", JOB, mock.ANY, mock.ANY, mock.ANY),
+        ("AssignProcessToJobObject", JOB, HANDLE),
+        ("CloseHandle", HANDLE),
+        ("CloseHandle", JOB),
+        ("WinDLL", "kernel32"),
+        ("OpenProcess", 0x800, False, PID),
+        ("WinDLL", "ntdll"),
+        ("NtResumeProcess", HANDLE),
+        ("CloseHandle", HANDLE),
         ("WinDLL", "kernel32"),
         ("OpenProcess", 1, False, PID),
         ("TerminateProcess", HANDLE, 1),
         ("CloseHandle", HANDLE),
     ],
-    "linux": [("kill", PID, 9)],
+    "linux": [("kill", -PID, 9)],
 }
 windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows processes")
 
@@ -82,7 +102,7 @@ def test_a_program_by_bare_name_is_refused() -> None:
 
 
 @pytest.mark.parametrize("platform", [pytest.param("win32", marks=windows), "linux"])
-def test_the_flags_and_the_kill_of_each_platform(
+def test_the_flags_and_the_kill_on_linux_and_on_a_windows_that_refuses_the_job(
     platform: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     opened: list[dict[str, object]] = []
@@ -106,15 +126,12 @@ def test_the_flags_and_the_kill_of_each_platform(
         def __init__(self, name: str) -> None:
             calls.append(("WinDLL", name))
 
-        def OpenProcess(self, access: int, inherit: bool, pid: int) -> int:
-            calls.append(("OpenProcess", access, inherit, pid))
-            return HANDLE
+        def __getattr__(self, name: str) -> Callable[..., int]:
+            def call(*given: object) -> int:
+                calls.append((name, *[getattr(each, "value", each) for each in given]))
+                return REFUSES_A_JOB.get(name, 0)
 
-        def TerminateProcess(self, handle: ctypes.c_void_p, code: int) -> None:
-            calls.append(("TerminateProcess", handle.value, code))
-
-        def CloseHandle(self, handle: ctypes.c_void_p) -> None:
-            calls.append(("CloseHandle", handle.value))
+            return call
 
     def kill(pid: int, sig: int) -> None:
         calls.append(("kill", pid, sig))
