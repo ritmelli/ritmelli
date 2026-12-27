@@ -5,6 +5,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - aba = compact tab (one of the three parts of the compact window: shelf, quick sounds, mix and voice)
 - abaixar = duck (lowering the music for a while; it comes back by itself, and a new duck replaces the one before)
 - achado = finding (a problem a review reproduced, kept as the GitHub issue `finding: <name>`)
+- adaptador de casa = home adapter (an Ethernet or Wi-Fi adapter that Windows says is up, with a private IPv4 address, the kind a home router gives)
 - agrupamento = grouping (what tells Sentry that two reports are the same problem, such as the type, the file and the function of an error, never its line)
 - aleatório = shuffle (the entries a person put in the queue, in an order drawn from its seed; the similar entries stay at the end)
 - alerta = alert (a capsule of floating glass under the search that says a state the person can act on, with its action; it stays until the state ends)
@@ -138,7 +139,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - passagem = transition (the track on air gives way to the first of the queue with no gap, both sounding together for a while)
 - passagem de volume = volume transition (only the volumes cross)
 - passagem no tempo = beat transition (the next one's first beat falls on a beat of the outgoing one)
-- passo = step (one command, event or effect that the keeper ran, as a journal record: its name, the role that asked or the feature that reacted, how it ended, how long it took, how many that only repeat came before it, and the fields that can hold only yes, no or a word of the source; nothing else it held, such as a title or a duration)
+- passo = step (one command, event or effect that the keeper ran, or a command it refused before it ran or stopped waiting for, as a journal record: its name, or `?` for a command the app does not have, the role that asked or the feature that reacted, how it ended, how long it took, how many that only repeat came before it, and the fields that can hold only yes, no or a word of the source; nothing else it held, such as a title or a duration)
 - pasta de dados = data folder (where the data of a person lives: %LOCALAPPDATA%\Ritmelli, or %LOCALAPPDATA%\Vitrola when only Vitrola is there, or when the `library.json` of Ritmelli has no records and the one of Vitrola has)
 - pasta protegida = protected folder
 - peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, its piece.css, and its texts.toml when it shows text)
