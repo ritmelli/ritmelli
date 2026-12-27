@@ -64,12 +64,13 @@ def test_an_event_or_a_voice_order_overtaken_by_a_close_ends_quietly(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     opened = Opened(monkeypatch)
-    opened.start(QUIET).wait = lambda timeout=0: 0
-    [overtaken] = run.session_children
+    quits, [overtaken] = opened.start(QUIET), run.session_children
+    overtaken.child = MagicMock(wraps=quits, wait=lambda _=0: 0)
     close_first = MagicMock()
     close_first.__enter__.side_effect = opened.close
     monkeypatch.setattr(overtaken, "emitting", close_first)
     overtaken.heard("linked")
+    assert quits.wait(5) is not None
     run.session_children.append(overtaken)
     run.set_session_voice(SetSessionVoice(True), opened.events.put)
     assert opened.events.empty()
