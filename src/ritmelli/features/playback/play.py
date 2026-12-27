@@ -1,10 +1,11 @@
 """Play a record of the shelf, on the deck or on top of the music. The track that leaves
-the deck goes to the history. A record the shelf lacks is refused. As
-`server.py:2159-2166` of `v0.7.0`."""
+the deck goes to the history. A record the shelf lacks is refused. Once the app is
+closing, nothing plays. As `server.py:2159-2166` of `v0.7.0`."""
 
 from dataclasses import dataclass
 from math import inf
 
+from ritmelli.features.library.ops.played import played
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.state import PlaybackState
@@ -57,7 +58,6 @@ class Play(Command):
         record = next((each for each in shelf if each.id == self.id), None)
         if record is None:
             return Outcome(state, rejected=Rejected("playback.missing"))
-        ref = f"shelf:{record.id}"
         short = (record.duration or inf) <= QUICK
         on_top = short and self.start is None and not self.resume
         if self.on_top is not None:
@@ -66,7 +66,7 @@ class Play(Command):
             find = FindAudio(record.id, lane="quick.find")
             return Outcome(state, effects=(find,), result=Played(on_top=True))
         deck = state[PlaybackState]
-        same = deck.track is not None and deck.track.ref == ref
+        same = deck.track is not None and played(state, deck.track.ref) is record
         kept = deck.repeat if same else False
         repeat = kept if self.repeat is None else self.repeat
         resumed = record.last_position if self.resume else 0.0

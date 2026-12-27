@@ -34,7 +34,6 @@ BASE = f"http://127.0.0.1:{SERVER.server_address[1]}"
 def local_http(monkeypatch: pytest.MonkeyPatch) -> ssl.SSLContext:
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     monkeypatch.setattr(run, "tls", lambda: context)
-    monkeypatch.setattr(urllib.request, "getproxies", dict)
     return context
 
 

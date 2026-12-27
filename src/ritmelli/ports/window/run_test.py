@@ -99,6 +99,7 @@ class Placement(ctypes.Structure):
 
 class Window:
     workers: tuple[str, ...] = ()
+    failed_at_once: Exception | None = None
 
     def __init__(self, done: list[object]) -> None:
         self.events = SimpleNamespace(
@@ -107,13 +108,17 @@ class Window:
         settings = SimpleNamespace(IsNonClientRegionSupportEnabled=False)
         webview2 = SimpleNamespace(
             Handle=SimpleNamespace(ToInt64=lambda: HWND + 1),
-            CoreWebView2=SimpleNamespace(Settings=settings),
+            CoreWebView2=SimpleNamespace(
+                Settings=settings, ProcessFailed=Fired(self, True)
+            ),
             CoreWebView2InitializationCompleted=Fired(self, True),
+            EnsureCoreWebView2Async=self.start_again,
         )
         self.native = SimpleNamespace(
             SetBounds=self.set_bounds,
             Handle=SimpleNamespace(ToInt64=lambda: HWND),
             browser=SimpleNamespace(webview=webview2),
+            FormClosed=Fired(self, True),
         )
         self.done = done
         self.minimized = False
@@ -130,14 +135,25 @@ class Window:
         assert self.native.WindowState is maximized
         return self.native.Bounds
 
-    def webview2_started(self) -> None:
-        self.native.browser.webview.CoreWebView2InitializationCompleted.set(None, None)
+    def start_again(self, environment: None, /) -> None:
+        if self.failed_at_once is not None:
+            self.webview2_started(self.failed_at_once)
+
+    def webview2_started(self, error: Exception | None = None) -> None:
+        webview2 = self.native.browser.webview
+        done = SimpleNamespace(InitializationException=error)
+        webview2.CoreWebView2InitializationCompleted.set(webview2, done)
 
     def take_off_title_bar(self, handle: int, view: int, /) -> Callable[[], None]:
         assert view == HWND + 1
         self.done.append(("title bar off", handle))
         self.native.WindowState = False
-        return lambda: self.done.append("title bar back")
+        return self.put_title_bar_back
+
+    def put_title_bar_back(self) -> None:
+        self.done.append("title bar back")
+        if not self.events.before_show.is_set():
+            self.native.WindowState = False
 
     def is_zoomed(self, hwnd: ctypes.c_void_p) -> int:
         return int(hwnd.value == HWND and self.zoomed)
@@ -263,6 +279,7 @@ def lived(
     monkeypatch.setattr(webbrowser, "open", no_browser)
     monkeypatch.setattr(ctypes, "WinDLL", User32, raising=False)
     monkeypatch.setattr(run, "windows", [])
+    monkeypatch.setattr(run, "handle_threads", [])
     monkeypatch.setattr(run, "close_asked", threading.Event())
     monkeypatch.setattr(run, "take_off_title_bar", window.take_off_title_bar)
     run.show(URL, "Ritmelli", folder, lambda event: posting() or done.append(event))

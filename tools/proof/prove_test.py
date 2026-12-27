@@ -51,7 +51,8 @@ for server in (PC, PHONE):
     threading.Thread(target=server.serve_forever, daemon=True).start()
 url = "http://127.0.0.1:{}".format
 ports = {"pc": url(PC.server_port), "phone": url(PHONE.server_port), "remote": "t"}
-print(json.dumps(ports), flush=True)
+more = {"public": ports["phone"], "hosted": ports["pc"]}
+print(json.dumps({**ports, **more}), flush=True)
 sys.stdin.read()
 """
 GENERIC = [
@@ -87,6 +88,43 @@ state = {"fake.sent" = [{name = "play"}]}
 [[step]]
 reply = {ok = true}
 """
+HOSTED = """
+[[step]]
+role = "public"
+command = "pause"
+args = {}
+reply = {status = 403}
+
+[[step]]
+role = "remote"
+command = "pause"
+args = {}
+reply = {status = 403}
+
+[[step]]
+role = "hosted"
+state = {"fake.sent" = []}
+
+[[step]]
+role = "remtoe"
+stat = {}
+state = {"fake.sent" = [{name = "play"}]}
+
+[[step]]
+role = []
+reply = {ok = true}
+
+[[step]]
+state = {"fake.sent" = []}
+
+[[step]]
+role = "hosted"
+command = "not sent"
+args = {}
+
+[[step]]
+state = {"fake.sent" = []}
+"""
 
 
 def faked(tmp_path: Path, fake: str, name: str, script: str) -> list[str]:
@@ -121,12 +159,14 @@ def test_every_check_passes_and_each_app_exits_by_itself_when_its_stdin_closes(
 
 
 @pytest.mark.timeout(5)
-def test_a_reply_or_a_state_that_breaks_a_check_fails_its_line_and_exits_with_1(
+def test_a_reply_a_state_or_a_role_that_breaks_a_check_fails_its_line_and_exits_1(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(prove, "READ_TIMEOUT", 0.3)
     fake = FAKE.replace(": 409,", ': 500, ("play", "remote"): 504,')
-    assert prove.main(faked(tmp_path, fake, "broken.proof.toml", BROKEN)) == 1
+    argv = faked(tmp_path, fake, "broken.proof.toml", BROKEN)
+    (tmp_path / "mix" / "hosted.proof.toml").write_text(HOSTED, "utf-8")
+    assert prove.main(argv) == 1
     said = '{"text": "500 Internal Server Error"}'
     reply = '{"text": "500 Internal Server Error", "status": 500} does not match {"ok": true}'
     state = (
@@ -140,6 +180,13 @@ def test_a_reply_or_a_state_that_breaks_a_check_fails_its_line_and_exits_with_1(
             f"FAIL broken.proof.toml step 1: the reply {reply}",
             f"FAIL broken.proof.toml step 2: {state}",
             "FAIL broken.proof.toml step 3: 'role'",
+            "PASS hosted.proof.toml step 1",
+            "PASS hosted.proof.toml step 2",
+            "FAIL hosted.proof.toml step 3: 'hosted' is not a role of a step",
+            "FAIL hosted.proof.toml step 4: stat is not a key of a step; 'remtoe' is not a role of a step",
+            "FAIL hosted.proof.toml step 5: [] is not a role of a step",
+            "PASS hosted.proof.toml step 6",
+            "FAIL hosted.proof.toml step 7: 'hosted'",
         ]
     )
 

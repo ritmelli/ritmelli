@@ -1,5 +1,6 @@
 import math
 import sys
+import time
 from base64 import b64encode
 from collections.abc import Callable
 from dataclasses import replace
@@ -15,14 +16,17 @@ from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
     AdoptDeck,
     ArmTransition,
+    AwaitWaveform,
     DeckEnded,
     DeckFailed,
+    DeckFed,
     DeckHandedOver,
     DeckMarked,
     DeckMoved,
     DeckPaused,
     DeckResumed,
     DeckStarted,
+    DeckStarved,
     DrawWaveform,
     DropTransition,
     DuckMusic,
@@ -56,6 +60,7 @@ from ritmelli.audio.effects import (
     SilenceQuickSounds,
     StopDeck,
     SwapStream,
+    ToneSent,
     TransitionEnded,
     TransitionFailed,
     TransitionMissed,
@@ -81,6 +86,7 @@ from ritmelli.audio.messages import (
     DuckGame,
     Ended,
     Failed,
+    Fed,
     HandedOver,
     Held,
     Hold,
@@ -104,14 +110,16 @@ from ritmelli.audio.messages import (
     SpliceDone,
     Started,
     StartTransition,
+    Starved,
     Tone,
+    ToneTaken,
     TransitionLate,
     Unload,
 )
 from ritmelli.audio.transition.planner import Planned
 from ritmelli.audio.tuning import SWAP_BEFORE_END_S
 from ritmelli.audio.waveform import Done
-from ritmelli.kernel import Emit, Event, runs
+from ritmelli.kernel import Effect, Emit, Event, runs
 
 type MeasureFile = Callable[[str, Callable[[float | None], None]], Callable[[], None]]
 
@@ -121,6 +129,7 @@ class Armed(NamedTuple):
     arm: ArmTransition
     load: LoadDeck
     feed: Feed
+    file_end: float
 
 
 class Controls(Protocol):
@@ -136,9 +145,7 @@ class Controls(Protocol):
 
     def set_repeat(self, deck: int, on: bool) -> None: ...
 
-    def waveform(
-        self, stream: str, done: Done, kept: bool, lane: str | None
-    ) -> None: ...
+    def waveform(self, stream: str, done: Done, kept: bool, until: float) -> None: ...
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None: ...
 
@@ -178,6 +185,7 @@ class Attached:
         self.monitor_voice = MonitorVoice(on=False, level=0.0)
         self.monitor_music = MonitorMusic(on=False, level=0.0)
         self.quick_sounds: dict[int, PlayQuickSound] = {}
+        self.tones: dict[int, SendTestTone] = {}
         self.presets: dict[int, SendVoicePreset] = {}
         self.readers = 0
         self.whole_token = 0
@@ -187,7 +195,8 @@ class Attached:
         self.prepared: tuple[LoadDeck, Feed, Planned] | None = None
         self.armed: dict[int, Armed] = {}
         self.splicing: dict[int, ArmTransition] = {}
-        self.held: list[Ended | Measured] | None = None
+        self.held: list[Ended | Measured | Starved | Fed] | None = None
+        self.awaited: dict[int, tuple[Effect, float]] = {}
         self.lock = RLock()
 
     def ask(self, answer: Callable[[int, float], Event]) -> int:
@@ -237,20 +246,30 @@ def _started(attached: Attached, load: LoadDeck, event: Started) -> None:
         attached.post(GainAimed(load, goal))
 
 
+def _deck_said(load: LoadDeck | AdoptDeck, event: Ended | Starved | Fed) -> Event:
+    match event:
+        case Ended():
+            return DeckEnded(load, event.frame, event.seconds)
+        case Starved():
+            return DeckStarved(load)
+        case Fed():
+            return DeckFed(load)
+
+
 def _of_load(
     attached: Attached,
     load: LoadDeck | AdoptDeck,
-    event: Started | Failed | Ended | Measured,
+    event: Started | Failed | Ended | Measured | Starved | Fed,
 ) -> None:
     match event:
-        case Ended() | Measured() if attached.held is not None:
+        case Ended() | Measured() | Starved() | Fed() if attached.held is not None:
             attached.held.append(event)
         case Started() if isinstance(load, LoadDeck):
             _started(attached, load, event)
         case Failed() if isinstance(load, LoadDeck):
             attached.post(DeckFailed(load, event.reason))
-        case Ended():
-            attached.post(DeckEnded(load, event.frame, event.seconds))
+        case Ended() | Starved() | Fed():
+            attached.post(_deck_said(load, event))
         case Measured() if _says_nothing_new(attached, event):
             pass
         case Measured():
@@ -270,7 +289,7 @@ def _of_load(
 def on_event(event: AudioEvent) -> None:
     attached = _sound()
     match event:
-        case Started() | Failed() | Ended() | Measured() if (
+        case Started() | Failed() | Ended() | Measured() | Starved() | Fed() if (
             load := attached.loads.get(event.token)
         ) is not None:
             _of_load(attached, load, event)
@@ -309,7 +328,7 @@ def _on_transition(attached: Attached, event: AudioEvent) -> None:
         ) is not None:
             attached.post(TransitionMissed(armed.arm))
         case _:
-            _on_quick_sound(attached, event)
+            _on_top(attached, event)
 
 
 def _ending(attached: Attached, token: int) -> ArmTransition | None:
@@ -318,12 +337,14 @@ def _ending(attached: Attached, token: int) -> ArmTransition | None:
 
 
 def _handed_over(attached: Attached, event: HandedOver, armed: Armed) -> None:
-    start, arm, load, feed = armed
+    start, arm, load, feed, file_end = armed
     attached.deck, attached.fed, attached.lufs = start.in_deck, feed, load.lufs
     attached.loads, attached.held = {start.in_token: load}, []
     attached.splicing = {event.token: arm}
     attached.started_token = start.in_token
-    attached.post(DeckHandedOver(arm, event.frame, event.seconds, event.out_seconds))
+    attached.post(
+        DeckHandedOver(arm, event.frame, event.seconds, event.out_seconds, file_end)
+    )
     attached.post(GainAimed(load, start.in_db))
     if load.lufs is None and (lufs := attached.measured.get(feed.stream)) is not None:
         _aim(attached, lufs)
@@ -336,12 +357,14 @@ def _aim(attached: Attached, lufs: float) -> None:
     attached.lufs = lufs
 
 
-def _on_quick_sound(attached: Attached, event: AudioEvent) -> None:
+def _on_top(attached: Attached, event: AudioEvent) -> None:
     match event:
         case QuickSoundDone():
             asked = attached.quick_sounds.pop(event.token)
             if event.ended:
                 attached.post(QuickSoundEnded(asked))
+        case ToneTaken():
+            attached.post(ToneSent(attached.tones.pop(event.token), event.readers))
         case _:
             pass
 
@@ -423,7 +446,9 @@ def load_deck(effect: LoadDeck, _emit: Emit, /) -> None:
     attached.armed, attached.prepared, attached.held = {}, None, None
     attached.goals = {} if effect.lufs is None else {token: gain_db(effect.lufs)}
     attached.sound.feed(attached.deck, feed)
-    attached.sound.send(Load(token, attached.deck, feed.generation, effect.start))
+    attached.sound.send(
+        Load(token, attached.deck, feed.generation, effect.start, effect.paused)
+    )
     attached.sound.send(Loop(effect.repeat))
     if effect.lufs is not None:
         attached.sound.send(DeckGain(attached.deck, gain_db(effect.lufs)))
@@ -519,7 +544,14 @@ def send_voice_preset(effect: SendVoicePreset, _emit: Emit, /) -> None:
     attached.sound.send(Preset(token, effect.data, effect.app))
 
 
-@runs(DrawWaveform, rail="general")
+@runs(AwaitWaveform, rail="sound")
+def await_waveform(effect: AwaitWaveform, _emit: Emit, /) -> None:
+    attached, now = _sound(), time.monotonic()
+    running = {key: each for key, each in attached.awaited.items() if each[1] > now}
+    attached.awaited = running | {id(effect.find): (effect.find, now + effect.wait)}
+
+
+@runs(DrawWaveform, rail="sound")
 def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
     def done(columns: NDArray[np.uint8] | None, reason: str) -> None:
         if columns is None:
@@ -527,7 +559,11 @@ def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
         else:
             emit(WaveformDrawn(effect, b64encode(columns).decode()))
 
-    _sound().sound.waveform(effect.stream, done, effect.kept, effect.lane)
+    attached, now = _sound(), time.monotonic()
+    until = now + effect.wait
+    if effect.find is not None:
+        _, until = attached.awaited.pop(id(effect.find), (None, now))
+    attached.sound.waveform(effect.stream, done, effect.kept, until)
 
 
 @runs(MuteVoice, rail="sound")
@@ -569,8 +605,11 @@ def duck_music(effect: DuckMusic, _emit: Emit, /) -> None:
 
 
 @runs(SendTestTone, rail="sound")
-def send_test_tone(_effect: SendTestTone, _emit: Emit, /) -> None:
-    _sound().sound.send(Tone())
+def send_test_tone(effect: SendTestTone, _emit: Emit, /) -> None:
+    attached = _sound()
+    token = next(attached.tokens)
+    attached.tones[token] = effect
+    attached.sound.send(Tone(token))
 
 
 @runs(PlayQuickSound, rail="sound")
@@ -645,7 +684,8 @@ def arm_transition(effect: ArmTransition, _emit: Emit, /) -> None:
                 latest_block=planned.latest_block,
                 splice_generation=feed.generation,
             )
-            attached.armed[start.token] = Armed(start, effect, load, feed)
+            armed = Armed(start, effect, load, feed, planned.file_end)
+            attached.armed[start.token] = armed
             attached.sound.arm(start)
         case None:
             pass

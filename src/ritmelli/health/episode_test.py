@@ -1,26 +1,34 @@
+import math
 from itertools import pairwise
 from pathlib import Path
 
 from ritmelli.audio.mock import meter
+from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.health.episode import Episode
+from ritmelli.health.episode import LATE_S, LOOK_S, Episode
 from ritmelli.health.rule import Look, Rule, Wrong
 from ritmelli.kernel import State
 
 
 def look(at: float, state: State, /) -> Look:
-    return Look(at, state, meter(0, 0.0), Path())
+    return Look(at, state, meter(0, 0.0), Path(), None)
 
 
-def watch(recorded: Told, after: float, seconds: str, /) -> list[float]:
-    """One look a second. A letter is what is wrong at that second, a dot is nothing.
-    Gives the second of each line told."""
+def watch(recorded: Told, after: float, seconds: str, /, opens: int = 0) -> list[float]:
+    """One look a second. A letter is what is wrong at that second, a capital one does
+    not count, a digit counts once, and a dot is nothing. Gives the second of each line
+    told."""
 
     def check(now: Look, before: Look, /) -> Wrong | None:
         of = seconds[int(now.at)]
-        return None if of == "." else Wrong(of, {"now": now.at, "before": before.at})
+        wrong = Wrong(of, {"now": now.at, "before": before.at})
+        if of.isupper():
+            return wrong._replace(counts=False)
+        if of.isdigit():
+            return wrong._replace(once=of)
+        return None if of == "." else wrong
 
-    episode = Episode(Rule("deck.odd", after, check))
+    episode = Episode(Rule("deck.odd", after, check, opens), [])
     looks = [look(float(second), State()) for second in range(len(seconds))]
     told_at: list[float] = []
     for before, now in pairwise(looks):
@@ -63,3 +71,35 @@ def test_a_wait_that_comes_and_goes_is_told_once_in_a_while(recorded: Told) -> N
     assert over == [False, True, False, True, False, True, False]
     thirds = zip(told_at, told_at[2:], strict=False)
     assert all(third - first >= 60 for first, third in thirds)
+
+
+def always(
+    recorded: Told, after: float, *ats: float, until: float = math.inf
+) -> list[Record]:
+    """The same thing is wrong at each look before `until`, and nothing from then on.
+    Gives the numbers of each line told."""
+
+    def check(now: Look, _before: Look, /) -> Wrong | None:
+        return Wrong("a", {"now": now.at}) if now.at < until else None
+
+    recorded.clear()
+    episode = Episode(Rule("deck.odd", after, check, 0), [])
+    looks = [look(at, State()) for at in ats]
+    for before, now in pairwise([looks[0], *looks]):
+        episode.see(now, before)
+    return [each["numbers"] for each in recorded]
+
+
+def test_a_night_asleep_is_no_part_of_a_wait_and_starts_it_over(recorded: Told) -> None:
+    night, late, froze = 8 * 3600.0, LOOK_S + LATE_S, 3 * LATE_S
+    told = [{"over": False, "now": LATE_S}, {"over": True, "lasted_seconds": LATE_S}]
+    last = {"over": False, "now": night + LATE_S}
+    assert always(recorded, LATE_S, 0.0, LATE_S, night, night + LATE_S) == [*told, last]
+    assert always(recorded, LATE_S, 0.0, LATE_S, night, until=night) == told
+    assert always(recorded, LATE_S, 0.0, LATE_S, froze, froze + LATE_S) == told
+    assert always(recorded, late, 0.0, late) == [{"over": False, "now": late}]
+    assert always(recorded, 7.0, 0.0, 7.0, night) == []
+
+
+def test_a_night_asleep_does_not_tell_again_what_has_no_wait(recorded: Told) -> None:
+    assert always(recorded, 0.0, 0.0, 1.0, 8 * 3600.0) == [{"now": 0.0}]

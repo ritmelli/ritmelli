@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
+from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
@@ -10,10 +11,7 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
 from ritmelli.storage.effects import AudioFile, SaveShelf
 
-ADDED = "2000-01-01T00:00:00"
-HIT = Hit("mock:two", "Two", 180.0, "Mock", None)
-TWO = Downloaded(DownloadAudio("mock:two", "mock:two"), "two.mock", HIT, ADDED)
-RECORD = Record("two", "Two", 180.0, None, None, "Mock", ADDED)
+SAVED = SaveShelf((RECORD,), (AudioFile("two", "two.mock"),), ended=("mock:two",))
 
 
 def test_an_ended_deck_of_the_downloaded_track_does_not_reload() -> None:
@@ -21,7 +19,7 @@ def test_an_ended_deck_of_the_downloaded_track_does_not_reload() -> None:
     start = State().put(deck)
     assert downloaded(start, TWO) == Outcome(
         start.put(LibraryState(shelf=(RECORD,))),
-        effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+        effects=(SAVED,),
     )
 
 
@@ -32,7 +30,7 @@ def test_a_deck_paused_while_it_waits_for_the_file_asks_for_its_record_paused() 
     record = Track("shelf:two", "Two", 180.0, "Mock")
     assert downloaded(start, TWO) == Outcome(
         start.put(LibraryState(shelf=(RECORD,))),
-        effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+        effects=(SAVED,),
         events=(DeckAsked(record, 30.0, False, paused=True),),
     )
 
@@ -42,7 +40,8 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
     ref = f"youtube:{live}"
     mine = Record(vid, "Mine", 180.0, vid, None, "Channel", ADDED)
     asked = Download(ref, "download", live, "running", 0.5, None, None, True, 0.0)
-    deck = PlaybackState(Track(ref, live), "loading", anchor=Anchor(0, 0.0))
+    at = Anchor(0, 0.0)
+    deck = PlaybackState(Track(ref, live), "loading", anchor=at, starting=True)
     seed = AutoplayState(found_of=f"youtube:{vid}", seed_title=live)
     start = State().put(LibraryState(shelf=(mine,), downloads=(asked,)))
     hit = Hit(f"youtube:{vid}", "Two", 180.0, "Channel", None)
@@ -53,7 +52,7 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
         start.put(LibraryState(shelf=(mine,), downloads=(done,)))
         .put(deck)
         .put(replace(seed, seed_title="Mine")),
-        effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),)),),
+        effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),), ended=(ref,)),),
         events=(DeckAsked(track, 0.0, False),),
     )
 
@@ -62,7 +61,7 @@ def test_a_download_that_ended_says_youtube_is_up_again() -> None:
     start = State().put(LibraryState(youtube_down=True))
     assert downloaded(start, TWO) == Outcome(
         State().put(LibraryState(shelf=(RECORD,))),
-        effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+        effects=(SAVED,),
     )
 
 
@@ -74,13 +73,15 @@ def test_a_download_updates_a_chosen_seed_or_starts_an_unresolved_live_radio() -
     seed = AutoplayState(found_of=vid, seed_title="Old")
     other = AutoplayState(found_of="youtube:other000001", seed_title="Old")
     tail = QueueState(items=(Entry("q1", "youtube:similar0001", "S", similar=True),))
+    at = Anchor(0, 0.0)
+    loading = PlaybackState(Track(live, "L"), "loading", anchor=at, starting=True)
     cases = (
         (ev, seed, PlaybackState(Track(vid, "u"), "playing")),
         (ev, seed, PlaybackState(Track(vid, "u", similar=True), "playing")),
         (ev, other, PlaybackState(Track(vid, "u"), "playing")),
         (ev, seed, PlaybackState(Track("mock:one", "One"), "playing")),
         (ev, seed, PlaybackState()),
-        (lv, other, PlaybackState(Track(live, "L"), "loading", anchor=Anchor(0, 0.0))),
+        (lv, other, loading),
         (lv, other, PlaybackState(Track(live, "L"), "playing")),
         (lv, other, PlaybackState(Track(live, "L"), "ended")),
         (lv, other, PlaybackState(Track(live, "L", video="bbbbbbbbbbb"), "playing")),

@@ -9,9 +9,11 @@ from ritmelli.ports.clock.effects import Wait, Waited
 
 @on(Waited)
 def waited(state: State, event: Waited, /) -> Outcome[Result]:
+    devices = state[DevicesState]
+    if devices.choosing is not None:
+        return Outcome(state)
     if event.of.lane == "devices.reader":
         return _lost_reader_waited(state)
-    devices = state[DevicesState]
     if devices.active_mic is not None:
         return Outcome(state)
     tried = replace(devices, list_reopens=devices.list_reopens + 1)
@@ -25,8 +27,12 @@ def _lost_reader_waited(state: State, /) -> Outcome[Result]:
     if not count_stands:
         return Outcome(state)
     counted = replace(devices, reader_reopens=devices.reader_reopens + 1)
-    reopen = replace(wanted(state), lane="devices.reader_reopen")
+    asked = replace(wanted(state), lane="devices.reader_reopen")
+    headphones_play_with_no_mic = (
+        not devices.inputs and devices.active_headphones in devices.outputs
+    )
+    reopen = () if headphones_play_with_no_mic else (asked,)
     if counted.reader_reopens >= READER_REOPENS:
-        return Outcome(state.put(counted), effects=(reopen,))
+        return Outcome(state.put(counted), effects=reopen)
     again = Wait(READER_AGAIN_S, lane="devices.reader")
-    return Outcome(state.put(counted), effects=(reopen, again))
+    return Outcome(state.put(counted), effects=(*reopen, again))

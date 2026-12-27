@@ -9,14 +9,16 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from threading import Lock, Thread
-from typing import Any
+from threading import Event, Lock, Thread
+from typing import Any, LiteralString
+from weakref import WeakSet
 
 from ritmelli.kernel import Constant
 from ritmelli.kernel.effect import THREADS
 from ritmelli.ports.process.child import Child, open_child
 from ritmelli.sources.child import argv
 from ritmelli.sources.effects import Hit
+from ritmelli.sources.offline import offline
 
 REQUESTS = Constant(40, "requests", why="YouTube can refuse a child's old state.")
 LIFE = Constant(3600, "s", why="YouTube can refuse a child's old state.")
@@ -24,6 +26,7 @@ IDLE = Constant(180, "s", why="YouTube drops a connection idle for 240 s.")
 NEAR_END = Constant(60, "s", why="The request after a warm comes seconds later.")
 MISSES = Constant(2, "timeouts", why="One late answer keeps a warm child.")
 RESERVES = Constant(2, "children", why="The deck and the next ask side by side.")
+LATE_MARGIN = Constant(0.1, "s", why="Windows can end a wait two clock ticks early.")
 
 clock = time.monotonic
 numbers = itertools.count()
@@ -35,7 +38,23 @@ class SourceFailed(Exception): ...
 class SourceLate(SourceFailed): ...
 
 
+class SourceGone(SourceFailed): ...
+
+
+class NotRequested(SourceFailed): ...
+
+
 class SourceQuit(ChildProcessError): ...
+
+
+def how(error: SourceFailed | SourceQuit) -> LiteralString:
+    match error:
+        case SourceLate():
+            return "late"
+        case SourceGone() | SourceQuit():
+            return "quit"
+        case _:
+            return "offline" if offline(str(error)) else "refused"
 
 
 @dataclass
@@ -56,6 +75,9 @@ reserves: defaultdict[str, queue.SimpleQueue[LiveChild]] = defaultdict(
     queue.SimpleQueue
 )
 reserving = Lock()
+living: WeakSet[Child] = WeakSet()
+opening = Lock()
+stopped = Event()
 
 
 def split(ref: str) -> tuple[str, str]:
@@ -73,13 +95,26 @@ def hit(data: Mapping[str, Any]) -> Hit:
     return Hit(**data)
 
 
+def _leave_if_stopped() -> None:
+    if stopped.is_set():
+        raise SystemExit
+
+
 def _child(
     name: str, heard: Callable[[str | None], None], timeout: float | None
 ) -> Child:
     def told(line: str) -> None:
         print(f"{name}: {line}", file=sys.stderr)
 
-    return open_child(argv(name), heard, told, timeout)
+    def answered(line: str | None) -> None:
+        if not stopped.is_set():
+            heard(line)
+
+    with opening:
+        _leave_if_stopped()
+        child = open_child(argv(name), answered, told, timeout)
+        living.add(child)
+    return child
 
 
 def _opened(name: str, now: float) -> LiveChild:
@@ -102,7 +137,12 @@ def _kept(place: Place, name: str, now: float, life: float) -> LiveChild | None:
 def _send(live: LiveChild, request: Mapping[str, Any], now: float) -> int:
     number = next(numbers)
     live.used = now
-    live.child.send(json.dumps({"id": number, **request}))
+    try:
+        live.child.send(json.dumps({"id": number, **request}))
+    except OSError as error:
+        _leave_if_stopped()
+        error.add_note("the child quit")
+        raise
     return number
 
 
@@ -124,7 +164,7 @@ def _asked(
     except queue.Empty:
         live.missed += 1
         if live.missed >= MISSES:
-            place.pop(name).child.kill()
+            place.pop(name).child.kill("late")
         raise SourceLate(f"the {name} source didn't answer in {timeout:g} s") from None
     except ChildProcessError:
         place.pop(name).child.kill()
@@ -169,7 +209,7 @@ def ask_reserve(name: str, request: Mapping[str, Any], timeout: float) -> Any:
         return _asked(place, name, request, timeout, math.inf)
     finally:
         for live in place.values():
-            live.child.kill()
+            live.child.kill("late" if live.missed else "app")
 
 
 def once(
@@ -180,14 +220,18 @@ def once(
     done: Callable[[Any], None],
 ) -> None:
     answering = Lock()
+    late = math.inf if timeout is None else clock() + timeout - LATE_MARGIN
 
     def finish(outcome: Any) -> None:
         if answering.acquire(blocking=False):
             done(outcome)
 
     def heard(line: str | None) -> None:
-        gone = {"error": f"the {name} source quit without an answer"}
-        answer: dict[str, Any] = gone if line is None else json.loads(line)
+        if line is None:
+            gone = SourceLate if clock() >= late else SourceGone
+            finish(gone(f"the {name} source quit without an answer"))
+            return
+        answer: dict[str, Any] = json.loads(line)
         if "progress" in answer:
             progress(answer["progress"])
         else:
@@ -198,7 +242,8 @@ def once(
     try:
         child.send(json.dumps({"id": next(numbers), **request}))
     except OSError as error:
-        finish(SourceFailed(str(error)))
+        _leave_if_stopped()
+        finish(SourceGone(str(error)))
     finally:
         child.close()
 
@@ -227,12 +272,10 @@ def warm(name: str) -> None:
 
 
 def close() -> None:
-    for place in _free():
-        for live in place.values():
-            live.child.close()
-        place.clear()
-        places.put(place)
-    for kept in reserves.values():
-        with contextlib.suppress(queue.Empty):
-            while True:
-                kept.get_nowait().child.close()
+    """Ends every child as the app closes, one that still answers too. A request it cuts
+    is told nothing, and a later one opens no child: SystemExit ends its thread in
+    silence."""
+    stopped.set()
+    with opening:
+        for child in living:
+            child.kill()

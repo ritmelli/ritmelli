@@ -5,8 +5,10 @@ from ritmelli.kernel.effect import executors
 from ritmelli.ports.analysis import effects as analysis
 from ritmelli.ports.clock import effects as clock
 from ritmelli.ports.http import effects as http
+from ritmelli.ports.invite import effects as invite
 from ritmelli.ports.reports import effects as reports
 from ritmelli.ports.secret import effects as secret
+from ritmelli.ports.session import effects as session
 from ritmelli.ports.sound_device import effects as sound_device
 from ritmelli.ports.voice_changer import effects as voice_changer
 from ritmelli.ports.win_volume import effects as win_volume
@@ -18,10 +20,14 @@ RAIL_OF = {
     clock.Wait: "general",
     http.Get: "general",
     http.Post: "general",
+    invite.FindInvite: "general",
     reports.FreezeReport: "general",
     reports.KeepReport: "general",
     reports.ReadReports: "general",
     secret.Draw: "general",
+    session.CloseSession: "general",
+    session.OpenSession: "general",
+    session.SetSessionVoice: "general",
     sound_device.CheckDevices: "devices",
     sound_device.OpenDevices: "devices",
     sound_device.RunMicSetup: "devices",
@@ -41,11 +47,18 @@ FEATURE_OF = {
     http.GetFailed: None,
     http.Posted: None,
     http.PostFailed: None,
+    invite.InviteFound: None,
+    invite.InviteRefused: None,
+    invite.InviteUnreached: None,
     reports.ReportFrozen: None,
     reports.ReportKept: None,
     reports.ReportRefused: None,
     reports.ReportsRead: None,
     secret.Drawn: None,
+    session.SessionEnded: "session",
+    session.SessionLinked: "session",
+    session.SessionLost: "session",
+    session.SessionVoiceChanged: "session",
     sound_device.DevicesChecked: None,
     sound_device.DevicesOpened: None,
     sound_device.DevicesFailed: None,

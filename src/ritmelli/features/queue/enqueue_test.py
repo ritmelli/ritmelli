@@ -4,8 +4,9 @@ from ritmelli.features.autoplay.state import AutoplayState, TempoAsked, VideoTem
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record, Tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.enqueue import Enqueue, Queued
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.transition.state import DeckChanged
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.testing import run, sent
@@ -51,6 +52,9 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         events=(TempoAsked(),),
         result=Queued("q5", 2, playing=False),
     )
+    waits = QueueState(waiting=Waiting(ZERO, 30.0, 1))
+    silent = start.put(replace(deck, status="loading")).put(waits)
+    assert run(silent, Enqueue(id="r1")).result == Queued("q0", 1, playing=True)
     asked = (
         Enqueue(youtube_id="dQw4w9WgXcQ"),
         Enqueue(url="https://youtube.com/shorts/dQw4w9WgXcQ"),
@@ -72,7 +76,7 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
     ]
 
 
-def test_an_idle_or_ended_deck_plays_the_entry_now_and_it_leaves_both_orders() -> None:
+def test_an_idle_or_ended_deck_plays_the_entry_now_unless_the_app_closes() -> None:
     queue = QueueState((Q1, S2), shuffle=True, built_order=("q1", "q2"), next_qid=3)
     video = Enqueue(youtube_id="abcdefghijk", title="X", duration=200.0)
     track = Track(VIDEO, "X", 200.0, thumb=THUMB, video="abcdefghijk")
@@ -84,9 +88,11 @@ def test_an_idle_or_ended_deck_plays_the_entry_now_and_it_leaves_both_orders() -
     assert run(queue, video) == Outcome(
         State().put(left).put(loading).put(followed),
         effects=(Resolve("youtube:abcdefghijk", lane="deck.load"),),
-        events=(DownloadAsked(VIDEO, "X", False), DeckChanged(moved=True)),
+        events=(DownloadAsked(VIDEO, "X"), DeckChanged(moved=True)),
         result=Queued("q3", 1, playing=True),
     )
     ended = State().put(queue).put(PlaybackState(ZERO, "ended"))
     after = State().put(replace(left, history=(ZERO,))).put(loading)
     assert run(ended, video).state == after.put(followed)
+    late = run(WindowState(closing=True), video)
+    assert (late.effects, late.result) == ((), Queued("q0", 1, playing=False))

@@ -6,7 +6,7 @@ import pytest
 
 from ritmelli.kernel import Event
 from ritmelli.machine.installed import MIC_TASK
-from ritmelli.ports.sound_device import run
+from ritmelli.ports.sound_device import run, start
 from ritmelli.ports.sound_device.effects import (
     DevicesFailed,
     DevicesOpened,
@@ -56,10 +56,10 @@ def test_devices_that_do_not_open_are_told_with_the_cause(
 def test_the_mic_setup_runs_the_mic_task_on_a_thread_that_a_close_does_not_wait_for(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    release, ran = threading.Event(), list[str]()
+    release, ran = threading.Event(), list[tuple[str, bool]]()
 
     def run_to_end(name: str) -> str:
-        ran.append(name)
+        ran.append((name, start.one_mic_setup.locked()))
         release.wait(5)
         return "the task ran past 92 s"
 
@@ -70,7 +70,8 @@ def test_the_mic_setup_runs_the_mic_task_on_a_thread_that_a_close_does_not_wait_
     assert task.daemon and told == []
     release.set()
     task.join(5)
-    assert (ran, told) == ([MIC_TASK], [MicSetupEnded(asked, "the task ran past 92 s")])
+    assert ran == [(MIC_TASK, True)]
+    assert told == [MicSetupEnded(asked, "the task ran past 92 s")]
     assert capsys.readouterr().out == "mic setup: 'the task ran past 92 s'\n"
 
 

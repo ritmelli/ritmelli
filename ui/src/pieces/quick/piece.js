@@ -1,9 +1,10 @@
 import { told } from "../../notice.js";
 import { counted } from "../counted.js";
 import { clock } from "../deck/air.js";
-import { icon } from "../icons.js";
+import { icon, iconOf } from "../icons.js";
 import { pageKeyActs } from "../overlay.js";
 import { refract } from "../refraction.js";
+import { seen } from "../seen.js";
 import "../sheen.js";
 import { askRecordMenu } from "../shelf/menu.js";
 
@@ -13,7 +14,7 @@ import { askRecordMenu } from "../shelf/menu.js";
 const QUICK_SECONDS = 15;
 const QUICK_MOST_SECONDS = 120;
 const SOUNDS = 9;
-const FAN = ["trumpet", "clap", "smile"];
+const FAN = /** @type {const} */ (["trumpet", "clap", "smile"]);
 const FILLS = [{ scale: "0 1" }, { scale: "1 1" }];
 
 /**
@@ -127,7 +128,7 @@ export function mount(root, { send, mirror, t }) {
   const part = (slot, name) => /** @type {HTMLElement} */ (slot.querySelector(`.${name}`));
   /** @param {Element} from */
   const keep = (from) => {
-    const shown = [...root.querySelectorAll("button")].filter((each) => each.checkVisibility());
+    const shown = [...root.querySelectorAll("button")].filter((each) => seen(each));
     (shown.find((each) => each === from.closest(".sound")?.querySelector(".play")) ?? shown.at(-1))?.focus();
   };
 
@@ -142,7 +143,7 @@ export function mount(root, { send, mirror, t }) {
         slot.hidden = !each;
         if (!each) return;
         slot.dataset.id = each.id;
-        part(slot, "drawing").innerHTML = icon(each.icon);
+        part(slot, "drawing").innerHTML = iconOf(each.icon);
         part(slot, "name").textContent = (phone && each.short_title) || each.title;
         part(slot, "time").textContent = timeOf(each);
         if (root.closest(".desk")) part(slot, "play").title = tip(each);
@@ -153,7 +154,7 @@ export function mount(root, { send, mirror, t }) {
       list.hidden = !shown.length;
     }
     empty.hidden = mirror.rev < 0 || shown.length > 0;
-    if (focused instanceof HTMLElement && root.contains(focused) && !focused.checkVisibility()) keep(focused);
+    if (focused instanceof HTMLElement && root.contains(focused) && !seen(focused)) keep(focused);
     const now = performance.now();
     const top = (mirror.state.playback?.on_top ?? []).map(({ ref, play }) => ({ ref, key: `${ref} ${play}` }));
     started = new Map(top.map(({ key }) => [key, started.get(key) ?? now]));
@@ -182,7 +183,7 @@ export function mount(root, { send, mirror, t }) {
     else if (id) told(send("play", { id, on_top: true }));
   });
   root.addEventListener("focusout", (event) => {
-    if (!event.relatedTarget && event.target instanceof Element && !event.target.checkVisibility()) keep(event.target);
+    if (!event.relatedTarget && event.target instanceof Element && !seen(event.target)) keep(event.target);
   });
   document.addEventListener("keydown", (event) => {
     const slot = slots[Number(event.key) - 1];

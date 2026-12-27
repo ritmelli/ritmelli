@@ -1,0 +1,37 @@
+[seed.autoplay]
+on = false
+
+[seed.library]
+shelf = [
+    {id = "r1", title = "One", duration = 200.0, youtube_id = "aaaaaaaaaaa", thumb = "", channel = "", added = "2000-01-01T00:00:00"},
+    {id = "r2", title = "Two", duration = 200.0, youtube_id = "bbbbbbbbbbb", thumb = "", channel = "", added = "2000-01-01T00:00:00"},
+]
+
+[seed.playback]
+track = {ref = "shelf:r2", title = "Two"}
+
+[seed.queue]
+items = [{qid = "q1", ref = "shelf:r1", title = "One"}, {qid = "q2", ref = "youtube:aaaaaaaaaaa", title = "One"}]
+history = [{ref = "shelf:r1", title = "One"}]
+next_qid = 3
+
+[[step]]
+role = "phone"
+command = "edit"
+args = {id = "r1", title = "Uno"}
+reply = {ok = true}
+state = {"queue.items" = [{qid = "q1", ref = "shelf:r1", title = "Uno"}, {qid = "q2", ref = "youtube:aaaaaaaaaaa", title = "Uno"}], "queue.history" = [{ref = "shelf:r1", title = "Uno"}], "playback.track" = {ref = "shelf:r2", title = "Two"}}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "shelf:r1", title = "Uno"}}
+state = {"playback.track" = {ref = "shelf:r1", title = "Uno"}, "queue.items" = [{qid = "q2", title = "Uno"}]}
+
+[[step]]
+role = "remote"
+command = "previous"
+args = {track = true}
+reply = {ok = true, data = {did = "previous"}}
+state = {"playback.track" = {ref = "shelf:r2", title = "Two"}, "queue.items" = [{qid = "q3", ref = "shelf:r1", title = "Uno"}, {qid = "q2", title = "Uno"}]}

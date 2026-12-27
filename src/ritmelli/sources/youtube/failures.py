@@ -33,6 +33,11 @@ def unexplained(error: Exception, place: str, /) -> None:
         diagnostics.fault(error, place, expected=not isinstance(error, MISREAD))
 
 
-def record(error: Exception, place: LiteralString, /, **numbers: float) -> None:
+def reason(error: Exception, place: LiteralString, /, **numbers: float) -> None:
+    """Tells no fault: the child tells the one of an error that ends its request."""
     diagnostics.reason(f"youtube.{place}_{kind(error)}", yt_dlp=VERSION, **numbers)
+
+
+def record(error: Exception, place: LiteralString, /, **numbers: float) -> None:
+    reason(error, place, **numbers)
     unexplained(error, place)

@@ -96,6 +96,11 @@ PUMP_HZ = Constant(15.0, "Hz", why="An event of the sound waits 67 ms at most.")
 M1_LOG_BYTES = Constant(
     1048576, "bytes", why="Past this the M1 log starts over and keeps the file before."
 )
+DRIED_WINDOW_S = Constant(
+    60.0,
+    "s",
+    why="The first dry-out is told at once and the others in one line at the end: at most 2 lines for each window, however many come.",
+)
 LATE_PER_HOUR = Constant(
     1,
     "blocks/h",
@@ -105,6 +110,9 @@ DECAY = Constant(0.85, "per block", why="A meter keeps this much over a silent b
 LAP_BUCKETS = Constant(200, "buckets", why="One per ms: the last holds 199 ms and up.")
 GAIN_RAMP_DB_S = Constant(
     6.0, "dB/s", why="A measure that lands mid-track moves the gain with no jump."
+)
+DUCK_BACK_DB_S = Constant(
+    20.0, "dB/s", why="A duck of 9 dB comes back in 0.45 s, with no jump."
 )
 LIMIT_AHEAD = Constant(
     96, "frames", why="The cut comes down in a ramp and is whole at the peak."

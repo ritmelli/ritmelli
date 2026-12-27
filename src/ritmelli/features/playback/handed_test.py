@@ -27,8 +27,8 @@ def test_the_next_track_plays_with_no_load_and_no_error_and_is_heard() -> None:
     )
 
 
-def test_repeat_of_the_track_going_out_is_turned_off_for_the_next() -> None:
-    repeating = State().put(PlaybackState(ONE, "playing", repeat=True))
+def test_a_starved_track_going_out_lets_the_next_play_with_its_repeat_off() -> None:
+    repeating = State().put(PlaybackState(ONE, "loading", repeat=True))
     assert handed(repeating, TWO, 9, 0.5) == Outcome(
         State().put(ON_AIR),
         effects=(RepeatDeck(False), ADOPTED),
