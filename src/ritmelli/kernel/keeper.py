@@ -17,6 +17,8 @@ from ritmelli.kernel.state import State
 
 type Line = SimpleQueue[Callable[[], None] | None]
 
+ASKS_OUTSIDE = "sources"
+
 
 class Snapshot(NamedTuple):
     rev: int
@@ -85,17 +87,25 @@ class Keeper:
     def start(self) -> None:
         for line in (self._inbox, *self._lines):
             thread = threading.Thread(target=_drain, args=(line,), daemon=True)
-            self._threads.append(thread)
+            if line is not self._rails[ASKS_OUTSIDE]:
+                self._threads.append(thread)
             thread.start()
 
     def stop(self) -> None:
-        for line in (self._inbox, *self._lines):
-            line.put(None)
+        """Runs what the inbox already holds, and then each effect it sent, to the end.
+        Only the rail that asks the outside is not waited for: its answer would reach
+        nobody."""
+        self._inbox.put(self._end_rails)
+        self._inbox.put(None)
         for thread in self._threads:
             thread.join()
         missed, self._unawaited = self._unawaited, []
         for note in missed:
             warnings.warn(note, UnawaitedEffect, stacklevel=2)
+
+    def _end_rails(self) -> None:
+        for line in self._lines:
+            line.put(None)
 
     def submit(
         self, name: str, args: Mapping[str, Json], role: Role, request_id: str, /
