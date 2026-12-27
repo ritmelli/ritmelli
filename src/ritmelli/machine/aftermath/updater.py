@@ -53,6 +53,16 @@ def _on_offer(fault: Any, /) -> bool:
     return fault["where"] == "download" or "_install" in steps
 
 
+def _offer(state: dict[str, Any], failures: dict[str, int]) -> Number:
+    """Giving up after a withdrawal leaves only the last setup to identify the offer."""
+    if new := state.get("nova"):
+        return _number(new.get("versao"))
+    if state.get("erro") and not state.get("fault"):
+        if list(failures) == [state.get("versao")]:
+            return _number(state["versao"])
+    return ()
+
+
 def _told(kept: dict[str, Any], /) -> dict[Number, int]:
     """How many failed setups of each version were told. None in a damaged bookmark."""
     setups: Any = kept.get("setups")
@@ -100,25 +110,25 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     if kept.get("seen") == digest:
         return kept
     state: dict[str, Any] = json.loads(data)
-    offered = _number((state.get("nova") or dict[str, Any]()).get("versao"))
     failures: dict[str, int] = state.get("falhas") or {}
+    offered = _offer(state, failures)
     counts = {_number(v): n for v, n in failures.items()}
-    before = _told(kept)
-    told = {v: min(n, before.get(v, 0)) for v, n in counts.items()}
+    told = _told(kept)
+    if any(counts.get(v, 0) < n for v, n in told.items()):
+        kept, told = {}, {}
     ahead = {v: n for v, n in counts.items() if v > mine}
     reached = () < offered <= mine
     ended = state.get("erro") or reached
     under_way = not ended and state.get("estado") in UNDER_WAY
-    fault = state.get("fault")
-    broke = (fault is not None and not _on_offer(fault)) or (
+    found = state.get("fault")
+    broke = (found is not None and not _on_offer(found)) or (
         bool(state.get("erro")) and not reached
     )
-    more = [v for v, n in ahead.items() if n > told[v]]
+    more = [v for v, n in ahead.items() if n > told.get(v, 0)]
     tells = not under_way and (broke or more)
     if tells:
         told |= ahead
-    setups: Json = [[*v, n] for v, n in told.items()]
-    mark: dict[str, Json] = {"seen": digest, "setups": setups}
+    mark: Json = {"seen": digest, "setups": [[*v, n] for v, n in told.items()]}
     first = kept.get("since")
     if not tells and not (under_way or offered in ahead):
         return mark
@@ -127,9 +137,9 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     if not tells:
         return {**kept, **mark}
     since = min(first, now) if type(first) is int else now
-    if broke and fault is not None:
-        quiet = {"opens": False} if _no_network(fault) else {}
-        if not diagnostics.passed("updater", {**fault, **quiet}):
+    if broke and found is not None:
+        fault = {**found, "opens": False} if _no_network(found) else found
+        if not diagnostics.passed("updater", fault):
             raise ValueError
     days, setups_failed = (now - since) // DAY_S, sum(ahead.values())
     diagnostics.reason("updater.failing", days=days, setups_failed=setups_failed)
