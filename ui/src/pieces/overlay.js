@@ -36,6 +36,10 @@ const modals = new WeakMap();
  * @type {Set<HTMLDialogElement>}
  */
 const opened = new Set();
+let belowNotice = new Set(opened);
+document.addEventListener("beforetoggle", (event) => {
+  if (event.target instanceof Element && event.target.matches(NOTICE)) belowNotice = new Set(opened);
+}, true);
 let watched = 0;
 let openings = 0;
 /**
@@ -164,11 +168,13 @@ function inside(element, event) {
 }
 
 /**
- * The notice above a modal is inert. Its presses would land on the veil or on a control behind it.
+ * A notice above a modal is inert. Its presses would hit the veil or a control behind it. A dialog that opens
+ * later sits above the notice and takes its own presses.
  * @param {MouseEvent} event
  */
 function hitsNotice(event) {
-  return Boolean(document.querySelector(MODAL) && inside(document.querySelector(SHOWN_NOTICE), event));
+  const dialog = event.target instanceof Element && event.target.closest("dialog");
+  return Boolean(dialog && belowNotice.has(dialog) && inside(document.querySelector(SHOWN_NOTICE), event));
 }
 
 /** @param {HTMLDialogElement} dialog */
@@ -195,6 +201,7 @@ function watch(dialog) {
   const open = (opener) => {
     from = opener;
     openings += 1;
+    belowNotice.delete(dialog);
     opened.delete(dialog);
     opened.add(dialog);
     dialog.showModal();
