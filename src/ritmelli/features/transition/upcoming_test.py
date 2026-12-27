@@ -33,6 +33,7 @@ def test_the_recommendation_can_arrive_before_or_after_playback_starts() -> None
     assert started.state[TransitionState] == WAITING
     assert next_changed(PLAYING.put(WAITING), NextChanged()).effects == (EARLY, WAIT)
     assert upcoming(PLAYING.put(replace(WAITING, burst="asked"))) == (EARLY,)
+    assert upcoming(PLAYING.put(replace(WAITING, burst="changed"))) == (EARLY,)
 
 
 def test_the_end_of_an_overlap_prepares_the_following_recommendation() -> None:
@@ -41,6 +42,7 @@ def test_the_end_of_an_overlap_prepares_the_following_recommendation() -> None:
     queued = PLAYING.put(QueueState(items=(two, SIMILAR))).put(armed)
     state = deck_handed_over(queued, HANDED).state
     assert not next_changed(state, NextChanged()).effects
+    assert not upcoming(state)
     done = transition_ended(state, ENDED)
     assert done.effects == (MARK, PrepareAudio(SIMILAR.ref, TWO.ref))
 
