@@ -17,6 +17,8 @@ from ritmelli.kernel import State
 from ritmelli.kernel.keeper import Snapshot
 from ritmelli.ports.session.cut import Cut
 from ritmelli.ports.session.cut_test import (
+    ALPHABETS,
+    STARTS,
     Encode,
     Limits,
     Songs,
@@ -29,7 +31,7 @@ CUT = "ritmelli.ports.session.cut"
 SEED = 4821
 LETTERS = (
     "aZ",
-    "\u00e9e\u0301",
+    "\u00e9e\u0301\U0001f1e7\U0001f3fb",
     "\u6b4c",
     "\U0001f3b5",
     "7\u0661\u0967",
@@ -39,7 +41,7 @@ LETTERS = (
     "".join(map(chr, range(0x250))),
     "".join(map(chr, (*range(0x2000, 0x2070), 0x3000, 0xFE0F, 0xFEFF, 0xD83C))),
 )
-NUMBERS = (None, 0.0, 128, 128.25, 1 / 3, 1e-7, 1e300)
+NUMBERS = (None, 0, 0.0, -0.0, 128, 128.25, 245.5, 1 / 3, 0.1 + 0.2, 1e-7, 300, 1e300)
 
 type Draws = dict[object, Callable[[], Any]]
 
@@ -55,19 +57,18 @@ class Drawn(NamedTuple):
 def draws(draw: random.Random, letters: int) -> Draws:
     """What draws each type of field: the texts are few, so that they repeat."""
     some = draw.choice((LETTERS[:1], draw.sample(LETTERS, 2), LETTERS))
-    kinds = (*some, "".join(some))
+    at, starts = ord(draw.choice(ALPHABETS)), ("http://", *STARTS)
+    kinds = (*some, "".join(some), starts, [*map(chr, range(at, at + 20))])
 
     def text(size: int) -> str:
-        return "".join(draw.choices(draw.choice(kinds), k=size))
+        return "".join(draw.choices(draw.choice(kinds), k=size))[:size]
 
-    sizes = (0, 1, draw.randrange(letters), letters - 1, letters)
-    short = [text(n) for n in sizes[: draw.choice((2, 3, 5))]]
-    past = (1, 2, draw.randint(3, 30), draw.randint(31, 300))
-    long = [text(letters + n) for n in past]
-    odds = draw.choice((0.02, 0.1, 0.5, 1))
+    short = [text(n) for n in (0, 1, draw.randrange(letters), letters - 1, letters)]
+    long = [text(letters + n) for n in (1, 2, *draw.sample(range(3, 301), 2))]
+    odds, few = draw.choice((0.02, 0.1, 0.5, 1)), draw.choice((2, 3, 5))
 
     def some_text() -> str:
-        return draw.choice(long if draw.random() < odds else short)
+        return draw.choice(long if draw.random() < odds else short[:few])
 
     return {
         str: some_text,
@@ -99,7 +100,7 @@ def snapshot(draw: random.Random) -> Drawn:
     always opened, what is not opened is below the size, and the track fits once cut."""
     long = round(10 ** draw.uniform(1, 3))
     most = long if draw.random() < 0.03 else draw.choice((2, 3, 5, 10))
-    letters = 600 if most <= 10 and draw.random() < 0.12 else draw.randint(1, 30)
+    letters = 1000 if most <= 10 and draw.random() < 0.12 else draw.randint(1, 30)
     few, many = draw.randrange(most), draw.randint(most + 3, most * 3)
     count = draw.choice((0, 1, few, most - 1, most, most + 1, most + 2, many))
     by_type, encode = draws(draw, letters), partial(encoded, beside_the_songs(draw))
@@ -138,13 +139,12 @@ def test_any_snapshot_goes_out_by_the_rule(monkeypatch: pytest.MonkeyPatch) -> N
         monkeypatch.setattr(f"{CUT}.TEXT_MESSAGE_BYTES", float(drawn.limits.size))
         monkeypatch.setattr(f"{CUT}.UNOPENED_BYTES", float(drawn.unopened))
         loads.reset_mock()
-        which = f"snapshot {n} of seed {SEED}: {drawn.limits}, {drawn.unopened=}"
         try:
             out, opened = Cut.shortened(drawn.raw), loads.called
             assert opened == (len(drawn.raw) > drawn.unopened)
             assert follows_the_rule(drawn.encode, drawn.songs, out, drawn.limits)
             steps[last_step(drawn, out) if opened else "not opened"] += 1
         except Exception as error:
-            error.add_note(which)
+            error.add_note(f"{n} of seed {SEED}: {drawn.limits}, {drawn.unopened=}")
             raise
     assert len(steps) == 6 and min(steps.values()) >= 100, steps

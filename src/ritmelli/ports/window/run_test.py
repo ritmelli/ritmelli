@@ -99,6 +99,7 @@ class Placement(ctypes.Structure):
 
 class Window:
     workers: tuple[str, ...] = ()
+    failed_at_once: Exception | None = None
 
     def __init__(self, done: list[object]) -> None:
         self.events = SimpleNamespace(
@@ -111,6 +112,7 @@ class Window:
                 Settings=settings, ProcessFailed=Fired(self, True)
             ),
             CoreWebView2InitializationCompleted=Fired(self, True),
+            EnsureCoreWebView2Async=self.start_again,
         )
         self.native = SimpleNamespace(
             SetBounds=self.set_bounds,
@@ -133,6 +135,10 @@ class Window:
         assert self.native.WindowState is maximized
         return self.native.Bounds
 
+    def start_again(self, environment: None, /) -> None:
+        if self.failed_at_once is not None:
+            self.webview2_started(self.failed_at_once)
+
     def webview2_started(self, error: Exception | None = None) -> None:
         webview2 = self.native.browser.webview
         done = SimpleNamespace(InitializationException=error)
@@ -142,7 +148,12 @@ class Window:
         assert view == HWND + 1
         self.done.append(("title bar off", handle))
         self.native.WindowState = False
-        return lambda: self.done.append("title bar back")
+        return self.put_title_bar_back
+
+    def put_title_bar_back(self) -> None:
+        self.done.append("title bar back")
+        if not self.events.before_show.is_set():
+            self.native.WindowState = False
 
     def is_zoomed(self, hwnd: ctypes.c_void_p) -> int:
         return int(hwnd.value == HWND and self.zoomed)
@@ -268,6 +279,7 @@ def lived(
     monkeypatch.setattr(webbrowser, "open", no_browser)
     monkeypatch.setattr(ctypes, "WinDLL", User32, raising=False)
     monkeypatch.setattr(run, "windows", [])
+    monkeypatch.setattr(run, "handle_threads", [])
     monkeypatch.setattr(run, "close_asked", threading.Event())
     monkeypatch.setattr(run, "take_off_title_bar", window.take_off_title_bar)
     run.show(URL, "Ritmelli", folder, lambda event: posting() or done.append(event))
