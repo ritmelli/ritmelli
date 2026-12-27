@@ -23,7 +23,7 @@ from ritmelli.sources.effects import Resolve, Resolved
 URL = "https://soundcloud.com/artist/track"
 LINK = f"youtube:{URL}"
 ID = "abcdefghijk"
-LIVE = f"youtube:https://www.youtube.com/live/{ID}?si=x"
+LIVE = "youtube:https://www.youtube.com/@channel/live"
 SAVED = Record(
     "1234567890", "Three", 200.0, "1234567890", None, None, "2026-01-01", lufs=-6.0
 )

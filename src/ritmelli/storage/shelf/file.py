@@ -25,12 +25,12 @@ class Shelf:
 
 
 def _left(rows: Json, /) -> tuple[Mapping[str, Json], ...]:
-    """The downloads that this start asks for again, with this start counted."""
+    """The downloads that this start asks for again, as the file has them."""
     left: list[Mapping[str, Json]] = []
     for row in rows if isinstance(rows, list) else ():
         match row:
             case {"ref": str(), "label": str(), "starts": int(n)} if n < STARTS:
-                left.append({**row, "starts": n + 1})
+                left.append(row)
             case _:
                 pass
     return tuple(left)
@@ -70,6 +70,16 @@ def opened(
 
 def blocked(old: Sequence[Mapping[str, Json]] | None, reason: str, /) -> Shelf:
     return replace(opened(None, old), blocked=reason)
+
+
+def counted(shelf: Shelf, /) -> tuple[Shelf, dict[str, Json]]:
+    """Each download left with this start counted, and the records as they are."""
+    downloads = tuple(
+        {**row, "starts": n + 1}
+        for row in shelf.downloads
+        if isinstance(n := row["starts"], int)
+    )
+    return written(replace(shelf, downloads=downloads), shelf.records, {}, (), ())
 
 
 def written(

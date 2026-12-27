@@ -182,9 +182,23 @@ def remote_token(data_folder: Path, /) -> str:
     return token
 
 
+def start_counted() -> bool:
+    """Whether the disk has this start in the count of each download left."""
+    try:
+        shelf.count_start()
+    except OSError as error:
+        print(
+            f"downloads left wait for the next start, this one is not counted: {error}",
+            file=sys.stderr,
+        )
+        return False
+    return True
+
+
 def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
     """Starts the sources, and gives the keeper with the state the app opens with and
-    the setup of the sound. The downloads that the last runs did not end go on."""
+    the setup of the sound. The downloads that the last runs did not end go on, once
+    this start is counted."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     loaded = loaded.put(
@@ -208,7 +222,7 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
         loaded.put(seeded).put(voiced),
     )
     if left := shelf.left():
-        keeper.post(DownloadsLeft(left))
+        keeper.post(DownloadsLeft(left, start_counted()))
     return keeper, setup
 
 

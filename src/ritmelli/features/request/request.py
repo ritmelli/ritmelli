@@ -53,8 +53,9 @@ class Request(Command):
         text = self.text.strip()
         if not text:
             return Outcome(state, rejected=Rejected("request.empty"))
-        if YOUTUBE.match(text) and LINK.search(text):
-            return Outcome(state, reply_on=SearchTracks(text, 1, 0, tag=self.mode))
+        if YOUTUBE.match(text) and (link := LINK.search(text)):
+            video = f"https://youtu.be/{link[1]}"
+            return Outcome(state, reply_on=SearchTracks(video, 1, 0, tag=self.mode))
         choice, hits = (
             ("another", OTHER_HITS)
             if self.another

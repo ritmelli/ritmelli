@@ -162,6 +162,15 @@ def left() -> tuple[DownloadAsked, ...]:
     return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
 
 
+def count_start() -> None:
+    """Counts this start in each download left. When the write fails the rows stay as
+    they were, so a later save does not count a start that asked for nothing."""
+    now = _opened()
+    shelf, data = file.counted(now.shelf)
+    disk.write(now.here / NAME, data)
+    now.shelf = shelf
+
+
 def _delete(now: Opened, path: Path, /) -> None:
     if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records):
         path.unlink(missing_ok=True)
