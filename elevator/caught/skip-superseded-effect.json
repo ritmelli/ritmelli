@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/kernel/lane_test.py", "rule": "reportArgumentType", "time": "2026-12-27T17:43:18+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "768e5cfbd36d90b15dfde938c87b6b539c98f7b3b4f55ed135cde55a79b770f0"
+  "fingerprint": "17c565abc07d9ebdc207d399c2f690d556d82963c63906b72a1a9f60e2db47b8"
 }

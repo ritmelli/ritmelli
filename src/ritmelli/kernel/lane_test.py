@@ -83,7 +83,7 @@ def test_a_superseded_effect_waiting_on_sources_does_not_run(
         emit(Resolved(effect))
 
     commands = {"find": Find, "skip": Skip, "load": Load}
-    registry = Registry(commands, (Count,), {("lane_test", Resolved): loaded})
+    registry = Registry(commands, (), {("lane_test", Resolved): loaded})
     executors: dict[type[Effect], Executor] = {
         Search: Executor(Search, "sources", search),
         Resolve: Executor(Resolve, "sources", resolve),
