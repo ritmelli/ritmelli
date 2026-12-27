@@ -47,6 +47,7 @@ class WebView2:
     CoreWebView2InitializationCompleted: DotNetEvent[
         CoreWebView2InitializationCompletedEventArgs
     ]
+    def EnsureCoreWebView2Async(self, environment: None, /) -> object: ...
 
 class Browser:
     webview: WebView2

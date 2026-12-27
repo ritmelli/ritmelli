@@ -271,6 +271,10 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     the title bar back first. A control with no start event keeps the title bar and
     tells nothing.
 
+    pywebview asks for the start before started is added, and nobody here heard one
+    that failed at once. Asked again, WebView2 tells that failure again and does not
+    repeat a start that goes on.
+
     pywebview runs each maximized and restored on a thread of its own, so they can
     come out of order. Each reads Windows under one lock and tells WindowResized
     only after WindowShown and only when the state differs from the last report.
@@ -326,10 +330,14 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         _watch_page(webview2, done)
 
     def before_show() -> None:
-        window.native.browser.webview.CoreWebView2InitializationCompleted += started
-        asked = window.native.WindowState
-        view = window.native.browser.webview.Handle.ToInt64()
-        undos.append(take_off_title_bar(window.native.Handle.ToInt64(), view))
+        webview2, asked = window.native.browser.webview, window.native.WindowState
+        webview2.CoreWebView2InitializationCompleted += started
+        undos.append(
+            take_off_title_bar(
+                window.native.Handle.ToInt64(), webview2.Handle.ToInt64()
+            )
+        )
+        webview2.EnsureCoreWebView2Async(None)
         _restore(window, bounds, asked)
 
     window.events.before_show += before_show
