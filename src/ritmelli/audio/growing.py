@@ -1,5 +1,4 @@
 from collections.abc import Generator
-from contextlib import contextmanager
 from io import DEFAULT_BUFFER_SIZE
 from math import inf
 from pathlib import Path
@@ -32,18 +31,17 @@ class Growing(str):
         with self._changed:
             return monotonic() if self._readers else self._closed
 
-    @contextmanager
-    def _reading(self, stopped: Event) -> Generator[None]:
+    def blocks(self, stopped: Event) -> Generator[bytes]:
         self._readers.append(stopped)
         try:
-            yield
+            yield from self._blocks(stopped)
         finally:
             with self._changed:
                 self._closed = monotonic()
                 self._readers.remove(stopped)
 
-    def blocks(self, stopped: Event) -> Generator[bytes]:
-        with self._reading(stopped), Path(self).open("rb") as file:
+    def _blocks(self, stopped: Event) -> Generator[bytes]:
+        with Path(self).open("rb") as file:
             while True:
                 with self._changed:
                     if stopped.is_set():

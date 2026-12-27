@@ -106,17 +106,18 @@ def test_a_failed_transfer_keeps_the_audio_already_buffered_without_looping() ->
     assert deck.failed == "exit code 1" and not deck.ended
 
 
-def test_a_failed_transfer_is_not_the_end_of_the_song_for_a_transition(
-    monkeypatch: pytest.MonkeyPatch, recorded: Told
+@pytest.mark.parametrize(("start", "ended"), [(164.97, False), (164.98, True)])
+def test_a_failed_transfer_can_hand_over_at_the_retry_cutoff(
+    monkeypatch: pytest.MonkeyPatch, recorded: Told, start: float, ended: bool
 ) -> None:
     polls, deck = Polls(monkeypatch), Deck(1)
-    deck.switch(1, 0.0)
+    deck.switch(1, start)
     tape = Tape(music(1.0, 2.0), RuntimeError("exit code 1"))
     feeder = Feeder(deck, opener(tape), 1, 1, {})
     with feeding(feeder):
         feeder.keep(1)
-        feeder.ask(Feed(1, Growing("partial.webm"), 0.0, False, False))
+        feeder.ask(Feed(1, Growing("part"), start, False, False, retry_before=165.0))
         assert polls.until(lambda: bool(recorded)) and polls.passed(1)
         kept = feeder.kept()
     assert kept is not None and values(kept.blocks) == [1.0, 2.0]
-    assert not kept.ended
+    assert kept.ended is ended

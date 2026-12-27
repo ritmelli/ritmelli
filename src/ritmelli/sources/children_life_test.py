@@ -117,7 +117,10 @@ def test_a_limit_that_moves_ends_the_child_only_once_no_time_is_left(
     monkeypatch.setattr(children, "open_child", opening)
     told: list[object] = []
     hung, ended = [0.1, 0.2, 0.0, 60.0], [60.0, 0.0]
-    for op, left in (("hang", hung), ("late", ended)):
+    broken = Mock(return_value=Child(Mock(poll=Mock(return_value=70))))
+    for op, left in (("hang", hung), ("late", ended), ("broken", [0.0])):
+        if op == "broken":
+            monkeypatch.setattr(children, "open_child", broken)
         before = set(threading.enumerate())
         children.once(
             "fake", {"op": op}, lambda left=left: left.pop(0), told.append, told.append
@@ -126,7 +129,8 @@ def test_a_limit_that_moves_ends_the_child_only_once_no_time_is_left(
         assert all(thread.daemon for thread in started)
         for thread in started:
             thread.join(5.0)
-    assert list(map(type, told)) == [children.SourceLate, children.SourceGone]
+    broken.call_args.args[1](None)
+    assert list(map(type, told)) == [children.SourceLate, *[children.SourceGone] * 2]
     assert (hung, ended) == ([60.0], [0.0])
     ends = [(limit, child.cause, wait.mock_calls) for limit, child, wait in opened]
     assert ends == [(None, "late", [call(0.1), call(0.2)]), (None, None, [call(60.0)])]

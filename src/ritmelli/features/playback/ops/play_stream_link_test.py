@@ -48,7 +48,9 @@ def test_a_pasted_link_plays_with_the_title_and_length_of_its_stream_and_its_cha
     state = State().put(PlaybackState(Track(ref, ref.partition(":")[2]), "loading"))
     found = Resolved(Resolve(ref), "https://e.com/3", None, 213.0, "Three", channel)
     told = PlaybackState(Track(ref, "Three", 213.0, channel), "loading", load_sent=True)
-    load_deck = LoadDeck(found.stream, 0.0, False, None, lane="deck.load")
+    load_deck = LoadDeck(
+        found.stream, 0.0, False, None, retry_before=208.0, lane="deck.load"
+    )
     assert play_stream(state, found) == Outcome(
         state.put(told), events=wanted, reply_on=load_deck
     )

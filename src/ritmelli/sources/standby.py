@@ -35,9 +35,7 @@ HANDLED = (OSError, KeyError, TypeError, children.SourceFailed)
 
 
 class Life:
-    """A download lasts as long as the request that started it gives it. Past that, it
-    goes on only while the deck reads its file, or closed it to SEEK, and a piece came
-    in the last FREEZE_S."""
+    """A recent reader and fresh bytes can extend the initial deadline."""
 
     def __init__(self, seconds: float, ready: Future[Growing | None]) -> None:
         self.piece = children.clock()

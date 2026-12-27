@@ -432,6 +432,7 @@ def _feed(attached: Attached, load: LoadDeck) -> Feed:
         load.repeat,
         load.tag,
         load.keep_waveform,
+        load.retry_before,
     )
 
 

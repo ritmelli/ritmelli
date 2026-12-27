@@ -129,6 +129,7 @@ class Feed(NamedTuple):
     repeat: bool
     tag: str | None = None
     keep_waveform: bool = False
+    retry_before: float = 0.0
 
     def saved(self, stream: str) -> Self:
         return self._replace(stream=stream, measure=False, keep_waveform=False)
@@ -420,7 +421,9 @@ class Feeder:
             reason = str(error)
             whole = False
             if isinstance(reading.feed.stream, Growing):
-                frames, self._cut = 0, feed.generation
+                frames = 0
+                end = feed.seconds + reading.count * BLOCK / RATE
+                self._cut = feed.generation if end < feed.retry_before else None
         finally:
             if accumulator is not None:
                 accumulator.flush()

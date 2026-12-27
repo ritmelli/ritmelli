@@ -17,7 +17,7 @@ from ritmelli.audio.a_to_b_test import (
 )
 from ritmelli.audio.effects import Plan
 from ritmelli.audio.feeder import Feed, OpenDecoder
-from ritmelli.audio.feeder_test import Tape, music
+from ritmelli.audio.feeder_test import Tape, music, opener
 from ritmelli.audio.growing import Growing
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound_journal_test import planned
@@ -164,23 +164,16 @@ def test_the_next_was_not_ready_for_a_track_sought_past_its_end_and_not_for_a_cu
     cut, whole = Gate(music(*[0.25] * 50), 50, error), Gate(music(*[0.25] * 100), 101)
     polls, slow = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 50)
     coming, left = Growing("coming.webm"), Gate(music(*[0.25] * 50), 50, error)
-    tapes = {
-        "a.webm": Tape(music(0.25), None),
-        broken: cut,
-        TITLE: whole,
-        coming: left,
-        LINK: slow,
-        "past_the_end.webm": Tape(music(), None),
-    }
-    with rigged(text, told, named(tapes)) as (sound, _):
+    tapes = opener(Tape(music(0.25), None), cut, whole, left, slow, Tape(music(), None))
+    with rigged(text, told, tapes) as (sound, _):
         assert told.wait(messages.Started)
-        sound.feed(0, Feed(3, broken, 60.0, False, False))
+        sound.feed(0, Feed(3, broken, 60.0, False, False, retry_before=165.0))
         sound.send(messages.Load(3, 0, 3, 60.0))
         assert told.wait(messages.Started, 2)[1:]
         sound.prepare(next_track(4, TITLE), (None, None), told)
         assert whole.allow(101) and polls.quiet() and cut.allow(51)
         assert told.wait(messages.Ended) and polls.quiet()
-        sound.feed(0, Feed(5, coming, 60.5, False, False))
+        sound.feed(0, Feed(5, coming, 60.5, False, False, retry_before=165.0))
         sound.send(messages.Load(5, 0, 5, 60.5))
         assert told.wait(messages.Started, 3)[2:]
         sound.drop()

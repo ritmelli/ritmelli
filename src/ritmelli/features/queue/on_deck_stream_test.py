@@ -16,7 +16,7 @@ from ritmelli.kernel import Outcome, State, message
 from ritmelli.sources.effects import Resolve, Resolved
 
 TRACK = Track("youtube:9DO79KC_qoE", "Two", 213.0, similar=True)
-STREAM = LoadDeck("https://stream.invalid/audio", 0.0, False, None, lane="deck.load")
+STREAM = LoadDeck("https://a", 0.0, False, None, retry_before=208.0, lane="deck.load")
 DENIED = DeckFailed(STREAM, "ffmpeg did not exit with code 0: 3436169992")
 STATE = State().put(PlaybackState(TRACK, "loading", starting=True, load_sent=True))
 
