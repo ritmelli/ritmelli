@@ -322,7 +322,7 @@ class HomeSites:
     def __init__(self, running: Served, /) -> None:
         self._running = running
         self._networks: set[tuple[str, int, str | None]] = set()
-        self._wanted: list[str] = []
+        self._eligible: list[str] = []
         self._refused: set[str] = set()
         self.open: dict[str, Home] = {}
 
@@ -336,7 +336,7 @@ class HomeSites:
         stayed = {self._host(address) for address, *_ in networks & self._networks}
         self._networks = networks
         came = self._running.came_by(stayed)
-        left = [each for each in self._wanted if each != chosen]
+        left = [each for each in self._eligible if each != chosen]
         return [each for each in left if self._host(each) in came][:1]
 
     async def _opened(self, address: str, /) -> bool:
@@ -357,14 +357,19 @@ class HomeSites:
         self, chosen: str | None, adapters: Sequence[HomeAdapter], /
     ) -> None:
         kept = self._kept(chosen, adapters)
-        self._wanted = [chosen, *kept] if chosen else kept
+        wanted = [chosen, *kept] if chosen else kept
         for home in list(self.open.values()):
-            if home.fell() or home.address not in self._wanted:
+            if home.fell() or home.address not in wanted:
                 await home.close()
                 self._running.hosts.discard(self._host(home.address))
                 del self.open[home.address]
-        due = [each for each in self._wanted if each not in self.open]
-        self._refused = {each for each in due if not await self._opened(each)}
+        due = [each for each in wanted if each not in self.open]
+        try:
+            self._refused = {each for each in due if not await self._opened(each)}
+        finally:
+            self._eligible = [
+                each for each in wanted if each in self.open or each in self._eligible
+            ]
 
 
 async def at_home(running: Served, /) -> None:

@@ -64,8 +64,8 @@ def test_a_vpn_leaves_the_site_on_the_network_that_had_the_route_and_on_no_other
 
 
 def looked(monkeypatch: pytest.MonkeyPatch, looks: list[Look]) -> Network:
-    """Each look has the route, the adapters, the address by which the phone comes after
-    it, and the addresses served, the one shown first."""
+    """Each look gives the route, adapters, a visit, disconnect or no action, and the
+    addresses served. The displayed address comes first when there is one."""
     routes, adapters, visits, served = zip(*looks, strict=True)
     given = Network(routes, set(), set(), adapters=adapters, visits=visits)
     network = went(monkeypatch, given)
