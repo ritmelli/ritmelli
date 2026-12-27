@@ -1,3 +1,4 @@
+import errno
 import random
 import socket
 from collections.abc import Callable
@@ -6,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from ritmelli.features.library.state import LibraryState
+from ritmelli.features.library.state import DownloadAsked, LibraryState
 from ritmelli.kernel import Effect, Emit, Role
 from ritmelli.kernel.effect import EFFECT_PACKAGES, Executor, executors
 from ritmelli.kernel.keeper import Keeper
@@ -16,7 +17,7 @@ from ritmelli.sources import children
 from ritmelli.sources.effects import DownloadAudio, Downloaded, DownloadFailed, Hit
 from ritmelli.storage import disk
 from ritmelli.storage.legacy import folder
-from ritmelli.storage.shelf.downloads_test import held, no_room
+from ritmelli.storage.shelf.downloads_test import held, no_room, opened, rows, save
 from ritmelli.storage.shelf.file import STARTS
 from ritmelli.storage.start_test import REGISTRY
 from ritmelli.transports import run
@@ -164,19 +165,20 @@ def test_a_start_counts_only_once_the_port_and_the_sound_opened(
     quiet(monkeypatch, [])
     open_sound = sound.start
 
-    def opened(post: Emit, setup: SoundSetup, /) -> Callable[[], None]:
+    def sounded(post: Emit, setup: SoundSetup, /) -> Callable[[], None]:
         at_sound.append(held(here))
         return open_sound(post, setup)
 
-    monkeypatch.setattr(sound, "start", opened)
+    monkeypatch.setattr(sound, "start", sounded)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
-    left: Any = {"ref": f"youtube:{ONE}", "label": "One", "starts": 0}
-    shelf: Any = {"version": 1, "records": [], "imported": [], "downloads": [left]}
-    disk.write(here / "library" / "shelf.json", shelf)
+    left = DownloadAsked(f"youtube:{ONE}", "One")
+    opened(here)
+    save(left)
     with socket.create_server((run.HOST, 0)) as other:
-        with pytest.raises(OSError, match="attempting to bind"):
+        with pytest.raises(OSError) as refused:
             run.served(other.getsockname()[1])
-    assert (held(here), live) == ([left], [])
+    assert refused.value.errno == errno.EADDRINUSE
+    assert (held(here), live) == (rows(0, left), [])
     run.served(0).close()
-    assert (at_sound, held(here)) == ([[left]], [{**left, "starts": 1}])
-    assert [each.ref for each in live] == [left["ref"]]
+    assert (at_sound, held(here)) == ([rows(0, left)], rows(1, left))
+    assert [each.ref for each in live] == [left.ref]
