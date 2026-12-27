@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/machine/aftermath/setup_log_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T01:52:57+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/machine/aftermath/setup_log_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T01:52:57+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/machine/aftermath/updater_silent_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:05:08+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "af7faf38fcb79a283cc5ce8fc600cc6cda743506cb5e960a4f8075e1e21513a5"
+  "fingerprint": "387edad280f5fea9e381207681efc18b205d7aee52a890c3e1980ecc9c4ab3f3"
 }
