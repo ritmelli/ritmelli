@@ -18,7 +18,8 @@ ONE_NUMBER_OF_EACH = (
     " playback.stuck_loading=sent_to_sound playback.silent_midway=at_seconds"
     " playback.sounds_while_paused=repeat playback.gave_up=offline queue.stopped=queued"
     " queue.stream_again=retries queue.ended_early=lost_most sound.dried=lap_seconds"
-    " transition.no_beat_short_start=near_end youtube.attested=took_seconds"
+    " transition.ended_early=queued transition.no_beat_short_start=near_end"
+    " youtube.attested=took_seconds"
     " youtube.attest_no_edge=took_seconds youtube.similar_bot=yt_dlp"
     " youtube.songs_limit=recovered youtube.channel_video=yt_dlp"
     " youtube.warm_other=recovered youtube.stream_bot=fast_off"
@@ -100,8 +101,16 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
     numbers = {"errno": 13}
     fault: Raw = {"type": "OSError", "causes": [], "frames": [], "numbers": numbers}
     listed = ("pc.error", "health", "_drain", "ritmelli-waveform", "Timer", "pywebview")
-    page = ("window.started", "window.page_failed")
-    for place in (*listed, *page, "skip", "DeckStarted", "OpenDevices"):
+    own = (
+        "skip",
+        "DeckStarted",
+        "OpenDevices",
+        "aftermath.updater",
+        "stall-watch",
+        "window.page_failed",
+        "window.started",
+    )
+    for place in (*listed, *own):
         kept = Kept.of_record(journaled("fault", where=place, fault=fault))
         assert kept == ({"kind": "fault", "where": place, "numbers": numbers}, 0)
     child = Kept.of_record(journaled("child", process="deno", numbers="torn"))
