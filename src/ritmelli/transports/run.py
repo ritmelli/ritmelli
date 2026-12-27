@@ -239,7 +239,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     )
     keeper.start()
     gc.freeze()
-    stop_aftermath = aftermath.start()
+    stop_aftermath = aftermath.start(data_folder)
     stop_health = health.start(keeper.snapshot, meter, data_folder)
     keeper.post(CoversDue())
     if invite is not None:
