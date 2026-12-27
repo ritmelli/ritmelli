@@ -1,5 +1,10 @@
+import signal
+import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
+from unittest import mock
 
 import mutate
 import pytest
@@ -17,6 +22,32 @@ PATHS = (
     "src/ritmelli/audio/device.py",
 )
 SAME = "def same(a, b):\n    for equal in [a == b]:\n        return int(equal)\n"
+HOLDER = """import socket, sys, time
+with socket.socket() as sock:
+    try:
+        sock.bind(("127.0.0.1", int(sys.argv[1])))
+    except OSError:
+        print("busy", flush=True)
+    else:
+        sock.listen()
+        print(sock.getsockname()[1], flush=True)
+        time.sleep(30)
+"""
+READS = f"""import subprocess, sys, values
+from pathlib import Path
+def test_reads():
+    held = Path("port")
+    port = held.read_text() if held.exists() else "0"
+    with subprocess.Popen([sys.executable, "-c", {HOLDER!r}, port], stdout=subprocess.PIPE) as helper:
+        try:
+            for _ in range(getattr(values, "READS", 1)):
+                reply = helper.stdout.readline().strip()
+                assert reply.isdigit()
+                held.write_bytes(reply)
+                Path("ready").touch()
+        finally:
+            helper.terminate()
+"""
 
 
 def test_a_survivor_shows_before_a_run_stopped_at_the_next_mutant(
@@ -59,3 +90,66 @@ def test_a_file_the_catalog_kind_covers_runs_the_catalog_tests_and_another_does_
         mutate.survivors(tmp_path, path, set(), set())
     catalog = [tmp_path / CATALOG_TEST]
     assert ran == [catalog, catalog, []]
+
+
+@pytest.mark.timeout(20)
+def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test = tmp_path / "values_test.py"
+    test.write_text(READS, "utf-8")
+    values = tmp_path / "values.py"
+    values.write_text("READS = 2\n", "utf-8")
+    ready = tmp_path / "ready"
+
+    def timed_out(process: subprocess.Popen[bytes], timeout: float) -> None:
+        until = time.monotonic() + 10
+        while not ready.exists() and time.monotonic() < until:
+            time.sleep(0.01)
+        assert ready.exists()
+        raise subprocess.TimeoutExpired(process.args, timeout)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess.Popen, "communicate", timed_out)
+        assert mutate.failure(tmp_path, [test]) == b"the tests ran past 120 s\n"
+    values.write_text("pass\n", "utf-8")
+    assert mutate.failure(tmp_path, [test]) is None
+
+
+@pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM])
+def test_a_stop_during_cleanup_waits_for_the_copy_and_restores_the_handlers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sent: signal.Signals
+) -> None:
+    cleanup = tempfile.TemporaryDirectory[str].cleanup
+    before = signal.getsignal(sent)
+    folders: list[Path] = []
+
+    def interrupt(folder: tempfile.TemporaryDirectory[str]) -> None:
+        folders.append(Path(folder.name))
+        handler = signal.getsignal(sent)
+        assert callable(handler)
+        handler(sent, None)
+        cleanup(folder)
+
+    monkeypatch.setattr(mutate, "changed", mock.Mock(return_value={"file.py": {1}}))
+    monkeypatch.setattr(mutate, "copied", mock.Mock(return_value=tmp_path))
+    monkeypatch.setattr(mutate, "survivors", mock.Mock(return_value=[]))
+    monkeypatch.setattr(tempfile.TemporaryDirectory, "cleanup", interrupt)
+    made = mock.Mock(wraps=tempfile.TemporaryDirectory)
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", made)
+    with pytest.raises(KeyboardInterrupt):
+        mutate.main(tmp_path, "HEAD")
+    made.assert_called_once_with(ignore_cleanup_errors=True)
+    assert signal.getsignal(sent) is before
+    assert len(folders) == 1 and not folders[0].exists()
+
+
+def test_a_job_refused_before_pytest_can_run_stops_the_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    process = mock.Mock()
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(mutate, "windows_job", mock.Mock(return_value=None))
+    with pytest.raises(OSError, match="Windows refused the job for pytest"):
+        mutate.isolate(process)
+    process.kill.assert_called_once_with()
