@@ -10,6 +10,7 @@ from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.renamed import renamed
 from ritmelli.features.queue.ops.renamed_test import EDITED
 from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
 
@@ -76,3 +77,8 @@ def test_the_fifth_similar_song_after_twenty_chosen_becomes_its_album_track() ->
     placed = replace(album, similar=True, seed_title="Seed", kind="song")
     start, after = (State().put(QueueState(items=(*before, e))) for e in (clip, placed))
     assert swap(start, clip.ref, TRACK) == after
+    active = TransitionState(stage="finding", qid=clip.qid, burst="changed")
+    due = TransitionState(stage="due", burst="changed")
+    assert swap(start.put(active), clip.ref, TRACK) == after.put(due)
+    for other in (replace(active, qid="o0"), replace(active, burst="asked")):
+        assert swap(start.put(other), clip.ref, TRACK) == after.put(other)

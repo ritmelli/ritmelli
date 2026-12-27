@@ -11,7 +11,7 @@ from ritmelli.storage.effects import AudioMissing
 def audio_missing(state: State, event: AudioMissing, /) -> Outcome[Result]:
     gone, transition = f"shelf:{event.of.record}", state[TransitionState]
     if transition.burst == "changed":
-        return Outcome(state)
+        return given_up(state, "finding")
     match state[QueueState].items:
         case (Entry(transition.qid, ref) as head, *_) if (
             ref == gone and transition.stage == "finding"
@@ -20,4 +20,6 @@ def audio_missing(state: State, event: AudioMissing, /) -> Outcome[Result]:
                 return find_as(state, streamed)
             return given_up(state, "finding")
         case _:
+            if transition.burst:
+                return given_up(state, "finding")
             return Outcome(state)

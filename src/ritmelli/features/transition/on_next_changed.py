@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.audio.effects import DropTransition
+from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.ops.find_next import find_next
 from ritmelli.features.transition.ops.prepared import prepared
 from ritmelli.features.transition.ops.upcoming import upcoming
@@ -15,15 +16,17 @@ def next_changed(state: State, event: NextChanged, /) -> Outcome[Result]:
     transition = state[TransitionState]
     if transition.stage not in ("due", "finding", "planning", "armed"):
         return Outcome(state, effects=upcoming(state))
-    found = find_next(state.put(replace(transition, coming=None, qid=None)))
-    if found.state[TransitionState].qid == transition.qid and not event.swapped:
+    items = state[QueueState].items
+    same = items and items[0].qid == transition.qid
+    if same and not event.swapped and transition.burst != "changed":
         return Outcome(state)
     drop = (DropTransition(),) if prepared(state) else ()
-    if not found.effects and transition.burst is None:
-        return replace(found, effects=drop)
+    if not items or transition.stage != "finding" or (same and event.swapped):
+        transition = replace(transition, coming=None, stage="due", qid=None)
+    if not items and transition.burst is None:
+        return Outcome(state.put(transition), effects=drop)
     wait = Wait(BURST_S, lane="transition.burst")
     if transition.burst is not None:
-        pending = replace(found.state[TransitionState], burst="changed")
-        return Outcome(found.state.put(pending), (*drop, wait))
-    asked = replace(found.state[TransitionState], burst="asked")
-    return Outcome(found.state.put(asked), (*drop, *found.effects, wait))
+        return Outcome(state.put(replace(transition, burst="changed")), (*drop, wait))
+    found = find_next(state.put(replace(transition, burst="asked")))
+    return Outcome(found.state, (*drop, *found.effects, wait))

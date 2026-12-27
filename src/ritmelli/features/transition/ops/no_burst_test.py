@@ -5,20 +5,20 @@ from ritmelli.features.playback.ops.cued import cued
 from ritmelli.features.playback.ops.rewound import rewound
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_deck_changed import deck_changed
-from ritmelli.features.transition.on_deck_changed_test import ARMED, MOVED
+from ritmelli.features.transition.on_deck_changed_overlap_test import OVERLAP
+from ritmelli.features.transition.on_deck_changed_test import ARMED, MOVED, ONE_AGAIN
 from ritmelli.features.transition.on_deck_marked import deck_marked
 from ritmelli.features.transition.on_deck_marked_test import MARKED
 from ritmelli.features.transition.on_next_changed import next_changed
-from ritmelli.features.transition.on_resolve_failed_again_test import LOOKUP
+from ritmelli.features.transition.on_resolve_failed_again_test import LOOKUP, ON_AIR
 from ritmelli.features.transition.on_waited import waited
-from ritmelli.features.transition.on_waited_burst_test import WAITED
+from ritmelli.features.transition.on_waited_burst_test import CHANGED, WAITED
 from ritmelli.features.transition.on_waited_test import ENDED, PLAYING
 from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Outcome, Result
 
 QUEUE = PLAYING[QueueState]
-AWAY = next_changed(PLAYING.put(QueueState(items=QUEUE.items[::-1])), NextChanged())
-BACK = next_changed(AWAY.state.put(QUEUE), NextChanged()).state
+BACK = PLAYING.put(CHANGED)
 
 
 def only_after_mark[R: Result](jump: Outcome[R], seek: SeekDeck) -> None:
@@ -33,9 +33,13 @@ def only_after_mark[R: Result](jump: Outcome[R], seek: SeekDeck) -> None:
 
 
 def test_a_jump_clears_the_wait_but_keeps_the_arm_until_the_deck_moves() -> None:
-    assert rewound(PLAYING.put(replace(ARMED, burst="asked")))[0] == PLAYING.put(ARMED)
-    assert BACK[TransitionState].burst == "changed"
-    assert rewound(PLAYING)[0] == PLAYING
-    due = PLAYING.put(TransitionState(stage="due", burst="asked"))
-    for state in (BACK, AWAY.state, due):
+    queued = replace(QUEUE, items=(ONE_AGAIN, *QUEUE.items))
+    for burst in ("asked", None):
+        armed = PLAYING.put(queued).put(replace(ARMED, burst=burst))
+        jumped = rewound(armed)[0].put(QUEUE)
+        assert jumped[TransitionState] == TransitionState(armed=ARMED.armed)
+        assert next_changed(jumped, NextChanged()) == Outcome(jumped)
+    for state in (PLAYING.put(OVERLAP), ON_AIR):
+        assert rewound(state)[0] == state
+    for state in (BACK, PLAYING, PLAYING.put(TransitionState(burst="asked"))):
         assert rewound(state)[0][TransitionState] == TransitionState()

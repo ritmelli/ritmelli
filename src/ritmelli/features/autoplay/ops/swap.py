@@ -3,6 +3,8 @@ from dataclasses import replace
 from ritmelli.features.autoplay.ops.left_out import left_out
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.ops.given_up import given_up
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
 
@@ -14,6 +16,9 @@ def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
     )
     if track is None or entry is None or track.ref in left_out(state):
         return state
+    transition = state[TransitionState]
+    if transition.burst == "changed" and transition.qid == entry.qid:
+        state = given_up(state, "finding").state
     items = tuple(
         swapped(state, each, track) if each is entry else each for each in queue.items
     )

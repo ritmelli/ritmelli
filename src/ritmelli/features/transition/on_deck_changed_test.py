@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 from ritmelli.audio.effects import DropTransition, MarkDeck, Plan
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
@@ -39,12 +37,10 @@ def test_a_track_shorter_than_the_preparation_is_marked_at_its_start() -> None:
 
 def test_a_paused_track_is_marked_and_a_move_clears_the_transition_that_came() -> None:
     state = EMPTY_QUEUE.put(PlaybackState(ONE, "paused"))
-    state = state.put(TransitionState(done=PLAN, stage="due"))
+    state = state.put(TransitionState(done=PLAN, stage="due", burst="changed"))
     assert deck_changed(state, MOVED) == Outcome(
         state.put(TransitionState(stage="waiting")), effects=(_mark(20.0),)
     )
-    changed = state.put(replace(state[TransitionState], burst="changed"))
-    assert deck_changed(changed, MOVED) == deck_changed(state, MOVED)
 
 
 def test_a_track_with_no_duration_is_not_marked() -> None:
@@ -56,13 +52,11 @@ def test_a_track_with_no_duration_is_not_marked() -> None:
 
 def test_repeat_drops_what_was_prepared_and_keeps_the_transition_that_came() -> None:
     state = EMPTY_QUEUE.put(PlaybackState(ONE, "playing", repeat=True))
-    state = state.put(TransitionState(done=PLAN, stage="planning", qid="q2"))
+    planned = TransitionState(done=PLAN, stage="planning", qid="q2", burst="asked")
+    state = state.put(planned)
     assert deck_changed(state, DeckChanged(moved=False)) == Outcome(
         state.put(TransitionState(done=PLAN)), effects=(DropTransition(),)
     )
-    asked = state.put(replace(state[TransitionState], burst="asked"))
-    unmoved = DeckChanged(moved=False)
-    assert deck_changed(asked, unmoved) == deck_changed(state, unmoved)
 
 
 def test_a_loading_track_is_not_marked() -> None:

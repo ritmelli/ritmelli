@@ -29,6 +29,9 @@ def test_a_downloaded_recommendation_keeps_its_waveform_for_the_handover() -> No
     [effect] = resolved(state, found).effects
     assert isinstance(effect, PrepareTransition)
     assert effect.load.keep_waveform and effect.load.tag == first.ref
+    for burst in ("asked", "changed"):
+        planning = resolved(state.put(replace(FINDING, burst=burst)), found).state
+        assert planning[TransitionState] == replace(PLANNING, burst="asked")
 
 
 @pytest.mark.parametrize(

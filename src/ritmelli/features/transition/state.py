@@ -4,6 +4,7 @@ from typing import Literal
 from ritmelli.audio.effects import Plan
 from ritmelli.features.queue.state import Entry
 from ritmelli.kernel import Event, Role, shown, slice_
+from ritmelli.ports.clock.effects import Wait
 
 
 @dataclass(frozen=True)
@@ -40,3 +41,9 @@ class DeckChanged(Event, feature="transition"):
 @dataclass(frozen=True)
 class NextChanged(Event, feature="transition"):
     swapped: bool = False
+
+
+@dataclass(frozen=True)
+class BurstEnded(Event, feature="transition"):
+    of: Wait
+    first: tuple[tuple[str, str], ...]

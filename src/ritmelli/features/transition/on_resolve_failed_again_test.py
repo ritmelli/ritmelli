@@ -29,9 +29,10 @@ def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
     state = _finding(CHOSEN)
     due = state.put(TransitionState(stage="due"))
     changed = state.put(replace(state[TransitionState], burst="changed"))
+    pending = state.put(TransitionState(stage="due", burst="changed"))
     for failed in (OFFLINE, CUT):
         assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
-        assert resolve_failed(changed, failed) == Outcome(changed)
+        assert resolve_failed(changed, failed) == Outcome(pending)
 
 
 def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None:

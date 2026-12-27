@@ -4,7 +4,8 @@
     {"file": "src/ritmelli/features/transition/on_resolve_failed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/features/transition/on_resolved_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"},
     {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T21:49:50+00:00", "tool": "lint-imports"},
-    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T18:59:25+00:00", "tool": "python tools/proof/prove.py"}
+    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T18:59:25+00:00", "tool": "python tools/proof/prove.py"},
+    {"file": "src/ritmelli/audio/voice_changer/converter_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:40:06+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "36e2df091dab931b46fbcc2b8ef7c7650fee7b3733a6158cd7f07baaea8586d6"
+  "fingerprint": "540a13246cdc87fd559fee1d5c767c42bf73d45927be2cd4da874c474a626806"
 }
