@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T00:05:11+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T19:33:13+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "f7b9c3f230b054f138ea97c8253e3f65a6718cfa7991b4b09ef270383dacb748"
+  "fingerprint": "a22ba41fb338384cd61b478f524407b9be0c9addc547844bf34d052f293908d0"
 }

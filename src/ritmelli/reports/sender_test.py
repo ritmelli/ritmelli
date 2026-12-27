@@ -45,15 +45,13 @@ class Run(Server, threading.Event):
         self.spool, self.answers = Spool(root), [*answers]
         self.passed, self.posted = 0.0, list[tuple[float, str]]()
         self.on_post, self.meanwhile = nothing, list[Callable[[], None]]()
-        self.on_connect, self.connected = nothing, 0
+        self.on_connect, self.tries = nothing, 0
         self.code, self.choice = Installation(root), YES
         self.may: Callable[[Report], bool] = lambda _: True
 
         class Inline(threading.Thread):
             start = threading.Thread.run
-
-            @override
-            def join(self, timeout: float | None = None) -> None: ...
+            join = Mock()
 
         patch.setattr(sender, "Event", lambda: self)
         patch.setattr(sender, "Thread", Inline)
@@ -71,7 +69,7 @@ class Run(Server, threading.Event):
 
     @override
     def post(self, envelope: bytes, may: Callable[[], bool] | None = None) -> Answer:
-        self.connected += 1
+        self.tries += 1
         self.on_connect()
         if may is None or not may():
             raise Withdrawn
@@ -159,15 +157,14 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 
 
 def chosen(
-    patch: pytest.MonkeyPatch, folder: Path, when: str, *said: TelemetryState
+    root: Path, when: str, *said: TelemetryState, refusing: bool = False, only: str = ""
 ) -> tuple[Run, set[str | None]]:
-    """Open over an old code, agree, then change the choice at the named moment."""
+    """Change consent during a single report or a batch whose first post fails."""
     real = sender.disk.write
 
     def say(now: str) -> None:
         if now == when:
             run.choose(*unsaid)
-            unsaid.clear()
 
     def write(path: Path, data: Json) -> None:
         real(path, data)
@@ -175,35 +172,37 @@ def chosen(
 
     def may(report: Report) -> bool:
         leaves = run.code.may_leave(report, run.choice, "3")
-        say("answers" if run.connected else "asks")
+        say("answers" if run.tries else "asks")
         return leaves
 
     def agree() -> None:
-        assert Installation(folder).id is None
+        assert Installation(root).id is None
         run.choose(YES)
 
     def fill() -> None:
         codes.add(run.code.id)
-        for each in "cad" if said == (NO,) else "adc":
+        for each in only or ("cad" if said == (NO,) else "adc"):
             code = None if each == "c" else run.code.id
             run.put(each, installation=code, by_person=each != "a")
         run.sender.wake()
 
     def retry() -> None:
-        if when == "sleeps":
-            assert run.passed == 0 and Installation(folder).id is None
+        assert when != "sleeps" or (run.passed == 0 and Installation(root).id is None)
         codes.discard(run.code.id)
 
-    run = Run(patch, folder, OFFLINE, TAKEN)
-    run.code.draw(lambda: True)
-    unsaid, codes = list(said), {run.code.id}
-    patch.setattr(sender.disk, "write", write)
-    run.put("left", installation=run.code.id)
-    run.may, run.on_post = may, partial(say, "posts")
-    run.on_connect = partial(say, "connects")
-    run.meanwhile = [agree, fill, partial(say, "sleeps"), retry]
-    run.choice = NO if when == "asks" else TelemetryState()
-    run.sender.start(run.choice)
+    with pytest.MonkeyPatch.context() as patch:
+        if refusing:
+            patch.setattr(Path, "unlink", spool_test.failed)
+        run = Run(patch, root, TAKEN if only else OFFLINE, TAKEN)
+        run.code.draw(lambda: True)
+        unsaid, codes = iter(said), {run.code.id}
+        run.may, run.on_post = may, partial(say, "posts")
+        run.on_connect = partial(say, "connects")
+        patch.setattr(sender.disk, "write", write)
+        run.put("left", installation=run.code.id)
+        run.meanwhile = [agree, fill, partial(say, "sleeps"), retry]
+        run.choice = NO if when == "asks" else TelemetryState()
+        run.sender.start(run.choice)
     return run, codes
 
 
@@ -268,18 +267,19 @@ def test_a_no_counts_from_the_next_report_on(
     whens = ("asks", "connects", "answers", "draws", "posts", "sleeps")
     orders = ((NO, YES), (OLDER, YES), (NO,)) * 2
     for n, (when, said) in enumerate(zip(whens, orders, strict=True)):
-        folder, refusing = tmp_path / f"{n}", n % 2
-        with monkeypatch.context() as other:
-            if refusing:
-                other.setattr(Path, "unlink", spool_test.failed)
-            run, codes = chosen(other, folder, when, *said)
+        folder = tmp_path / str(n)
+        run, codes = chosen(folder, when, *said, refusing=bool(n % 2))
         left = "ac" if when in whens[4:] and YES in said else "cc"
         assert run.posted == [*zip((0, sender.RETRIES[0]), left, strict=True)]
-        assert run.connected == 2 + (when in whens[1:3])
+        assert run.tries == 2 + (when in whens[1:3])
         assert len(recorded) == n + 1
         after = Installation(folder)
         assert len(codes) == 2 and after.id not in codes
         assert (after.id is None) == (said == (NO,))
+    for each, said in (("a", (OLDER,)), ("c", (NO, YES)), ("d", (OLDER,))):
+        when = "answers" if each == "a" else "connects"
+        run, _ = chosen(tmp_path / each, when, *said, only=each)
+        assert (run.tries, run.posted) == ((1, []) if each == "a" else (2, [(0, each)]))
     for last, when in product((NO, OLDER), ("clear", "truncate", "unlink")):
         withdrawn(tmp_path / f"{when}-{last.choice}", when, last)
     withdrawn(tmp_path / "again", "truncate", NO, YES)
