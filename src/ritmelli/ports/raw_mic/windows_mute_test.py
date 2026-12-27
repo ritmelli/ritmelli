@@ -101,7 +101,10 @@ def test_a_read_counts_for_its_microphone_alone_and_one_that_fails_is_a_mute(
     for _ in range(2):
         held = mute.read_once(held)
         assert mute.shut(9) == "windows_mute"
-    held = mute.read_once(mute.read_once(held))
+        now[0] += 1
+    held = mute.read_once(held)
+    now[0] += 1
+    held = mute.read_once(held)
     assert [mute.shut(9), mute.shut(9)] == ["windows_mute", None]
     read.side_effect = lambda: mute.shut(7) is None
     held = mute.read_once(held)
@@ -114,10 +117,6 @@ def test_a_read_counts_for_its_microphone_alone_and_one_that_fails_is_a_mute(
     read.side_effect = ValueError("NULL COM pointer access")
     assert (mute.read_once((9, read)), mute.shut(9)) == (None, "windows_mute")
     assert [each["opens"] for each in recorded] == [True] * 3
-    read.side_effect = [False]
-    held = mute.read_once((9, read))
-    read.side_effect = lambda: mute.shut(7) and 1 / 0
-    assert (mute.read_once(held), mute.shut(9)) == (None, "windows_mute")
 
 
 def test_a_change_during_a_search_that_hangs_leaves_the_old_microphone_unread(
@@ -163,9 +162,20 @@ def test_a_search_thrown_away_changes_no_look_and_one_that_fails_is_a_mute(
     for _ in range(3):
         assert mute.shut(7) == "windows_mute"
         assert (mute.read_once(None), mute.shut(263)) == (None, None)
+    mute_of.side_effect = None
+    for target in (7, 263):
+        mute.shut(target)
+        assert mute.read_once(None) == (target, read)
+        assert mute.shut(target) is None
     mute_of.side_effect = OSError("no answer")
     assert (mute.read_once(None), mute.shut(263)) == (None, "windows_mute")
     assert [each["where"] for each in recorded] == ["hear"] * 2
+    mute = WindowsMute(lambda _target: read)
+    mute.shut(9)
+    read.side_effect = [False]
+    held = mute.read_once((9, read))
+    read.side_effect = lambda: mute.shut(7) and 1 / 0
+    assert (mute.read_once(held), mute.shut(9)) == (None, "windows_mute")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows Core Audio")
