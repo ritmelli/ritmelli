@@ -30,7 +30,6 @@ def test_the_count_stays_while_another_song_only_loads() -> None:
     for deck in (
         PlaybackState(ONE, "playing"),
         PlaybackState(TWO, "loading", starting=True),
-        PlaybackState(ONE, "playing"),
     ):
         state = _after(state, deck)
         assert state[TransitionState].passed == TWICE

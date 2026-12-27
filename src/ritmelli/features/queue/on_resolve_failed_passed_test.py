@@ -36,6 +36,9 @@ def test_a_song_passed_over_while_a_link_played_counts_once_on_the_deck() -> Non
 
 def test_songs_passed_over_count_no_more_once_a_song_with_no_video_plays() -> None:
     passed = _passed(_passed(LINK_ON_AIR.put(QueueState(items=NEXT))))
+    failed = passed.put(SIMILAR[PlaybackState])
+    left = QueueState(items=NEXT[2:], played=(DROPPED.ref,))
+    assert resolve_failed(failed, OFFLINE) == waits(passed.put(left), "Dropped")
     count = passed_during(passed, Track("shelf:r1", "Record"), True)
     start = passed.put(TransitionState(passed=count)).put(SIMILAR[PlaybackState])
     deck = resolve_failed(start, OFFLINE).state[PlaybackState]

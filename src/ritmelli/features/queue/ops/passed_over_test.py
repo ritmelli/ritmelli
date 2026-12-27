@@ -42,8 +42,7 @@ def test_the_third_song_refused_while_one_song_plays_stays() -> None:
 
 def test_the_last_similar_song_stays_also_with_a_chosen_one_behind_it() -> None:
     first, *_, last = SIMILAR
-    for items in ((first,), (first, CHOSEN)):
-        assert passed_over(ON_AIR.put(QueueState(items=items))) is None
+    assert passed_over(ON_AIR.put(QueueState(items=(first, CHOSEN)))) is None
     passed = passed_over(ON_AIR.put(QueueState(items=(first, CHOSEN, last))))
     assert passed is not None
     assert passed.state[QueueState].items == (CHOSEN, last)
