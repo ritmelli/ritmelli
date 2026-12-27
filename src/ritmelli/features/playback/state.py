@@ -2,7 +2,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from ritmelli.features.library.state import Tempo
-from ritmelli.kernel import Event, Message, Role, shown, slice_
+from ritmelli.kernel import Event, Message, Role, shown, slice_, unseen
+from ritmelli.sources.effects import Resolve
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class PlaybackState:
     gain_db: float | None = shown(None, to={Role.PHONE})
     starting: bool = False
     load_sent: bool = False
+    backup: tuple[Resolve, ...] = unseen(())
     next_play: int = 0
 
 
