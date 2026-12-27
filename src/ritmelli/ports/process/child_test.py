@@ -31,7 +31,7 @@ REFUSES_A_JOB = {
     "OpenProcess": HANDLE,
     "AssignProcessToJobObject": 0,
 }
-FLAGS = {"win32": (0x08000000, 0x80), "linux": (0, None)}
+FLAGS = {"win32": (0x08000004, 0x80), "linux": (0, None)}
 KILLS = {
     "win32": [
         ("WinDLL", "kernel32"),
@@ -41,6 +41,11 @@ KILLS = {
         ("AssignProcessToJobObject", JOB, HANDLE),
         ("CloseHandle", HANDLE),
         ("CloseHandle", JOB),
+        ("WinDLL", "kernel32"),
+        ("OpenProcess", 0x800, False, PID),
+        ("WinDLL", "ntdll"),
+        ("NtResumeProcess", HANDLE),
+        ("CloseHandle", HANDLE),
         ("WinDLL", "kernel32"),
         ("OpenProcess", 1, False, PID),
         ("TerminateProcess", HANDLE, 1),

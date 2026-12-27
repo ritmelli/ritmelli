@@ -8,7 +8,6 @@ from unittest import mock
 
 import pytest
 
-from ritmelli.ports.process import child as process
 from ritmelli.ports.process.child import (
     open_below_normal,
     open_child,
@@ -57,13 +56,14 @@ def test_spawn_opens_as_open_child_with_no_stderr(
         def wait(self, timeout: float | None) -> int:
             return 0
 
+        def poll(self) -> int:
+            return 0
+
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(subprocess, "Popen", Popen)
-    monkeypatch.setattr(
-        process, "windows_job", mock.Mock(return_value=None), raising=False
-    )
     spawn([sys.executable])
-    open_child([sys.executable], lambda _: None, lambda _: None, None)
+    changer = [sys.executable, "--voice-changer"]
+    open_child(changer, lambda _: None, lambda _: None, None)
     flags = [
         (options["creationflags"], getattr(options["startupinfo"], "dwFlags", None))
         for options in opened

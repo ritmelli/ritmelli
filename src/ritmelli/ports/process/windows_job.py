@@ -9,6 +9,7 @@ EXTENDED_LIMITS = 9
 EXTENDED_LIMITS_SIZE = 36
 LIMIT_FLAGS = 4
 KILL_ON_JOB_CLOSE = 0x2000
+PROCESS_SUSPEND_RESUME = 0x800
 
 
 class WindowsJob:
@@ -40,3 +41,14 @@ def windows_job(pid: int) -> WindowsJob | None:
     ) and kernel.AssignProcessToJobObject(job.handle, process)
     kernel.CloseHandle(process)
     return job if held else None
+
+
+def let_run(pid: int) -> None:
+    """Starts a child that opened suspended. Popen closed the handle of its thread, so
+    this goes by the process."""
+    kernel = ctypes.WinDLL("kernel32")
+    process = ctypes.c_void_p(kernel.OpenProcess(PROCESS_SUSPEND_RESUME, False, pid))
+    status = ctypes.WinDLL("ntdll").NtResumeProcess(process)
+    kernel.CloseHandle(process)
+    if status < 0:
+        raise OSError(f"Windows kept the child suspended: {status & 0xFFFFFFFF:#x}")

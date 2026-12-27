@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/process/child.py", "rule": "C901", "time": "2026-12-27T01:30:00+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/process/child_threads_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-27T01:31:56+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "3ad0e82698815f8effbe5449c7700a663b6fea1479b088d1aa1284d8388b9987"
+  "fingerprint": "1749c2c279d580bbdb264d5df64d5d303f880a3090d30872a351f5733418839c"
 }

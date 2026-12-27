@@ -12,11 +12,12 @@ from typing import IO, Literal, LiteralString, cast
 
 from ritmelli import diagnostics
 from ritmelli.ports.process.dump import Dump
-from ritmelli.ports.process.windows_job import WindowsJob, windows_job
+from ritmelli.ports.process.windows_job import WindowsJob, let_run, windows_job
 
 STARTF_FORCEOFFFEEDBACK = 0x80
 PROCESS_TERMINATE = 0x1
 BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+CREATE_SUSPENDED = 0x4
 NATIVE = 0xC0000000
 RAISED = 70
 EXIT_S = 1.0
@@ -34,14 +35,19 @@ def limit_of(cause: Cause | None) -> dict[str, float]:
     return {cause: 1} if cause in ("late", "frozen") else {}
 
 
-def _with_programs(name: LiteralString | None, pid: int) -> int | WindowsJob:
+def _with_programs(pid: int, alone: bool) -> int | WindowsJob:
     """What ends a child with each program it runs: its job on Windows, or its pid alone
-    when Windows refuses the job, and minus its pid on Linux, for its process group. The
-    voice changer runs no program and gets no job: with the app gone, it gives the
-    microphone its voice back before it ends."""
+    when Windows refuses the job, and minus its pid on Linux, for its process group. On
+    Windows a child that gets a job opened suspended and runs only now: the python.exe
+    of a virtual environment opens the real one at once, and what opens before the job
+    stays out of it."""
     if sys.platform != "win32":
         return -pid
-    return pid if name == VOICE_CHANGER else windows_job(pid) or pid
+    if alone:
+        return pid
+    target = windows_job(pid) or pid
+    let_run(pid)
+    return target
 
 
 def terminate(target: int | WindowsJob) -> None:
@@ -124,6 +130,24 @@ def _open(
     )
 
 
+def _open_with_programs(
+    argv: Sequence[str], priority: int, alone: bool
+) -> tuple[subprocess.Popen[bytes], Child]:
+    """The voice changer is alone: it runs no program and gets no job, so with the app
+    gone it gives the microphone its voice back before it ends. No other child stays
+    suspended: one that does not get to run is ended, and its open fails."""
+    flags = priority if alone else priority | CREATE_SUSPENDED
+    process = _open(argv, subprocess.PIPE, flags, group=0)
+    try:
+        child = Child(process)
+        child.target = _with_programs(child.pid, alone)
+    except BaseException:
+        process.kill()
+        with process:
+            raise
+    return process, child
+
+
 def _text(raw: bytes) -> str:
     return raw.decode(errors="replace").rstrip("\r\n")
 
@@ -165,14 +189,12 @@ def _listen(
 ) -> Child:
     """Whoever hears the end of the output kills the child at once, at times before a
     child that crashed has its exit code. So the cause is read before that."""
-    process = _open(argv, subprocess.PIPE, priority, group=0)
-    child = Child(process)
-    dump = Dump()
-    errors = cast(IO[bytes], process.stderr)
     name: LiteralString | None = next(
         (PROCESS_OF[arg] for arg in argv if arg in PROCESS_OF), None
     )
-    child.target = _with_programs(name, child.pid)
+    process, child = _open_with_programs(argv, priority, name == VOICE_CHANGER)
+    dump = Dump()
+    errors = cast(IO[bytes], process.stderr)
 
     def hear() -> None:
         for raw in child.stdout:
