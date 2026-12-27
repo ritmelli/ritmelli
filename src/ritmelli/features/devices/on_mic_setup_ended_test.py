@@ -40,11 +40,14 @@ def test_a_mic_setup_that_failed_says_the_mic_is_not_ready_and_opens_nothing() -
     assert (error.key, error.params) == ("devices.mic_not_ready", {"name": USB})
 
 
-@pytest.mark.parametrize(("inputs", "other"), [((), None), (("CABLE",), PLAY_FAILED)])
+@pytest.mark.parametrize(
+    ("inputs", "outputs", "other"),
+    [((), ("Speakers",), None), (("CABLE",), (), PLAY_FAILED)],
+)
 def test_the_last_mic_that_left_while_it_opened_or_was_prepared_is_said_nothing_of(
-    inputs: tuple[str, ...], other: Message | None
+    inputs: tuple[str, ...], outputs: tuple[str, ...], other: Message | None
 ) -> None:
-    without = DevicesState(USB, inputs=inputs, outputs=("Speakers",))
+    without = DevicesState(USB, inputs=inputs, outputs=outputs)
     late = MicChecked(USB, False)
     preparing = mic_checked(State(), late).state.put(without)
     shown = preparing if other is None else errored(preparing, other)
