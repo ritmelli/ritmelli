@@ -49,7 +49,7 @@ class Installation:
         code = self._code
         return code and code.since
 
-    def draw(self, may: Callable[[], bool] = lambda: True) -> None:
+    def draw(self, may: Callable[[], bool]) -> None:
         """A fresh code if still allowed, so nothing joins what left before a no to what
         leaves after it. A disk that refuses the code leaves none."""
         self.forget()
@@ -61,8 +61,7 @@ class Installation:
             self._code = code
 
     def forget(self) -> None:
-        """The code of now is gone at once. Its file is emptied first, so when the disk
-        refuses to delete it the next run reads no code there."""
+        """The code of now is gone at once, also when the disk refuses to delete it."""
         self._code = None
         with suppress(OSError):
             os.truncate(self._path, 0)

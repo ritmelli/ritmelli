@@ -32,9 +32,8 @@ LONGEST_ASKED = Constant(
 
 
 class LastChoice(NamedTuple):
-    """What the person chose last, and how many choices ended the code from before them:
-    each one that is not a yes, also the one the app opens with, and each yes of this
-    run to the usage text the app shows. So a yes that comes back is another choice."""
+    """Count each refusal or missing answer, including at startup, and each new
+    agreement to the text shown. A yes after a withdrawal has a new count."""
 
     made: TelemetryState
     ended: int = 0
@@ -67,15 +66,13 @@ class Sender:
         self._try_at = 0.0
 
     def start(self, telemetry: TelemetryState, /) -> None:
-        """telemetry is the choice the app opens with. With no yes in it, the code that
-        another run left goes first, with the reports that carry it."""
+        """With no saved yes, retire the old code and its reports on the first turn."""
         self._choice = LastChoice(telemetry, int(telemetry.choice != "on"))
         self._settled = self._drawn_for = LastChoice(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
 
     def follow(self, telemetry: TelemetryState, /) -> None:
-        """For each state of the app, on the kernel thread: it only keeps the choice and
-        wakes the thread, which does the rest."""
+        """On the kernel thread, remember the choice and wake the sender."""
         if telemetry != self._choice.made:
             ends = telemetry.choice != "on" or agreed(telemetry, self._shown)
             self._choice = LastChoice(telemetry, self._choice.ended + ends)
@@ -87,9 +84,8 @@ class Sender:
         self._woken.set()
 
     def stop(self) -> None:
-        """Waits for the disk at most as long as a write tries, and never for the
-        network. What did not leave stays on disk, except each report with a code that
-        is not for the last choice. No draw begins once this runs."""
+        """Wait up to the disk retry limit for cleanup, never for the network.
+        Unsent reports stay on disk unless they carry a retired code."""
         self._stopped = True
         self._woken.set()
         closing = Thread(target=self._close, name=NAME, daemon=True)
@@ -97,8 +93,7 @@ class Sender:
         closing.join(disk.TRIES * disk.STEP)
 
     def _close(self) -> None:
-        """A code that is not for the last choice goes, also one the disk refused to
-        delete: the next run may open with an older one. A begun draw ends first."""
+        """Let a write finish before judging its code. Retry any failed deletion."""
         with self._drawing:
             if self._drawn_for != self._choice or self._installation.id is None:
                 self._take_back()
@@ -157,8 +152,6 @@ class Sender:
         return leaving[0] if leaving else None
 
     def _send(self, report: Report, /) -> None:
-        """A choice made since the turn began holds the report back, also on the open
-        connection, and the next turn says whether it leaves."""
         now = time()
         envelope = report.envelope(now)
 

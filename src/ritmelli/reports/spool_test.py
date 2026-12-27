@@ -221,10 +221,11 @@ def test_a_report_another_program_holds_open_goes_out_once_a_run_and_leaves_one_
     assert [each.name for each in (tmp_path / "sent").iterdir()] == ["2-held.json"]
 
 
-def test_each_call_reads_and_changes_the_folder_in_its_turn_and_rests_between_files(
+def test_each_call_reads_and_changes_the_folder_only_in_its_turn(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    turn, seen = Lock(), list[tuple[str, bool]]()
+    turn, seen = Lock(), list[bool]()
+    reads: list[str] = []
     full = [report(each, installation="a1") for each in IDS[:20]]
     seeded(tmp_path / "waiting", full)
     seeded(tmp_path / "sent", full, first=1)
@@ -233,7 +234,9 @@ def test_each_call_reads_and_changes_the_folder_in_its_turn_and_rests_between_fi
 
     def watched(real: Callable[..., object]) -> Callable[..., object]:
         def call(path: Path, *args: object, **more: object) -> object:
-            seen.append((real.__name__, turn.locked()))
+            seen.append(turn.locked())
+            if real.__name__ in ("read_bytes", "sleep"):
+                reads.append(real.__name__)
             return real(path, *args, **more)
 
         return call
@@ -249,7 +252,6 @@ def test_each_call_reads_and_changes_the_folder_in_its_turn_and_rests_between_fi
     for call in (put, spool.waiting, sent, partial(spool.drop, "one"), spool.clear):
         seen.clear()
         call()
-        assert seen and all(locked for _, locked in seen)
-        read = [name for name, _ in seen if name in ("read_bytes", "sleep")]
-        assert ("read_bytes", "read_bytes") not in pairwise(read)
+        assert seen and all(seen)
+    assert ("read_bytes", "read_bytes") not in pairwise(reads)
     assert spool.waiting() == []
