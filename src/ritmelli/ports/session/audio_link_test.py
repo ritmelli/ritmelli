@@ -2,53 +2,44 @@ import asyncio
 import ssl
 from asyncio import StreamReader, StreamWriter
 from collections.abc import Awaitable, Callable
+from itertools import product
 from typing import Any, get_args, override
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
-from aiohttp import ClientConnectionResetError, ClientWebSocketResponse, WSMsgType, web
+from aiohttp import ClientError, ClientWebSocketResponse, web
 from aiohttp.http import WebSocketWriter
 from aiohttp.test_utils import TestClient
 
 from ritmelli.ports.session import audio_link, relay_test
-from ritmelli.ports.session.audio_link import TURNS_PER_PING, After, AudioLink
+from ritmelli.ports.session.audio_link import After, AudioLink
 from ritmelli.ports.session.outbound import Outbound
 from ritmelli.ports.session.outbound_test import TLS
 from ritmelli.ports.session.relay_test import LIMITS, Held, Relay, block, framed, stamp
 
-type Running = asyncio.Task[After]
-
-SOUND, _, PART = framed("audio_from_pc")
+_, _, PART = framed("audio_from_pc")
+REFUSAL = b"\x88\2" + (4400).to_bytes(2)
 
 
 class Voice:
     """Gives each message once, then nothing. An error in its place is raised."""
 
     def __init__(self, *messages: bytes | Exception) -> None:
-        self.left, self.spent = [*messages], asyncio.Event()
+        self.left, self.last = [*messages], PART
         self.steps: list[object] = []
 
     def part(self) -> bytes:
         self.steps.append("part")
-        return PART
+        return self.last
 
     def due(self) -> bytes:
         if not self.left:
-            self.spent.set()
             return b""
         asyncio.get_running_loop().call_soon(self.steps.append, "turn")
         message = self.left.pop(0)
         if isinstance(message, Exception):
             raise message
         return message
-
-    async def halted(self) -> int:
-        before = 0
-        while len(self.left) != before:
-            before = len(self.left)
-            await asyncio.sleep(0.02)
-        assert before
-        return before
 
 
 class Slow(Relay):
@@ -70,7 +61,9 @@ class Slow(Relay):
     @override
     async def listen(self, held: Held) -> None:
         self.taken.put_nowait(held)
+        held[1].pause_reading()
         await self.reads.wait()
+        held[1].resume_reading()
         await super().listen(held)
 
 
@@ -86,9 +79,13 @@ def played(said: Callable[[AudioLink, Slow], Awaitable[None]], within: int) -> N
     asyncio.run(asyncio.wait_for(served(), within))
 
 
-def started(link: AudioLink, voice: Voice, resume: str) -> Running:
+def started(link: AudioLink, voice: Voice, resume: str) -> asyncio.Task[After]:
     run = link.run(resume, voice, lambda: voice.steps.append("opened"))
     return asyncio.create_task(run)
+
+
+def running_tasks() -> list[asyncio.Task[Any]]:
+    return [each for each in asyncio.all_tasks() if "audio_link.py" in repr(each)]
 
 
 async def later(seconds: float) -> None:
@@ -103,12 +100,11 @@ async def later(seconds: float) -> None:
 
 @pytest.fixture(autouse=True)
 def waited(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    seen: list[float] = []
-
     async def passed(seconds: float) -> None:
         seen.append(seconds)
         await asyncio.sleep(0)
 
+    seen: list[float] = []
     monkeypatch.setattr(audio_link, "sleep", passed)
     return seen
 
@@ -134,14 +130,13 @@ def test_each_message_leaves_whole_in_the_step_it_was_due_and_a_part_is_the_last
         assert len(whole) == LIMITS["audio_message_bytes"]
         sent = [b"", stamp(0), whole, PART + block(32_642, 240), *still]
         running = started(link, voice := Voice(*sent), relay.resume)
-        await voice.spent.wait()
+        while voice.left:
+            await asyncio.sleep(0)
         running.cancel()
-        await asyncio.wait((running, asyncio.create_task(relay.ended.get())))
+        await asyncio.wait((running,))
         steps: list[object] = ["opened"]
-        for turn, each in enumerate(sent):
-            steps += [b"heard"] * (turn % TURNS_PER_PING == 0)
+        for each in sent:
             steps += [each, "turn"] if each else ["turn"]
-            steps += [WSMsgType.PING] * (each == whole)
         assert voice.steps == [*steps, "part", PART, (1000).to_bytes(2)]
         assert running.cancelled() and b"".join(relay.frames) == b"".join(sent) + PART
         asked = relay.requests[-1]
@@ -180,7 +175,13 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
         there = f"https://127.0.0.1:{other.sockets[0].getsockname()[1]}"
         async with other, Outbound(tls).opened() as session:
             assert await told(AudioLink(there, session)) == ("again", [])
-        assert [b"the-given-tls" in each for each in greetings] == [True]
+            assert [b"the-given-tls" in each for each in greetings] == [True]
+            unsigned = AsyncMock(side_effect=ssl.SSLCertVerificationError)
+            asyncio.get_running_loop().create_connection = unsigned
+            assert await told(AudioLink(there, session)) == ("again", [])
+            [tried] = unsigned.await_args_list
+            tried.kwargs["sock"].close()
+            assert tried.kwargs["ssl"] is tls
         assert given == set(get_args(After))
         assert relay.resume not in "".join([caplog.text, *capfd.readouterr()])
 
@@ -189,88 +190,60 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
     played(said, 5)
 
 
-def test_a_relay_that_stops_reading_stops_the_sound_and_the_link_can_still_end(
-    waited: list[float],
-) -> None:
-    async def stuck(link: AudioLink, relay: Slow) -> tuple[Running, Voice, Held]:
-        waited.clear()
-        running = started(link, voice := Voice(*[stamp(0)] * 1000), relay.resume)
-        await voice.halted()
-        held = await relay.taken.get()
-        await held[0].send_str("later")
-        await held[0].send_bytes(SOUND)
-        await asyncio.gather(held[0].ping(), held[0].pong())
-        await later(12)
-        await voice.halted()
-        assert 0.5 < sum(waited) < 1.01
-        return running, voice, held
-
-    async def lost(link: AudioLink, relay: Slow) -> None:
-        running, _, (_, transport) = await stuck(link, relay)
-        transport.abort()
-        assert await running == "again"
-
-    async def silent(link: AudioLink, relay: Slow) -> None:
-        running, *_ = await stuck(link, relay)
-        await later(4)
-        assert not running.done()
-        await later(1)
-        assert running.result() == "again"
-
-    async def left(link: AudioLink, relay: Slow) -> None:
-        running, voice, (_, transport) = await stuck(link, relay)
-        before = len(voice.left)
+@patch.object(ClientWebSocketResponse, "pong", AsyncMock(side_effect=ClientError))
+def test_the_voice_stops_and_the_end_is_whole(caplog: pytest.LogCaptureFixture) -> None:
+    async def said(link: AudioLink, relay: Slow) -> None:
         relay.reads.set()
-        while len(voice.left) == before:
-            await asyncio.sleep(0)
-        transport.pause_reading()
-        before = await voice.halted()
-        asyncio.get_running_loop().call_soon(transport.resume_reading)
-        running.cancel()
-        await asyncio.wait((running,))
-        assert len(voice.left) == before >= 900
-        assert relay.frames == [stamp(0)] * (1000 - before) + [PART]
+        wrongs = (), (ZeroDivisionError(),), (OSError(22, "lost"),)
+        for given, cancels, every, wrong in product(range(3), range(9), (0, 1), wrongs):
+            left = cancels = cancels or int(not wrong)
+            voice = Voice(*[stamp(0)] * given, *wrong, stamp(0))
+            running = started(link, voice, relay.resume)
+            socket, transport = await relay.taken.get()
+            while not running.done():
+                transport.write(b"" if every else b"\x8a\0")
+                if left and "opened" in voice.steps and len(voice.left) == 1:
+                    left -= 1
+                    for each in running_tasks() if every else [running]:
+                        each.cancel()
+                await asyncio.sleep(0)
+            assert running.cancelled() if cancels else running.exception() in wrong
+            assert not running_tasks() and (every or socket.close_code == 1000)
+            assert (await relay.ended.get()).close_code == 1000
+            assert (relay.frames, len(voice.left)) == ([stamp(0)] * given + [PART], 1)
+            relay.frames.clear()
+        for last, turns in product((REFUSAL, b"\x89\0"), range(40)):
+            running = started(link, Voice(), relay.resume)
+            (await relay.taken.get())[1].write(last)
+            for _ in range(turns):
+                await asyncio.sleep(0)
+            asked = running.cancel()
+            await asyncio.wait((running,))
+            assert running.cancelled() == asked
 
-    for said in (lost, silent, left):
-        played(said, 20)
+    played(said, 5)
+    assert "audio_link" not in caplog.text
 
 
 def test_what_the_relay_says_is_ignored_and_a_long_message_closes_the_link(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def hung_up(writer: WebSocketWriter, code: int, message: bytes) -> None:
-        if writer.use_mask:
-            raise ClientConnectionResetError
-        await close(writer, code, message)
-
     async def said(link: AudioLink, relay: Slow) -> None:
-        relay.reads.set()
-        running = started(link, Voice(), relay.resume)
-        socket, _ = await relay.taken.get()
-        await socket.send_bytes(bytes(1025))
-        assert await running == "again"
-        running = started(link, Voice(), relay.resume)
-        socket, _ = await relay.taken.get()
-        await socket.send_bytes(bytes(1024))
-        await socket.ping(b"there")
+        hung_up = AsyncMock(side_effect=ClientError)
         monkeypatch.setattr(WebSocketWriter, "close", hung_up)
-        await socket.close(code=4400)
-        assert await running == "never"
-
-    monkeypatch.setattr(ClientWebSocketResponse, "pong", pong := AsyncMock())
-    close = WebSocketWriter.close
-    played(said, 5)
-    pong.assert_awaited_once_with(b"there")
-
-
-def test_an_error_of_the_voice_ends_the_link_and_is_raised() -> None:
-    async def said(link: AudioLink, relay: Slow) -> None:
-        relay.reads.set()
-        for times, wrong in enumerate((ZeroDivisionError(), OSError(22, "lost")), 1):
-            with pytest.raises(type(wrong)):
-                await started(link, Voice(SOUND, wrong), relay.resume)
-            socket = await relay.ended.get()
-            assert (relay.frames, socket.close_code) == ([SOUND, PART] * times, 1000)
+        for sound, last, after in (
+            (stamp(0), b"\x82\x7e\4\1" + bytes(1025), "again"),
+            (stamp(0), b"", "again"),
+            (stamp(0), REFUSAL, "never"),
+            (bytes(9_000_000), REFUSAL, "never"),
+        ):
+            running = started(link, voice := Voice(*[sound] * 9000), relay.resume)
+            socket, transport = await relay.taken.get()
+            await socket.send_str("later")
+            await socket.send_bytes(bytes(1024))
+            await asyncio.sleep(0.02)
+            transport.write(last) if last else transport.abort()
+            assert await running == after and voice.left
 
     played(said, 5)
 
@@ -278,15 +251,24 @@ def test_an_error_of_the_voice_ends_the_link_and_is_raised() -> None:
 def test_a_relay_that_never_answers_holds_neither_the_start_nor_the_end() -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
         failing = started(link, Voice(wrong := ZeroDivisionError()), relay.resume)
-        ending = started(link, voice := Voice(SOUND), relay.resume)
-        await voice.spent.wait()
+        lost = started(link, Voice(TimeoutError()), relay.resume)
+        ending = started(link, voice := Voice(stamp(0)), relay.resume)
+        voice.last = PART * 10**6
+        while voice.left or relay.taken.qsize() < 3:
+            await asyncio.sleep(0)
         ending.cancel()
         relay.audio_answer = 503
         opening = started(link, Voice(), relay.resume)
-        for seconds, over in ((0.5, 0), (0.7, 2), (8.2, 2), (0.7, 3)):
+        for seconds, over in ((0.5, 0), (0.7, 3), (8.2, 3), (0.7, 4)):
             await later(seconds)
-            assert failing.done() + ending.done() + opening.done() == over
+            assert failing.done() + lost.done() + ending.done() + opening.done() == over
+            ending.cancel()
         assert (ending.cancelled(), opening.result()) == (True, "again")
         assert failing.exception() is wrong
+        assert lost.result() == "again" and not running_tasks()
+        for _ in range(3):
+            (wire := (await relay.taken.get())[1]).resume_reading()
+            while not wire.is_closing():
+                await asyncio.sleep(0)
 
     played(said, 15)
