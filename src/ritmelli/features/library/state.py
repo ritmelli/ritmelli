@@ -32,6 +32,7 @@ class Record:
     played_at: str | None = None
     icon: str | None = None
     from_youtube: bool = False
+    source_title: str | None = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,11 @@ class LibraryState:
 class DownloadAsked(Event, feature="library"):
     ref: str
     label: str
+
+
+@dataclass(frozen=True)
+class DownloadsLeft(Event, feature="library"):
+    downloads: tuple[DownloadAsked, ...]
 
 
 @dataclass(frozen=True)

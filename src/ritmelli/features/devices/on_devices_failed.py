@@ -17,8 +17,8 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     if asked.lane != "devices.reader_reopen":
         turns = reader_turns(state)
         devices = replace(devices, reader_lost=False, reader_reopens=turns)
-    if asked.lane == devices.choosing:
-        devices = replace(devices, choosing=None)
+    if devices.choosing is not None and asked.lane == devices.choosing:
+        devices = replace(devices, choosing=None, list_reopens=0)
     closed = unopened(state.put(devices))
     mic_listed = first_physical(*devices.inputs) is not None
     mic_can_open = mic_listed and not devices.choosing
@@ -26,7 +26,8 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     match asked.lane:
         case "devices.choose" | "devices.choose_mic" | "devices.choose_headphones":
             refused = Rejected("devices.not_opened", detail=event.reason)
-            return Outcome(closed.state, effects=(wanted(state),), rejected=refused)
+            back = () if devices.choosing else (wanted(state),)
+            return Outcome(closed.state, effects=back, rejected=refused)
         case _ if mic_can_open and default_refused:
             return Outcome(closed.state, effects=(replace(asked, headphones=None),))
         case _:
