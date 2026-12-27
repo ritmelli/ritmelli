@@ -9,6 +9,7 @@ from ritmelli.kernel import State
 @pytest.mark.parametrize(
     ("chosen", "opened", "said"),
     [
+        (("USB", "BUDS"), ("Usb", "Buds"), None),
         (
             ("default", "Phones"),
             ("Mic", "Buds"),
@@ -32,7 +33,7 @@ from ritmelli.kernel import State
     ],
 )
 def test_the_deck_says_which_chosen_device_is_missing_and_what_opened_instead(
-    chosen: tuple[str, str], opened: tuple[str, str | None], said: str
+    chosen: tuple[str, str], opened: tuple[str, str | None], said: str | None
 ) -> None:
     error = warned(State().put(DevicesState(*chosen)), *opened)[PlaybackState].error
     assert (None if error is None else error.text) == said

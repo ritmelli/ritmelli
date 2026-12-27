@@ -40,7 +40,10 @@ def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
         or DEFAULT == devices.chosen_mic != asked.mic
         or DEFAULT == devices.chosen_headphones != asked.headphones
     )
-    stays = kept.mic in mics and kept.headphones in outputs
+    mic_stays = kept.mic in mics or is_listed(kept.mic, (mic,))
+    stays = mic_stays and (
+        kept.headphones in outputs or is_listed(kept.headphones, (headphones,))
+    )
     moved = default_since and moved_since_start(state, kept)
     return () if stays and not moved and not setup_ended else (kept,)
 

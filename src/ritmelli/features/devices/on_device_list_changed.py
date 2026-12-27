@@ -19,7 +19,8 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
         return Outcome(state.put(replace(listed, list_reopens=since_choice)))
     asked = wanted(after)
     if before.list_read:
-        chosen_mic_came = asked.mic not in (DEFAULT, *before.inputs)
+        named = asked.mic != DEFAULT
+        chosen_mic_came = named and not is_listed(asked.mic, before.inputs)
         mic_moved = default_mic(listed) not in (None, default_mic(before))
         mic, headphones = before.active_mic, before.active_headphones
         mic_left = is_listed(mic, before.inputs) and not is_listed(mic, event.inputs)
