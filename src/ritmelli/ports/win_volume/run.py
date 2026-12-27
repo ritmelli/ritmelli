@@ -236,25 +236,21 @@ def _unless_windows_fails[T](ask: Callable[[], T]) -> T | None:
     return answer
 
 
-def _timed_endpoint(target: int) -> Any:
-    enter_com()
-    active = _active(_enumerator(), CAPTURE)
-    found = [device for device in active if target_of(_guid(device)) == target]
-    if len(found) != 1 or _text(found[0], core_audio().bus) not in TIMED_BUSES:
-        return None
-    return _control(found[0])
-
-
 class _Registration:
-    def __init__(self, endpoint: Any, mutes: Any, listener: Any) -> None:
-        self._endpoint, self._mutes, self._seen = endpoint, mutes, 0
-        self.end = finalize(
-            self,
-            _unless_windows_fails,
-            lambda: endpoint.UnregisterControlChangeNotify(listener),
-        )
+    def __init__(self, device: Any) -> None:
+        audio = core_audio()
+        self._endpoint = _control(device)
+        self._mutes, self._seen = audio.MuteNotifications(), 0
+        self._listener = self._mutes.QueryInterface(audio.IAudioEndpointVolumeCallback)
+        self._endpoint.RegisterControlChangeNotify(self._listener)
+        self.end = finalize(_own.life, _unless_windows_fails, self._unregister)
         self.end.atexit = False
-        self._as_the_thread_ends = ref(_own.life, self.end)
+
+    def _unregister(self) -> None:
+        try:
+            self._endpoint.UnregisterControlChangeNotify(self._listener)
+        finally:
+            del self._listener, self._endpoint
 
     def muted(self) -> bool:
         now = bool(self._endpoint.GetMute())
@@ -263,13 +259,12 @@ class _Registration:
 
 
 def _registered(target: int) -> _Registration | None:
-    endpoint = _timed_endpoint(target)
-    if endpoint is None:
+    enter_com()
+    active = _active(_enumerator(), CAPTURE)
+    found = [device for device in active if target_of(_guid(device)) == target]
+    if len(found) != 1 or _text(found[0], core_audio().bus) not in TIMED_BUSES:
         return None
-    mutes = core_audio().MuteNotifications()
-    listener = mutes.QueryInterface(core_audio().IAudioEndpointVolumeCallback)
-    endpoint.RegisterControlChangeNotify(listener)
-    return _Registration(endpoint, mutes, listener)
+    return _Registration(found[0])
 
 
 _own = local()

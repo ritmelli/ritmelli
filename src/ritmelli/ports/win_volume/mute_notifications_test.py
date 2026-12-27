@@ -136,16 +136,16 @@ def test_a_thread_that_ends_has_ended_its_notifications(
     fails: bool, pc: Pc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     mics = [pc.plug(guid, "USB") for guid in (SECOND, FIRST)]
-    mute, kept, raised = run.MicMute(), list[Any](), list[BaseException | None]()
+    mute, kept, raised = run.MicMute(), list[Any](), list[threading.ExceptHookArgs]()
     listener, frames = run.core_audio().MuteNotifications, list[Any]()
-    told = listener.OnNotify
+    told, released_by = listener.OnNotify, set[int]()
 
     def told_as_the_collector_runs(mutes: Any, notification: Any) -> None:
         gc.collect()
         told(mutes, notification)
 
-    def hook(told: threading.ExceptHookArgs) -> None:
-        raised.append(told.exc_value)
+    def released(obj: Any) -> None:
+        released_by.add(threading.get_ident())
 
     def work() -> None:
         kept.append(mute.of(target_of(FIRST)))
@@ -164,19 +164,21 @@ def test_a_thread_that_ends_has_ended_its_notifications(
         if fails:
             raise LookupError
 
-    monkeypatch.setattr(threading, "excepthook", hook)
+    monkeypatch.setattr(threading, "excepthook", raised.append)
     monkeypatch.setattr(listener, "OnNotify", told_as_the_collector_runs)
+    monkeypatch.setattr("comtypes.COMObject._final_release_", released)
     ended = in_a_thread(work)
-    frames.clear()
     assert (mics[1].listeners, pc.alive()) == ([], 0)
+    assert released_by == {ended}
+    frames.clear()
     assert mics[1].called == ["Activate", REGISTER, "GetMute", UNREGISTER]
     assert mics[1].threads == {ended}
-    assert [type(each) for each in raised] == [LookupError] * fails
+    assert [type(each.exc_value) for each in raised] == [LookupError] * fails
     assert (kept[0](), kept[1], mics[1].called[-1]) == (None, False, UNREGISTER)
     answered = [*LOOKED_UP * 2, UNREGISTER, UNREGISTER, *LOOKED_UP]
     assert kept[2:] == [(LOOKED_UP * 2, 6), (answered, 4)]
     assert mics[0].called == [*answered, UNREGISTER]
-    assert (mics[0].threads, mics[0].held) == ({ended}, [6, 5, 4])
+    assert (mics[0].threads, mics[0].held) == ({ended}, [6, 4, 4])
 
 
 def test_a_registration_windows_refuses_gives_no_read_and_ends_nothing(pc: Pc) -> None:

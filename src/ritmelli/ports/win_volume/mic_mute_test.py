@@ -68,10 +68,11 @@ class Notification(Structure):
 
 class Mic:
     def __init__(self, guid: str, bus: str) -> None:
-        self.guid, self.bus, self.id_failure, self.failing = guid, bus, 0, ""
+        self.guid, self.bus, self.id_failure = guid, bus, 0
         self.muted = self.unplugged = False
-        self.context = range(1, 17)
-        self.called, self.threads, self.held = list[str](), set[int](), list[int]()
+        self.called = list[str]()
+        self.failing, self.context = "", range(1, 17)
+        self.threads, self.held = set[int](), list[int]()
         self.listeners, self.meanwhile = list[tuple[Any, Any]](), list[bool]()
 
     def reached(self, method: str) -> None:
