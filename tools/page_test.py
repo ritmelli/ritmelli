@@ -207,4 +207,5 @@ def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use_and_no_commi
     told.append(refusal(["new", *OPTIONS]))
     git(ui.parent, "init", "-q")
     told.append(refusal(["new", *OPTIONS]))
-    assert told == [f"{NO_PAGE} is not on this PC", *[f"{NO_PAGE} gives none"] * 3]
+    no_list = f"{NO_PAGE} does not give the list of its files"
+    assert told == [f"{NO_PAGE} is not on this PC", *[no_list] * 3]
