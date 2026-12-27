@@ -3,7 +3,7 @@ import json
 import struct
 from collections.abc import Awaitable, Callable
 from hashlib import sha256
-from itertools import count
+from itertools import count, product
 from pathlib import Path
 from secrets import token_urlsafe
 from time import monotonic
@@ -11,12 +11,7 @@ from typing import Any, cast
 
 import pytest
 from aiohttp import ClientWebSocketResponse as Dialed
-from aiohttp import (
-    WebSocketError,
-    WSMessageTypeError,
-    WSServerHandshakeError,
-    web,
-)
+from aiohttp import WebSocketError, WSMessageTypeError, WSServerHandshakeError, web
 from aiohttp.test_utils import TestClient, TestServer
 
 type Client = TestClient[web.Request, web.Application]
@@ -259,8 +254,9 @@ def stamp(at: int, /) -> bytes:
     return struct.pack("<4sIq", b"TIME", 8, at)
 
 
-async def listening(pc: Client, key: str, *sent: bytes) -> Dialed:
-    socket = await pc.ws_connect(AUDIO, headers={"Authorization": key})
+async def listening(pc: Client, key: str | None, *sent: bytes) -> Dialed:
+    headers = {} if key is None else {"Authorization": key}
+    socket = await pc.ws_connect(AUDIO, headers=headers)
     for each in sent:
         await socket.send_bytes(each)
     return socket
@@ -271,7 +267,7 @@ async def with_audio(relay: Relay, pc: Client) -> tuple[Dialed, Dialed]:
     return link, await listening(pc, f"Bearer {relay.resume}")
 
 
-async def barred(pc: Client, status: int, *keys: str) -> None:
+async def barred(pc: Client, status: int, *keys: str | None) -> None:
     for each in keys:
         with pytest.raises(WSServerHandshakeError) as refused:
             await listening(pc, each)
@@ -332,6 +328,7 @@ def test_the_file_is_the_agreed_one_and_the_last_welcome_takes_the_place() -> No
                 assert (await link.receive()).data == due
         link = await dialed(pc, AGAIN | {"resume": relay.resume}, CAPS | {"role": "pc"})
         assert [await link.receive_json() for _ in range(3)][1:] == [MUTED, REFUSED]
+        assert (len(relay.requests), len(relay.messages)) == (19, 44)
 
     assert sha256(FILE.read_bytes()).hexdigest() == SHA256
     talk(said)
@@ -362,6 +359,7 @@ def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) ->
             chain.append((await late.receive_json())["resume"])
         assert [each for _, each in relay.live] == [chain[0], *chain[2:]]
         sent = [LATER, *(each for each in FROM_PC.values() if each["type"] != "hello")]
+        sent += sent[::-1]
         for each in sent:
             await new.send_json(each)
         await new.close()
@@ -401,6 +399,7 @@ def test_a_broken_message_closes_with_its_code(monkeypatch: pytest.MonkeyPatch) 
         later = [(first, LATER, second) for first, second in early]
         for sent in (*early, *later, (HELLO, CAPS, HELLO)):
             assert await closed(await dialed(pc, *sent)) == 4400
+        assert relay.messages[-1] == HELLO
         for text, close in broken:
             assert await closed(await dialed(pc, LATER, text)) == close
             link, audio = await with_audio(relay, pc)
@@ -412,6 +411,7 @@ def test_a_broken_message_closes_with_its_code(monkeypatch: pytest.MonkeyPatch) 
         await waits.send_bytes(json.dumps(LATER).encode())
         assert len(relay.open) == 2
         assert (await closed(waits), relay.audio is None) == (4400, False)
+        await link.send_json(CAPS)
         await link.send_json(HELLO | AGAIN | CAPS | {"role": "pc"})
         assert await link.receive_json() == REFUSED
         assert await closed(link) == 1000
@@ -451,8 +451,8 @@ def test_an_invite_shows_its_place_until_used_and_a_test_can_pick_an_answer() ->
             assert await shown(asked) == (404, {})
         mine = f"Bearer {relay.resume}"
         assert (await pc.get(AUDIO)).status == 401
-        audio = await listening(pc, mine)
-        for relay.audio_answer in (401, 429):
+        audio = await listening(pc, mine, stamp(0))
+        for relay.sees_drops, relay.audio_answer in product((False, True), (401, 429)):
             await barred(pc, relay.audio_answer, mine, mine)
         for relay.audio_answer in (1001, 1013, 4400):
             picked = [await listening(pc, mine) for _ in range(2)]
@@ -464,7 +464,7 @@ def test_an_invite_shows_its_place_until_used_and_a_test_can_pick_an_answer() ->
         await (await welcomed(relay, pc)).close()
         assert relay.audio
         await link.close()
-        assert (await audio.receive()).data == 1001
+        assert ((await audio.receive()).data, relay.frames) == (1001, [stamp(0)])
         relay.live = {("invite", "D" * 22): "", ("invite", "E" * 64): ""}
         for each, status in (
             ("D" * 22, 200),
@@ -498,18 +498,19 @@ def test_the_audio_opens_and_closes_with_the_link_in_place() -> None:
         await linked(relay, pc)
         assert [each.path for each in relay.requests] == [AUDIO, LINK]
         mine, waits = f"Bearer {relay.resume}", await welcomed(relay, pc)
-        await barred(
-            pc,
-            401,
-            *(f"Bearer {each}" for each in ([*relay.live][-1][1], AGAIN["resume"], "")),
-            *("", mine[:-1], f"{mine}x", mine.lower(), "Bearer" + mine[6:].swapcase()),
-            *(each + relay.resume for each in ("", "bearer ", "Basic ", "Bearer  ")),
-        )
+        for relay.sees_drops, relay.audio_answer in product((False, True), (1013, 0)):
+            await barred(
+                pc,
+                401,
+                *(f"Bearer {e}" for e in ([*relay.live][-1][1], AGAIN["resume"], "")),
+                *(None, "", mine[:-1], f"{mine}x", mine.lower()),
+                "Bearer" + mine[6:].swapcase(),
+                *(e + relay.resume for e in ("", "bearer ", "Basic ", "Bearer  ")),
+            )
         old, audio = [await listening(pc, mine, stamp(at)) for at in (240, 0)]
-        assert all(e.headers.get("Authorization") == mine for e in relay.requests[-2:])
+        assert [e.headers["Authorization"] for e in relay.requests[-2:]] == [mine] * 2
         assert (await old.receive()).data == 1001
-        await waits.close()
-        assert relay.audio
+        assert await waits.close() and relay.audio
         for up, way, sees, left in (
             (1, "cut", False, 2),
             (2, "goodbye", False, 3),
@@ -535,13 +536,13 @@ def test_the_audio_opens_and_closes_with_the_link_in_place() -> None:
                 old, audio = audio, await listening(pc, f"Bearer {relay.resume}")
                 assert (await old.receive()).data == 1001
         assert (await audio.receive()).data == 1001
-        for relay.audio_answer in (1013, 0):
+        for relay.sees_drops, relay.audio_answer in product((False, True), (1013, 0)):
             await barred(pc, 401, f"Bearer {relay.resume}")
         link, audio = await with_audio(relay, pc)
         relay.sees_drops = False
         await link.send_json(FROM_PC["the person pressed stop"])
         assert ((await audio.receive()).data, relay.audio) == (1001, None)
-        for relay.audio_answer in (1013, 0):
+        for relay.sees_drops, relay.audio_answer in product((True, False), (1013, 0)):
             await barred(pc, 401, f"Bearer {relay.resume}")
         relay.live["invite", HELLO["invite"]] = relay.resume = ""
         link, audio = await with_audio(relay, pc)
@@ -549,6 +550,7 @@ def test_the_audio_opens_and_closes_with_the_link_in_place() -> None:
         assert (await link.receive_json(), await closed(link)) == (REFUSED, 1000)
         assert relay.audio and not relay.audio[0].closed and len(relay.open) == left + 1
         await barred(pc, 401, f"Bearer {relay.resume}")
+        assert (len(relay.frames), len(relay.requests)) == (2, 91)
 
     talk(said)
 
@@ -618,6 +620,7 @@ def test_the_audio_takes_three_frames_in_order_and_on_time(
         assert (await audio.receive()).data == 1009
         audio = await listening(pc, f"Bearer {relay.resume}")
         await link.send_json(FROM_PC["the app closed"])
-        assert (await audio.receive()).data == 1001
+        assert ((await audio.receive()).data, relay.frames) == (1001, voice)
+        await barred(pc, 401, f"Bearer {relay.resume}")
 
     talk(said)
