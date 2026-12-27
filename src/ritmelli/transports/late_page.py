@@ -6,6 +6,7 @@ import asyncio
 from typing import Any, TypeGuard
 
 from ritmelli import diagnostics
+from ritmelli.diagnostics.trace import traced
 
 ATTACH = ("asyncio/base_events.py", "_attach")
 
@@ -13,8 +14,8 @@ ATTACH = ("asyncio/base_events.py", "_attach")
 def _late(error: object, /) -> TypeGuard[AssertionError]:
     if not isinstance(error, AssertionError):
         return False
-    last = diagnostics.described(error, "asyncio")["fault"]["frames"][-1:]
-    return [(each["file"], each["function"]) for each in last] == [ATTACH]
+    last = traced(error)["frames"][-1]
+    return (last["file"], last["function"]) == ATTACH
 
 
 def heard(loop: asyncio.AbstractEventLoop, broke: dict[str, Any], /) -> None:

@@ -46,7 +46,7 @@ def raising(error: str, file: str, name: str, /) -> Callable[[], None]:
 
 
 def faults(data: Path, /) -> list[tuple[str, str, bool]]:
-    kept = [each for each in told(data) if each["kind"] == "fault"]
+    kept = [each for each in told(data) if each.get("where") == "asyncio"]
     return [
         (each["fault"]["type"], each["fault"]["frames"][-1]["function"], each["opens"])
         for each in kept
@@ -55,7 +55,7 @@ def faults(data: Path, /) -> list[tuple[str, str, bool]]:
 
 @pytest.mark.usefixtures("first")
 def test_of_what_breaks_as_the_app_closes_only_a_late_page_opens_no_report(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     real = web.AppRunner.cleanup
 
@@ -70,6 +70,8 @@ def test_of_what_breaks_as_the_app_closes_only_a_late_page_opens_no_report(
     run.main([])
     others = [(error, name, True) for error, _, name in OTHERS]
     assert faults(tmp_path) == [*others, ("AssertionError", "_attach", False)]
+    assert "nothing raised" in caplog.text
+    assert caplog.text.count("Traceback") == len(OTHERS)
 
 
 @pytest.mark.usefixtures("first")
