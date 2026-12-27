@@ -73,6 +73,9 @@ class WindowsMute:
         while not self.closed.wait(MUTE_POLL_S):
             held = self.read_once(held)
 
+    def _obsolete(self, target: int) -> bool:
+        return self.closed.is_set() or self._target != target
+
     def read_once(self, held: TargetRead | None) -> TargetRead | None:
         """Reuse the reader for the same microphone. Discard a lookup if its target
         is no longer selected when the read is due."""
@@ -82,13 +85,15 @@ class WindowsMute:
             same and (perf_counter_ns() - last.failed_ns) * 1e-9 < MUTE_SEARCH_S
         ):
             return None
+        if self._obsolete(target):
+            return None
         read: ReadMute | None = None
         began_ns, kept = -math.inf, None
         shut: Blocked | None = "windows_mute"
         try:
             read = held[1] if held and held[0] == target else self._mute_of(target)
             began_ns = perf_counter_ns()
-            if self.closed.is_set() or self._target != target:
+            if self._obsolete(target):
                 return None
             if read is None:
                 shut = "unknown_mic"
@@ -98,7 +103,7 @@ class WindowsMute:
                 shut = None if muted is False else shut
         except Exception as error:
             diagnostics.fault(error, "hear")
-            if read is None and (self.closed.is_set() or self._target != target):
+            if read is None and self._obsolete(target):
                 return None
         self._shuts += shut is not None
         told = self._shuts if shut else (last.told if same else 0)

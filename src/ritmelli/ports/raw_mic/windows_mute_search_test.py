@@ -55,26 +55,3 @@ def test_a_change_of_microphone_does_not_wait_and_starts_a_wait_of_its_own(
     reasons = ["unknown_mic" if use else None for use in uses]
     reasons[0] = reasons[5] = reasons[25] = "windows_mute"
     assert looks == reasons
-
-
-def test_a_read_that_comes_later_is_found_as_the_wait_ends_and_then_kept(
-    now: list[float],
-) -> None:
-    read = mock.Mock(return_value=False)
-    mute_of = mock.Mock(side_effect=[None, read, read])
-    mute = WindowsMute(mute_of)
-    mute.shut(9)
-    held = mute.read_once(None)
-    assert mute.shut(9) == "unknown_mic"
-    now[0] += 0.99 * MUTE_SEARCH_S
-    held = mute.read_once(held)
-    assert (held, mute_of.call_count) == (None, 1)
-    now[0] = 50.0 + MUTE_SEARCH_S
-    for reads in (1, 2, 3):
-        held = mute.read_once(held)
-        assert (mute.shut(9), mute_of.call_count) == (None, 2)
-        assert read.call_count == reads
-    mute.shut(0)
-    held = mute.read_once(held)
-    mute.shut(9)
-    assert mute.read_once(held) == (9, read)

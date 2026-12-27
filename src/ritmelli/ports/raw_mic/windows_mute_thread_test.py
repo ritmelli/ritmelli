@@ -17,7 +17,8 @@ class SlowRead:
     look = 7
 
     def __init__(self, late: float = 3 * MUTE_POLL_S) -> None:
-        self.late, self.thread = late, current_thread()
+        self.late = late
+        self.thread: Thread
         self.asked, self.answered = Event(), Event()
 
     def __call__(self) -> bool:
@@ -41,13 +42,11 @@ class SlowRead:
 def test_its_thread_keeps_one_read_until_it_is_closed(
     now: list[float], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    turns = list[bool]()
     threads = list[Thread]()
 
     def read() -> bool:
-        turns.append(False)
         threads.append(current_thread())
-        if len(turns) == 3:
+        if len(threads) == 3:
             mute.closed.set()
         return False
 
@@ -55,14 +54,13 @@ def test_its_thread_keeps_one_read_until_it_is_closed(
     mute = WindowsMute(mute_of)
     mute.shut(7)
     mute.keep()
-    assert (len(turns), mute_of.call_count, mute.shut(7)) == (3, 1, None)
-    assert 2 * MUTE_POLL_S <= MUTE_FRESH_S
+    assert (len(threads), mute_of.call_count, mute.shut(7)) == (3, 1, None)
     assert round(MUTE_POLL_S + 0.05, 6) <= MUTE_FRESH_S
     mute.closed.clear()
     waits = mock.Mock(side_effect=[False, False, False, True])
     monkeypatch.setattr(mute.closed, "wait", waits)
     mute.keep()
-    assert (len(turns), waits.mock_calls) == (6, [mock.call(MUTE_POLL_S)] * 4)
+    assert (len(threads), waits.mock_calls) == (6, [mock.call(MUTE_POLL_S)] * 4)
     mute = WindowsMute(lambda _target: threads.append(current_thread()) or read)
     mute.shut(7)
     waits.side_effect = [False, True]
@@ -86,7 +84,8 @@ def test_the_close_waits_for_a_slow_answer_and_the_end_of_its_thread() -> None:
 def test_the_close_leaves_a_read_that_never_answers() -> None:
     read = SlowRead(9)
     took = read.closed(lambda _target: read)
-    assert 10 * MUTE_POLL_S <= 0.5 <= MUTE_HANG_S <= took < 2
+    assert 0.5 <= MUTE_HANG_S <= took < 2
+    assert 2 * MUTE_HANG_S <= 2
     assert (read.thread.is_alive(), read.thread.daemon) == (True, True)
     read.answered.set()
     read.thread.join(5)

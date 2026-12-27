@@ -1,7 +1,7 @@
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from queue import SimpleQueue
-from threading import current_thread
+from threading import Thread, current_thread
 from typing import Any
 from unittest import mock
 
@@ -181,8 +181,20 @@ def test_a_search_thrown_away_changes_no_look_and_one_that_fails_is_a_mute(
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows Core Audio")
 def test_windows_has_no_reader_for_a_missing_microphone() -> None:
     target = target_of(NOWHERE)
-    lookup = mock.Mock(wraps=MicMute().of)
+    calls = SimpleQueue[tuple[int, Thread]]()
+
+    def lookup(chosen: int) -> ReadMute | None:
+        calls.put((chosen, current_thread()))
+        return MicMute().of(chosen)
+
     mute = WindowsMute(lookup)
     mute.shut(target)
-    assert (mute.read_once(None), mute.shut(target)) == (None, "unknown_mic")
-    lookup.assert_called_once_with(target)
+    close = mute.listen()
+    try:
+        chosen, worker = calls.get(timeout=5)
+        assert chosen == target
+        assert calls.get(timeout=5) == (target, worker)
+        assert mute.shut(target) == "unknown_mic"
+    finally:
+        close()
+    assert not worker.is_alive()
