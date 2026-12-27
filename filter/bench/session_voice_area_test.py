@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+import session_voice_slots_test as slot_scenarios
 import session_voice_test as scenarios
 from bench import Bench, clock
 from filter_test import MICROPHONE, ONE, Open
@@ -81,6 +82,7 @@ def test_nothing_said_in_a_mute_leaves_and_with_no_hold_and_no_discard_it_does(
         scenarios.test_a_mute_or_a_stop_undone_before_the_next_lap_lets_nothing_of_it_out,
         scenarios.test_after_a_switch_only_the_voice_of_the_new_microphone_leaves,
         scenarios.test_a_mute_given_while_the_sound_thread_stands_still_lets_nothing_out,
+        slot_scenarios.test_a_mute_counts_while_another_program_on_the_microphone_stands_still,
     ],
 )
 def test_what_holds_through_the_ring_holds_through_the_area(
