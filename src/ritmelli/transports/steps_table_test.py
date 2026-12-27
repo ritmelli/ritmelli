@@ -21,6 +21,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.reports.allowlist import STEP_FIELDS
 from ritmelli.reports.outline_test import planted
 from ritmelli.sources.effects import DownloadAudio, Downloaded, DownloadProgressed, Hit
+from ritmelli.storage.effects import SaveShelf
 
 SECRET = "Nome Secreto"
 NUMBER = 7177
@@ -125,15 +126,19 @@ def test_a_download_is_a_count_in_the_step_after_it_there_and_in_the_journal(
         emit(Downloaded(effect, "one.webm", hit, "2026-01-01T00:00:00+00:00"))
 
     monkeypatch.setattr(steps, "recent", steps.Recent())
-    faked = {DownloadAudio: Executor(DownloadAudio, "sound", downloads)}
+    faked = {
+        SaveShelf: Executor(SaveShelf, "sound", idle),
+        DownloadAudio: Executor(DownloadAudio, "sound", downloads),
+    }
     keeper = Keeper(boxed(REGISTRY), railed({**EXECUTORS, **faked}), State())
     with journal(tmp_path, {}):
         keeper.start()
-        keeper.submit("save", {"youtube_id": VIDEO}, Role.PC, "").result(1)
+        keeper.submit("save", {"youtube_id": VIDEO}, Role.PC, "").result()
         keeper.stop()
     told = [each for each in lines(tmp_path / FILE) if each["kind"] == "step"]
-    assert [(each["name"], each.get("counted")) for each in told[:3]] == [
+    assert [(each["name"], each.get("counted")) for each in told[:4]] == [
         ("save", None),
+        ("SaveShelf", None),
         ("DownloadAudio", None),
         ("Downloaded", 200),
     ]

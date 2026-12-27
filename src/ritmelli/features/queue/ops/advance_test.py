@@ -1,11 +1,14 @@
+from dataclasses import replace
+from itertools import product
+
 from ritmelli.audio.effects import ReadPosition
-from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.library.state import Download, LibraryState, Record, Tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
-from ritmelli.sources.effects import Hit, Resolve, Similar
+from ritmelli.sources.effects import AlbumTrack, Hit, Resolve, Similar
 from ritmelli.storage.effects import FindAudio
 
 ZERO = Track("mock:zero", "Zero")
@@ -102,3 +105,30 @@ def test_a_downloaded_live_takes_the_similar_out_as_its_record_does() -> None:
     taken = advance(state.put(PlaybackState(ZERO, "ended")))
     assert taken is not None and taken[0][QueueState].items == ()
     assert taken[0][AutoplayState].found_of == "youtube:ccccccccccc"
+
+
+def test_a_chosen_record_takes_its_moved_video_out_and_leaves_another_one() -> None:
+    record = Record("r1", "One", None, "aaaaaaaaaaa", None, None, "")
+    shelf = State().put(LibraryState(shelf=(record,)))
+    chosen = Entry("q1", "shelf:r1", "One")
+    same = Entry("q2", "youtube:aaaaaaaaaaa", "One", similar=True, pinned=True)
+    other = Entry("q3", "youtube:bbbbbbbbbbb", "Two", similar=True, pinned=True)
+    taken = advance(shelf.put(QueueState(items=(chosen, same, other))))
+    assert taken and taken[0][QueueState].items == (other,)
+
+
+def test_a_chosen_clip_takes_its_video_and_album_track_out_of_the_moved() -> None:
+    clip, album = "youtube:aBcD234-x_Y", "youtube:eFgH567-z_W"
+    track = AlbumTrack(album, "One", None, None, None)
+    known = AutoplayState(looked_up=(VideoAlbumTrack(clip, track),))
+    chosen = Entry("q1", clip, "One")
+    same = Entry("q2", clip, "One", similar=True, pinned=True)
+    near = (replace(same, ref=clip.lower()), replace(same, ref=album.lower()))
+    stay = tuple(replace(each, qid=f"q{n}") for n, each in enumerate(near, 4))
+    loose = replace(near[0], qid="q6", pinned=False, video=clip.lower()[8:])
+    items = (chosen, same, *stay, loose, replace(same, qid="q3", ref=album))
+    for on, heard in product((True, False), repeat=2):
+        played = (near[0].ref,) if heard else ()
+        queue = QueueState(items=items, shuffle=heard, played=played)
+        taken = advance(State().put(replace(known, on=on)).put(queue))
+        assert taken and taken[0][QueueState].items == stay

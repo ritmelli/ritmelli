@@ -11,13 +11,15 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
 from ritmelli.storage.effects import AudioFile, SaveShelf
 
+SAVED = SaveShelf((RECORD,), (AudioFile("two", "two.mock"),), ended=("mock:two",))
+
 
 def test_an_ended_deck_of_the_downloaded_track_does_not_reload() -> None:
     deck = PlaybackState(Track("mock:two", "Two"), "ended", anchor=Anchor(0, 30.0))
     start = State().put(deck)
     assert downloaded(start, TWO) == Outcome(
         start.put(LibraryState(shelf=(RECORD,))),
-        effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+        effects=(SAVED,),
     )
 
 
@@ -28,7 +30,7 @@ def test_a_deck_paused_while_it_waits_for_the_file_asks_for_its_record_paused() 
     record = Track("shelf:two", "Two", 180.0, "Mock")
     assert downloaded(start, TWO) == Outcome(
         start.put(LibraryState(shelf=(RECORD,))),
-        effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+        effects=(SAVED,),
         events=(DeckAsked(record, 30.0, False, paused=True),),
     )
 
@@ -50,7 +52,7 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
         start.put(LibraryState(shelf=(mine,), downloads=(done,)))
         .put(deck)
         .put(replace(seed, seed_title="Mine")),
-        effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),)),),
+        effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),), ended=(ref,)),),
         events=(DeckAsked(track, 0.0, False),),
     )
 
@@ -59,7 +61,7 @@ def test_a_download_that_ended_says_youtube_is_up_again() -> None:
     start = State().put(LibraryState(youtube_down=True))
     assert downloaded(start, TWO) == Outcome(
         State().put(LibraryState(shelf=(RECORD,))),
-        effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+        effects=(SAVED,),
     )
 
 

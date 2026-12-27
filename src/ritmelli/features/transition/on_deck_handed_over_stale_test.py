@@ -12,6 +12,7 @@ from ritmelli.features.transition.on_deck_handed_over import deck_handed_over
 from ritmelli.features.transition.on_deck_handed_over_test import (
     HANDED,
     ONE,
+    SIMILAR,
     THREE,
     TWO,
 )
@@ -70,3 +71,11 @@ def test_a_stream_armed_before_its_song_was_saved_plays_until_it_drops() -> None
             load = play_stream(dropped.state, AudioFound(find, "two")).reply_on
             assert isinstance(load, LoadDeck)
             assert (load.stream, load.start) == ("two", 5.0)
+
+
+def test_a_moved_similar_entry_stays_between_two_chosen_as_the_first_comes_in() -> None:
+    moved = replace(SIMILAR, qid="q5", pinned=True)
+    queue = QueueState(items=(TWO, moved, THREE, SIMILAR))
+    armed = replace(ARMED, armed=Armed(TWO, PLAN))
+    handed = deck_handed_over(PLAYING.put(queue).put(armed), HANDED).state
+    assert handed[QueueState].items == (moved, THREE)
