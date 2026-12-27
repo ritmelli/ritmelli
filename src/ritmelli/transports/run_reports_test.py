@@ -10,9 +10,8 @@ import pytest
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine.build import Build
 from ritmelli.ports.sound_device.start_test import until
-from ritmelli.reports import consent
+from ritmelli.reports import consent, start
 from ritmelli.reports.allowlist import Kept
-from ritmelli.reports.destination import DSN
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.post import Server
 from ritmelli.reports.post_test import Answering
@@ -52,7 +51,7 @@ def test_the_reports_are_ready_before_the_sound_and_stop_with_a_post_that_hangs(
     code = Installation(reports)
     code.draw()
     assert Spool(reports).put(REPORT | {"installation": code.id})
-    monkeypatch.setitem(DSN, "test", dsn)
+    monkeypatch.setattr(start, "DSN", {"test": dsn})
     monkeypatch.setattr(Answering, "reply", b"HTTP/1.1 200 OK\r\n\r\n")
     monkeypatch.setattr(run, "ui_folder", lambda: tmp_path)
     monkeypatch.setattr(run, "build", lambda: Build("0.900.2", "c2", "test"))

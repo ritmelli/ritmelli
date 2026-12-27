@@ -52,7 +52,7 @@ from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.outline import registry_with_contract
-from ritmelli.reports.start import Start, ready
+from ritmelli.reports.start import StartReports, ready
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
@@ -182,7 +182,7 @@ def remote_token(data_folder: Path, /) -> str:
 
 def keeper_of(
     registry: Registry, data_folder: Path, /
-) -> tuple[Keeper, SoundSetup, Start]:
+) -> tuple[Keeper, SoundSetup, StartReports]:
     """Starts the sources, and gives the keeper with the state the app opens with, the
     setup of the sound and what starts the reports."""
     loaded, notes = start.load(registry.slices, data_folder)
@@ -212,7 +212,7 @@ def keeper_of(
     return keeper, setup, ready(keeper, reports, installation, shown, build)
 
 
-def beside(keeper: Keeper, data: Path, reports: Start, /) -> Callable[[], None]:
+def beside(keeper: Keeper, data: Path, reports: StartReports, /) -> Callable[[], None]:
     """Starts what looks at the app from threads of its own, and gives what stops it."""
     stop_health, stop_reports = health.start(keeper.snapshot, meter, data), reports()
 
