@@ -64,15 +64,23 @@ class Link:
         """Stops only after an `end`. Refused comes before a `say` fails for it, as that
         is a drop. A later type comes, to ignore, and a crooked command, to refuse."""
         while True:
-            told = await self._heard()
-            if not isinstance(told, Welcome):
+            if not isinstance(told := await self._heard(), Welcome):
                 yield told
                 if told["type"] == "end":
                     return
 
     async def end(self, reason: str) -> None:
-        """Closes too, and is the last to say a thing. If it is down, nobody hears."""
+        """Says the last thing and closes, also when cancelled. If it is down, nobody
+        hears. It is sure to wait for the relay only while `messages` is still read: who
+        stops reading first loses the answer, and the `end` may not arrive."""
         self._ended = self._ended or 1000
+        ends = asyncio.ensure_future(self._end(reason))
+        try:
+            await asyncio.shield(ends)
+        finally:
+            await asyncio.wait({ends})
+
+    async def _end(self, reason: str) -> None:
         with suppress(OSError):
             async with asyncio.timeout(CLOSE_S):
                 await self._up().send_json({"type": "end", "reason": reason})
