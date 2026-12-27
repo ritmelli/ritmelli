@@ -106,11 +106,11 @@ function typed(target) {
  * the focus left in it or fallen to the page, the focus goes back to the control that opened it, such as the button
  * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
  * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it. The second click of a
- * double click acts on nothing when a dialog opened or closed since the first one, since it lands on what that one
- * showed. Neither does its press, by mouse or by finger, which moves a slider and seeks on the waveform. The close
- * event comes a frame late, or only once the page is seen again: by then the dialog can be open again, over one that
- * was on top of it. So its entry of the history goes to the top as it opens, and the back button closes the same dialog
- * as Escape.
+ * double click acts on nothing when a dialog opened or closed since the first one, and neither does its press, which
+ * moves a slider, or takes the focus to a key of the dialog, where a Space would answer. second_press.js does so only
+ * for a mouse, and only under what the first one closed. The close event comes a frame late, or only once the page is
+ * seen again: by then the dialog can be open again, over one that was on top of it. So its entry of the history goes to
+ * the top as it opens, and the back button closes the same dialog as Escape.
  * @param {HTMLDialogElement} dialog
  * @param {Opener} opener
  */
