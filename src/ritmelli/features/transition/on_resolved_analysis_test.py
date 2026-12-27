@@ -35,7 +35,14 @@ def test_the_prepare_stops_the_child_of_the_analysis_in_flight(
     )
 
 
-@pytest.mark.parametrize("first", [(), (replace(QUEUE.items[0], qid="q3"),)])
+@pytest.mark.parametrize(
+    "first",
+    [
+        (),
+        (replace(QUEUE.items[0], qid="q3"),),
+        (Entry("q3", "mock:three", "Three"),),
+    ],
+)
 def test_a_stream_found_while_its_entry_is_not_first_leaves_the_lookup_due(
     first: tuple[Entry, ...],
 ) -> None:
