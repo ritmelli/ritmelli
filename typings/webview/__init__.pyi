@@ -47,9 +47,13 @@ class WebView2:
     CoreWebView2InitializationCompleted: DotNetEvent[
         CoreWebView2InitializationCompletedEventArgs
     ]
+    def EnsureCoreWebView2Async(self, environment: None, /) -> object: ...
 
 class Browser:
     webview: WebView2
+
+class FormClosedEventArgs:
+    CloseReason: object
 
 class Form:
     Handle: IntPtr
@@ -57,6 +61,7 @@ class Form:
     RestoreBounds: Rectangle
     WindowState: object
     browser: Browser
+    FormClosed: DotNetEvent[FormClosedEventArgs]
     def SetBounds(self, x: int, y: int, width: int, height: int) -> None: ...
 
 class Window:

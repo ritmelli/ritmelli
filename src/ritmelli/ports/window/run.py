@@ -255,6 +255,14 @@ def _watch_page(
     webview2.CoreWebView2.ProcessFailed += failed
 
 
+@_recorded("window.closed")
+def _closed(_sender: object, closed: "webview.FormClosedEventArgs", /) -> None:
+    """FormClosing comes while another program can still cancel the end of the session.
+    This one comes once it is certain."""
+    if str(closed.CloseReason) == "WindowsShutDown":
+        diagnostics.ended("session")
+
+
 def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     """Shows the page in the app window, or in the browser with no WebView2.
 
@@ -263,6 +271,10 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     takes no drag region, too old or failed to start after the window was made, gets
     the title bar back first. A control with no start event keeps the title bar and
     tells nothing.
+
+    pywebview asks for the start before started is added, and nobody here heard one
+    that failed at once. Asked again, WebView2 tells that failure again and does not
+    repeat a start that goes on.
 
     pywebview runs each maximized and restored on a thread of its own, so they can
     come out of order. Each reads Windows under one lock and tells WindowResized
@@ -319,10 +331,14 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         _watch_page(webview2, done)
 
     def before_show() -> None:
-        window.native.browser.webview.CoreWebView2InitializationCompleted += started
-        asked = window.native.WindowState
-        view = window.native.browser.webview.Handle.ToInt64()
-        undos.append(take_off_title_bar(window.native.Handle.ToInt64(), view))
+        webview2, asked = window.native.browser.webview, window.native.WindowState
+        webview2.CoreWebView2InitializationCompleted += started
+        undos.append(
+            take_off_title_bar(
+                window.native.Handle.ToInt64(), webview2.Handle.ToInt64()
+            )
+        )
+        webview2.EnsureCoreWebView2Async(None)
         _restore(window, bounds, asked)
 
     window.events.before_show += before_show
@@ -338,10 +354,13 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
 def _listed(window: webview.Window, /) -> None:
     """Lists the window once it shows, with its handle and its thread for hung(). Both
     come from before_show, since shown and closed run on threads of their own. So shown
-    can come after closed, or in the middle of it, and then leaves hung() nothing."""
+    can come after closed, or in the middle of it, and then leaves hung() nothing. It
+    also hears why the window closes, from before_show on, the first moment its form can
+    be reached."""
     own: list[tuple[int, int]] = []
 
     def before_show() -> None:
+        window.native.FormClosed += _closed
         own.append((window.native.Handle.ToInt64(), get_ident()))
 
     def closed() -> None:
