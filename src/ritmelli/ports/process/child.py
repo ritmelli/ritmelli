@@ -12,11 +12,12 @@ from typing import IO, Literal, LiteralString, cast
 
 from ritmelli import diagnostics
 from ritmelli.ports.process.dump import Dump
-from ritmelli.ports.process.windows_job import WindowsJob, windows_job
+from ritmelli.ports.process.windows_job import WindowsJob, let_go, windows_job
 
 STARTF_FORCEOFFFEEDBACK = 0x80
 PROCESS_TERMINATE = 0x1
 BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+CREATE_SUSPENDED = 0x4
 NATIVE = 0xC0000000
 RAISED = 70
 EXIT_S = 1.0
@@ -165,14 +166,22 @@ def _listen(
 ) -> Child:
     """Whoever hears the end of the output kills the child at once, at times before a
     child that crashed has its exit code. So the cause is read before that."""
-    process = _open(argv, subprocess.PIPE, priority, group=0)
-    child = Child(process)
-    dump = Dump()
-    errors = cast(IO[bytes], process.stderr)
     name: LiteralString | None = next(
         (PROCESS_OF[arg] for arg in argv if arg in PROCESS_OF), None
     )
-    child.target = _with_programs(name, child.pid)
+    waits = sys.platform == "win32" and name != VOICE_CHANGER
+    flags = priority | CREATE_SUSPENDED if waits else priority
+    process = _open(argv, subprocess.PIPE, flags, group=0)
+    child = Child(process)
+    dump = Dump()
+    errors = cast(IO[bytes], process.stderr)
+    try:
+        child.target = _with_programs(name, child.pid)
+        if waits:
+            let_go(child.pid)
+    except BaseException:
+        child.kill()
+        raise
 
     def hear() -> None:
         for raw in child.stdout:
