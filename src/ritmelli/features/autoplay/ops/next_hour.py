@@ -25,8 +25,8 @@ def left_to_add(state: State, /) -> list[Entry]:
     tracks = {each.ref: each.track for each in autoplay.looked_up}
     known = known_songs(state)
     out, held, free = left_out(state), held_songs(state), list[Entry]()
-    for video, album in tracks.items():
-        if album and video in out:
+    for video in known & out:
+        if album := tracks.get(video):
             held.update(songs(album))
     out = with_album_tracks(state, out)
     for each in autoplay.found:
