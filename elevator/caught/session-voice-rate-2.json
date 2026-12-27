@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/session/frames_test.py", "rule": "reportArgumentType", "time": "2026-12-27T02:37:03+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "fc4a0b7eb2e2a1526be00b574d21ceb9b23725f4e6bce10997309034798c8597"
+  "fingerprint": "6df66a7efc73c8e5dff34f95afec5733311c628e4df3e3ce38eda3f6fbcdfaea"
 }

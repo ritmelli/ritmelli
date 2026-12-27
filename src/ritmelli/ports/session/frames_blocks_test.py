@@ -121,8 +121,11 @@ def test_a_block_to_a_second_gives_its_frames_at_a_rare_rate() -> None:
 def test_the_blocks_the_gate_gives_have_the_sound_of_one_at_any_rate() -> None:
     joined = [[tens] * (36 // tens) for tens in range(1, 9)]
     joined.append([1, 8, 2, 7, 3, 6, 4, 5])
-    for rate, tens, up in product(ANY_RATE, joined, (0, 99)):
-        sizes = gate_sizes(rate, tens, up)
+    runs = {
+        (rate, tuple(gate_sizes(rate, tens, up)))
+        for rate, tens, up in product(ANY_RATE, joined, (0, 99))
+    }
+    for rate, sizes in runs:
         voice = RawBlock(3, 0, rate, noise(sum(sizes)))
         out = turned(To24k(), voice, sizes)
         apart = np.concatenate(out) - To24k()(voice).astype(np.int32)
