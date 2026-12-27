@@ -2,7 +2,6 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable, Iterator
 from operator import methodcaller
-from socket import SHUT_RDWR
 from typing import Any
 
 import pytest
@@ -78,7 +77,7 @@ def told(*frames: Frame, last: bytes = b"", **how: Any) -> list[object]:
 
     def leave(wire: asyncio.Transport) -> None:
         wire.write(last)
-        wire.get_extra_info("socket").shutdown(SHUT_RDWR)
+        wire.close()
 
     async def used(new: New) -> None:
         one = new("1.2.0")
@@ -154,8 +153,9 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
         await after(65, asyncio.wait_for(anext(quiet.messages()), 65))
         one = await opened(0.0, WELCOME, pause)
         says, other = (asyncio.ensure_future(one.say(big)) for _ in range(2))
+        asyncio.get_running_loop().call_later(1, says.cancel)
         await after(link.HEARTBEAT_S * 1.5, anext(one.messages()))
-        assert says.cancel()
+        assert says.cancelled()
         with pytest.raises(asyncio.CancelledError):
             await other
         one = await opened(0.0, WELCOME, pause)
