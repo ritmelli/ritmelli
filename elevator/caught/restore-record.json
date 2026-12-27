@@ -5,5 +5,5 @@
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-26T18:12:07+00:00", "tool": "python tools/proof/prove.py"},
     {"file": "src/ritmelli/features/library/restore.py", "rule": "W505", "time": "2026-12-26T18:12:16+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "693c7d9784038b96df808d8d166458f94760022bdbeee1f38b4192f269808ff6"
+  "fingerprint": "8df15466b34cb2302cdbbb496f36ff0de58930ec0a10d5fc2fda0062bb1c1c9e"
 }
