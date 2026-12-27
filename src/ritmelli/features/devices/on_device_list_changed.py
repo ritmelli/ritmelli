@@ -13,18 +13,23 @@ from ritmelli.ports.sound_device.effects import DeviceListChanged
 def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Result]:
     before = state[DevicesState]
     listed = replace(before, **asdict(event), list_read=True)
-    after = state.put(listed)
     if before.choosing is not None:
-        since_choice = min(before.list_reopens, 0)
+        mic_came = before.list_read and not all(
+            is_listed(each, before.inputs) for each in event.inputs
+        )
+        opens_again = mic_came or before.list_reopens < 0
+        since_choice = -1 if opens_again and default_mic(listed) is not None else 0
         return Outcome(state.put(replace(listed, list_reopens=since_choice)))
+    after = state.put(listed)
     asked = wanted(after)
     if before.list_read:
-        chosen_mic_came = asked.mic not in (DEFAULT, *before.inputs)
+        named = asked.mic != DEFAULT
+        chosen_mic_came = named and not is_listed(asked.mic, before.inputs)
         mic_moved = default_mic(listed) not in (None, default_mic(before))
         mic, headphones = before.active_mic, before.active_headphones
-        mic_left = is_listed(mic, before.inputs) and not is_listed(mic, event.inputs)
-        headphones_left = is_listed(headphones, before.outputs) and not is_listed(
-            headphones, event.outputs
+        mic_left = is_listed(mic, before.inputs) and mic not in event.inputs
+        headphones_left = (
+            is_listed(headphones, before.outputs) and headphones not in event.outputs
         )
         moved = (
             chosen_mic_came

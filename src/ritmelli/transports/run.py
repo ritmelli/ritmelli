@@ -59,6 +59,7 @@ from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
 from ritmelli.storage.shelf import run as shelf
+from ritmelli.transports import late_page
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
 from ritmelli.transports.run_journal import run_journal
@@ -167,6 +168,7 @@ async def _opened(runner: web.AppRunner, port: int, /) -> int:
 
 async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> None:
     await closing
+    asyncio.get_running_loop().set_exception_handler(late_page.heard)
     await runner.cleanup()
 
 
@@ -245,7 +247,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
-    stop_stall_watch = stall_watch.start()
+    stop_stall_watch = stall_watch.start(loop)
 
     def close() -> None:
         if not keeper.snapshot().state[WindowState].closing:
