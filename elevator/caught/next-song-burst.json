@@ -3,7 +3,8 @@
     {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/features/transition/on_resolve_failed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/features/transition/on_resolved_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T21:49:50+00:00", "tool": "lint-imports"}
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T21:49:50+00:00", "tool": "lint-imports"},
+    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T18:59:25+00:00", "tool": "python tools/proof/prove.py"}
   ],
-  "fingerprint": "012d01940cfa99797a110ff15a09f2bee357ab30baf8eed7e7736898802913f5"
+  "fingerprint": "ccd085e84099953aefcf02a90817c3db4c4ca5c864c9b7d6644d4133fcad520f"
 }
