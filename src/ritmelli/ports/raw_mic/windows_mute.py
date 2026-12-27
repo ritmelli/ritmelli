@@ -101,8 +101,7 @@ class WindowsMute:
             if read is None and (self.closed.is_set() or self._target != target):
                 return None
         self._shuts += shut is not None
-        previous = last.told if same else 0
-        told = self._shuts if shut else previous
+        told = self._shuts if shut else (last.told if same else 0)
         failed_ns = -math.inf if kept else perf_counter_ns()
         self._last = Found(target, began_ns, shut, told, failed_ns)
         return kept
