@@ -1,12 +1,18 @@
 import ctypes
+import math
+import time
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
 from threading import Event, Lock
+from typing import LiteralString
 
 import webview
 
+from ritmelli import diagnostics
+from ritmelli.diagnostics.calls import AGAIN_S
 from ritmelli.kernel import Emit, runs
 from ritmelli.ports.window.chromeless import ScreenInfo, take_off_title_bar
 from ritmelli.ports.window.effects import (
@@ -42,6 +48,14 @@ MONITOR_DEFAULTTONULL = 0
 SPI_GETWORKAREA = 0x30
 USER_DEFAULT_SCREEN_DPI = 96
 WPF_RESTORETOMAXIMIZED = 2
+DWORD_MAX = 0xFFFFFFFF
+NATIVE = 0xC0000000
+E_ABORT = 0x80004004
+FAILURES = {
+    "RenderProcessExited": "renderer",
+    "RenderProcessUnresponsive": "unresponsive",
+    "GpuProcessExited": "gpu",
+}
 
 windows: list[webview.Window] = []
 close_asked = Event()
@@ -197,13 +211,57 @@ def _restore(window: webview.Window, bounds: Bounds | None, asked: object, /) ->
     window.native.WindowState = asked
 
 
+@contextmanager
+def _recorded(where: LiteralString, /) -> Generator[None]:
+    """Wraps what .NET calls. An error that goes back to .NET reaches nothing that the
+    app hears, so it becomes a fault here."""
+    try:
+        yield
+    except Exception as error:
+        diagnostics.fault(error, where)
+
+
+def _watch_page(
+    webview2: "webview.WebView2",
+    done: "webview.CoreWebView2InitializationCompletedEventArgs",
+    /,
+) -> None:
+    """Tells why the page did not start or, once it did, how each process of it fails.
+    A window that closes first ends the start with E_ABORT, which is no failure.
+    WebView2 repeats the event for as long as a page does not answer, so the same
+    failure is told once in AGAIN_S."""
+    if (error := done.InitializationException) is not None:
+        if error.HResult & DWORD_MAX != E_ABORT:
+            diagnostics.fault(error, "window.started")
+        return
+    opened_at = time.monotonic()
+    told_at: dict[tuple[str, int], float] = {}
+
+    @_recorded("window.page_failed")
+    def failed(
+        _sender: object, failure: "webview.CoreWebView2ProcessFailedEventArgs", /
+    ) -> None:
+        kind, code = str(failure.ProcessFailedKind), failure.ExitCode & DWORD_MAX
+        now = time.monotonic()
+        if now - told_at.get((kind, code), -math.inf) < AGAIN_S:
+            return
+        told_at[kind, code] = now
+        which = {FAILURES[kind]: 1} if kind in FAILURES else {}
+        diagnostics.child(
+            "page", opens=code >= NATIVE, seconds=now - opened_at, exit=code, **which
+        )
+
+    webview2.CoreWebView2.ProcessFailed += failed
+
+
 def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     """Shows the page in the app window, or in the browser with no WebView2.
 
     The title bar comes off before the window shows. Once the WebView2 started, the
     drag region of the page turns on and post tells WindowShown. A WebView2 that
-    takes no drag region, too old or failed to start, gets the title bar back first.
-    A control with no start event keeps the title bar and tells nothing.
+    takes no drag region, too old or failed to start after the window was made, gets
+    the title bar back first. A control with no start event keeps the title bar and
+    tells nothing.
 
     pywebview runs each maximized and restored on a thread of its own, so they can
     come out of order. Each reads Windows under one lock and tells WindowResized
@@ -244,7 +302,12 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
                 post(WindowResized(maximized))
                 told = maximized
 
-    def started(_sender: object, _done: object, /) -> None:
+    @_recorded("window.started")
+    def started(
+        _sender: object,
+        done: "webview.CoreWebView2InitializationCompletedEventArgs",
+        /,
+    ) -> None:
         webview2 = window.native.browser.webview
         try:
             webview2.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
@@ -252,6 +315,7 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
             while undos:
                 undos.pop()()
         tell(bool(undos))
+        _watch_page(webview2, done)
 
     def before_show() -> None:
         window.native.browser.webview.CoreWebView2InitializationCompleted += started
@@ -261,14 +325,18 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         _restore(window, bounds, asked)
 
     window.events.before_show += before_show
-    window.events.shown += lambda: windows.append(window)
+    _listed(window)
     window.events.maximized += tell
     window.events.restored += tell
     _remember(folder, window, place)
-    window.events.closed += windows.clear
     webview.start(
         gui="edgechromium", private_mode=False, storage_path=str(folder / WEBVIEW2_DATA)
     )
+
+
+def _listed(window: webview.Window, /) -> None:
+    window.events.shown += lambda: windows.append(window)
+    window.events.closed += windows.clear
 
 
 def _remember(

@@ -1,6 +1,7 @@
 """The parts of the app that must always go on, and how each shows that it did: the
 sound, by its frame. Asking one takes no lock of the sound and waits for nobody."""
 
+import math
 import threading
 from collections.abc import Callable
 from typing import LiteralString
@@ -25,7 +26,7 @@ class Part:
     ) -> None:
         self._code: LiteralString = code
         self._after, self._ask = after, ask
-        self._went_on = self._quiet_until = now
+        self._went_on, self._quiet_until = now, -math.inf
         self.told = False
 
     def see(self, now: float, /) -> None:
@@ -39,8 +40,10 @@ class Part:
                     self._code, opens=False, over=True, lasted_seconds=lasted
                 )
         elif not self.told and lasted >= self._after and now >= self._quiet_until:
-            self.told = True
-            diagnostics.stall(self._code, opens=True, thread=thread, seconds=lasted)
+            self.told = self._tell(thread, lasted)
+
+    def _tell(self, thread: int | None, lasted: float, /) -> bool:
+        return diagnostics.stall(self._code, opens=True, thread=thread, seconds=lasted)
 
     def skip(self, now: float, turn: float, /) -> None:
         """The whole app stood still in this turn, so the wait of a part starts over. A
