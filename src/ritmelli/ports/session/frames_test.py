@@ -74,6 +74,7 @@ def test_a_tone_keeps_its_pitch_length_and_loudness_from_any_microphone() -> Non
     assert np.all(out[1:] == 8192)
     repeated = RawBlock(3, 0, 48000, np.tile(noise(48000), 130))
     blocks = turned(To24k(), repeated, repeat(960))
+    assert all(len(block) == 1 for block in blocks)
     seconds = np.concatenate(blocks).reshape(130, 24000)
     assert np.all(seconds[2:] == seconds[1])
 
