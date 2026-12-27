@@ -1,0 +1,27 @@
+[seed.playback]
+track = {ref = "mock:deck", title = "Deck"}
+status = "playing"
+
+[seed.queue]
+next_qid = 5
+items = [{qid = "q1", ref = "youtube:aaaaaaaaaaa", title = "Song", duration = 180.0, similar = true, pinned = true}]
+
+[[step]]
+role = "pc"
+command = "enqueue"
+args = {youtube_id = "aaaaaaaaaaa", title = "Song", duration = 180.0}
+reply = {ok = true, data = {qid = "q5", position = 1, playing = false}}
+state = {"queue.items" = [{qid = "q5", ref = "youtube:aaaaaaaaaaa", similar = false}], "playback.track" = {ref = "mock:deck"}}
+
+[[step]]
+role = "pc"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "youtube:aaaaaaaaaaa"}}
+state = {"queue.items" = [{ref = "mock:one"}, {ref = "mock:two"}, {ref = "mock:three"}, {ref = "mock:four"}, {ref = "mock:five"}]}
+
+[[step]]
+role = "pc"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "mock:one"}}

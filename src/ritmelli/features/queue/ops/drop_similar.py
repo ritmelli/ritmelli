@@ -6,10 +6,15 @@ from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import State
 
 
-def drop_similar(state: State, /) -> State:
+def drop_similar(state: State, video: str | None = None, /) -> State:
     queue = state[QueueState]
-    similar = {item.qid for item in queue.items if item.similar}
-    items = tuple(item for item in queue.items if not item.similar)
+    similar = {
+        item.qid
+        for item in queue.items
+        if item.similar
+        and (video is None or video_of(state, item.ref, item.video) == video)
+    }
+    items = tuple(item for item in queue.items if item.qid not in similar)
     order = tuple(qid for qid in queue.built_order if qid not in similar)
     return state.put(replace(queue, items=items, built_order=order))
 

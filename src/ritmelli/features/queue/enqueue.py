@@ -1,4 +1,5 @@
-"""Enqueue: the entry goes after the last one a person chose, and after the moved ones
+"""Enqueue: a similar entry of the same video leaves the queue first.
+The new entry goes after the last one a person chose, and after the moved ones
 that sit right behind it; with shuffle on and no next, at a random place up to there. A
 video on the shelf goes as its record; one off it starts to download now, unless the
 shelf file did not open. The remote queues by request, in mode queue. An idle deck, or
@@ -18,6 +19,7 @@ from ritmelli.features.library.ops.read_only import read_only
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.advance import advance
+from ritmelli.features.queue.ops.drop_similar import drop_similar
 from ritmelli.features.queue.ops.keep_trying import make_way
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
@@ -26,6 +28,7 @@ from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.thumb import thumb
 from ritmelli.features.queue.ops.too_long import too_long
 from ritmelli.features.queue.ops.video_id import video_id
+from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
@@ -73,6 +76,7 @@ class Enqueue(Command):
             return Outcome(state, rejected=found)
         before, tempo = state, tempo_of(state, found.ref)
         state = make_way(state, found.ref)
+        state = drop_similar(state, video_of(state, found.ref))
         state, entry = numbered(state, replace(found, tempo=tempo))
         state, at = place(state, entry, self.next)
         asked = (DownloadAsked(entry.ref, entry.title),) if entry.job else ()

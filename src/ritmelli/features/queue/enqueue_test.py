@@ -45,10 +45,12 @@ def test_the_example_and_each_bad_target_or_duration_refuse_with_no_change() -> 
 def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() -> None:
     deck = PlaybackState(ZERO, "playing")
     start = State().put(LibraryState(shelf=(R0, replace(R1, **ALBUM)))).put(deck)
-    queued = start.put(QueueState(items=(Q1, S2), next_qid=5))
+    live = "youtube:https://www.youtube.com/live/dQw4w9WgXcQ"
+    similar = Entry("q3", live, "One", similar=True, pinned=True, video=R1.youtube_id)
+    queued = start.put(QueueState(items=(SHELVED, similar, S2), next_qid=5))
     entry = replace(SHELVED, qid="q5", **ALBUM)
     assert run(queued, Enqueue(id="r1")) == Outcome(
-        queued.put(QueueState(items=(Q1, entry, S2), next_qid=6)),
+        queued.put(QueueState(items=(SHELVED, entry, S2), next_qid=6)),
         events=(TempoAsked(),),
         result=Queued("q5", 2, playing=False),
     )
