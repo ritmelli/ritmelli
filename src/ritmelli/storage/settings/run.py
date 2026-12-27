@@ -56,6 +56,33 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
+def _settings(
+    held: disk.Held, /
+) -> tuple[dict[str, Json], dict[str, Json]] | disk.Unreadable:
+    data = disk.parsed(held)
+    if not isinstance(data, disk.Unreadable | None):
+        data = disk.versioned(data, VERSION, {"values": dict})
+    match data:
+        case disk.Unreadable():
+            return data
+        case {"values": dict(values), **unknown}:
+            return values, unknown
+        case _:
+            return {}, {}
+
+
+def _joined(now: Opened, *contents: disk.Held) -> Opened:
+    """The settings of each content that opens join those of the run, which win. Of two
+    contents, the last one wins."""
+    values, unknown = dict[str, Json](), dict[str, Json]()
+    for held in contents:
+        settings = _settings(held)
+        if not isinstance(settings, disk.Unreadable):
+            values |= settings[0]
+            unknown |= settings[1]
+    return now._replace(values=values | now.values, unknown=unknown | now.unknown)
+
+
 def opened(
     folder: Path, slices: Sequence[type[object]], state: State, /
 ) -> tuple[State, tuple[str, ...]]:
@@ -81,20 +108,15 @@ def opened(
         )
         old_pedal = {}
     path = folder / LIBRARY / NAME
-    data = disk.read(path)
-    if not isinstance(data, disk.Unreadable | None):
-        data = disk.versioned(data, VERSION, {"values": dict})
-    match data:
-        case disk.Unreadable(reason):
-            notes.append(
-                f"{LIBRARY}/{NAME} is blocked ({reason}):"
-                " none of its settings come in this run, and none is saved"
-            )
-            values, unknown, blocked = {}, {}, reason
-        case {"version": _, "values": dict(values), **unknown}:
-            blocked = None
-        case _:
-            values, unknown, blocked = {}, {}, None
+    settings = _settings(disk.contents(path))
+    if isinstance(settings, disk.Unreadable):
+        notes.append(
+            f"{LIBRARY}/{NAME} is blocked ({settings.reason}):"
+            " none of its settings come in this run, and none is saved"
+        )
+        values, unknown, blocked = {}, {}, settings.reason
+    else:
+        values, unknown, blocked = *settings, None
     for name, value in {**old_pedal, **choices, **values}.items():
         if name not in fields:
             notes.append(f"setting {name}: no slice has this field. {LEFT_OUT}")
@@ -126,4 +148,8 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    disk.write(now.path, {"version": VERSION, "values": now.values, **now.unknown})
+    held = [disk.contents(now.path)]
+    joined = _joined(now, *held)
+    data: Json = {**joined.unknown, "version": VERSION, "values": joined.values}
+    disk.write(now.path, data, lambda: held.append(disk.contents(now.path)))
+    memory[0] = _joined(now, held[0], held[-1])

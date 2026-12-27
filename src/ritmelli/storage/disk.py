@@ -2,7 +2,7 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,14 +23,30 @@ class Unreadable:
     reason: str
 
 
-def read(path: Path, /) -> Json | Unreadable | None:
+type Held = bytes | Unreadable | None
+
+
+def contents(path: Path, /) -> Held:
     try:
-        data: Json = json.loads(path.read_text(encoding="utf-8"))
+        return path.read_bytes()
     except FileNotFoundError:
         return None
-    except (OSError, ValueError) as error:
+    except OSError as error:
+        return Unreadable(str(error))
+
+
+def parsed(held: Held, /) -> Json | Unreadable | None:
+    if not isinstance(held, bytes):
+        return held
+    try:
+        data: Json = json.loads(held.decode().replace("\r\n", "\n"))
+    except ValueError as error:
         return Unreadable(str(error))
     return Unreadable("its JSON is null") if data is None else data
+
+
+def read(path: Path, /) -> Json | Unreadable | None:
+    return parsed(contents(path))
 
 
 def versioned(
@@ -51,11 +67,17 @@ def versioned(
     return data
 
 
-def write(path: Path, data: Json, /) -> None:
-    write_bytes(path, json.dumps(data, indent=1).encode())
+def write(
+    path: Path, data: Json, /, before: Callable[[], object] = lambda: None
+) -> None:
+    write_bytes(path, json.dumps(data, indent=1).encode(), before)
 
 
-def write_bytes(path: Path, data: bytes, /) -> None:
+def write_bytes(
+    path: Path, data: bytes, /, before: Callable[[], object] = lambda: None
+) -> None:
+    """Each try of the swap calls before first, so that a caller can look at what the
+    swap goes over."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
@@ -67,9 +89,11 @@ def write_bytes(path: Path, data: bytes, /) -> None:
             os.fsync(file.fileno())
         for _ in range(int(TRIES) - 1):
             with suppress(PermissionError):
+                before()
                 os.replace(temporary, path)
                 return
             time.sleep(STEP)
+        before()
         os.replace(temporary, path)
     except BaseException:
         Path(temporary).unlink()
