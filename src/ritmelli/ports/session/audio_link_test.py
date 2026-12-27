@@ -23,12 +23,12 @@ REFUSAL = b"\x88\2" + (4400).to_bytes(2)
 
 class Voice:
     def __init__(self, *messages: bytes | Exception) -> None:
-        self.left, self.last = [*messages], PART
+        self.left = [*messages]
         self.steps: list[object] = []
 
     def part(self) -> bytes:
         self.steps.append("part")
-        return self.last
+        return PART
 
     def due(self) -> bytes:
         if not self.left:
@@ -254,7 +254,7 @@ def test_what_the_relay_says_is_ignored_and_a_long_message_closes_the_link() -> 
 @pytest.mark.parametrize("blocked", [True, False])
 def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None:
     async def delayed(socket: ClientWebSocketResponse, sound: bytes) -> None:
-        if not blocked and sound == PART:
+        if sound == PART:
             await release.wait()
         await send(socket, sound)
 
@@ -263,8 +263,6 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
         failing = started(link, bad, relay.resume)
         lost = started(link, out := Voice(ConnectionError()), relay.resume)
         ending = started(link, voice := Voice(stamp(0)), relay.resume)
-        out.last = PART * 10**6
-        voice.last = out.last if blocked else PART
         while voice.left or bad.left or out.left:
             await asyncio.sleep(0)
         ending.cancel()
@@ -273,7 +271,8 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
         for seconds, over in ((0.5, 0), (0.7, 3), (8.2, 3), (0.7, 4)):
             await later(seconds)
             assert failing.done() + lost.done() + ending.done() + opening.done() == over
-            release.set()
+            if not blocked:
+                release.set()
             ending.cancel()
         assert (ending.cancelled(), opening.result()) == (True, "again")
         assert failing.exception() is wrong
