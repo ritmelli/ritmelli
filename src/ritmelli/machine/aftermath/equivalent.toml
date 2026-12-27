@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/machine/aftermath/start.py"
+function = "_names"
+change = "encoding='utf-8' -> **{}"
+why = "Only a clone has a pytest.ini, and it is in ASCII, which reads the same in UTF-8 and in the code page of any PC."

@@ -52,7 +52,7 @@ def answer(mic: str, headphones: str, again: Names | None = None) -> tuple[Effec
         (SAME_LIST, BOTH, ("Usb", "Phones"), ("Usb 2", "Phones 2"), None),
         (LISTED, MIC, ("Usb", "Buds"), ("Usb", "Buds Pro"), ("Usb", "Buds")),
         (PRO, MIC, ("Usb", "Buds"), ("Usb Pro", "Buds Pro"), ("Usb Pro", "default")),
-        (RENAMED, BOTH, ("Usb", "Buds"), ("Usb", "Buds"), None),
+        (RENAMED, BOTH, ("Usb", "Buds"), ("USB", "BUDS"), None),
         (NO_NAME, BOTH, ("default", "default"), ("", ""), None),
     ],
 )
