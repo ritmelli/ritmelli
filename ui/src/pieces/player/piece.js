@@ -28,7 +28,7 @@ document.head.append(sheet);
  * and next. The song and the artist are those of its record when the track is one of the shelf, which knows the title of
  * its album. The cover takes the biggest picture YouTube has, drawn again only when the track, its picture or its title
  * changed. The time played shows at the left under the bar and the time left at the right, both at the second the bar
- * shows, which a drag moves before the deck does. Space and Esc of the page play, pause and stop the track. While the
+ * shows, which a drag moves before the deck does. Space and Esc play, pause and stop the track, by `pageKeys`. While the
  * track loads, Loading shows where its artist shows, in the room the artist keeps, so nothing under it
  * moves when the load ends. With nothing on the deck: an empty cover, Nothing playing, a hint that sends to the
  * magnifier at the top of the player, or to the Shelf pane or the magnifier once the shelf holds a record, and Continue
@@ -44,9 +44,9 @@ document.head.append(sheet);
  * start and stop crossing. Only where that room is short, as on a phone turned sideways, names that need more lines
  * than it keeps grow it and move the transport down by what they lack. The one going out is the track that
  * `liveTransition` of deck/air.js follows, as on the ambient.
- * For a role that may not send seek, the bar only shows the time. For one that may not send toggle, Space and Esc do
- * nothing, the hint says to ask for a song, and the time hides, in the room it keeps, while the track plays with no
- * meter: the anchor alone would show a time that stands still.
+ * For a role that may not send seek, the bar only shows the time. For one that may not send toggle, `pageKeys`
+ * plays, pauses and stops nothing, the hint says to ask for a song, and the time hides, in the room it keeps, while the
+ * track plays with no meter: the anchor alone would show a time that stands still.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */

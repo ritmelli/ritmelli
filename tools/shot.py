@@ -60,13 +60,27 @@ SEEN = """(selector, text) => {
   const seen = (node) => node.nodeType === Node.TEXT_NODE ? (shown(node) ? node.data : "") : [...node.childNodes].map(seen).join("");
   return seen(element).includes(text);
 }"""
-CENTER = """(selector) => {
-  const element = document.querySelector(selector);
-  element?.scrollIntoView({ block: "center" });
-  const box = element?.getBoundingClientRect() ?? {};
+LANDED = 'globalThis[Symbol.for("ritmelli.landed")]'
+CENTER = f"""async (selector) => {{
+  const found = () => document.querySelector(selector);
+  const read = () => {{
+    found()?.scrollIntoView({{ block: "center" }});
+    return found()?.getBoundingClientRect() ?? {{}};
+  }};
+  const end = performance.now() + 1000;
+  let [last, box] = [null, read()];
+  while (JSON.stringify(last) !== JSON.stringify(box) && performance.now() < end) {{
+    last = box;
+    await new Promise((done) => setTimeout(done, 50));
+    box = read();
+  }}
   const point = [box.x + box.width / 2, box.y + box.height / 2];
-  return element?.contains(document.elementFromPoint(...point)) && point;
-}"""
+  if (!found()?.contains(document.elementFromPoint(...point))) return false;
+  {LANDED} = false;
+  const heard = (event) => {{ {LANDED} = found()?.contains(event.target); }};
+  addEventListener("pointerdown", heard, {{ capture: true, once: true }});
+  return point;
+}}"""
 STYLED = """(selector, name, wanted) => {
   const element = document.querySelector(selector);
   return Boolean(element) && getComputedStyle(element).getPropertyValue(name) === wanted;
@@ -77,6 +91,7 @@ FOCUSED = """(selector) => {
   return Boolean(field);
 }"""
 FITS = """() => {
+  for (const each of document.getAnimations()) if (each.effect.getComputedTiming().endTime !== Infinity) each.finish();
   const all = [...document.querySelectorAll("body, body *")].map((each) => [each, each.getBoundingClientRect()]);
   const [past] = all.find(([, box]) => box.right + scrollX > innerWidth + 1) ?? all.find(([, box]) => box.bottom + scrollY > innerHeight + 1) ?? [];
   const top = [...document.querySelectorAll("dialog[open], :popover-open")].find((each) => {
@@ -84,8 +99,15 @@ FITS = """() => {
     return box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1;
   });
   const name = (each) => each ? each.localName + (each.id && "#" + each.id) : "";
+  const shown = (each) => each.checkVisibility({ visibilityProperty: true });
+  const scrolls = (each, axis) => ["auto", "scroll"].includes(getComputedStyle(each)[axis]);
+  const sideways = (each) => each && ((scrolls(each, "overflowX") && !scrolls(each, "overflowY")) || sideways(each.parentElement));
+  const lost = all.find(([each, box]) => (box.left < -1 || box.right > innerWidth + 1) && each.matches("button, input, select, textarea, a[href], [tabindex]") && shown(each) && !sideways(each.parentElement));
+  const tight = all.find(([each]) => each.scrollWidth > each.clientWidth + 1 && scrolls(each, "overflowY") && shown(each));
+  const named = ([each]) => [name(each), ...each.classList].join(".");
+  const cut = [lost && `${named(lost)} goes past the screen`, tight && `${named(tight)} is narrower than what it holds`].filter(Boolean).join(", ");
   const page = document.documentElement;
-  return { width: page.scrollWidth, height: page.scrollHeight, past: name(past), top: name(top) };
+  return { width: page.scrollWidth, height: page.scrollHeight, past: name(past), top: name(top), cut };
 }"""
 MISSING_TEXTS = 'globalThis[Symbol.for("ritmelli.missingTexts")]'
 TRACK = f"{MISSING_TEXTS} = new Set()"
@@ -116,11 +138,12 @@ def said(ok: bool, what: str, /) -> bool:
     return ok
 
 
-def fit(seen: dict[str, Any], width: int, height: int, /) -> bool:
-    page = seen["width"] <= width + 1 and (width < DESK or seen["height"] <= height + 1)
-    ok = page and not seen["top"]
-    past = "" if ok else f": {seen['top'] or seen['past']} goes past the screen"
-    return said(ok, f"fits {width}x{height}{past}")
+def fit(seen: dict[str, Any], role: str, width: int, height: int, /) -> bool:
+    scrolls = role == "public" and width < DESK
+    page = seen["width"] <= width + 1 and (scrolls or seen["height"] <= height + 1)
+    past = f"{seen['top'] or seen['past']} goes past the screen"
+    wrong = seen["cut"] if page and not seen["top"] else past
+    return said(not wrong, f"fits {width}x{height}{wrong and f': {wrong}'}")
 
 
 def texts(missing: list[str] | None, /) -> bool:
@@ -179,10 +202,11 @@ class Tab:
         if not (point := await self.value(called(CENTER, selector))):
             return False
         x, y = point
-        path = [(0, x), *((1, x + dx) for dx in moves), (2, x + sum(moves))]
-        for phase, at in path:
+        await self.call(*self.hand(0, x, y))
+        landed = bool(await self.value(LANDED))
+        for phase, at in [*((1, x + dx) for dx in moves), (2, x + sum(moves))]:
             await self.call(*self.hand(phase, at, y))
-        return True
+        return landed
 
     async def click(self, selector: str, /) -> bool:
         return await self.gesture(selector, ())
@@ -256,11 +280,12 @@ class Tab:
             said(await STEPS[word](self, *values), " ".join([word, *values]))
             for word, values in steps
         ]
-        passed.append(fit(await self.value(called(FITS)), width, height))
-        passed.append(texts(await self.value(called(MISSING))))
         if "--out" in given:
             shot = await self.call("Page.captureScreenshot", {"format": "png"})
             Path(given["--out"]).write_bytes(base64.b64decode(shot["data"]))
+        seen = await self.value(called(FITS))
+        passed.append(fit(seen, given["--role"], width, height))
+        passed.append(texts(await self.value(called(MISSING))))
         return int(not all(passed))
 
     async def isolated(

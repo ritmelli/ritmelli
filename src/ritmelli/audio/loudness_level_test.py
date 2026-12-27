@@ -55,9 +55,8 @@ class Stalls(Frozen):
 def fed(deck: Measures, decoder: Tape, feed: Feed) -> None:
     deck.switch(feed.generation, feed.seconds)
     feeder = Feeder(deck, opener(decoder), 3100, 3100, {})
-    with feeding(feeder):
-        feeder.ask(feed)
-        assert decoder.closed.wait(1)
+    feeder.ask(feed)
+    feeder.run(lambda: not decoder.closed.is_set())
 
 
 def test_a_read_from_second_0_guesses_at_8_and_30_s_and_is_whole_at_its_end() -> None:
@@ -100,7 +99,9 @@ def test_a_read_that_does_not_measure_is_silent_or_halts_marks_nothing() -> None
     assert deck.measures == []
 
 
-def test_a_new_reading_starts_at_the_last_measure_of_its_track() -> None:
+def test_a_new_reading_starts_at_the_last_measure_of_its_track(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     deck = Measures(3100)
     tapes = [
         Tape(tone(1.0, 0.5), None),
@@ -116,12 +117,22 @@ def test_a_new_reading_starts_at_the_last_measure_of_its_track() -> None:
         ("https://b", 0.0, None),
     ]
     aimed: list[bool] = []
-    with feeding(feeder):
-        for generation, (stream, seconds, tag) in enumerate(reads, 1):
-            deck.switch(generation, seconds)
-            feeder.ask(Feed(generation, stream, seconds, True, False, tag))
-            assert tapes[generation - 1].closed.wait(1)
-            aimed.append(deck.measure is not None)
+
+    def ask() -> None:
+        stream, seconds, tag = reads[len(aimed)]
+        generation = len(aimed) + 1
+        deck.switch(generation, seconds)
+        feeder.ask(Feed(generation, stream, seconds, True, False, tag))
+
+    def read_and_polled(_: float) -> None:
+        assert tapes[len(aimed)].closed.is_set()
+        aimed.append(deck.measure is not None)
+        if len(aimed) < len(reads):
+            ask()
+
+    monkeypatch.setattr("ritmelli.audio.feeder.sleep", read_and_polled)
+    ask()
+    feeder.run(lambda: len(aimed) < len(reads))
     whole_db = deck.measures[0][2]
     assert aimed == [True] * len(reads)
     assert [(n, gain, whole) for n, _, gain, whole in deck.measures] == [
