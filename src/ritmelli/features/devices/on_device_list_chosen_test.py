@@ -56,12 +56,13 @@ def test_a_device_open_in_place_of_the_one_chosen_that_leaves_opens_the_default(
         ("Mic", "Usb Pro"), ("Phones", "Buds Pro"), "Mic", "Phones"
     )
     by_a_part = DevicesState("Usb", "Buds", **asdict(every), list_read=True)
-    opened = replace(by_a_part, active_mic="USB PRO", active_headphones="BUDS PRO")
+    opened = replace(by_a_part, active_mic="Usb Pro", active_headphones="Buds Pro")
+    renamed = replace(by_a_part, active_mic="USB PRO", active_headphones="BUDS PRO")
     fewer = replace(
         every,
         inputs=tuple(each for each in every.inputs if each not in left),
         outputs=tuple(each for each in every.outputs if each not in left),
     )
-    lists = [every, fewer]
-    asked = [device_list_changed(State().put(opened), each).effects for each in lists]
-    assert asked == [(), (OpenDevices("default", "default"),)]
+    lists = [(opened, every), (opened, fewer), (renamed, fewer)]
+    asked = [device_list_changed(State().put(each), now).effects for each, now in lists]
+    assert asked == [(), *[(OpenDevices("default", "default"),)] * 2]
