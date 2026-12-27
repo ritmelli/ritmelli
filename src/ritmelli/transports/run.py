@@ -52,6 +52,7 @@ from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.outline import registry_with_contract
+from ritmelli.reports.start import Start, ready
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
@@ -179,17 +180,21 @@ def remote_token(data_folder: Path, /) -> str:
     return token
 
 
-def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
-    """Starts the sources, and gives the keeper with the state the app opens with and
-    the setup of the sound."""
+def keeper_of(
+    registry: Registry, data_folder: Path, /
+) -> tuple[Keeper, SoundSetup, Start]:
+    """Starts the sources, and gives the keeper with the state the app opens with, the
+    setup of the sound and what starts the reports."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
+    reports = data_folder / "reports"
+    installation, shown = Installation(reports), consent.text(ui_folder())
     loaded = loaded.put(
         consent.started(
             loaded[TelemetryState],
             setup_choice.refusal(),
-            consent.text(ui_folder()),
-            Installation(data_folder / "reports").since,
+            shown,
+            installation.since,
         )
     )
     for note in notes:
@@ -204,14 +209,25 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
         railed(mixed_executors()),
         loaded.put(seeded).put(voiced),
     )
-    return keeper, setup
+    return keeper, setup, ready(keeper, reports, installation, shown, build)
+
+
+def beside(keeper: Keeper, data: Path, reports: Start, /) -> Callable[[], None]:
+    """Starts what looks at the app from threads of its own, and gives what stops it."""
+    stop_health, stop_reports = health.start(keeper.snapshot, meter, data), reports()
+
+    def stop() -> None:
+        stop_health()
+        stop_reports()
+
+    return stop
 
 
 def served(port: int, invite: str | None = None, /) -> Served:
     registry, contract = registry_with_contract()
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
-    keeper, setup = keeper_of(registry, data_folder)
+    keeper, setup, start_reports = keeper_of(registry, data_folder)
     hosts: set[str] = set()
     made = app(keeper, contract, by_address(keeper, token), hosts, online(keeper))
     runner = web.AppRunner(made, shutdown_timeout=REPLY_WAIT)
@@ -232,7 +248,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     )
     keeper.start()
     gc.freeze()
-    stop_health = health.start(keeper.snapshot, meter, data_folder)
+    stop_beside = beside(keeper, data_folder, start_reports)
     keeper.post(CoversDue())
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
@@ -247,7 +263,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         loop.close()
         keeper.stop()
         stop_stall_watch()
-        stop_health()
+        stop_beside()
         voice_changer.stop()
         stop_sound()
         children.close()

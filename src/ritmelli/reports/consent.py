@@ -5,6 +5,7 @@ from contextlib import suppress
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from typing import TypeGuard
 
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.machine.setup_choice import Refusal
@@ -26,7 +27,7 @@ def text(page: Path, /) -> str | None:
     return version
 
 
-def sends(version: str | None, /) -> bool:
+def sends(version: str | None, /) -> TypeGuard[str]:
     """Whether this version of the usage text says that the reports go out."""
     return version is not None and version.isdecimal() and int(version) >= SENDING
 
