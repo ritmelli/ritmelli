@@ -29,6 +29,7 @@ ROUNDS = int(os.environ.get("REHEARSAL_ROUNDS", "5"))
 WORKERS = int(os.environ.get("REHEARSAL_WORKERS", "2"))
 WHOLE_S = 460.0
 FIRST = ("child", "link", "relay", "local_app", "relink")
+ASKED = "child_test.py child_refused_test.py link_probe_test.py wait_probe_test.py"
 INTO = os.environ.get("REHEARSAL_INTO", "")
 DONE = set(json.loads(os.environ.get("REHEARSAL_DONE", "[]")))
 HUNG = 75
@@ -55,13 +56,14 @@ def pytest_runtest_logstart(nodeid: str) -> None:
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
     captured = "".join(f"\n--- {name}\n{text}" for name, text in report.sections)
+    probe = "_probe_" in report.nodeid and report.when == "call"
     tell(
         kind="report",
         id=report.nodeid,
         when=report.when,
         outcome=report.outcome,
         seconds=report.duration,
-        text=report.longreprtext + captured if report.failed else "",
+        text=report.longreprtext + captured if report.failed or probe else "",
     )
 
 
@@ -151,9 +153,8 @@ def transports() -> Iterator[str]:
         ):
             has = {name: getattr(each, name) for name in kept if hasattr(each, name)}
             buffer = getattr(each, "_buffer", None)
-            waiting = sum(map(len, buffer)) if type(buffer) is not bytes else 0
-            if buffer and isinstance(buffer, bytearray | bytes):
-                waiting = len(buffer)
+            flat = isinstance(buffer, bytearray | bytes)
+            waiting = len(buffer) if flat else sum(map(len, buffer or ()))
             yield f"  {each!r} {each.get_extra_info('sockname')} -> " + (
                 f"{each.get_extra_info('peername')} buffer={waiting} {has}"
             )
@@ -273,7 +274,7 @@ class Rehearsal:
             pass
 
     def run(self) -> int:
-        asked = os.environ.get("REHEARSAL_FILES", "").split()
+        asked = os.environ.get("REHEARSAL_FILES", ASKED).split()
         found = sorted(each.name for each in (ROOT / FOLDER).glob("*_test.py"))
         files = [each for each in found if not asked or each in asked]
         files.sort(key=lambda each: not each.startswith(FIRST))
