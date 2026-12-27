@@ -31,6 +31,7 @@ class DevicesState:
     list_read: bool = False
     list_reopens: int = 0
     mic_setup_for: tuple[str, ...] = ()
+    mics_waiting: tuple[str, ...] = ()
     silent_checked: bool = False
     silent_warned: tuple[str, ...] = ()
     choosing: str | None = None
