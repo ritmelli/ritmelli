@@ -193,16 +193,20 @@ def test_a_file_that_is_held_waits_and_the_others_go(
     assert audio.exists()
 
 
-def test_a_file_replaced_and_one_v070_lists_stay(tmp_path: Path) -> None:
+def test_a_file_replaced_and_one_v070_lists_stay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     here, names = tmp_path / "library", (*IDS, "replaced")
     old: Json = [{"id": "x", "title": "X", "added": "2000", "file": "fixture0003.webm"}]
     disk.write(here / "library.json", old)
     saved(tmp_path, *names)
+    hold(monkeypatch)
     for n, name in enumerate(names, 1):
         in_use = name != ONE
         shelf = SaveShelf(tuple(map(record, names[n:])), waiting=(name,) * in_use)
         run.save_shelf(shelf, events.append)
         run.delete_audio(DeleteAudio(name, in_use), events.append)
+    assert listed == [False, False, True, True, True]
     (here / "replaced.webm").write_text("another file", "utf-8")
     for name in (IDS[1], "replaced"):
         run.audio_released(AudioReleased(str(here / f"{name}.webm")), events.append)
