@@ -6,6 +6,12 @@ from ritmelli.diagnostics.calls import reason as reason
 from ritmelli.diagnostics.calls import to_stderr as to_stderr
 from ritmelli.diagnostics.crash import Module as Module
 from ritmelli.diagnostics.crash import crash as crash
+from ritmelli.diagnostics.journal import Counted as Counted
+from ritmelli.diagnostics.journal import Previous as Previous
+from ritmelli.diagnostics.journal import counted as counted
+from ritmelli.diagnostics.journal import ended as ended
+from ritmelli.diagnostics.journal import on_open as on_open
+from ritmelli.diagnostics.journal import previous as previous
 from ritmelli.diagnostics.outside import child as child
 from ritmelli.diagnostics.outside import passed as passed
 from ritmelli.diagnostics.outside import relayed as relayed
