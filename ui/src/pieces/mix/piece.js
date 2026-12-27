@@ -1,4 +1,5 @@
 import { notice } from "../../notice.js";
+import { ofPress } from "../../presses.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
 
@@ -63,10 +64,10 @@ export function mount(root, { send, mirror, t }) {
    */
   function soon(name, sending) {
     clearTimeout(later[name]);
-    const go = () => {
+    const go = ofPress(() => {
       sentAt[name] = Date.now();
       sending().then(answered);
-    };
+    });
     if (Date.now() - (sentAt[name] ?? 0) > EVERY_MS) go();
     else later[name] = setTimeout(go, EVERY_MS);
   }
