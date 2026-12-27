@@ -21,3 +21,9 @@ file = "src/ritmelli/machine/error_dialog.py"
 function = "<module>"
 change = "50 -> 51"
 why = "EVERY_MS is only how long the dialog waits between two turns: the other threads get the same turns, and only how long it takes changes."
+
+[[mutant]]
+file = "src/ritmelli/machine/windows_log.py"
+function = "<module>"
+change = "30000 -> 30001"
+why = "The limit only ends a wait that hangs: one millisecond more changes nothing the reader tells."
