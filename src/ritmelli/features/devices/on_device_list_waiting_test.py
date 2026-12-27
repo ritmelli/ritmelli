@@ -1,0 +1,74 @@
+from dataclasses import replace
+
+import pytest
+
+from ritmelli.features.devices.on_device_list_changed import device_list_changed
+from ritmelli.features.devices.on_mic_checked import mic_checked
+from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
+from ritmelli.features.devices.state import DevicesState
+from ritmelli.features.playback.state import PlaybackState
+from ritmelli.kernel import State
+from ritmelli.ports.sound_device.effects import (
+    DeviceListChanged,
+    MicChecked,
+    MicSetupEnded,
+    OpenDevices,
+    RunMicSetup,
+)
+
+NO_INPUT = DevicesState(
+    active_mic="Usb", outputs=("Phones",), default_output="Phones", list_read=True
+)
+ONLY_THE_DEFAULT = DeviceListChanged((), ("Phones",), "Usb", "Phones")
+BACK = replace(ONLY_THE_DEFAULT, inputs=("Usb",))
+FAILED = MicSetupEnded(RunMicSetup("Usb"), "the task ran past 92 s")
+
+
+def said(state: State) -> tuple[str, object] | None:
+    error = state[PlaybackState].error
+    return None if error is None else (error.key, error.params)
+
+
+def test_a_mic_opened_between_two_reads_of_the_list_is_prepared_once_listed() -> None:
+    waits = mic_checked(State().put(NO_INPUT), MicChecked("Usb", False))
+    first = device_list_changed(waits.state, ONLY_THE_DEFAULT)
+    back = device_list_changed(first.state, BACK)
+    later = device_list_changed(back.state, replace(BACK, outputs=("Phones", "Buds")))
+    assert (waits.effects, first.effects, said(first.state)) == ((), (), None)
+    assert back.effects == (RunMicSetup("Usb"),)
+    assert said(back.state) == ("devices.mic_setup_running", {"name": "Usb"})
+    assert later.effects == ()
+
+
+def test_a_setup_that_failed_with_no_input_listed_is_said_once_the_mic_is_back() -> (
+    None
+):
+    listed = State().put(replace(NO_INPUT, inputs=("Usb",)))
+    running = mic_checked(listed, MicChecked("Usb", False)).state
+    left = device_list_changed(running, replace(BACK, inputs=(), default_input=None))
+    waits = mic_setup_ended(left.state, FAILED)
+    first = device_list_changed(waits.state, ONLY_THE_DEFAULT)
+    back = device_list_changed(first.state, BACK)
+    assert said(left.state) == ("devices.mic_setup_running", {"name": "Usb"})
+    assert (said(waits.state), said(first.state)) == (None, None)
+    assert said(back.state) == ("devices.mic_not_ready", {"name": "Usb"})
+
+
+@pytest.mark.parametrize("choosing", [None, "devices.choose_mic"])
+def test_a_mic_that_waited_is_prepared_also_when_another_one_opens(
+    choosing: str | None,
+) -> None:
+    chosen = replace(NO_INPUT, chosen_mic="Desk", choosing=choosing)
+    waits = mic_checked(State().put(chosen), MicChecked("Usb", False))
+    both = replace(BACK, inputs=("Desk", "Usb"))
+    opens = () if choosing else (OpenDevices("Desk", "default"),)
+    done = device_list_changed(waits.state, both)
+    assert done.effects == (*opens, RunMicSetup("Usb"))
+
+
+def test_each_mic_that_waited_is_answered() -> None:
+    waits = mic_checked(State().put(NO_INPUT), MicChecked("Desk", False))
+    failed = mic_setup_ended(waits.state, FAILED)
+    back = device_list_changed(failed.state, BACK)
+    assert back.effects == (OpenDevices("default", "default"), RunMicSetup("Desk"))
+    assert said(back.state) == ("devices.mic_not_ready", {"name": "Usb"})

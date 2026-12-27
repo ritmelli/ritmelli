@@ -2,6 +2,7 @@ from dataclasses import asdict, replace
 
 from ritmelli.features.devices.ops.default_mic import default_mic
 from ritmelli.features.devices.ops.is_listed import is_listed
+from ritmelli.features.devices.ops.mic_unfiltered import mic_unfiltered
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.state import DevicesState
@@ -11,6 +12,18 @@ from ritmelli.ports.sound_device.effects import DeviceListChanged
 
 @on(DeviceListChanged)
 def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Result]:
+    done = _listed(state, event)
+    if not event.inputs:
+        return done
+    devices = done.state[DevicesState]
+    after, effects = done.state.put(replace(devices, mics_waiting=())), done.effects
+    for mic in devices.mics_waiting:
+        answered = mic_unfiltered(after, mic)
+        after, effects = answered.state, effects + answered.effects
+    return Outcome(after, effects=effects)
+
+
+def _listed(state: State, event: DeviceListChanged, /) -> Outcome[Result]:
     before = state[DevicesState]
     listed = replace(before, **asdict(event), list_read=True)
     after = state.put(listed)
