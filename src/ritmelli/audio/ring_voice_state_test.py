@@ -54,7 +54,7 @@ def test_a_new_beat_never_comes_without_what_was_written_before_it(text: str) ->
 
         def write() -> None:
             record["alvo"], record["pista_reservado"] = OTHER, 6
-            slot["dono"], slot["ep"], slot["batida"] = 12, 0, LATER
+            slot["dono"], slot["batida"] = 12, LATER
             record["batida_app"], record["voz_batida"] = LATER, LATER
 
         Meddled.before[record[field].ctypes.data] = write
@@ -86,6 +86,7 @@ def test_a_stranger_is_a_live_slot_with_no_microphone(text: str) -> None:
 def test_reading_the_state_takes_no_voice_and_writes_nothing(text: str) -> None:
     ring, record = opened(text)
     record["voz"][0][:480], record["voz_escrito"] = 0.5, 480
+    record["leitor"] = 7
     before = record.tobytes()
     Recording.writes.clear()
     ring.voice_state()
