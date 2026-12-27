@@ -23,6 +23,7 @@
 import { alone } from "../../presses.js";
 import { noReply } from "../../send.js";
 
+/** @import { State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
@@ -43,6 +44,8 @@ const waiting = new Map();
 const listeners = new Set();
 /** @type {Promise<unknown>} */
 let asking = Promise.resolve();
+/** @type {State | null} */
+let beforeReconnect = null;
 let onDeck = "";
 let visit = 0;
 /** @type {Wave | null} */
@@ -137,7 +140,7 @@ function waveform({ send, mirror }, ref) {
   if (pending) return pending;
   const reply = asking.then(() => inTurn((mine) => {
     const started = ref === onDeck && !mirror.state.playback?.starting;
-    if (mine && mirror.online && !mirror.away && mirror.current && (started || named.has(ref))) {
+    if (mine && mirror.online && !mirror.away && mirror.current && !beforeReconnect && (started || named.has(ref))) {
       return alone(() => send("waveform", { ref }));
     }
     named.delete(ref);
@@ -178,7 +181,12 @@ function follow(tools, ref) {
  * @param {...string} refs
  */
 export function ask(tools, ...refs) {
-  const { playback: deck, library } = tools.mirror.state;
+  const { online, state } = tools.mirror;
+  // The connection opens before the first state, which replaces the old one even at the same revision.
+  if (!online) beforeReconnect = state;
+  if (state === beforeReconnect) return;
+  beforeReconnect = null;
+  const { playback: deck, library } = state;
   const ref = deck?.track?.ref ?? "";
   if (ref !== onDeck) {
     visit++;

@@ -75,42 +75,63 @@ for (const leave of ["stay", "hide", "pagehide"]) {
     ]
 
 
-def test_a_turn_while_offline_leaves_the_paused_record_for_reconnection() -> None:
-    told = ran("""
+def test_a_turn_during_an_outage_waits_for_the_first_state_on_reconnection() -> None:
+    scenario = """
 role = "pc";
 const { ask, waveOf } = await import(process.argv[1] + "/pieces/visor/waves.js");
 const gate = Promise.withResolvers();
 const other = navigator.locks.request("waveform", () => gate.promise);
-const ref = "shelf:one";
-const state = { playback: { track: { ref } } };
-const screen = Object.create(mirror, { state: { value: state } });
-mirror.subscribe(() => ask({ mirror: screen, send }));
+let ref = "shelf:one";
+const tell = EventSource.prototype.tell;
+EventSource.prototype.tell = function(name, data) {
+  if (name === "state") {
+    data.rev = ref === "shelf:one" ? 1 : 2;
+    data.state.playback = { track: { ref }, status: "paused", starting: false };
+  }
+  tell.call(this, name, data);
+};
+function read(cmd, args) {
+  say(args.ref, mirror.state !== before);
+  return send(cmd, args);
+}
+let before;
+mirror.subscribe(() => {
+  if (!mirror.online) before = mirror.state;
+  if (before && mirror.online === releaseOnline) gate.resolve();
+  ask({ mirror, send: read });
+});
 await pass(1);
 closed = true;
-await pass(3);
-gate.resolve();
-await other;
-await pass(1);
+await pass(4);
 say(mirror.online, sent);
+ref = back;
+slow = 200;
 closed = false;
-await pass(15);
+await pass(5);
+await other;
 say(mirror.online, sent, waveOf(ref)?.count);
-""")
-    assert told == [[False, 0], [True, 1, 1]]
+"""
+    for back in ("shelf:one", "shelf:two"):
+        for online in ("false", "true"):
+            setup = f'const back = "{back}", releaseOnline = {online};'
+            assert ran(setup + scenario) == [[False, 0], [back, True], [True, 1, 1]]
 
 
-def test_one_read_when_the_record_comes_back_still_starting() -> None:
+def test_a_returning_record_needs_one_read_and_a_queued_stream_keeps_growing() -> None:
     told = ran("""
 const first = "shelf:one";
+const stream = "youtube:two";
 for (const when of ["starting", "started", "named"]) {
-  const { ask, isKept } = await import(process.argv[1] + "/pieces/visor/waves.js?" + when);
+  const { ask, isKept, waveOf } = await import(process.argv[1] + "/pieces/visor/waves.js?" + when);
   const gate = Promise.withResolvers();
   const other = navigator.locks.request("waveform", () => gate.promise);
   const screen = { online: true, current: true };
   const calls = [];
+  let reads = 0;
   async function draw(_, { ref }) {
-    calls.push([ref, screen.state.playback.starting]);
-    return { ok: true, data: { columns: "AQID" } };
+    if (ref !== stream) calls.push([ref, screen.state.playback.starting]);
+    const columns = ref === stream ? "AQID".repeat(++reads) : "AQID";
+    return { ok: true, data: { columns } };
   }
   async function play(ref, starting = false, ...named) {
     screen.state = { playback: { track: { ref }, starting } };
@@ -124,12 +145,16 @@ for (const when of ["starting", "started", "named"]) {
   gate.resolve();
   await other;
   await pass(0.4);
-  await play(first);
-  say(when, calls, isKept(first));
+  await play(first, false, stream);
+  await pass(1);
+  const queued = waveOf(stream)?.count;
+  await play(stream, false, first);
+  await pass(5);
+  say(when, calls, isKept(first), queued, waveOf(stream)?.count);
 }
 """)
     assert told == [
-        ["starting", [["shelf:one", False]], True],
-        ["started", [["shelf:one", False]], True],
-        ["named", [["shelf:one", True]], True],
+        ["starting", [["shelf:one", False]], True, 1, 4],
+        ["started", [["shelf:one", False]], True, 1, 4],
+        ["named", [["shelf:one", True]], True, 1, 4],
     ]
