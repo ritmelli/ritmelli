@@ -128,6 +128,7 @@ def test_a_child_that_quits_crashes_once_and_what_it_spills_stays_out_of_the_log
 def test_a_child_whose_writer_does_not_start_is_ended_and_no_end_comes_from_it(
     monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
+    before = set(threading.enumerate())
     opened, refused = Opened(monkeypatch), RuntimeError("can't start new thread")
 
     def open_and_refuse(*given: Any) -> Child:
@@ -143,5 +144,6 @@ def test_a_child_whose_writer_does_not_start_is_ended_and_no_end_comes_from_it(
     assert (raised.value is refused, opened[0].wait(0) is None) == (True, False)
     with pytest.raises(ValueError, match="closed file"):
         opened[0].send("")
-    time.sleep(0.5)
+    while set(threading.enumerate()) - before:
+        time.sleep(0.01)
     assert (opened.events.empty(), recorded) == (True, [])
