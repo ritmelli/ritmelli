@@ -137,7 +137,7 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
     def changed(_: int) -> None:
         temporaries.append(len([*tmp_path.glob("*.tmp")]))
         path.write_bytes(bytes(len(temporaries)))
-        outside.now += 0.3
+        outside.now += 0.25
 
     def replaced(_: disk.Held, /) -> None:
         path.write_bytes(bytes(9 + len(outside.waits)))
@@ -145,7 +145,7 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
     outside.now, outside.fsync.side_effect = 0.0, changed
     assert disk.rewrite(path, after, seen.append) == bytes(3)
     assert (path.read_bytes(), seen[4:]) == (b"new after " + bytes(3), [bytes(4)])
-    assert (temporaries, outside.now) == ([1] * 4, 1.2)
+    assert (temporaries, outside.now) == ([1] * 4, 1.0)
     outside.fsync.side_effect = None
     gone = Mock(side_effect=FileNotFoundError)
     for keep, waits in ((gone, WAITS), (replaced, 2 * WAITS)):
@@ -174,6 +174,13 @@ def test_a_file_held_only_while_the_new_one_is_written_is_kept_as_it_was_read(
     assert disk.rewrite(path, made, seen.append) == b"old"
     refused = disk.Unreadable(str(REFUSED))
     assert (path.read_bytes(), seen) == (b"new after old", [refused, b"old"])
+
+    def same(held: disk.Held, /) -> tuple[bytes, disk.Held]:
+        path.write_bytes(b"theirs")
+        return b"same", held
+
+    assert disk.rewrite(path, same, seen.append) == b"theirs"
+    assert (path.read_bytes(), outside.fsync.call_count) == (b"same", 2)
 
 
 def test_a_temporary_file_that_another_program_holds_does_not_fail_the_save(
