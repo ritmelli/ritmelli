@@ -29,7 +29,7 @@ def ran(
     return searches, looks
 
 
-def test_a_microphone_with_no_read_is_searched_for_four_times_in_a_second(
+def test_the_wait_before_a_new_search_starts_when_the_failed_attempt_ends(
     now: list[float],
 ) -> None:
     def slow(_target: int) -> None:
