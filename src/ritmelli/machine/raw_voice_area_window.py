@@ -29,6 +29,7 @@ from ctypes import (
     create_unicode_buffer,
     sizeof,
 )
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -284,7 +285,8 @@ def main() -> None:
     for step in plan["steps"]:
         wrong = act(window, *step)
         name = Path(step[1]).name if step[0] == "file" else step[1]
-        at = f"{time.monotonic() - begun:.1f} s"
+        now = datetime.now(UTC).strftime("%H:%M:%S.%f")[:-3]
+        at = f"{now}, {time.monotonic() - begun:.1f} s"
         print(
             f"WINDOW {at}: {step[0]} {name}" + (f": FAILED: {wrong}" if wrong else "")
         )

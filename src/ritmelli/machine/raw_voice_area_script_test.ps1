@@ -353,7 +353,7 @@ switch ($Part) {
       @('a voice file', { [IO.File]::WriteAllText($voice, 'moved') }, 'the voice files: ', { [IO.File]::WriteAllText($voice, 'a voice') }),
       @('a file of the data folder', { [IO.File]::WriteAllText($song, 'moved') }, 'the data folder: ', { [IO.File]::WriteAllText($song, 'a song') }),
       @('a device that went silent', { Set-Answer '{"checked": ["a"], "silent": ["OLD ONE", "\u00c1udio"], "failed": []}' }, '1 devices went silent', { Set-Answer '{"checked": ["a"], "silent": [], "failed": []}' }),
-      @('a device that no longer opens', { Set-Answer '{"checked": ["a"], "silent": [], "failed": ["OLD ONE", "\u00c1udio"]}' }, '1 devices went silent or no longer open: ', { Set-Answer '{"checked": ["a"], "silent": [], "failed": []}' })
+      @('a device that no longer opens, and one that was silent and is closed', { Set-Answer '{"checked": ["a"], "silent": [], "failed": ["OLD ONE", "\u00c1udio"]}' }, '2 devices went silent or no longer open: ', { Set-Answer '{"checked": ["a"], "silent": [], "failed": []}' })
     )
     foreach ($c in $changes) {
       . Check "the comparison after a change of $($c[0])" {
@@ -383,6 +383,7 @@ switch ($Part) {
         Want 'the exit code' $LASTEXITCODE 2
         $line = [regex]::Match($told, 'back: FAIL: (the note: it is empty, cut short or cannot be read, so nothing was changed: .*?) raw_voice_area: the PC is not as it was')
         if (-not $line.Success) { throw "it said: $told" }
+        if ($line.Groups[1].Value.Contains('{')) { throw "a part of the note is in its line: $($line.Groups[1].Value)" }
         Want 'the key of the test, the app and the folder of the note' (& $see) $was
         if ((Test-Path -LiteralPath "$Work\in-the-setup") -or (Test-Path -LiteralPath "$Proof.lock")) { throw 'a step ran, or the lock is left' }
         "exit 2, no step ran, and the $(@($was -split "`n").Count) values and files are the same, the hook of the run among them; it said '$($line.Groups[1].Value)'"
@@ -494,7 +495,7 @@ switch ($Part) {
       Want 'what it was asked' ([IO.File]::ReadAllText("$App\asked.txt")) '--microfone confere'
       'two names, the one with an accent whole, asked with --microfone confere'
     }
-    . Check 'Get-SilentDevices with a device that did not open' { Set-Answer '{"checked": ["a"], "silent": ["OLD ONE"], "failed": ["IN USE"]}'; Want 'the names' "$(Get-SilentDevices)" 'OLD ONE IN USE'; 'the silent one and the one that did not open' }
+    . Check 'Get-SilentDevices with a device that did not open' { Set-Answer '{"checked": ["a"], "silent": ["OLD ONE"], "failed": ["IN USE"]}'; Want 'the names' "$(Get-SilentDevices)" 'OLD ONE closed IN USE'; 'the silent one, and as closed the one that did not open' }
     . Check 'Get-SilentDevices on an answer with no silent device' { Set-Answer '{"checked": ["a"], "silent": [], "failed": []}'; Want 'the count' @(Get-SilentDevices).Count 0; 'nothing came' }
     . Check 'Get-SilentDevices on an empty answer' { Set-Answer ''; "an error: '$(Get-Refusal { Get-SilentDevices })'" }
     . Check 'Get-SilentDevices on an answer that checked nothing' { Set-Answer '{"checked": [], "silent": [], "failed": []}'; "an error: '$(Get-Refusal { Get-SilentDevices })'" }

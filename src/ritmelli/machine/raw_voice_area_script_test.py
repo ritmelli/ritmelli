@@ -17,10 +17,14 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = pytest.mark.skipif(
-    sys.platform != "win32" or os.environ.get("GITHUB_ACTIONS") != "true",
-    reason="a runner of GitHub Actions with Windows",
-)
+NOW = ("script", "the setup over itself", "as it is")
+pytestmark = [
+    pytest.mark.skipif(
+        sys.platform != "win32" or os.environ.get("GITHUB_ACTIONS") != "true",
+        reason="a runner of GitHub Actions with Windows",
+    ),
+    pytest.mark.skipif("script" not in NOW, reason="in another push"),
+]
 
 
 def new_id() -> str:
