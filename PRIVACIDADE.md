@@ -23,14 +23,18 @@ e o seu instalador acessam a internet nas seguintes situações:
 
 A troca de voz é feita no seu computador: a sua voz é convertida ali mesmo, pela placa de vídeo, e só vai para onde o
 seu microfone já vai (o jogo ou a chamada). O ONNX Runtime, a biblioteca da Microsoft que executa os modelos, vem com a
-telemetria da Microsoft ligada no Windows, e o Ritmelli a desliga. A DirectML, o componente da Microsoft que leva essa
+telemetria da Microsoft ligada no Windows. O Ritmelli a desliga logo que a biblioteca abre, e de novo antes de abrir
+cada modelo. Alguns avisos ainda podem chegar ao Windows: a versão da biblioteca, o nome e o driver da placa de vídeo e,
+se houver, do processador neural (NPU), qual modelo é aberto, quanto ele é usado e, numa falha, a mensagem do
+erro, que pode ter o caminho do arquivo no seu computador. O som da sua voz não vai em nenhum deles. O Windows os envia
+ou não à Microsoft conforme as suas configurações de diagnóstico. A DirectML, o componente da Microsoft que leva essa
 conta para a placa de vídeo, segue os termos de licença da Microsoft (no arquivo `TERCEIROS.txt`, na pasta do Ritmelli),
 que preveem a coleta de dados de uso pela Microsoft.
 
 ## Dados de uso e relatórios de erro
 
 A tela do Ritmelli pergunta e guarda localmente a sua escolha sobre o envio de dados de uso e relatórios de erro (que
-você pode alterar depois em **Microfone e fone**).
+você pode alterar depois em **Dispositivos de áudio**).
 
 A partir da versão 1.0.0, o Ritmelli **não envia dados de uso nem relatórios de erro**, mesmo com a escolha ligada.
 Quando o envio voltar, este texto será atualizado antes, na mesma versão.
@@ -72,14 +76,18 @@ connect to the internet in the following situations:
 
 The voice changer works on your computer: your voice is converted right there, on the graphics card, and only goes
 where your microphone already goes (the game or the call). ONNX Runtime, the Microsoft library that runs the models,
-comes with Microsoft telemetry turned on in Windows, and Ritmelli turns it off. DirectML, the Microsoft component that
-runs those calculations on the graphics card, follows Microsoft's license terms (in the `TERCEIROS.txt` file, in the
-Ritmelli folder), which provide for Microsoft collecting usage data.
+comes with Microsoft telemetry turned on in Windows. Ritmelli turns it off as soon as the library opens, and again
+before it opens each model. A few events can still reach Windows: the version of the library, the name and the driver of
+the graphics card and, if the PC has one, of the neural processor (NPU), which model opens, how much it is used
+and, when something fails, the error message, which can have the path of the file on your computer. The sound of your
+voice is in none of them. Windows sends them to Microsoft or not according to your diagnostics settings. DirectML, the
+Microsoft component that runs those calculations on the graphics card, follows Microsoft's license terms (in the
+`TERCEIROS.txt` file, in the Ritmelli folder), which provide for Microsoft collecting usage data.
 
 ## Usage data and error reports
 
 Ritmelli's interface asks and saves your choice about sending usage data and error reports locally (you can change it
-later in **Mic and headphones**).
+later in **Audio devices**).
 
 From version 1.0.0, Ritmelli **does not send usage data or error reports**, even when that option is turned on. When
 sending returns, this policy will be updated first, in the same version.

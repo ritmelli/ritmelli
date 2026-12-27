@@ -1,4 +1,4 @@
-import { notice } from "../../notice.js";
+import { notice, noticeDone } from "../../notice.js";
 import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
@@ -8,8 +8,9 @@ import { LINK } from "../link.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
+import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
-import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { downloadOf, paintSave, pressSave, saveButton, saveLook, videoOf } from "../save/button.js";
 import { seen } from "../seen.js";
 import "../sheen.js";
 import { askRecordMenu, HAS_MENU } from "../shelf/menu.js";
@@ -35,7 +36,6 @@ const DRY = 2;
 const PASTED = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
 const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
-const NARROW = matchMedia("(max-width: 899.98px)");
 const COMPACT = matchMedia("(max-width: 999.98px)");
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
@@ -197,11 +197,11 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * Whether open results hold an entry of history, so a back closes them before their pane: on a narrow screen, in the
-   * Shelf pane of the phone, where they lie over the shelf. In another pane a back closes the pane.
+   * Whether open results hold an entry of history, so a back closes them before their pane: in the Shelf pane of the
+   * phone, where they lie over the shelf. In another pane a back closes the pane.
    */
   function holdsEntry() {
-    return NARROW.matches && pane === "shelf";
+    return pane === "shelf";
   }
 
   /** @param {string} text */
@@ -397,8 +397,24 @@ export function mount(root, { send, mirror, t }) {
     return true;
   }
 
+  /**
+   * The song a ref plays, by one text for a row, the deck and the queue. A ref of the shelf names its record, whose id
+   * is the id of its video. Any other plays its resolved video, or with none the video or link it names, and one that
+   * was downloaded gives the id of the record it brought, also after the record is deleted.
+   * @param {string} ref
+   * @param {string | null} [video]
+   */
+  function songOf(ref, video) {
+    if (ref.startsWith("shelf:")) return ref.slice("shelf:".length);
+    const named = video || videoOf(ref);
+    return downloadOf(mirror.state, named)?.record_id ?? named;
+  }
+
+  /** A row is on the deck when the deck names its video or its link, or plays its song. */
   function mark() {
     const deck = mirror.state.playback;
+    const track = deck?.track;
+    const playing = track && songOf(track.ref, track.video);
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
       const { video = "", title = "" } = save.dataset;
       const { look: saveState, percent } = saveLook(mirror.state, video);
@@ -408,8 +424,9 @@ export function mount(root, { send, mirror, t }) {
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
-      const rowStatus =
-        deck?.track && (deck.track.video === video || deck.track.ref === `youtube:${video}`) ? deck.status : "ended";
+      const ref = `youtube:${video}`;
+      const same = track?.video === video || track?.ref === ref || songOf(ref) === playing;
+      const rowStatus = deck && same ? deck.status : "ended";
       const failed = saveState === "retry";
       li.toggleAttribute("data-on-deck", rowStatus !== "ended");
       li.toggleAttribute("data-loading", rowStatus === "loading");
@@ -419,6 +436,22 @@ export function mount(root, { send, mirror, t }) {
       line.setAttribute("aria-label", t(play, { title }));
     }
     if (lit) markQueued();
+    markQuick();
+  }
+
+  /**
+   * On the desk, the key of a record is pressed while it is a quick sound, and says under the mouse what a press does. A
+   * record short enough to be one by itself keeps it pressed and disabled, as nothing takes it out.
+   */
+  function markQuick() {
+    for (const key of /** @type {NodeListOf<HTMLButtonElement>} */ (shelfList.querySelectorAll(".quick-sounds"))) {
+      const record = mirror.state.library?.shelf.find((each) => each.id === key.dataset.id);
+      if (!record) continue;
+      const on = quick(record);
+      key.disabled = short(record);
+      key.setAttribute("aria-pressed", String(on));
+      key.title = t(key.disabled ? "quick.title" : on ? "shelf.remove_quick" : "shelf.add_quick");
+    }
   }
 
   /** On the desk, + Queue of a row reads Queued, in its name too, while the queue holds its video or its record. */
@@ -426,9 +459,9 @@ export function mount(root, { send, mirror, t }) {
     const items = mirror.state.queue?.items ?? [];
     for (const queue of /** @type {NodeListOf<HTMLElement>} */ (roll.querySelectorAll(".queue"))) {
       const { ref = "", title = "" } = queue.dataset;
-      const video = videoOn(mirror.state, ref);
+      const song = songOf(ref);
       const same = (/** @type {(typeof items)[number]} */ each) =>
-        each.ref === ref || (video !== "" && videoOn(mirror.state, each.ref, each.video) === video);
+        each.ref === ref || songOf(each.ref, each.video) === song;
       const queued = items.some(same);
       queue.toggleAttribute("data-queued", queued);
       queue.setAttribute("aria-label", t(queued ? "search.result.queued_label" : "search.result.queue", { title }));
@@ -454,10 +487,7 @@ export function mount(root, { send, mirror, t }) {
     sub.append(made("span", "lamp"), made("span", "from", from));
     words.append(Object.assign(made("span", "title", title), { title: name }), sub);
     line.append(cover({ ref, title: link && !thumb ? from : title, thumb }, false), words);
-    if (duration) {
-      sub.append(made("span", "time", `· ${clock(duration)}`));
-      line.append(made("span", "time", clock(duration)));
-    }
+    if (duration) sub.append(made("span", "time", `· ${clock(duration)}`));
     li.append(line);
     if (!video && !id) return li;
     if (lit) line.append(Object.assign(made("span", "play"), { innerHTML: icon("play") }));
@@ -485,8 +515,32 @@ export function mount(root, { send, mirror, t }) {
       li.append(save);
     }
     if (record && !lit) li.append(...shelved(record, name, words, sub));
+    else if (record) li.append(quickKey(record.id, name));
     li.append(queue);
     return li;
+  }
+
+  /**
+   * The key that puts a record of the shelf in the quick sounds, or takes it out. Its notice says what the press did,
+   * unless a state newer than the reply already says otherwise, as when a reply comes late, after another press.
+   * @param {string} id
+   * @param {string} name
+   */
+  function quickKey(id, name) {
+    const key = made("button", "quick-sounds");
+    key.innerHTML = icon("bolt");
+    key.dataset.id = id;
+    key.setAttribute("aria-label", `${t("quick.title")}: ${name}`);
+    key.addEventListener("click", async () => {
+      const add = key.getAttribute("aria-pressed") === "false";
+      const reply = await send("edit", { id, quick: add });
+      const record = mirror.state.library?.shelf.find((each) => each.id === id);
+      if (!reply.ok) notice(reply.error);
+      else if (mirror.rev <= reply.rev || record?.quick === add) {
+        noticeDone(t(add ? "shelf.quick_added" : "shelf.quick_removed"));
+      }
+    });
+    return key;
   }
 
   /**
@@ -517,7 +571,6 @@ export function mount(root, { send, mirror, t }) {
     return HAS_MENU ? [options, tick] : [tick];
   }
 
-  const short = lit ? COMPACT : NARROW;
   /** Writes the prompt of the pane, the width and YouTube down in the field, and names the field with the same text. */
   const showPrompt = () => {
     const key = youtubeDown
@@ -526,7 +579,7 @@ export function mount(root, { send, mirror, t }) {
         ? "search.prompt_song"
         : pane === "shelf"
           ? "search.prompt_shelf"
-          : short.matches
+          : COMPACT.matches
             ? "search.prompt_short"
             : "search.prompt";
     const words = t(key);
@@ -546,7 +599,7 @@ export function mount(root, { send, mirror, t }) {
     showPrompt();
   }
 
-  short.addEventListener("change", showPrompt);
+  COMPACT.addEventListener("change", showPrompt);
   pick(".pill .short").textContent = t("search.pill_short");
   pick(".pill .badge > span").textContent = t("search.youtube_down.badge");
   showDown();
@@ -571,7 +624,7 @@ export function mount(root, { send, mirror, t }) {
   show();
   const clear = pick(".clear");
   clear.title = t("search.clear");
-  short.addEventListener("change", () => {
+  COMPACT.addEventListener("change", () => {
     if (document.activeElement === clear && !seen(clear)) input.focus();
   });
   clear.addEventListener("click", () => {

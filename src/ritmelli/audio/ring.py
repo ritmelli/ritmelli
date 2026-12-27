@@ -14,7 +14,7 @@ from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Headroom, Laps, Levels
 from ritmelli.audio.core.mixer import Mixer
 from ritmelli.audio.core.voice import To48k
-from ritmelli.audio.device import Device, Nothing
+from ritmelli.audio.device import Device, NoMicrophone, Nothing
 from ritmelli.audio.effects import NO_FILTER
 from ritmelli.audio.live_input import LiveInput, OpenLive
 from ritmelli.audio.messages import (
@@ -51,6 +51,7 @@ RING: dict[str, DTypeLike] = {
     "alvo": "<u4",
     "voz_taxa": "<u4",
     "voz_escrito": "<i8",
+    "voz_batida": "<i8",
     "fx_escrito": "<i8",
     "preset_seq": "<u4",
     "preset_n": "<u4",
@@ -60,8 +61,6 @@ RING: dict[str, DTypeLike] = {
     "pista_escrito": "<i8",
     "pista_batida": "<i8",
     "pista_inicio": "<i8",
-    "voz_dono": "<u4",
-    "voz_batida": "<i8",
     "pista_reservado": "<u4",
 }
 READER: dict[str, DTypeLike] = {
@@ -97,6 +96,18 @@ def laid_out(struct: Any, kinds: dict[str, DTypeLike]) -> np.dtype[np.void]:
     )
 
 
+class RawVoiceState(NamedTuple):
+    """What the ring says of the raw voice, with no sound in it. The ages are of the
+    last heartbeat of the app and of the last voice the filter wrote. With `stranger`,
+    a live copy of the filter does not know its microphone."""
+
+    permission: int
+    target: int
+    app_ms: int
+    voice_ms: int
+    stranger: bool
+
+
 @dataclass
 class Layout:
     map: str
@@ -127,24 +138,6 @@ class Layout:
         )
 
 
-class RawLook(NamedTuple):
-    """One look at the raw voice. In the ring, `source` changes each time a copy of the
-    filter on the target opens, closes or takes over the voice. With `stranger`, one
-    that does not know its microphone may write it. Not `whole`, the filter may have
-    written over part of `pcm`, or counted back, or `pcm` has two rates. In its own
-    area, `source` is only the copy of the filter that owns it, or 0 for none."""
-
-    permission: int
-    target: int
-    app_ms: int
-    voice_ms: int
-    source: tuple[int, ...]
-    stranger: bool
-    whole: bool
-    rate: int
-    pcm: NDArray[np.float32]
-
-
 class Ring:
     def __init__(
         self, memory: NDArray[np.uint8], layout: Layout, now_ms: Callable[[], int]
@@ -159,6 +152,7 @@ class Ring:
             )
         self._written: NDArray[np.int64] = record["escrito"]
         self._heartbeat: NDArray[np.int64] = record["batida_app"]
+        self._voice_heartbeat: NDArray[np.int64] = record["voz_batida"]
         self._mute: NDArray[np.uint32] = record["sem_voz"]
         self._target: NDArray[np.uint32] = record["alvo"]
         self._data: NDArray[np.float32] = record["dados"][0]
@@ -167,8 +161,6 @@ class Ring:
         self._voice_written: NDArray[np.int64] = record["voz_escrito"]
         self._voice_rate: NDArray[np.uint32] = record["voz_taxa"]
         self._voice_at = int(self._voice_written[0])
-        self._voice_owner: NDArray[np.uint32] = record["voz_dono"]
-        self._voice_heartbeat: NDArray[np.int64] = record["voz_batida"]
         self._permission: NDArray[np.uint32] = record["pista_reservado"]
         self._voice_fx: NDArray[np.float32] = record["voz_fx"][0]
         self._fx_written: NDArray[np.int64] = record["fx_escrito"]
@@ -222,33 +214,6 @@ class Ring:
     def voice_permission(self) -> int:
         return int(self._permission[0])
 
-    def session_voice(self, permission: int) -> None:
-        self._permission[0] = permission
-
-    def raw_voice(self) -> RawLook:
-        """What each side writes last is read first: new sound never comes with an
-        older owner, nor a new heartbeat of the app with an older permission."""
-        start, end = self._voice_at, int(self._voice_written[0])
-        rate, voice_beat = self.voice_rate(), int(self._voice_heartbeat[0])
-        app_beat, permission = int(self._heartbeat[0]), self.voice_permission()
-        target, owner = int(self._target[0]), int(self._voice_owner[0])
-        pcm = np.concatenate((self._voice[:0], *between(self._voice, start, end)))
-        written, now = int(self._voice_written[0]), self._now_ms()
-        self._voice_at, slots = end, self._slots
-        marks = [int(s["dono"] or s["batida"]) for s in slots if s["ep"] == target]
-        live = [s["ep"] for s in slots if self._beats(s, now)]
-        return RawLook(
-            permission,
-            target,
-            app_ms=now - app_beat,
-            voice_ms=now - voice_beat,
-            source=(owner, *marks),
-            stranger=0 in live or len(live) == len(slots),
-            whole=start <= end <= written <= start + len(self._voice) // 2,
-            rate=rate,
-            pcm=pcm,
-        )
-
     def voice(self) -> tuple[tuple[NDArray[np.float32], ...], int]:
         start, self._voice_at = self._voice_at, int(self._voice_written[0])
         return between(self._voice, start, self._voice_at), self.voice_rate()
@@ -259,6 +224,21 @@ class Ring:
 
     def voice_rate(self) -> int:
         return int(self._voice_rate[0])
+
+    def voice_state(self) -> RawVoiceState:
+        """Reads each heartbeat before what its writer had written ahead of it. A new
+        one of the app never comes with an older permission, nor a new one of the voice
+        without the slot its copy already held."""
+        app_beat, permission = int(self._heartbeat[0]), self.voice_permission()
+        target, voice_beat = int(self._target[0]), int(self._voice_heartbeat[0])
+        now = self._now_ms()
+        return RawVoiceState(
+            permission,
+            target,
+            app_ms=now - app_beat,
+            voice_ms=now - voice_beat,
+            stranger=any(self._slots[index]["ep"] == 0 for index in self._alive()),
+        )
 
     def preset(self, data: bytes) -> int:
         if len(data) > len(self._preset):
@@ -322,11 +302,10 @@ class Ring:
         return [
             index
             for index, slot in enumerate(self._slots)
-            if self._beats(slot, now) and slot["ep"] in (target, 0)
+            if slot["dono"]
+            and now - slot["batida"] <= self._beat_ms
+            and slot["ep"] in (target, 0)
         ]
-
-    def _beats(self, slot: Any, now: int) -> bool:
-        return bool(slot["dono"] and now - slot["batida"] <= self._beat_ms)
 
 
 def between(
@@ -362,12 +341,6 @@ class Chain(Protocol):
     def close(self) -> None: ...
 
 
-class Sharing(NamedTuple):
-    on: bool = False
-    muted: bool = False
-    closings: int = 0
-
-
 class Lap:
     def __init__(
         self,
@@ -382,9 +355,6 @@ class Lap:
         open_live: OpenLive = lambda: None,
     ) -> None:
         self.port: tuple[Device, int] = (Nothing(), 0)
-        self.sharing = Sharing()
-        self._shared: tuple[int, int] | None = None
-        self._permission = 0
         self._open_ring = open_ring
         self._open_live = open_live
         self._live: tuple[LiveInput, Callable[[], None]] | None = None
@@ -433,7 +403,6 @@ class Lap:
             if ring is not None:
                 ring.target(target)
                 self._answer(ring, target)
-                self._share(ring, target)
                 ring.heartbeat(self._mixer.mute or self._voice_by_app)
                 self._listen(ring, target, now)
             else:
@@ -479,7 +448,6 @@ class Lap:
             live[1]()
         if self._opened is not None:
             ring, close_ring = self._opened
-            ring.session_voice(0)
             ring.heartbeat(False)
             ring.target(0)
             close_ring()
@@ -498,18 +466,7 @@ class Lap:
         if self._opened is None and now >= self._retry_at:
             self._retry_at = now + RING_RETRY_S
             self._opened = self._open_ring()
-            if self._opened is not None:
-                found = self._opened[0].voice_permission()
-                self._permission = max(self._permission, found)
         return None if self._opened is None else self._opened[0]
-
-    def _share(self, ring: Ring, target: int) -> None:
-        on, muted, closings = self.sharing
-        shared = (closings, target) if on and not muted and target else None
-        if shared not in (None, self._shared):
-            self._permission = self._permission % 0xFFFFFFFF + 1
-        self._shared = shared
-        ring.session_voice(0 if shared is None else self._permission)
 
     def _take(self) -> tuple[Preset, ByApp] | None:
         preset, self._mixer.preset = self._mixer.preset, None
@@ -625,7 +582,8 @@ class Lap:
     def _block(self, device: Device) -> NDArray[np.float32]:
         if self._live is not None:
             self._mixer.live(self._live[0].take(BLOCK))
-        self._mixer.voice(self._voice_block(), self._voice_by_app)
+        monitored = not isinstance(device, NoMicrophone)
+        self._mixer.voice(self._voice_block(), self._voice_by_app, monitored)
         game, headphones = self._mixer.render()
         if headphones is not None:
             device.headphones(headphones)
@@ -640,7 +598,7 @@ class Lap:
         opened, self._opened = self._opened, None
         if opened is not None:
             opened[1]()
-        self._said = self._aimed = self._shared = None
+        self._said = self._aimed = None
         self._voice_track_alive = False
         self._retry_at = now + RING_RETRY_S
         if now >= self._quiet_until:
