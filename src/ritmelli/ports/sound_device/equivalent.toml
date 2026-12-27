@@ -1,0 +1,15 @@
+[[mutant]]
+file = "src/ritmelli/ports/sound_device/start.py"
+function = "_ring._RingOfEachOpening"
+change = "_asks: tuple[int, ...] = () -> pass"
+why = "The lap asks for the state of a preset only after it called preset, which sets it. The line is there for reportUninitializedInstanceVariable of pyright."
+[[mutant]]
+file = "src/ritmelli/ports/sound_device/start.py"
+function = "_ring._RingOfEachOpening"
+change = "_opening: Opened | None = None -> pass"
+why = "The lap calls target before readers. This initial value is for reportUninitializedInstanceVariable of pyright."
+[[mutant]]
+file = "src/ritmelli/ports/sound_device/start.py"
+function = "_ring._RingOfEachOpening"
+change = "_seen: tuple[int, ...] | None = None -> pass"
+why = "The lap clears the previous count before counting. This initial value is for reportUninitializedInstanceVariable of pyright."
