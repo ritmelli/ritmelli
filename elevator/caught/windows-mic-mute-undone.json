@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/ports/win_volume/mute_notifications_test.py", "rule": "PLR0915", "time": "2026-12-26T21:19:58+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "f5085eadc39b5362d2ff34b3bf212973da4597de723b404718132a32340982b4"
+  "fingerprint": "5960fd885f5daa291e4d3be97e1d11969a7d1f44444b83784943ca083ce5c71b"
 }

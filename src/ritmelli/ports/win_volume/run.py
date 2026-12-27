@@ -248,12 +248,12 @@ def _timed_endpoint(target: int) -> Any:
 class _Registration:
     def __init__(self, endpoint: Any, mutes: Any, listener: Any) -> None:
         self._endpoint, self._mutes, self._seen = endpoint, mutes, 0
-        end = finalize(
-            self,
+        self.end = finalize(
+            _own.life,
             _unless_windows_fails,
             lambda: endpoint.UnregisterControlChangeNotify(listener),
         )
-        end.atexit = False
+        self.end.atexit = False
 
     def muted(self) -> bool:
         now = bool(self._endpoint.GetMute())
@@ -271,35 +271,32 @@ def _registered(target: int) -> _Registration | None:
     return _Registration(endpoint, mutes, listener)
 
 
-class _Registrations(local):
-    def __init__(self) -> None:
-        self.held = dict[tuple[ref[Any], ref[Any]], _Registration]()
-
-    def end_unread(self, asks: object) -> None:
-        self.held = {
-            (mute, read): registration
-            for (mute, read), registration in self.held.items()
-            if mute() is not asks and (mute() or read())
-        }
+_own = local()
 
 
-_this_thread = _Registrations()
+def _end_unread(asks: object) -> None:
+    for (mute, read), registration in [*getattr(_own, "held", {}).items()]:
+        if mute() is asks or not (mute() or read()):
+            registration.end()
+            _own.held = {key: each for key, each in _own.held.items() if each.end.alive}
 
 
 class MicMute:
     def of(self, target: int) -> Callable[[], bool | None] | None:
-        _this_thread.end_unread(self)
+        if not hasattr(_own, "held"):
+            _own.held, _own.life = dict[Any, _Registration](), Event()
+        _end_unread(self)
         registration = _unless_windows_fails(lambda: _registered(target))
         if registration is None:
             return None
 
         def muted() -> bool | None:
-            _this_thread.end_unread(key)
-            asked = _this_thread.held.get(key)
+            _end_unread(key)
+            asked = getattr(_own, "held", {}).get(key)
             return None if asked is None else _unless_windows_fails(asked.muted)
 
-        key = ref(self, _this_thread.end_unread), ref(muted, _this_thread.end_unread)
-        _this_thread.held[key] = registration
+        key = ref(self, _end_unread), ref(muted, _end_unread)
+        _own.held[key] = registration
         return muted
 
 
