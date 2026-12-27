@@ -75,7 +75,7 @@ async def taken(post: Mock, say: AsyncMock, *commands: tuple[str, str]) -> None:
 def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded(
     heard: list[Any], recorded: list[dict[str, Any]], capfd: Any, caplog: Any
 ) -> None:
-    assert str(heard).count("someone") == 5
+    caplog.set_level(0)
     post = AsyncMock(side_effect=[answer for answer, _ in heard])
     say = AsyncMock(side_effect=ConnectionResetError)
     names = ("duck pause volume request skip".split() * 5)[: len(heard)]

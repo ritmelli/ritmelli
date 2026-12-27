@@ -18,15 +18,15 @@ NEVER_OFFERED = ("../play", "SKIP", " skip", "", *("skip" + c for c in " \n\0/")
 NAMES = (*OFFERED, *NEVER_OFFERED, "warm-up", "skip?a", "%73kip")
 ARGS = [(k, v) for k in "T exact_title id level mode qid text to".split() for v in JSON]
 ARGS.extend([("db", 9.0), ("ms", -9)])
-CASES: dict[str, dict[str, object]] = {"request": {"text": "three", "another": True}}
-CASES.update(volume={"step": "down"}, previous={"track": True})
-CASES["play"] = {"id": "r1", "start": 2, "resume": True, "repeat": True, "on_top": True}
-CHANGES: dict[str, tuple[Any, ...]] = {
-    "link": ("takes", "holds", "drops"),
-    "offered": ((), OFFERED, OFFERED, OFFERED[1:15:2], OTHERS[4:]),
-    "fits": (True, True, False),
-    "rev": (0, 101, 102),
-}
+ONE: dict[str, dict[str, object]] = {"request": {"text": "three", "another": True}}
+ONE.update(volume={"step": "down"}, previous={"track": True})
+ONE["play"] = {"id": "r1", "start": 2, "resume": True, "repeat": True, "on_top": False}
+TWO: dict[str, dict[str, object]] = {"request": {"text": "three", "mode": "queue"}}
+TWO["play"] = {"id": "r2", "on_top": False, "repeat": False}
+CASES = {1: ONE, 2: TWO, 3: {"play": ONE["play"] | {"resume": False, "on_top": True}}}
+CHANGES: dict[str, tuple[Any, ...]] = {"link": ("takes", "holds", "drops")}
+CHANGES["offered"] = ((), OFFERED, OFFERED, OFFERED[1:15:2], OTHERS[4:])
+CHANGES.update(fits=(True, True, False), rev=(0, 101, 102))
 STEPS = (*["take"] * 9, *["end"] * 3, *["torn"] * 2, *CHANGES)
 HOURS = iter(range(0, 10**12, 3600)).__next__
 
@@ -90,7 +90,7 @@ class Session:
         self.newest += draw.random() < 0.6
         id_ = IDS[self.newest - draw.choice((0, draw.randrange(16)))]
         name, args = draw.choice(NAMES), dict(draw.sample(ARGS, draw.randrange(16)))
-        args = CASES.get(name, args) if not torn and len(args) == 1 else args
+        args = args if torn else CASES.get(len(args), {}).get(name, args)
         message = {"type": "command", "id": id_, "name": name, "args": args, "later": 1}
         if torn:
             field, *own = draw.choice((("id", "{}", "abc."), ("name",), ("args", "{}")))
