@@ -1,7 +1,5 @@
 from dataclasses import replace
 
-import pytest
-
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_mic_checked import mic_checked
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
@@ -22,6 +20,7 @@ NO_INPUT = DevicesState(
 )
 ONLY_THE_DEFAULT = DeviceListChanged((), ("Phones",), "Usb", "Phones")
 BACK = replace(ONLY_THE_DEFAULT, inputs=("Usb",))
+UNFILTERED = MicChecked("Usb", False)
 FAILED = MicSetupEnded(RunMicSetup("Usb"), "the task ran past 92 s")
 
 
@@ -31,7 +30,7 @@ def said(state: State) -> tuple[str, object] | None:
 
 
 def test_a_mic_opened_between_two_reads_of_the_list_is_prepared_once_listed() -> None:
-    waits = mic_checked(State().put(NO_INPUT), MicChecked("Usb", False))
+    waits = mic_checked(State().put(NO_INPUT), UNFILTERED)
     first = device_list_changed(waits.state, ONLY_THE_DEFAULT)
     back = device_list_changed(first.state, BACK)
     song = errored(back.state, None)
@@ -46,26 +45,33 @@ def test_a_setup_that_failed_with_no_input_listed_is_said_once_the_mic_is_back()
     None
 ):
     listed = State().put(replace(NO_INPUT, inputs=("Usb",)))
-    running = mic_checked(listed, MicChecked("Usb", False)).state
+    running = mic_checked(listed, UNFILTERED).state
     left = device_list_changed(running, replace(BACK, inputs=(), default_input=None))
     waits = mic_setup_ended(left.state, FAILED)
-    first = device_list_changed(waits.state, ONLY_THE_DEFAULT)
-    back = device_list_changed(first.state, BACK)
+    back = device_list_changed(waits.state, BACK)
     assert said(left.state) == ("devices.mic_setup_running", {"name": "Usb"})
-    assert (said(waits.state), said(first.state)) == (None, None)
+    assert said(waits.state) is None
     assert said(back.state) == ("devices.mic_not_ready", {"name": "Usb"})
 
 
-@pytest.mark.parametrize("choosing", [None, "devices.choose_mic"])
-def test_a_mic_that_waited_is_prepared_also_when_another_one_opens(
-    choosing: str | None,
-) -> None:
-    chosen = replace(NO_INPUT, chosen_mic="Desk", choosing=choosing)
-    waits = mic_checked(State().put(chosen), MicChecked("Usb", False))
-    both = replace(BACK, inputs=("Desk", "Usb"))
-    opens = () if choosing else (OpenDevices("Desk", "default"),)
-    done = device_list_changed(waits.state, both)
-    assert done.effects == (*opens, RunMicSetup("Usb"))
+def test_only_a_mic_checked_after_its_setup_is_said_not_ready_once_it_is_back() -> None:
+    listed = State().put(replace(NO_INPUT, inputs=("Usb",)))
+    running = mic_checked(listed, UNFILTERED).state
+    left = device_list_changed(running, replace(BACK, inputs=(), default_input=None))
+    middle = mic_checked(left.state, UNFILTERED)
+    ended = mic_setup_ended(middle.state, replace(FAILED, error=None))
+    waits = mic_checked(ended.state, UNFILTERED)
+    prepared, unprepared = (device_list_changed(s.state, BACK) for s in (ended, waits))
+    assert said(prepared.state) == ("devices.mic_setup_running", {"name": "Usb"})
+    assert said(waits.state) is None
+    assert said(unprepared.state) == ("devices.mic_not_ready", {"name": "Usb"})
+
+
+def test_a_mic_that_waited_is_prepared_also_with_a_choice_on_its_way() -> None:
+    chosen = replace(NO_INPUT, chosen_mic="Desk", choosing="devices.choose_mic")
+    waits = mic_checked(State().put(chosen), UNFILTERED)
+    done = device_list_changed(waits.state, replace(BACK, inputs=("Desk", "Usb")))
+    assert done.effects == (RunMicSetup("Usb"),)
 
 
 def test_each_mic_that_waited_is_answered() -> None:

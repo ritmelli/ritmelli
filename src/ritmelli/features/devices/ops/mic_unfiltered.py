@@ -8,12 +8,15 @@ from ritmelli.ports.sound_device.effects import RunMicSetup
 
 
 def mic_unfiltered(state: State, mic: str, /) -> Outcome[Result]:
-    """A microphone with no filter is prepared once, and after that it is said not to be
-    ready. While the last list has no input it waits, for the first list with one. Then
-    the text of a setup goes when one of the microphone it names has ended, also when
-    another of that same one still runs. Any other text stays."""
+    """A microphone with no filter is prepared, unless the deck shows that its setup
+    runs. Once a setup of it has ended, it is said not to be ready. While the last list
+    has no input it waits, for the first list with one. Then the text of a setup goes
+    when one of the microphone it names has ended, also when another of that same one
+    still runs. Any other text stays."""
     devices, error = state[DevicesState], state[PlaybackState].error
     running = message(__name__, "devices.mic_setup_running", name=mic)
+    if error == running and mic not in devices.mic_setup_for:
+        return Outcome(state)
     if devices.list_read and not devices.inputs:
         waits = replace(devices, mics_waiting=(*devices.mics_waiting, mic))
         if error is not None and error.key == running.key:
@@ -23,6 +26,4 @@ def mic_unfiltered(state: State, mic: str, /) -> Outcome[Result]:
     if mic in devices.mic_setup_for:
         not_ready = message(__name__, "devices.mic_not_ready", name=mic)
         return Outcome(errored(state, not_ready))
-    if error == running:
-        return Outcome(state)
     return Outcome(errored(state, running), effects=(RunMicSetup(mic),))
