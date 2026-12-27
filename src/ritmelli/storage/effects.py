@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from ritmelli.features.autoplay.state import VideoAlbumTrack, VideoTempo
-from ritmelli.features.library.state import Record, VideoLoudness
+from ritmelli.features.library.state import DownloadAsked, Record, VideoLoudness
 from ritmelli.features.pairing.state import Phone
 from ritmelli.kernel import Effect, Event
 
@@ -23,10 +23,13 @@ class AudioFile:
 
 @dataclass(frozen=True)
 class SaveShelf(Effect):
-    """waiting has the ids of deleted records whose files something still uses."""
+    """A limited number of the next starts ask again for each download asked, until it
+    is ended. The write of its record ends it. waiting: deleted, and still in use."""
 
     shelf: tuple[Record, ...]
     files: tuple[AudioFile, ...] = ()
+    asked: tuple[DownloadAsked, ...] = ()
+    ended: tuple[str, ...] = ()
     waiting: tuple[str, ...] = ()
 
 
