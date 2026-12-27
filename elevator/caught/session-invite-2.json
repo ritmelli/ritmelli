@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/ports/invite/run_reach_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-27T18:52:15+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/invite/run_reach_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-27T18:52:15+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "c24b811324ff6761faa026f170f3718689d5e8724de0facce6d1af1941df8768"
+  "fingerprint": "975e357fbe7a485b0a5f8a25113de3da8b96a9a55b4105b97886258333abc26a"
 }

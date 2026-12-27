@@ -124,9 +124,9 @@ def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
 
 def test_a_404_is_an_invite_that_was_used_or_expired() -> None:
     for Relay.early in (b"", HINT, HINT + HINT.replace(b"103", b"199")):
-        for body in (b"{}", b""):
-            for sent, event in (answer(404, body), answer(404, body, len(body))):
-                assert event == InviteRefused(sent)
+        for body, *fields in ((b"{}",), (b"{}", 2), (b"",), (b"", 0), (b"{}", 128)):
+            sent, event = answer(404, body, *fields)
+            assert event == InviteRefused(sent)
 
 
 def test_any_other_status_is_no_answer_even_with_a_place() -> None:
