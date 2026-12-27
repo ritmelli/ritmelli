@@ -4,6 +4,7 @@ from ritmelli.audio.effects import DropTransition
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
+from ritmelli.features.transition.on_next_changed_burst_test import ASKED, LATER
 from ritmelli.features.transition.on_next_changed_test import FINDING, WAIT
 from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.on_waited import waited
@@ -43,7 +44,5 @@ def test_the_album_track_of_the_first_entry_counts_as_a_change_of_the_burst() ->
         assert next_changed(state, NextChanged()) == Outcome(state)
         assert next_changed(state, swap) == Outcome(changed, (WAIT,))
     waiting = LONGER.put(WAITING)
-    asked = waiting.put(replace(WAITING, burst="asked"))
-    assert next_changed(waiting, swap) == Outcome(asked, (EARLY, WAIT))
-    later = waiting.put(replace(WAITING, burst="changed"))
-    assert waited(later, WAITED) == Outcome(waiting, (EARLY,))
+    assert next_changed(waiting, swap) == Outcome(waiting.put(ASKED), (EARLY, WAIT))
+    assert waited(waiting.put(LATER), WAITED) == Outcome(waiting, (EARLY,))

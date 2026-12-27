@@ -15,6 +15,7 @@ from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_next_changed_test import WAIT
 from ritmelli.features.transition.on_transition_ended import transition_ended
 from ritmelli.features.transition.on_transition_ended_test import ENDED, MARK
+from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import PrepareAudio
@@ -31,6 +32,7 @@ def test_the_recommendation_can_arrive_before_or_after_playback_starts() -> None
     assert started.effects == (MARKED.of, EARLY)
     assert started.state[TransitionState] == WAITING
     assert next_changed(PLAYING.put(WAITING), NextChanged()).effects == (EARLY, WAIT)
+    assert upcoming(PLAYING.put(replace(WAITING, burst="asked"))) == (EARLY,)
 
 
 def test_the_end_of_an_overlap_prepares_the_following_recommendation() -> None:
@@ -52,3 +54,4 @@ def test_only_a_youtube_recommendation_at_the_front_is_prepared_while_waiting() 
     given_up = PLAYING.put(TransitionState(burst="asked"))
     for state in (PLAYING, given_up, FIRST.put(WAITING)):
         assert not next_changed(state, NextChanged()).effects
+        assert not upcoming(state)
