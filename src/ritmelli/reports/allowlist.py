@@ -42,6 +42,7 @@ PLACES = (
     " aftermath"
     " aftermath.filter_log"
     " aftermath.bookmarks"
+    " aftermath.updater_silent"
     " ritmelli-reports"
 ).split()
 VERSION = re.compile(r"[0-9.]+")
