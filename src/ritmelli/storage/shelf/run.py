@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, fields, replace
 from errno import ENOSPC
 from pathlib import Path, PureWindowsPath
 
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.kernel import Emit, State, message, runs
 from ritmelli.kernel.codec import Json, decode
 from ritmelli.storage import disk
@@ -160,10 +160,8 @@ def _opened() -> Opened:
 
 
 def _seen(path: Path, /) -> WaitingFile | None:
-    if not path.is_file():
-        return None
-    found = path.stat()
-    return WaitingFile(path.name, found.st_size, found.st_mtime_ns)
+    at = path.stat() if path.is_file() else None
+    return WaitingFile(path.name, at.st_size, at.st_mtime_ns) if at else None
 
 
 def _listed(path: Path, /) -> WaitingFile | None:
@@ -190,6 +188,16 @@ def _catch_up(now: Opened, gone: file.Shelf, /) -> None:
     except OSError as error:
         if error.errno != ENOSPC:
             raise
+
+
+def downloads_left() -> tuple[DownloadAsked, ...]:
+    """The downloads that the last runs did not end. While the shelf file does not open
+    there are none, since no record could be saved."""
+    rows = _opened().shelf.downloads
+    return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
+
+
+left = downloads_left
 
 
 def _delete(now: Opened, path: Path, /) -> None:
@@ -250,7 +258,8 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
             )
     names = now.files | {each.record: each.name for each in effect.files}
     rows = [asdict(record) for record in effect.shelf]
-    now.shelf = file.written(now.shelf, rows, names)
+    asked = [asdict(each) for each in effect.asked]
+    now.shelf = file.written(now.shelf, rows, names, asked, effect.ended)
     now.files |= _files(now.shelf.records)
     left = () if now.undeletable else effect.waiting
     paths = [_audio(now.here, names.get(record)) for record in left]
