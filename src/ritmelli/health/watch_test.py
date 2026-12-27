@@ -146,14 +146,18 @@ def test_stop_gives_up_on_a_rule_that_hangs(
         return None
 
     only(monkeypatch, slow)
-    thread, stop = started(lambda: meter(0, 0.0))
-    join = Mock(wraps=thread.join)
-    monkeypatch.setattr(thread, "join", join)
-    assert hung.wait()
+    stopped = threading.Event()
+    monkeypatch.setattr(watch, "Event", lambda: stopped)
     try:
+        thread, stop = started(lambda: meter(0, 0.0))
+        join = Mock(wraps=thread.join)
+        monkeypatch.setattr(thread, "join", join)
+        assert hung.wait()
         stop()
         asked = join.mock_calls[:]
+        assert stopped.is_set()
     finally:
+        stopped.set()
         freed.set()
     thread.join()
     assert (asked, watch.STOP_S < 2) == ([call(watch.STOP_S)], True)

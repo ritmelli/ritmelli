@@ -213,20 +213,22 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
         hung.set()
         return freed.wait(), None
 
-    stopping = Mock(wraps=Eager(), join=Mock())
+    stopped = Eager()
+    stopping = Mock(wraps=stopped, join=Mock())
     monkeypatch.setattr(start, "Event", lambda: stopping)
     only = Mock(return_value=[Part("stall.sound", 3.0, ask, 0.0)])
     monkeypatch.setattr(start, "parts", only)
-    stop = start.start(Mock())
-    assert hung.wait()
-    [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
-    stopping.join.side_effect = thread.join
-    monkeypatch.setattr(thread, "join", stopping.join)
-    before = len(stopping.mock_calls)
     try:
+        stop = start.start(Mock())
+        assert hung.wait()
+        [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
+        stopping.join.side_effect = thread.join
+        monkeypatch.setattr(thread, "join", stopping.join)
+        before = len(stopping.mock_calls)
         stop()
         asked = stopping.mock_calls[before:]
     finally:
+        stopped.set()
         freed.set()
     thread.join()
     assert asked == [call.set(), call.join(LAST_TURN_S)]
