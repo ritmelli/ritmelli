@@ -1,4 +1,5 @@
 import os
+from functools import partial
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -76,23 +77,35 @@ def test_a_refused_save_leaves_no_copy_of_the_file_of_the_run_and_a_held_copy_se
     assert beside(path) == {FIRST: b"cut"}
 
 
-def test_with_no_links_the_choice_goes_first_and_the_copy_once_the_file_can_be_read(
+def test_with_no_links_the_choice_goes_first_and_then_a_copy_of_what_was_read_last(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = opened(tmp_path)
+    path, kept = opened(tmp_path), dict[str, bytes]()
     outside = Outside(path, monkeypatch)
     monkeypatch.setattr(os, "link", Mock(side_effect=OSError(95, "Not supported")))
-    full, none = OSError(28, "No space left on device"), dict[str, bytes]()
+
+    def written(last: bytes, refused: bool, full: bool, _: int) -> None:
+        if [*path.parent.glob("settings.json.*.tmp")]:
+            path.write_bytes(last)
+            outside.reads = refused
+        elif full:
+            raise OSError(28, "No space left on device")
+
+    second, third = "settings.unopened-2.json", "settings.unopened-3.json"
     rows = (
-        (b"cut", False, [None, full], none),
-        (b"cut", False, [None, None], {FIRST: b"cut"}),
-        (b"cut again", True, [None], {FIRST: b"cut"}),
+        (False, b"cut", False, True, None),
+        (False, b"cut", False, False, FIRST),
+        (False, b"cut again", False, False, second),
+        (True, b"cut last", False, False, third),
+        (True, b"never read", True, False, None),
     )
-    for n, (data, refused, fsyncs, kept) in enumerate(rows):
-        path.write_bytes(data)
-        outside.reads, outside.fsync.side_effect = refused, fsyncs
+    for n, (first, last, refused, full, name) in enumerate(rows):
+        path.write_bytes(b"cut")
+        outside.reads = first
+        outside.fsync.side_effect = partial(written, last, refused, full)
         save("mix.volume", n / 10)
         outside.reads = False
+        kept |= {name: last} if name else {}
         assert beside(path) == kept
         values = {**CHOSEN, "mix.volume": n / 10}
         assert disk.read(path) == {"version": 1, "values": values, "later": 7}

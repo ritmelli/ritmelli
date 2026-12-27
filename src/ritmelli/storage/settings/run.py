@@ -91,7 +91,7 @@ def _joined(now: Opened, *contents: disk.Held) -> Opened:
 def _beside(now: Opened, held: disk.Held, /) -> Path | None:
     """The free name for a file that the run neither opened nor wrote. None: the file is
     of the run, or another name has it already."""
-    if held is None or held == now.known:
+    if held == now.known:
         return None
     names = (now.path.with_name(f"{BESIDE}-{n}.json") for n in count(1))
     while (there := disk.contents(beside := next(names))) is not None:
