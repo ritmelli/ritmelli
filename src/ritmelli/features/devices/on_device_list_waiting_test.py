@@ -6,6 +6,7 @@ from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_mic_checked import mic_checked
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.state import DevicesState
+from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import State
 from ritmelli.ports.sound_device.effects import (
@@ -33,7 +34,8 @@ def test_a_mic_opened_between_two_reads_of_the_list_is_prepared_once_listed() ->
     waits = mic_checked(State().put(NO_INPUT), MicChecked("Usb", False))
     first = device_list_changed(waits.state, ONLY_THE_DEFAULT)
     back = device_list_changed(first.state, BACK)
-    later = device_list_changed(back.state, replace(BACK, outputs=("Phones", "Buds")))
+    song = errored(back.state, None)
+    later = device_list_changed(song, replace(BACK, outputs=("Phones", "Buds")))
     assert (waits.effects, first.effects, said(first.state)) == ((), (), None)
     assert back.effects == (RunMicSetup("Usb"),)
     assert said(back.state) == ("devices.mic_setup_running", {"name": "Usb"})
