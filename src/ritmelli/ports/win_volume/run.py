@@ -249,11 +249,12 @@ class _Registration:
     def __init__(self, endpoint: Any, mutes: Any, listener: Any) -> None:
         self._endpoint, self._mutes, self._seen = endpoint, mutes, 0
         self.end = finalize(
-            _own.life,
+            self,
             _unless_windows_fails,
             lambda: endpoint.UnregisterControlChangeNotify(listener),
         )
         self.end.atexit = False
+        self._as_the_thread_ends = ref(_own.life, self.end)
 
     def muted(self) -> bool:
         now = bool(self._endpoint.GetMute())
@@ -284,7 +285,7 @@ def _end_unread(asks: object) -> None:
 class MicMute:
     def of(self, target: int) -> Callable[[], bool | None] | None:
         if not hasattr(_own, "held"):
-            _own.held, _own.life = dict[Any, _Registration](), Event()
+            _own.held, _own.life = dict[Any, _Registration](), deque[None]()
         _end_unread(self)
         registration = _unless_windows_fails(lambda: _registered(target))
         if registration is None:
