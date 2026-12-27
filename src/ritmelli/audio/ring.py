@@ -5,7 +5,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any, Protocol, Self
+from typing import Any, NamedTuple, Protocol, Self
 
 import numpy as np
 from numpy.typing import DTypeLike, NDArray
@@ -51,6 +51,7 @@ RING: dict[str, DTypeLike] = {
     "alvo": "<u4",
     "voz_taxa": "<u4",
     "voz_escrito": "<i8",
+    "voz_batida": "<i8",
     "fx_escrito": "<i8",
     "preset_seq": "<u4",
     "preset_n": "<u4",
@@ -60,6 +61,7 @@ RING: dict[str, DTypeLike] = {
     "pista_escrito": "<i8",
     "pista_batida": "<i8",
     "pista_inicio": "<i8",
+    "pista_reservado": "<u4",
 }
 READER: dict[str, DTypeLike] = {
     "lido": "<i8",
@@ -92,6 +94,18 @@ def laid_out(struct: Any, kinds: dict[str, DTypeLike]) -> np.dtype[np.void]:
             "itemsize": struct["size"],
         }
     )
+
+
+class RawVoiceState(NamedTuple):
+    """What the ring says of the raw voice, with no sound in it. The ages are of the
+    last heartbeat of the app and of the last voice the filter wrote. With `stranger`,
+    a live copy of the filter does not know its microphone."""
+
+    permission: int
+    target: int
+    app_ms: int
+    voice_ms: int
+    stranger: bool
 
 
 @dataclass
@@ -138,6 +152,7 @@ class Ring:
             )
         self._written: NDArray[np.int64] = record["escrito"]
         self._heartbeat: NDArray[np.int64] = record["batida_app"]
+        self._voice_heartbeat: NDArray[np.int64] = record["voz_batida"]
         self._mute: NDArray[np.uint32] = record["sem_voz"]
         self._target: NDArray[np.uint32] = record["alvo"]
         self._data: NDArray[np.float32] = record["dados"][0]
@@ -146,6 +161,7 @@ class Ring:
         self._voice_written: NDArray[np.int64] = record["voz_escrito"]
         self._voice_rate: NDArray[np.uint32] = record["voz_taxa"]
         self._voice_at = int(self._voice_written[0])
+        self._permission: NDArray[np.uint32] = record["pista_reservado"]
         self._voice_fx: NDArray[np.float32] = record["voz_fx"][0]
         self._fx_written: NDArray[np.int64] = record["fx_escrito"]
         self._fx_at = int(self._fx_written[0])
@@ -195,6 +211,9 @@ class Ring:
     def target(self, value: int) -> None:
         self._target[0] = value
 
+    def voice_permission(self) -> int:
+        return int(self._permission[0])
+
     def voice(self) -> tuple[tuple[NDArray[np.float32], ...], int]:
         start, self._voice_at = self._voice_at, int(self._voice_written[0])
         return between(self._voice, start, self._voice_at), self.voice_rate()
@@ -205,6 +224,21 @@ class Ring:
 
     def voice_rate(self) -> int:
         return int(self._voice_rate[0])
+
+    def voice_state(self) -> RawVoiceState:
+        """Reads each heartbeat before what its writer had written ahead of it. A new
+        one of the app never comes with an older permission, nor a new one of the voice
+        without the slot its copy already held."""
+        app_beat, permission = int(self._heartbeat[0]), self.voice_permission()
+        target, voice_beat = int(self._target[0]), int(self._voice_heartbeat[0])
+        now = self._now_ms()
+        return RawVoiceState(
+            permission,
+            target,
+            app_ms=now - app_beat,
+            voice_ms=now - voice_beat,
+            stranger=any(self._slots[index]["ep"] == 0 for index in self._alive()),
+        )
 
     def preset(self, data: bytes) -> int:
         if len(data) > len(self._preset):
