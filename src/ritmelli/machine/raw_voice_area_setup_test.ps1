@@ -60,7 +60,7 @@ switch ($Part) {
   'watch' {
     $line = { param($text) [IO.File]::AppendAllText("$Work\timeline.txt", "$([DateTime]::UtcNow.ToString('HH:mm:ss.fff')) $text`r`n") }
     $mark = { param($name) if (-not (Test-Path -LiteralPath "$Work\$name")) { $null = New-Item -Path "$Work\$name" -ItemType File; & $line "MARK $name" } }
-    $was, $backRan, $backEnded = @{}, $false, $false
+    $was, $backRan, $backEnded, $turn, $all = @{}, $false, $false, 0, @{}
     & $line 'the watch starts'
     while (-not (Test-Path -LiteralPath "$Work\stop-watch")) {
       $now, $inBack, $setups = @{}, $false, $false
@@ -72,11 +72,16 @@ switch ($Part) {
         if ($path -like "$Safe\Ritmelli-*-setup.exe") { $inBack = $true }
         if ($p.Name -eq 'ritmelli' -and $p.MainWindowTitle -eq 'Ritmelli') { & $mark 'the-app-is-open' }
       }
+      if ($turn++ % 10 -eq 0) { foreach ($v in Get-Service) { $all["service $($v.Name)"] = "$($v.Status)" } }
+      foreach ($k in $all.Keys) { $now[$k] = $all[$k] }
       foreach ($name in 'audiosrv', 'AudioEndpointBuilder') { $now["service $name"] = "$((Get-Service $name).Status)" }
       $now['the hook'] = "$([Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Ritmelli\Atualizador', 'Manifesto', 'no Manifesto'))"
       $now['_sources'] = "$([Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Ritmelli\Microfone', '_sources', 'absent'))"
+      $run = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Run')
+      $now['the key Run of the user'] = if ($run) { $run.Dispose(); 'there' } else { 'absent' }
       $now['note.json'] = "$(Test-Path -LiteralPath "$Safe\note.json")"
       foreach ($k in @($now.Keys) + @($was.Keys) | Sort-Object -Unique) {
+        if (-not $was.Count -and $k -like 'service *' -and $k -notlike '*audio*') { continue }
         if ($now[$k] -ne $was[$k]) { & $line "${k}: $(if ($now.ContainsKey($k)) { $now[$k] } else { 'gone' })" }
       }
       $was = $now

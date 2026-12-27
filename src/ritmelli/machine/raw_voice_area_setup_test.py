@@ -345,12 +345,13 @@ class Pc:
         )
         assert code == 0, "\n".join(lines[-30:])
 
-    def open_and_close_the_app(self) -> None:
+    def open_and_close_the_app(self, seconds: float = 0) -> None:
         """As a person does on a PC in use, with the real data folder."""
         begun, out = time.monotonic(), self.work / "app.txt"
         app = start([str(self.app / "ritmelli.exe")], out)
         opened = until(lambda: posted("focus_window") == 200, 90)
         shown_in = time.monotonic() - begun
+        time.sleep(seconds)
         closed = posted("shutdown")
         ended = until(lambda: app.poll() is not None, 60)
         self.say(
@@ -508,14 +509,17 @@ class Run:
     def end(self, seconds: float) -> tuple[int, str]:
         assert self.child is not None
         code, said = finish(self.child, self.log, seconds)
+        self.close(f"exit code {code}", said)
+        return code, said
+
+    def close(self, code: str, said: str = "") -> None:
         took = time.monotonic() - self.begun
         (self.work / "stop-watch").write_text("")
         watch = finish(self.watch, self.work / "watch.txt", 10)[1].strip()
         lines = self.timeline.read_text("utf-8", "replace")
         self.pc.say(
-            f"--- {self.name}: exit code {code}, {took:.1f} s\n{said}\n--- the PC in it {watch}\n{lines}"
+            f"--- {self.name}: {code}, {took:.1f} s\n{said}\n--- the PC in it {watch}\n{lines}"
         )
-        return code, said
 
     def left(self) -> list[str]:
         return [p.name for p in (self.pc.safe, self.pc.lock) if p.exists()]
@@ -563,14 +567,23 @@ def case(name: str, seconds: int) -> Callable[[Any], Any]:
     return marked
 
 
-@case("nothing at all", 200)
+@case("nothing at all", 300)
 def test_what_changes_with_nothing_at_all(pc: Pc) -> None:
-    pc.say("=== The photo with 100 s of nothing between two, as long as a case")
-    before = pc.photo("nothing at all, before")
-    time.sleep(100)
-    after = pc.photo("nothing at all, after")
-    changed = pc.compare("nothing at all", before, after)
+    pc.say("=== The photo with 200 s of nothing between two, twice as long as a case")
+    before, run = pc.photo("nothing at all, before"), Run(pc, "nothing at all")
+    time.sleep(200)
+    run.close("no run")
+    changed = pc.compare("nothing at all", before, pc.photo("nothing at all, after"))
     assert all(key.startswith("service|") for key in changed)
+
+
+@case("the app by hand", 200)
+def test_what_the_app_changes_when_a_person_opens_it(pc: Pc) -> None:
+    pc.say("=== The photo with the app open for 70 s by hand between two")
+    before, run = pc.photo("the app by hand, before"), Run(pc, "the app by hand")
+    pc.open_and_close_the_app(70)
+    run.close("no run")
+    pc.compare("the app by hand", before, pc.photo("the app by hand, after"))
 
 
 @case("the setup over itself", 200)
