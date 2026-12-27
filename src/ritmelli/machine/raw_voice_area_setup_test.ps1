@@ -60,7 +60,7 @@ switch ($Part) {
   'watch' {
     $line = { param($text) [IO.File]::AppendAllText("$Work\timeline.txt", "$([DateTime]::UtcNow.ToString('HH:mm:ss.fff')) $text`r`n") }
     $mark = { param($name) if (-not (Test-Path -LiteralPath "$Work\$name")) { $null = New-Item -Path "$Work\$name" -ItemType File; & $line "MARK $name" } }
-    $was, $backRan, $backEnded, $turn, $all = @{}, $false, $false, 0, @{}
+    $was, $backRan, $backEnded, $turn, $all, $noted = @{}, $false, $false, 0, @{}, $null
     $children = { $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('SOFTWARE'); $key.GetSubKeyNames(); $key.Dispose() }
     $old = @(& $children)
     & $line 'the watch starts'
@@ -91,6 +91,8 @@ switch ($Part) {
           & $line "  begun in the 2 min before: $(@(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt (Get-Date).AddMinutes(-2) } | ForEach-Object { "$($_.Name) $($_.CreationDate.ToString('HH:mm:ss'))" }) -join ', ')"
         }
       }
+      if (-not $noted -and $now['note.json'] -eq 'True') { try { $noted = ([IO.File]::ReadAllText("$Safe\note.json") | ConvertFrom-Json).'tree|_sources' -replace '^String:' } catch { $noted = $null } }
+      if ($backRan -and $noted -and $now['_sources'] -eq $noted -and $was['_sources'] -ne $noted) { & $mark 'the-dll-is-back' }
       $was = $now
       if ($inBack) { $backRan = $true; & $mark 'in-the-setup' }
       if ($backRan -and -not $setups) { $backEnded = $true }

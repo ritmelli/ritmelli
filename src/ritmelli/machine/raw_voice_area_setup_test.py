@@ -90,18 +90,7 @@ CHILDREN = (
     ("HKLM", APO_KEY),
 )
 
-ON_ITS_OWN = (
-    "Windows starts and stops this service by itself: it changed with no run of the"
-    " script nor of a setup, and neither they nor the app name it"
-)
-OF_WINDOWS = "BITS NgcSvc NetSetupSvc DoSvc wlidsvc ClipSVC WaaSMedicSvc".split()
 ACCEPTED: dict[str, str] = {
-    **{f"service|{name}|state": ON_ITS_OWN for name in OF_WINDOWS},
-    "service|BITS|start": ON_ITS_OWN,
-    rf"reg|HKCU\{CURRENT}\Run|": (
-        "the empty key, and no value in it: it came about 4 min after the start of the"
-        " runner with nothing at all running"
-    ),
     "app|unins000.dat": (
         "Inno Setup adds the log of each install to the data of its uninstaller"
     ),
@@ -113,6 +102,18 @@ ACCEPTED: dict[str, str] = {
         "Inno Setup writes the size of what this install had to copy, and [Files] of"
         " ritmelli.iss copies a voice only when it is missing, as in the first install"
     ),
+}
+
+SERVICES = (
+    "BITS NgcSvc NgcCtnrSvc NetSetupSvc DoSvc wlidsvc ClipSVC WaaSMedicSvc sppsvc"
+    " RemoteRegistry TrustedInstaller PushToInstall dcsvc"
+).split()
+BY_ITSELF = "it changed on a runner with no run of the script nor of a setup"
+WINDOWS: dict[str, str] = {
+    **{f"service|{name}|state": BY_ITSELF for name in SERVICES},
+    "service|BITS|start": BY_ITSELF,
+    rf"reg|HKCU\{CURRENT}\Run|": f"the empty key, with no value: {BY_ITSELF}",
+    r"key|HKCU\SOFTWARE|Mozilla": f"default-browser-agent.exe of Firefox: {BY_ITSELF}",
 }
 
 Photo = dict[str, str]
@@ -412,12 +413,17 @@ class Pc:
             self.say(f"KEEP {label}|{number}/{len(chunks)}|{chunk}")
 
     def compare(self, label: str, before: Photo, after: Photo) -> list[str]:
-        """The names of what changed and is not in ACCEPTED."""
+        """The names of what changed and is not in ACCEPTED, which has only what the
+        setup explains, nor in WINDOWS, which has what the runner does by itself."""
         found = differences(before, after)
         for key, was, now in found:
-            how = f"accepted, {ACCEPTED[key]}" if key in ACCEPTED else "NOT ACCEPTED"
+            how = "NOT ACCEPTED"
+            if key in ACCEPTED:
+                how = f"accepted, {ACCEPTED[key]}"
+            elif key in WINDOWS:
+                how = f"of the runner, {WINDOWS[key]}"
             self.say(f"DIFFERENCE {label}: {key}: {shown(was, now)}: {how}")
-        wrong = [key for key, _, _ in found if key not in ACCEPTED]
+        wrong = [k for k, _, _ in found if k not in ACCEPTED | WINDOWS]
         self.say(
             f"COMPARED {label}: {len(before)} and {len(after)} entries, {len(found)} differences, {len(wrong)} not accepted: {wrong}"
         )
@@ -728,16 +734,17 @@ def test_an_older_dll_comes_back_after_a_killed_run(pc: Pc) -> None:
 
 def way_back_keys(run: Run) -> list[list[object]]:
     """Three presses in a row in the setup, one more in it, and then the keys held from
-    the last seconds of the setup to after the DLL step, which takes a tenth of one."""
-    setup, ends = (str(run.work / name) for name in ("in-the-setup", "the-setup-ends"))
+    the last seconds of the setup until the DLL step, a tenth of one, has ended."""
+    names = ("in-the-setup", "the-setup-ends", "the-dll-is-back")
+    setup, ends, back = (str(run.work / name) for name in names)
     steps: list[list[object]] = [["file", setup, 150], ["sleep", 1.5], ["press", 3]]
-    return [*steps, ["sleep", 3], ["press", 1], ["file", ends, 150], ["hold", 3]]
+    return [*steps, ["sleep", 3], ["press", 1], ["file", ends, 150], ["hold", back, 60]]
 
 
 def held(run: Run, said: str) -> tuple[bool, str]:
     """Whether the DLL step came while the keys were held, by the clock of the PC."""
-    window = [line.split(" ") for line in said.splitlines() if " hold" in line]
-    times = [words[1].rstrip(",:") for words in window]
+    window = [line for line in said.splitlines() if line.startswith("WINDOW ")]
+    times = [line.split(" ")[1].rstrip(",:") for line in window if " hold" in line]
     lines = run.timeline.read_text("utf-8", "replace").splitlines()
     back = [line.split(" ")[0] for line in lines if " _sources: " in line][1:]
     if len(times) != 2 or not back:

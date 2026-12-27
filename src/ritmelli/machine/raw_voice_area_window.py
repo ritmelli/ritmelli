@@ -274,8 +274,8 @@ def act(window: "WindowsWindow | PtyWindow", kind: str, *of: Any) -> str | None:
             time.sleep(0.4)
     elif kind == "hold":
         print(f"WINDOW {clock()}: holds Ctrl+C")
-        end = time.monotonic() + float(str(of[0]))
-        while time.monotonic() < end:
+        path, end = Path(str(of[0])), time.monotonic() + float(str(of[1]))
+        while time.monotonic() < end and not path.exists():
             os.write(window.keys, b"\x03")
             time.sleep(0.03)
     elif kind == "end":
@@ -294,7 +294,7 @@ def main() -> None:
     reader.start()
     for step in plan["steps"]:
         wrong = act(window, *step)
-        name = Path(step[1]).name if step[0] == "file" else step[1]
+        name = Path(step[1]).name if step[0] in ("file", "hold") else step[1]
         at = f"{clock()}, {time.monotonic() - begun:.1f} s"
         print(
             f"WINDOW {at}: {step[0]} {name}" + (f": FAILED: {wrong}" if wrong else "")
