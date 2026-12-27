@@ -16,8 +16,6 @@ STARTS = Constant(
 
 @dataclass(frozen=True)
 class WaitingFile:
-    """A file that a delete left behind."""
-
     file: str
     size: int
     modified: int
@@ -32,7 +30,7 @@ class Shelf:
     aside: tuple[Json, ...]
     blocked: str | None
     downloads: tuple[Mapping[str, Json], ...]
-    waiting: tuple[WaitingFile, ...]
+    waiting: tuple[WaitingFile, ...] = ()
 
 
 def _left(rows: Json, /) -> tuple[Mapping[str, Json], ...]:

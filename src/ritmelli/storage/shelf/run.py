@@ -1,5 +1,6 @@
 import ntpath
 import os
+import time
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass, fields, replace
@@ -190,7 +191,6 @@ def _asked(refs: Sequence[str], each: WaitingFile, /) -> bool:
 
 
 def _let_go(now: Opened, named: set[str], each: WaitingFile, /) -> None:
-    """When in doubt, the file stays. Its row leaves the disk with the next write."""
     if _asked([str(row["ref"]) for row in now.shelf.downloads], each):
         return
     path = now.here / each.file
@@ -214,8 +214,7 @@ def delete_waiting() -> tuple[str, ...]:
 
 
 def _delete(now: Opened, path: Path, /) -> None:
-    """While the disk may still have the record, its file stays, unless the disk is
-    full: then the file makes room for the next write."""
+    """Only a full disk needs the space before the shelf can be saved."""
     if now.refused in (None, ENOSPC):
         for each in now.shelf.waiting:
             if each.file == path.name:
@@ -223,26 +222,25 @@ def _delete(now: Opened, path: Path, /) -> None:
 
 
 def _keep_unsaid(now: Opened, named: set[str], asked: Sequence[str], /) -> None:
-    """The disk still lists a file that is wanted again, and refuses to hear it. With
-    another time, the file is not the one listed. The next write lists it as it is."""
+    """Change the date in NTFS ticks so a stale entry cannot delete a wanted file."""
     for each in now.on_disk:
         path = now.here / each.file
         if ntpath.normcase(each.file) in named or _asked(asked, each):
             with suppress(OSError):
                 if _seen(path) == each:
-                    os.utime(path)
-                    dated = replace(each, modified=path.stat().st_mtime_ns)
+                    stamp = time.time_ns() // 100 * 100
+                    os.utime(path, ns=(stamp, stamp))
+                    dated = replace(each, modified=stamp)
                     rows = [dated if e == each else e for e in now.shelf.waiting]
                     now.shelf = replace(now.shelf, waiting=tuple(rows))
 
 
 def _delete_copy(now: Opened, copy: Path, /) -> None:
     """A copy that the disk refuses to delete stays, and nothing fails."""
-    aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
     waits = ntpath.normcase(copy) in now.pending
-    if not (now.undeletable or waits or ntpath.normcase(copy.name) in aside):
+    if not (now.undeletable or waits or ntpath.normcase(copy.name) in _named(now)):
         with suppress(OSError):
-            _delete(now, copy)
+            copy.unlink()
 
 
 def _found(now: Opened, record: str, /) -> Path | None:
@@ -270,9 +268,10 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     now.files |= _files(now.shelf.records)
     waiting = {each.file: each for each in now.shelf.waiting}
     for record in effect.waiting:
-        path = _audio(now.here, names.get(record))
-        if path and (seen := _seen(path)):
-            waiting.setdefault(path.name, seen)
+        path = _audio(now.here, now.files.get(record))
+        with suppress(OSError):
+            if path and (seen := _seen(path)):
+                waiting.setdefault(path.name, seen)
     named = _named(now)
     kept = tuple(e for e in waiting.values() if ntpath.normcase(e.file) not in named)
     now.shelf = replace(now.shelf, waiting=kept)

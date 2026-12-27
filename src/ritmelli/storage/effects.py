@@ -62,9 +62,8 @@ class AudioMissing(Event):
 
 @dataclass(frozen=True)
 class DeleteAudio(Effect):
-    """Only a file that a SaveShelf listed as waiting goes. With in_use, it waits for
-    the AudioReleased of its stream. It stays while a record names it or a download
-    asked for may be of its song, and the next starts look again."""
+    """Only a file listed by SaveShelf can go. With in_use it waits for AudioReleased.
+    A record or a pending download can still keep the file."""
 
     record: str
     in_use: bool

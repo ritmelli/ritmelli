@@ -68,7 +68,7 @@ def test_a_song_saved_again_under_another_name_plays_whenever_the_old_file_goes(
     emit = list[Event]().append
     run.opened(tmp_path, State())
     download(tmp_path, "1.webm")
-    run.save_shelf(SaveShelf(()), emit)
+    run.save_shelf(SaveShelf((), waiting=(SONG.id,)), emit)
     run.delete_audio(DeleteAudio(SONG.id, in_use=True), emit)
     if not released_first:
         download(tmp_path, "2.webm")
