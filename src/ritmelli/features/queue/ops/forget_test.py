@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.forget import forget
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.kernel import State
 
 GONE = Entry("q1", "shelf:r1", "One")
@@ -41,7 +41,13 @@ def test_a_live_link_leaves_the_queue_order_and_history_by_its_video() -> None:
         built_order=("q2",),
         history=(Track("shelf:r2", "Two"),),
     )
-    assert forget(State().put(queue), "youtube:abcdefghijk") == State().put(left)
+    for entry in (live, KEPT, None):
+        held = Waiting(ONE, 42.0, entry=entry)
+        expected = Waiting(ONE, 42.0, entry=KEPT if entry == KEPT else None)
+        start = State().put(replace(queue, waiting=held))
+        assert forget(start, "youtube:abcdefghijk") == State().put(
+            replace(left, waiting=expected)
+        )
 
 
 def test_a_ref_only_in_the_history_leaves_it_and_one_that_starts_as_it_stays() -> None:

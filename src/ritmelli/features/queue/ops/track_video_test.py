@@ -1,4 +1,8 @@
+from dataclasses import replace
+
 from ritmelli.features.library.state import Download, LibraryState, Record
+from ritmelli.features.playback.state import Track
+from ritmelli.features.queue.ops.as_stream import as_stream
 from ritmelli.features.queue.ops.track_video import track_video
 from ritmelli.kernel import State
 
@@ -16,3 +20,9 @@ def test_a_video_is_its_id_or_link_and_a_record_s_download_goes_first() -> None:
     refs = (f"youtube:{LINK}", "shelf:r2", "shelf:r1", "shelf:r3")
     videos = [LINK, ID, None, LINK]
     assert [track_video(shelf, each) for each in refs] == videos
+
+
+def test_a_link_on_the_record_itself_plays_without_a_download() -> None:
+    record = replace(LINKED, youtube_id=LINK)
+    state = State().put(LibraryState(shelf=(record,)))
+    assert as_stream(state, Track("shelf:r3", "Three")) == Track(GOT.id, "Three")

@@ -5,6 +5,7 @@ import pytest
 from ritmelli.features.library.on_audio_missing import audio_missing
 from ritmelli.features.library.on_resolved import resolved
 from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.kernel import Effect, Outcome, State
 from ritmelli.ports.analysis.effects import AnalyzeTrack
 from ritmelli.ports.clock.effects import Wait
@@ -38,3 +39,15 @@ def test_a_missing_file_with_a_video_is_measured_by_the_stream_of_the_video() ->
     answer = Resolved(resolve, "https://a.example/s")
     analyze = AnalyzeTrack("r1", "https://a.example/s", 200.0, lane="library.analyze")
     assert resolved(start, answer) == Outcome(start, effects=(analyze,))
+
+
+def test_analysis_of_a_missing_file_uses_its_link_and_never_its_storage_id() -> None:
+    library = LibraryState((LINKED,), analyzing=LINKED.id)
+    missing = AudioMissing(FindAudio(LINKED.id, lane="library.analyze"))
+    linked = State().put(replace(library, downloads=(GOT,)))
+    resolve = Resolve(GOT.id, lane="library.analyze")
+    assert audio_missing(linked, missing) == Outcome(linked, effects=(resolve,))
+    reopened = State().put(library)
+    assert audio_missing(reopened, missing).effects == (
+        Wait(600.0, lane=f"library.failed:{LINKED.id}"),
+    )

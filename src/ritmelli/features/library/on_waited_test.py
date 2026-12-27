@@ -5,6 +5,7 @@ import pytest
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import FindAlbumTrack, Hit
@@ -48,6 +49,17 @@ def test_the_wait_on_a_record_with_no_duration_counts_one_listen() -> None:
     )
     assert waited(start, _ended(WAIT)) == Outcome(
         start.put(counted), effects=(SaveShelf(shelf),)
+    )
+
+    deck = PlaybackState(Track(GOT.id, LINKED.title), "playing")
+    other = replace(GOT, id="youtube:https://example.com/other", record_id=TWO.id)
+    linked = replace(
+        LISTEN, shelf=(TWO, LINKED), downloads=(other, GOT), listen_ref=GOT.id
+    )
+    counted = waited(State().put(linked).put(deck), _ended(WAIT))
+    assert counted.state[LibraryState].shelf == (
+        TWO,
+        replace(LINKED, plays=1, played_at=AT),
     )
 
 

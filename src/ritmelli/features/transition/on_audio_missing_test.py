@@ -4,7 +4,7 @@ import pytest
 
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
+from ritmelli.features.queue.ops.track_video_test import GOT, LINK, LINKED
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_audio_missing import audio_missing
 from ritmelli.features.transition.on_deck_changed_test import ONE
@@ -48,9 +48,14 @@ def test_the_next_song_needs_its_download_link_when_only_a_storage_id_remains() 
     )
     linked = queued.put(replace(shelf, downloads=(GOT,)))
     streamed = QueueState(items=(replace(head, ref=GOT.id),))
-    assert audio_missing(linked, missing) == Outcome(
-        linked.put(streamed), effects=(Resolve(GOT.id, lane="transition.next"),)
-    )
+    asked = Resolve(GOT.id, lane="transition.next")
+    missed = audio_missing(linked, missing)
+    assert missed == Outcome(linked.put(streamed), effects=(asked,))
+    ready = resolved(missed.state, Resolved(asked, "memory:three")).state
+    assert ready[TransitionState].stage == "planning"
+    retained = replace(head, video=LINK)
+    back = reopened.put(QueueState(items=(retained,)))
+    assert audio_missing(back, missing).effects == (asked,)
 
 
 def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> None:

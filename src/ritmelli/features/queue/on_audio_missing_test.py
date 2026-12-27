@@ -17,6 +17,7 @@ LINKED = replace(TWO, youtube_id="audio~ea8baab0")
 LINK = "youtube:https://example.com/audio.wav"
 BROUGHT = Download(LINK, "download", "", "done", 1.0, None, "R2", False, 0.0)
 PLAIN = "youtube:http://example.com/audio.wav"
+OTHER = replace(BROUGHT, id="youtube:https://example.com/other", record_id="R1")
 VIDEO = "youtube:AbcdefghijK"
 LIVE = "youtube:https://www.youtube.com/live/AbcdefghijK"
 
@@ -48,7 +49,7 @@ def test_a_record_with_no_audio_file_leaves_the_deck_and_says_what_to_do(
     [
         (TWO, (), VIDEO, False),
         (TWO, (replace(BROUGHT, id=LIVE),), VIDEO, True),
-        (LINKED, (BROUGHT,), LINK, False),
+        (LINKED, (OTHER, BROUGHT), LINK, False),
         (replace(TWO, youtube_id=None), (replace(BROUGHT, id=PLAIN),), PLAIN, False),
     ],
 )

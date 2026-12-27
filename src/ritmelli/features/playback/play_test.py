@@ -1,8 +1,11 @@
 from dataclasses import replace
 
+from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.features.library.state import Download, LibraryState, Record, Tempo
+from ritmelli.features.playback.on_position_read import position_read
 from ritmelli.features.playback.play import Play, Played
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.playback.stop import Stop
 from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.testing import run
@@ -41,3 +44,14 @@ def test_a_record_of_no_length_plays_from_0_with_repeat_and_its_link() -> None:
     asked = DeckAsked(track, 0.0, True)
     played = run(start, Play("r1", repeat=True))
     assert played == Outcome(start, events=(asked,), result=DECK)
+
+    stream = replace(track, ref=got.id)
+    deck = start.put(PlaybackState(stream, "playing", repeat=True))
+    assert run(deck, Play("r1")).events == (asked,)
+    stopped = run(deck, Stop())
+    read = ReadPosition(f"save:{got.id}")
+    assert stopped.effects[0] == read
+    saved = position_read(stopped.state, PositionRead(read, 37.0)).state
+    assert run(saved, Play("r1", resume=True)).events == (
+        DeckAsked(track, 37.0, False),
+    )

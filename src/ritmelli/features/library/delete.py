@@ -43,8 +43,7 @@ def _deck_video_played(state: State, ref: str, /) -> State:
     return state.put(replace(queue, played=played))
 
 
-def _forget_video(state: State, video: str, before: State, /) -> State:
-    kept = forget(state, video)
+def _forget_video(kept: State, video: str, before: State, /) -> State:
     if kept[QueueState].items == before[QueueState].items:
         return kept
     autoplay = kept[AutoplayState]
@@ -74,7 +73,7 @@ class Delete(Command):
         ref = f"shelf:{self.id}"
         record = next(each for each in library.shelf if each.id == self.id)
         counted = _deck_video_played(state, ref)
-        off_shelf = forget(counted.put(replace(library, shelf=shelf)), ref)
+        off_shelf = forget(counted, ref).put(replace(library, shelf=shelf))
         kept = _forget_video(off_shelf, video_of(state, ref), state)
         handed = _tempo_to_video(kept, record)
         ordered = order_by_tempo(handed.state)
