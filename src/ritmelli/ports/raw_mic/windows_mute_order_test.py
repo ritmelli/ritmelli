@@ -5,6 +5,7 @@ import pytest
 
 from ritmelli.audio.raw_voice.gate import Gate, RawBlock
 from ritmelli.audio.raw_voice.gate_test import OPEN, said
+from ritmelli.ports.raw_mic import windows_mute
 from ritmelli.ports.raw_mic.tuning import MUTE_FRESH_S
 from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
 from ritmelli.ports.raw_mic.windows_mute_test import now as now
@@ -112,3 +113,17 @@ def test_a_turn_reads_only_the_microphone_in_use_as_the_read_begins() -> None:
     mute.shut(263)
     leaves.__getitem__.side_effect = (mute.shut(9) and x for x in (7,))
     assert (mute.read_once(leaves), searches) == ((263, read), [263, 7, 263])
+    with mock.patch.object(
+        windows_mute, "perf_counter", side_effect=lambda: mute.shut(9) and 50.0
+    ):
+        assert (mute.read_once(held), read.call_count) == (None, 3)
+    mics = mock.Mock(side_effect=[None, *[mock.Mock(return_value=False)] * 3])
+    mute = WindowsMute(mics)
+    mute.shut(9)
+    held = mute.read_once(None)
+    assert (mute.shut(9), mute.shut(7)) == ("unknown_mic", "windows_mute")
+    held = mute.read_once(held)
+    for reason in ("windows_mute", None, None):
+        assert mute.shut(int("2568488199")) == reason
+        held = mute.read_once(held)
+    assert mics.call_count == 3

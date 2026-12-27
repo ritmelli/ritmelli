@@ -1,3 +1,4 @@
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from queue import SimpleQueue
 from threading import current_thread
@@ -6,9 +7,12 @@ from unittest import mock
 
 import pytest
 
+from ritmelli.audio.ring import target_of
 from ritmelli.ports.raw_mic import windows_mute
 from ritmelli.ports.raw_mic.tuning import MUTE_FRESH_S
 from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
+from ritmelli.ports.win_volume.mic_mute_test import NOWHERE
+from ritmelli.ports.win_volume.run import MicMute
 
 
 @pytest.fixture
@@ -155,3 +159,13 @@ def test_a_search_thrown_away_changes_no_look_and_one_that_fails_is_a_mute(
         mute_of.side_effect = OSError("no answer")
         assert (mute.read_once(None), mute.shut(263)) == (None, "windows_mute")
     assert [each["where"] for each in recorded] == ["hear"] * 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows Core Audio")
+def test_windows_has_no_reader_for_a_missing_microphone() -> None:
+    target = target_of(NOWHERE)
+    lookup = mock.Mock(wraps=MicMute().of)
+    mute = WindowsMute(lookup)
+    mute.shut(target)
+    assert (mute.read_once(None), mute.shut(target)) == (None, "unknown_mic")
+    lookup.assert_called_once_with(target)

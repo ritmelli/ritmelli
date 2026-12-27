@@ -47,9 +47,8 @@ class WindowsMute:
         return last.shut
 
     def read_once(self, held: TargetRead | None) -> TargetRead | None:
-        """One turn: reads the mute of the target, with the read that the last one gave.
-        When the microphone changes before the read begins, none begins, and `shut` sees
-        nothing of the turn."""
+        """Reuse the reader for the same microphone. Discard a lookup if its target
+        is no longer selected when the read is due."""
         target, last = self._target, self._last
         if target == 0:
             return None
@@ -58,12 +57,13 @@ class WindowsMute:
         shut: Blocked | None = "windows_mute"
         try:
             read = held[1] if held and held[0] == target else self._mute_of(target)
+            began = perf_counter()
             if self._target != target:
                 return None
             if read is None:
                 shut = "unknown_mic"
             else:
-                began, muted = perf_counter(), read()
+                muted = read()
                 kept = None if muted is None else (target, read)
                 shut = None if muted is False else shut
         except Exception as error:

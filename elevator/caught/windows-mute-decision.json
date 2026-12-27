@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/ports/raw_mic/windows_mute.py", "rule": "parameter-only-tests-pass", "time": "2026-12-27T01:40:51+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/ports/raw_mic/windows_mute_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:34:04+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "486267ae8a46899f8e0b9b2cd2ab317a218dbcbf761b2f893881266dceb76226"
+  "fingerprint": "865cd5f3324977e80101f2aa070c708517ca6ecc1eae5eb8f2c294ee74eb1b9c"
 }
