@@ -8,22 +8,20 @@ from unittest.mock import Mock, call, patch
 from weakref import WeakSet
 
 from ritmelli.ports.session.commands import Broken, Commands
-from ritmelli.ports.session.commands_test import AWAY, VALUES, error, reply
+from ritmelli.ports.session.commands_test import AWAY, JSON, error, reply
 from ritmelli.ports.session.commands_test import heard as heard
 
-SEED = 4821
 IDS = [form.format(n) for n in range(300) for form in ("{}", "a_{:->62}", "A_{:->62}")]
 OTHERS = "duck move pause play play_queued previous remove resume skip volume".split()
-OFFERED = (*["request"] * 4, *OTHERS, "play_test_tone")
-NEVER_OFFERED = ("../play", "SKIP", "skip ", "skip\n", "")
-ARGS = [(k, v) for k in "exact_title id level mode qid text to".split() for v in VALUES]
+OFFERED = (*["request"] * 4, *OTHERS, "play_test_tone", "warm_up") * 3
+NEVER_OFFERED = ("../play", "SKIP", " skip", "", *("skip" + c for c in " \n\0/"))
+ARGS = [(k, v) for k in "T exact_title id level mode qid text to".split() for v in JSON]
 CHANGES: dict[str, tuple[Any, ...]] = {
     "link": ("takes", "holds", "drops"),
-    "offered": ((), OFFERED, OFFERED, OFFERED[1::2], OTHERS[4:]),
-    "passes": (True, True, False),
+    "offered": ((), OFFERED, OFFERED, OFFERED[1:15:2], OTHERS[4:]),
+    "fits": (True, True, False),
     "rev": (0, 101, 102),
 }
-KINDS = (*["take"] * 9, *["end"] * 3, *["torn"] * 2, *CHANGES)
 HOURS = iter(range(0, 10**12, 3600)).__next__
 
 
@@ -33,7 +31,7 @@ class Session:
     def __init__(self, seed: int, kept: int, answers: list[Any]) -> None:
         self.draw, self.kept, self.answers = random.Random(seed), kept, answers
         self.now = now = {kind: values[0] for kind, values in CHANGES.items()}
-        self.got = got = Mock()
+        self.got = got = Mock(allows=Mock(side_effect=iter(lambda: now["fits"], None)))
         self.commands = Commands(self.post, self.say, lambda: now["rev"], got.allows)
         self.newest = self.waiting = 0
         self.running: dict[str, str] = {}
@@ -49,7 +47,7 @@ class Session:
             while not free():
                 await asyncio.sleep(0)
         finally:
-            for _ in range(self.draw.choice((0, 0, 1, 2, 30))):
+            for _ in range(self.draw.choice((0, 0, 1, 2, 30, 30))):
                 await asyncio.sleep(0)
 
     async def post(self, name: str, args: object, id_: str) -> Any:
@@ -75,7 +73,7 @@ class Session:
         self.ended.add(asyncio.current_task())
 
     def step(self) -> tuple[str, object]:
-        kind = self.draw.choice(KINDS)
+        kind = self.draw.choice((*["take"] * 9, *["end"] * 3, *["torn"] * 2, *CHANGES))
         if kind in ("take", "torn"):
             return self.take(kind == "torn")
         if kind == "end":
@@ -83,7 +81,6 @@ class Session:
             self.ending[id_] = self.draw.choice(self.answers)
             return kind, (id_, self.ending[id_])
         self.now[kind] = self.draw.choice(CHANGES[kind])
-        self.got.allows.return_value = self.now["passes"]
         self.commands.allow(iter(self.now["offered"]))
         return kind, self.now[kind]
 
@@ -92,13 +89,13 @@ class Session:
         draw, now = self.draw, self.now
         self.newest += draw.random() < 0.6
         id_ = IDS[self.newest - draw.choice((0, draw.randrange(16)))]
-        name = draw.choice(OFFERED + NEVER_OFFERED)
-        args = dict(draw.sample(ARGS, draw.randrange(9)))
+        name = draw.choice((*OFFERED, *NEVER_OFFERED, "warm-up", "skip?a", "%73kip"))
+        args = dict(draw.sample([*ARGS, ("db", 9.0), ("ms", -9)], draw.randrange(16)))
         message = {"type": "command", "id": id_, "name": name, "args": args, "later": 1}
         if torn:
-            field, *own = draw.choice((("id", "{}"), ("name",), ("args", "{}")))
+            field, *own = draw.choice((("id", "{}", "abc."), ("name",), ("args", "{}")))
             fits = type(message.pop(field))
-            wrong = [v for v in (*VALUES, 7, 0.0, [], [id_]) if type(v) is not fits]
+            wrong = [v for v in (*JSON, 7, 0.0, [], [id_]) if type(v) is not fits]
             message |= draw.choice([{}, *({field: v} for v in (*wrong, *own))])
         requests = [*self.running.values()].count("request")
         full = requests >= 2 if name == "request" else len(self.running) - requests >= 3
@@ -107,12 +104,12 @@ class Session:
         absent = reply(id_, now["rev"], error("session.not_offered"))
         many = reply(id_, now["rev"], error("session.too_many"))
         rows: tuple[tuple[str, bool, list[Any]], ...] = (
-            ("torn", torn, [call.raised(Broken)]),
+            ("torn", torn, [call.raised(Broken, (), True)]),
             ("in progress", id_ in self.running, []),
             ("again", again != [], again),
             ("not offered", name not in now["offered"], [call.said(absent)]),
             ("too many", full, [call.said(many)]),
-            ("pace", not now["passes"], [call.allows(name), call.said(many)]),
+            ("pace", not now["fits"], [call.allows(name), call.said(many)]),
             ("runs", True, [call.allows(name), call.asked(name, args, id_)]),
         )
         rule, _, calls = next(row for row in rows if row[1])
@@ -123,18 +120,18 @@ class Session:
         try:
             self.commands.take(given)
         except Exception as raised:
-            self.got.raised(type(raised))
+            self.got.raised(type(raised), raised.args, isinstance(raised, ValueError))
         assert str(given) == str(message)
         return rule, message
 
 
 async def sequence(seed: int, kept: int, answers: list[Any]) -> list[str]:
-    """An hour goes by in each turn of the loop. An even seed closes with none alive."""
-    loop, idle = asyncio.get_running_loop(), seed % 2 == 0
+    """An hour goes by in each turn of the loop. Four seeds in a row close four ways."""
+    loop, idle = asyncio.get_running_loop(), (seed % 2 == 0, seed % 4 < 2)
     broke = {"ConnectionResetError()"}
     loop.set_exception_handler(lambda _, told: broke.add(repr(told.get("exception"))))
     session, steps = Session(seed, kept, answers), list[tuple[str, object]]()
-    while len(steps) < 150 or {not session.running, not session.waiting} != {idle}:
+    while len(steps) < 150 or (not session.running, not session.waiting) != idle:
         steps.append(session.step())
         await session.until(lambda: True)
         where = f"seed {seed}, step {len(steps)}, after {steps[:-6:-1]}"[:3000]
@@ -148,17 +145,18 @@ async def sequence(seed: int, kept: int, answers: list[Any]) -> list[str]:
     closing = asyncio.Task(session.commands.close(), loop=loop, eager_start=True)
     session.commands.take({"id": "late", "name": "skip", "args": {}})
     await asyncio.wait_for(asyncio.gather(closing, asyncio.sleep(0)), 10**7)
-    session.commands.take({})
+    any(map(session.commands.take, [{}, *session.ran, *session.refused]))
     left = [*session.got.mock_calls, *session.ended, *asyncio.all_tasks()]
     assert (left, len(broke)) == ([asyncio.current_task()], 1), f"seed {seed}, {broke}"
+    await session.commands.close()
     return [kind for kind, _ in steps]
 
 
-@patch.multiple("time", monotonic=HOURS, time=HOURS)
+@patch.multiple("time", monotonic=HOURS, time=HOURS, perf_counter=HOURS)
 @patch.multiple("ritmelli.ports.session.commands", REQUESTS_AT_ONCE=2, OTHERS_AT_ONCE=3)
 def test_commands_in_any_order_bring_what_the_rules_say(heard: list[Any]) -> None:
     decided = Counter[str]()
-    for seed, kept in zip(range(SEED, SEED + 40), [0, 5, 5, 5, 5] * 8, strict=True):
+    for seed, kept in zip(range(4821, 4861), [0, 5, 5, 5, 5] * 8, strict=True):
         with patch("ritmelli.ports.session.commands.REPLIES_KEPT", kept):
             decided.update(asyncio.run(sequence(seed, kept, heard)))
     assert [n > 50 for n in decided.values()] == [True] * 12, decided
