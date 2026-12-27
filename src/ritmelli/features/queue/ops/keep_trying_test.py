@@ -79,11 +79,14 @@ def test_a_saved_song_goes_in_ahead_and_a_queued_one_waits_in_the_queue() -> Non
     left = QueueState(items=(MINE,), history=(DROPPED,), played=(VIDEO,))
     both = alone.put(replace(waiting, items=(OTHER, SAVED)))
     pinned = replace(SIMILAR, pinned=True)
-    came = replace(left, items=(OTHER, SAVED), waiting=Waiting(DROPPED, 0.0, 0, pinned))
+    queued = replace(RETRYING, items=(pinned, OTHER))
+    tried = keep_trying(State().put(LOADING).put(queued), DOWN)
+    assert tried is not None
+    came = replace(tried.state[QueueState], items=(OTHER, SAVED))
     for start, after in (
         (State().put(LOADING).put(replace(RETRYING, items=(MINE, SAVED))), left),
         (both.put(AutoplayState(on=False)), QueueState((MINE, OTHER))),
-        (alone.put(came), replace(left, items=(pinned, OTHER))),
+        (tried.state.put(came), replace(left, items=(pinned, OTHER))),
     ):
         went = keep_trying(start, DOWN)
         assert went and went.effects == (FindAudio("r1", lane="deck.load"),)

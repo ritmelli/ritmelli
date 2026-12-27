@@ -18,6 +18,10 @@ from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.offline import offline
 
 
+class _TryingSimilar(Waiting):
+    """The interrupted track waits while a recommendation loads on the deck."""
+
+
 def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
     queue = state[QueueState]
     waits = offline(reason) and (queue.waiting or queue.retrying)
@@ -26,9 +30,9 @@ def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
             waiting = queue.waiting or Waiting(track, at)
         case _:
             return None
-    if track.ref != waiting.track.ref:
+    if isinstance(waiting, _TryingSimilar):
         back = _put_back(state, waiting)
-        waiting = replace(waiting, entry=None)
+        waiting = Waiting(waiting.track, waiting.seconds)
         done = _saved(back, waiting) or _wait(back, waiting, reason)
         return replace(done, events=(DeckChanged(moved=True),))
     waiting = replace(waiting, seconds=at)
@@ -70,7 +74,7 @@ def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
         advanced,
         history=trial(advanced.history, before.history),
         played=trial(advanced.played, before.played),
-        waiting=replace(waiting, entry=items[0]),
+        waiting=_TryingSimilar(waiting.track, waiting.seconds, entry=items[0]),
     )
     return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
 

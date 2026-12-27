@@ -41,16 +41,17 @@ def _queue(count: int) -> QueueState:
     return QueueState((SIMILAR, NEAR), history, played=played, next_qid=6)
 
 
-def _trial(queue: QueueState) -> State:
+def _trial(queue: QueueState, lookup: Resolve = TRIAL) -> State:
     playing = State().put(queue).put(PlaybackState(SONG, "playing"))
     dropped = deck_ended(playing, DeckEnded(DROPPED_LOAD, 1, 32.0))
     tried = resolve_failed(dropped.state, ResolveFailed(RESOLVE, DOWN))
-    assert tried.effects == (TRIAL,)
+    assert tried.effects == (lookup,)
     return tried.state
 
 
 def _recovered(queue: QueueState) -> State:
-    failed = resolve_failed(_trial(queue), ResolveFailed(TRIAL, DOWN))
+    lookup = replace(TRIAL, ref=queue.items[0].ref)
+    failed = resolve_failed(_trial(queue, lookup), ResolveFailed(lookup, DOWN))
     assert failed.effects == AGAIN
     elapsed = waited(failed.state, replace(ENDED, of=AGAIN[0]))
     assert elapsed.events == (StreamAsked(),)
@@ -104,6 +105,11 @@ def test_previous_reaches_the_oldest_of_50_tracks_again_after_recovery() -> None
     _previous(tried, (*before.history[1:], SONG))
     assert back[QueueState].played == before.played
     _previous(back, before.history)
+    same = replace(SIMILAR, ref=SONG.ref)
+    queued = replace(before, items=(same,), played=(*before.played[1:], SONG.ref))
+    resumed = _recovered(queued)
+    assert resumed[QueueState].played == queued.played
+    _previous(resumed, queued.history)
 
 
 def test_a_real_advance_after_recovery_drops_only_the_oldest_track_and_video() -> None:
