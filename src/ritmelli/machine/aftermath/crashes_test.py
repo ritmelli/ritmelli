@@ -10,22 +10,23 @@ from ritmelli.kernel.codec import Json
 from ritmelli.machine.aftermath import crashes
 from ritmelli.machine.aftermath.readers import Opening, readers
 from ritmelli.machine.windows_log import Logged
+from ritmelli.machine.windows_log_test import Wevtapi, read, xml
 from ritmelli.reports.allowlist_test import SECRETS
 
 T = 1_798_000_000.0
 
 
 class PC:
-    """Its event log, the oldest event first, each with one more text after the pid than
-    the one before, and what the reader told."""
+    """Events oldest first, with one more text after the pid on each crash."""
 
     def __init__(self, recorded: Told, patch: pytest.MonkeyPatch) -> None:
         self.log, self.recorded, self.bookmark = list[Logged](), recorded, "null"
+        self.windows: Wevtapi | None = None
         patch.setattr(crashes.windows_log, "events", self.events)
 
     def events(self, source: str, number: int, stopped: Event) -> Iterator[Logged]:
         assert (source, number, stopped.is_set()) == ("Application Error", 1000, False)
-        yield from reversed(self.log)
+        yield from read(self.windows, stopped) if self.windows else reversed(self.log)
 
     def crash(self, pid: str, at: float, name: str, others: str = "") -> None:
         about = (others, pid, *[others] * len(self.log))
@@ -46,9 +47,7 @@ def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> PC:
     return PC(recorded, monkeypatch)
 
 
-def test_each_crash_from_now_on_is_told_once_also_past_a_clock_put_back_or_a_new_log(
-    pc: PC,
-) -> None:
+def test_each_crash_is_told_once_even_after_a_clock_or_log_reset(pc: PC) -> None:
     assert pc.turn() == []
     pc.crash("0x2134", T, "ritmelli.exe")
     pc.crash("2d84", T, "AUDIODG.EXE")
@@ -67,9 +66,19 @@ def test_each_crash_from_now_on_is_told_once_also_past_a_clock_put_back_or_a_new
     assert [pc.turn(), pc.turn()] == [[("app", 6, True)] * 3, []]
 
 
-def test_a_damaged_bookmark_neither_stops_the_reader_nor_tells_all_the_log(
-    pc: PC,
-) -> None:
+def test_retry_after_a_render_error(pc: PC) -> None:
+    data = "<Data>ritmelli.exe</Data>" + "<Data/>" * 5 + "<Data>c0000005</Data><Data/>"
+    pc.windows = log = Wevtapi(xml(10, data + "<Data>a</Data>"))
+    assert pc.turn() == []
+    log.told.update({2: None, 3: xml(12, data + "<Data>c</Data>")})
+    with pytest.raises(OSError, match=r"^5$"):
+        pc.turn()
+    assert pc.recorded == []
+    log.told[2] = xml(11, data + "<Data>b</Data>")
+    assert [pc.turn(), pc.turn()] == [[("app", 11, True), ("app", 12, True)], []]
+
+
+def test_a_damaged_bookmark_starts_the_reader_from_now_on(pc: PC) -> None:
     pc.crash("0x1", 2 * T, "ritmelli.exe")
     assert pc.turn() == []
     record, at, total = json.loads(pc.bookmark)
@@ -81,9 +90,7 @@ def test_a_damaged_bookmark_neither_stops_the_reader_nor_tells_all_the_log(
         assert pc.turn() == [("app", 9, True)], damaged
 
 
-def test_no_text_of_an_event_gets_out(
-    pc: PC, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_no_event_text_gets_out(pc: PC, capsys: pytest.CaptureFixture[str]) -> None:
     pc.turn()
     for secret in SECRETS:
         for pid, name in (("1", "audiodg.exe"), ("2", "ritmelli.exe"), ("3", secret)):
