@@ -199,12 +199,10 @@
 #shelf .title { font-weight: 700; overflow-wrap: anywhere; }
 #shelf .tag { display: contents; }
 #shelf .play:is(:active, .down) .cover { filter: brightness(.88); }
-@media (max-width: 899.98px) {
-  #shelf .play .cover { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
-  #shelf .play:is(:active, .down) .cover { filter: none; transform: scale(.98); }
-  #shelf .more:is(:active, .down) { background: rgba(255, 240, 220, .12); }
-  #shelf:not(.desk *) .more::after { content: ""; position: absolute; inset: -7px; }
-}
+#shelf:not(.desk *) .play .cover { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+#shelf:not(.desk *) .play:is(:active, .down) .cover { filter: none; transform: scale(.98); }
+#shelf:not(.desk *) .more:is(:active, .down) { background: rgba(255, 240, 220, .12); }
+#shelf:not(.desk *) .more::after { content: ""; position: absolute; inset: -7px; }
 /* A download in the grid, on a cover yet to come: the ring of the approved prototype with its percent, or the sign of
    its error in the ruby of the errors of the glass, with the error and Try again under its title. Try again is the glass
    pill of the alert of the prototype, on two lines where a column of the phone is too narrow for one. */
