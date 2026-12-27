@@ -6,7 +6,7 @@ from typing import NamedTuple, Self
 import numpy as np
 from numpy.typing import DTypeLike, NDArray
 
-from ritmelli.audio.ring import RawLook, Ring, between, laid_out
+from ritmelli.audio.ring import RawVoiceState, Ring, between, laid_out
 
 AREA: dict[str, DTypeLike] = {
     "magic": "<u4",
@@ -37,6 +37,25 @@ class Block(NamedTuple):
         return self.start + self.frames
 
 
+class RawLook(NamedTuple):
+    """One look at the raw voice. `ring` is the one reading of the ring that chose the
+    blocks, and the first three fields are of it. The rest is of the area: `source` is
+    the copy of the filter that owns it, or 0 for none, and no `stranger` writes there.
+    Not `whole`, the filter may have written over part of `pcm`, or counted back, or
+    `pcm` has two rates."""
+
+    permission: int
+    target: int
+    app_ms: int
+    voice_ms: int
+    source: tuple[int, ...]
+    stranger: bool
+    whole: bool
+    rate: int
+    pcm: NDArray[np.float32]
+    ring: RawVoiceState
+
+
 @dataclass
 class AreaLayout:
     map: str
@@ -59,8 +78,7 @@ class AreaLayout:
 
 
 class Area:
-    """The raw voice from the area that only the filter writes. The permission, the
-    target and the beat of the app still come from the ring.
+    """The raw voice from the area that only the filter writes, never from the ring.
 
     The filter waits for nobody, so a look checks after the copy how far it went, and
     leaves half of the samples for the block under way, which no count shows yet."""
@@ -89,7 +107,7 @@ class Area:
         self._rate = 0
 
     def raw_voice(self) -> RawLook:
-        app = self._ring.raw_voice()
+        app = self._ring.voice_state()
         start, self._at = self._at, int(self._written[0])
         limit = start + len(self._blocks)
         blocks = [self._block(count) for count in range(start, min(self._at, limit))]
@@ -103,20 +121,14 @@ class Area:
         newest = self._block(written - 1)
         owner = int(self._owner[0])
         self._rate = ours[-1].rate if ours else self._rate
-        return RawLook(
-            permission=app.permission,
-            target=app.target,
-            app_ms=app.app_ms,
-            voice_ms=self._now_ms() - newest.beat,
-            source=(owner,),
-            stranger=False,
-            whole=fits
+        voice_ms = self._now_ms() - newest.beat
+        whole = (
+            fits
             and start <= self._at <= written < limit
             and all(newest.end - block.start <= half for block in blocks)
-            and all(block.rate == self._rate for block in ours),
-            rate=self._rate,
-            pcm=pcm,
+            and all(block.rate == self._rate for block in ours)
         )
+        return RawLook(*app[:3], voice_ms, (owner,), False, whole, self._rate, pcm, app)
 
     def _block(self, count: int) -> Block:
         return Block(*self._blocks[count % len(self._blocks)].item())
