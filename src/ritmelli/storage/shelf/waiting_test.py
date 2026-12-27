@@ -9,7 +9,7 @@ from unittest.mock import DEFAULT, Mock
 import pytest
 
 from ritmelli.features.library.state import DownloadAsked, Record
-from ritmelli.kernel import Event, State
+from ritmelli.kernel import State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
@@ -18,7 +18,7 @@ from ritmelli.storage.shelf.file import WaitingFile
 
 ONE = "fixture0001"
 TWO = "fixture0002"
-events: list[Event] = []
+unheard = Mock(side_effect=AssertionError("none of these effects sends an event"))
 
 
 def saved(folder: Path, *names: str) -> tuple[Record, ...]:
@@ -30,14 +30,21 @@ def saved(folder: Path, *names: str) -> tuple[Record, ...]:
         os.utime(library / f"{name}.webm", (1, 1))
     files = tuple(AudioFile(name, f"{name}.webm") for name in names)
     shelf = tuple(Record(e, "T", None, None, None, None, "2000") for e in names)
-    run.save_shelf(SaveShelf(shelf, files), events.append)
+    run.save_shelf(SaveShelf(shelf, files), unheard)
     return shelf
 
 
 def deleted(folder: Path, *names: str) -> Path:
     saved(folder, *names)
-    run.save_shelf(SaveShelf((), waiting=names), events.append)
+    run.save_shelf(SaveShelf((), waiting=names), unheard)
     return folder / "library"
+
+
+def refused(patch: pytest.MonkeyPatch, effect: SaveShelf, code: int = EACCES) -> None:
+    with patch.context() as refusing:
+        refusing.setattr(disk, "write", Mock(side_effect=OSError(code, "refused")))
+        with pytest.raises(OSError, match="refused"):
+            run.save_shelf(effect, unheard)
 
 
 def there(library: Path, /) -> set[str]:
@@ -67,27 +74,29 @@ def test_a_start_deletes_only_the_files_that_a_delete_left_and_nothing_needs(
     old: Json = [{"id": "x", "title": "X", "added": "2000", "file": "IN_V070.webm"}]
     disk.write(library / "library.json", old)
     (library / "longer.webm").write_text("another file", "utf-8")
+    os.utime(library / "longer.webm", (1, 1))
     os.utime(library / "newer.webm", (2, 2))
     (library / "missing.webm").unlink()
     run.opened(tmp_path, State())
     assert (there(library), loose.exists()) == ({*names} - {"gone", "missing"}, True)
     assert disk.read(library / "shelf.json") == shelf
-    run.save_shelf(SaveShelf(()), events.append)
+    run.save_shelf(SaveShelf(()), unheard)
     assert (library / "shelf.json").read_text("utf-8").count('"modified"') == 1
 
 
 def test_a_file_stays_while_a_download_asked_for_may_be_of_its_song(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     for ref in (f"youtube:{ONE}", "youtube:https://e.com/live/a"):
-        library, asked = deleted(tmp_path, ONE), (DownloadAsked(ref, "T"),)
-        run.save_shelf(SaveShelf((), asked=asked), events.append)
-        run.delete_audio(DeleteAudio(ONE, in_use=True), events.append)
-        run.audio_released(AudioReleased(str(library / f"{ONE}.webm")), events.append)
+        library, asked = deleted(tmp_path, ONE, TWO), (DownloadAsked(ref, "T"),)
+        refused(monkeypatch, SaveShelf((), asked=asked))
+        run.save_shelf(SaveShelf(()), unheard)
+        run.delete_audio(DeleteAudio(ONE, in_use=True), unheard)
+        run.audio_released(AudioReleased(str(library / f"{ONE}.webm")), unheard)
         for _ in range(3):
             run.opened(tmp_path, State())
-            assert there(library) == {ONE}
-            run.save_shelf(SaveShelf(()), events.append)
+            assert ONE in there(library)
+            run.save_shelf(SaveShelf(()), unheard)
         run.opened(tmp_path, State())
         assert there(library) == set()
 
@@ -106,14 +115,14 @@ def test_a_file_that_is_held_stays_listed_until_a_start_deletes_it(
     with monkeypatch.context() as holding:
         holding.setattr(Path, "unlink", held)
         with pytest.raises(PermissionError):
-            run.delete_audio(DeleteAudio(ONE, in_use=False), events.append)
+            run.delete_audio(DeleteAudio(ONE, in_use=False), unheard)
         note = f"library/{ONE}.webm waits for the next start. [Errno 13] held"
         assert (run.delete_waiting(), there(library)) == ((note,), {ONE})
         assert run.opened(tmp_path, State())[1] == (note,)
     assert disk.read(library / "shelf.json") == listed
     run.opened(tmp_path, State())
     assert there(library) == set()
-    run.save_shelf(SaveShelf(()), events.append)
+    run.save_shelf(SaveShelf(()), unheard)
     assert "waiting" not in (library / "shelf.json").read_text("utf-8")
 
 
@@ -123,12 +132,9 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     library = tmp_path / "library"
     for code in (EACCES, ENOSPC):
         saved(tmp_path, ONE)
-        with monkeypatch.context() as refusing:
-            refusing.setattr(disk, "write", Mock(side_effect=OSError(code, "refused")))
-            with pytest.raises(OSError, match="refused"):
-                run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
+        refused(monkeypatch, SaveShelf((), waiting=(ONE,)), code)
         assert (run.delete_waiting(), there(library)) == ((), {ONE})
-        run.delete_audio(DeleteAudio(ONE, in_use=False), events.append)
+        run.delete_audio(DeleteAudio(ONE, in_use=False), unheard)
         assert there(library) == ({ONE} if code == EACCES else set())
 
 
@@ -138,20 +144,17 @@ def test_a_file_replaced_or_wanted_again_stays_also_if_the_disk_refuses_to_hear_
     names = ("held", ONE, TWO, "third", "replaced")
     shelf, library = saved(tmp_path, *names), tmp_path / "library"
     copy = shutil.copy2(library / "replaced.webm", tmp_path)
-    run.save_shelf(SaveShelf((), waiting=names), events.append)
+    run.save_shelf(SaveShelf((), waiting=names), unheard)
     os.replace(copy, library / "replaced.webm")
-    run.save_shelf(SaveShelf((), waiting=("replaced",)), events.append)
-    run.delete_audio(DeleteAudio("replaced", in_use=False), events.append)
+    run.save_shelf(SaveShelf((), waiting=("replaced",)), unheard)
+    run.delete_audio(DeleteAudio("replaced", in_use=False), unheard)
     asked = (DownloadAsked(f"youtube:{TWO}", "T"),)
     wanted = SaveShelf((*shelf[:2], shelf[4]), asked=asked)
     dated = Mock(wraps=os.utime, side_effect=(OSError("held"), DEFAULT, DEFAULT))
-    with monkeypatch.context() as refusing:
-        refusing.setattr(disk, "write", Mock(side_effect=OSError(EACCES, "refused")))
-        refusing.setattr(os, "utime", dated)
-        with pytest.raises(OSError, match="refused"):
-            run.save_shelf(wanted, events.append)
+    with monkeypatch.context() as dating:
+        dating.setattr(os, "utime", dated)
+        refused(monkeypatch, wanted)
     assert (library / "replaced.webm").stat().st_mtime == 1
-    (library / "held.webm").unlink()
     run.opened(tmp_path, State())
     assert there(library) == {ONE, TWO, "replaced"}
 

@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/features/library/delete.py", "rule": "W505", "time": "2026-12-27T01:48:28+00:00", "tool": "ruff check"}
+    {"file": "src/ritmelli/features/library/delete.py", "rule": "W505", "time": "2026-12-27T01:48:28+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/storage/shelf/waiting_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T03:05:47+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "a058004065d41eac01b9c1fe8b1d9a01f6c114c12fb7dc57fcacb3e4f1a980d7"
+  "fingerprint": "2d5ed61b1bb973d927bf75d0838f5683593d56fd445530019c48063fdc8f2035"
 }

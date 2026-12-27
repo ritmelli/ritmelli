@@ -3,6 +3,7 @@ import pytest
 from ritmelli.kernel import Event
 from ritmelli.kernel.effect import executors
 from ritmelli.sources import effects
+from ritmelli.storage.effects import DeleteAudio
 
 RAIL_OF = {
     effects.PrepareAudio: "sources",
@@ -38,6 +39,11 @@ FEATURE_OF = {
 def test_each_mode_runs_each_effect_of_the_sources_on_its_rail(mode: str) -> None:
     found = executors(mode, ("ritmelli.sources",))
     assert {effect: each.rail for effect, each in found.items()} == RAIL_OF
+
+
+def test_a_download_waits_for_the_delete_of_a_file_that_it_may_find() -> None:
+    found = executors("run", ("ritmelli.sources", "ritmelli.storage"))
+    assert found[effects.DownloadAudio].rail == found[DeleteAudio].rail
 
 
 def test_each_event_of_the_sources_belongs_to_its_feature() -> None:

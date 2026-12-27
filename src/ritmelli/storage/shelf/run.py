@@ -173,10 +173,9 @@ def _seen(path: Path, /) -> WaitingFile | None:
     return at and WaitingFile(path.name, at.st_size, at.st_mtime_ns, at.st_ino)
 
 
-def _named(now: Opened, each: WaitingFile, /) -> bool:
+def _named(now: Opened, /) -> set[str]:
     aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
-    records = _names(now.shelf.records)
-    return ntpath.normcase(each.file) in now.cited | records | aside
+    return now.cited | _names(now.shelf.records) | aside
 
 
 def _asked(refs: Sequence[str], each: WaitingFile, /) -> bool:
@@ -186,12 +185,12 @@ def _asked(refs: Sequence[str], each: WaitingFile, /) -> bool:
     return song in videos or any("/" in ref for ref in refs)
 
 
-def _let_go(now: Opened, each: WaitingFile, /) -> None:
+def _let_go(now: Opened, named: set[str], each: WaitingFile, /) -> None:
     """When in doubt, the file stays. Its row leaves the disk with the next write."""
     if _asked([str(row["ref"]) for row in now.shelf.downloads], each):
         return
-    path = _audio(now.here, each.file)
-    if path and not _named(now, each) and _seen(path) == each:
+    path = now.here / each.file
+    if ntpath.normcase(each.file) not in named and _seen(path) == each:
         path.unlink()
     others = tuple(other for other in now.shelf.waiting if other != each)
     now.shelf = replace(now.shelf, waiting=others)
@@ -200,10 +199,11 @@ def _let_go(now: Opened, each: WaitingFile, /) -> None:
 def delete_waiting() -> tuple[str, ...]:
     """As the app opens, and as it closes once the sound let go of each file."""
     now = _opened()
+    named = _named(now)
     notes: list[str] = []
     for each in () if now.undeletable or now.refused else now.shelf.waiting:
         try:
-            _let_go(now, each)
+            _let_go(now, named, each)
         except OSError as error:
             notes.append(f"{LIBRARY}/{each.file} waits for the next start. {error}")
     return tuple(notes)
@@ -215,18 +215,21 @@ def _delete(now: Opened, path: Path, /) -> None:
     if now.refused in (None, ENOSPC):
         for each in now.shelf.waiting:
             if each.file == path.name:
-                _let_go(now, each)
+                _let_go(now, _named(now), each)
 
 
-def _keep_unsaid(now: Opened, asked: Sequence[str], /) -> None:
+def _keep_unsaid(now: Opened, named: set[str], asked: Sequence[str], /) -> None:
     """The disk still lists a file that is wanted again, and refuses to hear it. With
-    another time, the file is not the one listed."""
+    another time, the file is not the one listed. The next write lists it as it is."""
     for each in now.on_disk:
         path = now.here / each.file
-        if _named(now, each) or _asked(asked, each):
+        if ntpath.normcase(each.file) in named or _asked(asked, each):
             with suppress(OSError):
                 if _seen(path) == each:
                     os.utime(path)
+                    dated = replace(each, modified=path.stat().st_mtime_ns)
+                    rows = [dated if e == each else e for e in now.shelf.waiting]
+                    now.shelf = replace(now.shelf, waiting=tuple(rows))
 
 
 @runs(SaveShelf, rail="storage")
@@ -246,11 +249,12 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
     now.shelf, data = file.written(now.shelf, rows, names, asked, effect.ended)
     now.files |= _files(now.shelf.records)
     waiting = {each.file: each for each in now.shelf.waiting}
-    for record in () if now.undeletable else effect.waiting:
+    for record in effect.waiting:
         path = _audio(now.here, names.get(record))
         if path and (seen := _seen(path)):
             waiting.setdefault(path.name, seen)
-    kept = tuple(each for each in waiting.values() if not _named(now, each))
+    named = _named(now)
+    kept = tuple(e for e in waiting.values() if ntpath.normcase(e.file) not in named)
     now.shelf = replace(now.shelf, waiting=kept)
     if kept:
         data["waiting"] = [asdict(each) for each in kept]
@@ -258,7 +262,7 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
         disk.write(now.here / NAME, data)
     except OSError as error:
         now.refused = error.errno
-        _keep_unsaid(now, [each.ref for each in effect.asked])
+        _keep_unsaid(now, named, [each.ref for each in effect.asked])
         raise
     now.refused, now.on_disk = None, kept
 

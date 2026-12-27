@@ -16,7 +16,7 @@ STARTS = Constant(
 
 @dataclass(frozen=True)
 class WaitingFile:
-    """A file that a delete left behind. A copy put in its place has another inode."""
+    """A file that a delete left behind."""
 
     file: str
     size: int

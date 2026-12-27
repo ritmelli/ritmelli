@@ -62,7 +62,7 @@ class DeleteAudio(Effect):
 
 @dataclass(frozen=True)
 class AudioReleased(Effect):
-    """The sound let go of stream; a record deleted in use goes now."""
+    """The sound let go of stream; the file of a record deleted in use may go now."""
 
     stream: str
 

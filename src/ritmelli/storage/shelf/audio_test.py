@@ -131,7 +131,7 @@ def test_nothing_is_deleted_when_the_old_file_or_the_shelf_file_did_not_open(
     disk.write(here / "shelf.json", {"version": 1, "records": [saved], "imported": []})
     run.opened(tmp_path, State())
     run.save_shelf(SaveShelf((), waiting=("fixture0001",)), events.append)
-    assert "waiting" not in (here / "shelf.json").read_text("utf-8")
+    assert "waiting" in (here / "shelf.json").read_text("utf-8")
     with pytest.raises(RuntimeError) as cut:
         run.delete_audio(DeleteAudio("fixture0001", in_use=False), events.append)
     (here / "library.json").write_bytes(b"[]")
