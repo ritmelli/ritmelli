@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 from contextlib import closing
+from dataclasses import asdict
 from http.client import HTTPConnection
 from pathlib import Path
 
@@ -23,6 +24,8 @@ from ritmelli.transports.events_test import EVENTS
 from ritmelli.transports.http_local import REMOTE
 from ritmelli.transports.http_local_test import Client, said, served
 from ritmelli.transports.phone import by_address
+from ritmelli.transports.phone_test import TWO, keyed
+from ritmelli.transports.run_data_test import posted
 from ritmelli.transports.run_test import cold, quiet
 
 
@@ -151,3 +154,32 @@ def test_a_valid_remote_token_from_the_home_network_is_refused() -> None:
     status, text = served((keeper, {}), home, talk)
     assert status == 401
     assert json.loads(text)["error"]["key"] == "kernel.bad_token"
+
+
+def test_the_run_mode_knows_the_hosts_of_the_phones_until_the_pc_disconnects_the_last(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    library = tmp_path / folder.NEW / folder.LIBRARY
+    library.mkdir(parents=True)
+    saved = json.dumps({"version": 1, "phones": [asdict(each) for each in TWO]})
+    (library / "phones.json").write_text(saved, "utf-8")
+    monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    monkeypatch.setattr(children, "warm", cold)
+    quiet(monkeypatch, [])
+    running = run.served(0)
+    address, local = (f"{each}:{running.port}" for each in (run.HOST, "localhost"))
+    visits = [(address, "two"), (address, "one"), (local, "one"), (local, "two")]
+    try:
+        for host, key in visits:
+            opened = HTTPConnection(run.HOST, running.port, 1, ("127.0.0.2", 0))
+            with closing(opened) as client:
+                headers = {"Host": host, **keyed(key)}
+                client.request("GET", "/api/contract", headers=headers)
+                assert client.getresponse().status == 200
+        came = [running.came_by({address, local})]
+        for phone in ("p1", "p2"):
+            posted(address, "disconnect", {"id": phone})
+            came.append(running.came_by({address, local}))
+    finally:
+        running.close()
+    assert came == [{address, local}, {address, local}, set()]
