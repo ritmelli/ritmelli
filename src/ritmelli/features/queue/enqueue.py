@@ -26,7 +26,7 @@ from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.thumb import thumb
 from ritmelli.features.queue.ops.too_long import too_long
-from ritmelli.features.queue.ops.video_id import live_id, video_id
+from ritmelli.features.queue.ops.video_id import direct_id, video_id
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import DeckChanged, NextChanged
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
@@ -123,5 +123,5 @@ class Enqueue(Command):
             self.channel,
             self.thumb or thumb(video),
             job,
-            video=live_id(target),
+            video=direct_id(target),
         )

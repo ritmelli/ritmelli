@@ -54,14 +54,15 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         events=(TempoAsked(),),
         result=Queued("q5", 2, playing=False),
     )
-    link = "https://www.youtube.com/live/abcdefghijk?si=share"
     pinned = Entry("q1", VIDEO, "Live", similar=True, pinned=True)
     hit = Hit(VIDEO, "Live", 180.0, None, None)
     listed = start.put(AutoplayState(found=(Similar(hit, "song"),)))
     moved = listed.put(QueueState((pinned,), next_qid=2))
-    ref = f"youtube:{link}"
-    chosen = Entry("q2", ref, link, job=ref, video="abcdefghijk")
-    assert run(moved, Enqueue(url=link)).state[QueueState].items == (chosen,)
+    for path in ("live", "v", "e"):
+        link = f"https://www.youtube.com/{path}/abcdefghijk?si=share"
+        ref = f"youtube:{link}"
+        chosen = Entry("q2", ref, link, job=ref, video="abcdefghijk")
+        assert run(moved, Enqueue(url=link)).state[QueueState].items == (chosen,)
     waits = QueueState(waiting=Waiting(ZERO, 30.0, 1))
     silent = start.put(replace(deck, status="loading")).put(waits)
     assert run(silent, Enqueue(id="r1")).result == Queued("q0", 1, playing=True)

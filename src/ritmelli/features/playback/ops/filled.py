@@ -7,12 +7,13 @@ from ritmelli.sources.effects import Resolved
 from ritmelli.storage.effects import AudioFound
 
 
-def filled[T: (Entry, Track)](track: T, found: Resolved | AudioFound, /) -> T:
+def filled[T: (Entry, Track)](track: T, found: Resolved | AudioFound | Entry, /) -> T:
     if isinstance(found, AudioFound):
         return track
     untitled = f"youtube:{video_id(track.title) or track.title}" == track.ref
     named = video_id(track.ref.removeprefix("youtube:"))
-    given = found.id if named is None and VIDEO.fullmatch(found.id or "") else None
+    resolved = found.id if isinstance(found, Resolved) else None
+    given = resolved if named is None and VIDEO.fullmatch(resolved or "") else None
     return replace(
         track,
         title=found.title if untitled and found.title else track.title,
