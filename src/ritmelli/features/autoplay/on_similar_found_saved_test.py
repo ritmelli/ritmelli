@@ -52,7 +52,9 @@ def test_a_saved_mix_entry_keeps_its_recording_and_leaves_out_its_album_track() 
     after = similar_found(follow(late, seed), radio).state
     assert [each.ref for each in after[QueueState].items] == [other.hit.ref]
     third = Similar(replace(song.hit, ref="youtube:third000001"), "song")
-    listed_again = replace(radio, tracks=(*mix.tracks, third))
+    copy = Similar(replace(hit, ref="youtube:copy0000001"), None)
+    rows = (*mix.tracks, replace(third, kind=None), copy)
+    listed_again = replace(radio, tracks=rows)
     once = similar_found(follow(kept, seed), listed_again).state
     assert [each.ref for each in once[QueueState].items] == [CLIP]
     assert left_to_add(once) == []
@@ -60,6 +62,7 @@ def test_a_saved_mix_entry_keeps_its_recording_and_leaves_out_its_album_track() 
     (gone,) = offered[QueueState].items
     refused = refuse_with_songs(offered.put(QueueState()), (gone,))
     last = Track("youtube:seed0000003", "Last")
-    again = SimilarFound(replace(ASKED, ref=last.ref), (*mix.tracks, other))
+    remaining = (*mix.tracks, replace(other, kind=None))
+    again = SimilarFound(replace(ASKED, ref=last.ref), remaining)
     refilled = similar_found(follow(refused, last), again).state
     assert [each.ref for each in refilled[QueueState].items] == [other.hit.ref]
