@@ -111,6 +111,7 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
         "aftermath.mic_setup",
         "aftermath.setup_log",
         "aftermath.updater",
+        "aftermath.updater_silent",
         "stall-watch",
         "window.closed",
         "window.page_failed",
