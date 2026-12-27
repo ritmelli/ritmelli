@@ -10,8 +10,7 @@
   padding: 10px 20px 10px 15px; border-radius: 24px; font-size: 13.5px; line-height: 17px;
 }
 #shelf-unread > .refraction {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--coral) 10%, transparent), rgb(255 255 255 / 4%) 45%,
-    rgb(10 8 18 / 15%));
+  background: var(--glass-coral-fill);
   box-shadow: 0 9px 25px -10px rgb(0 0 0 / 44%);
 }
 #shelf-unread > svg { width: 25px; height: 25px; color: var(--coral); }
