@@ -1,9 +1,9 @@
-"""What comes from another process: how it ended, and the records it made, such as a
-line of a child, the fault that the update task left in its file or an error of the
-page. Such a record is made again with only the fields the app knows. One of them out of
-its shape, or a list past its limit, refuses the whole record. A shape does not tell the
-name of a user from the name of a function: `ritmelli.reports` checks again what may
-leave the PC."""
+"""What comes from another process: how it ended or failed, and the records it made,
+such as a line of a child, the fault that the update task left in its file or an error
+of the page. Such a record is made again with only the fields the app knows. One of them
+out of its shape, or a list past its limit, refuses the whole record. A shape does not
+tell the name of a user from the name of a function: `ritmelli.reports` checks again
+what may leave the PC."""
 
 import json
 import re
@@ -98,7 +98,8 @@ KINDS = {
 def child(
     process: LiteralString, /, *, opens: bool, seconds: float, **numbers: float
 ) -> None:
-    """How a process that the app opened ended, and how many seconds it lived."""
+    """How a process that the app opened ended or failed, and how many seconds after it
+    opened."""
     ended = {**numbers, "seconds": seconds}
     tell({"kind": "child", "opens": opens, "process": process, "numbers": ended})
 
