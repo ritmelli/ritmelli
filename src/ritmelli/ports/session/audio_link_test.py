@@ -7,12 +7,12 @@ from typing import Any, get_args, override
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from aiohttp import ClientError, ClientWebSocketResponse, web
+from aiohttp import ClientError, ClientWebSocketResponse, WSMsgType, web
 from aiohttp.http import WebSocketWriter
 from aiohttp.test_utils import TestClient
 
 from ritmelli.ports.session import audio_link, relay_test
-from ritmelli.ports.session.audio_link import After, AudioLink
+from ritmelli.ports.session.audio_link import TURNS_PER_PING, After, AudioLink
 from ritmelli.ports.session.outbound import Outbound
 from ritmelli.ports.session.outbound_test import TLS
 from ritmelli.ports.session.relay_test import LIMITS, Held, Relay, block, framed, stamp
@@ -116,13 +116,15 @@ def test_each_message_leaves_whole_in_the_step_it_was_due_and_a_part_is_the_last
         async def seen(
             writer: WebSocketWriter, message: bytes, opcode: int, compress: int = 0
         ) -> None:
-            if writer.use_mask:
+            if writer.use_mask and message == b"heard":
+                pinged.append(len(voice.left))
+            elif writer.use_mask:
                 voice.steps.append(message or opcode)
             await send(writer, message, opcode, compress)
             if message == whole:
                 await later(3600)
 
-        send = WebSocketWriter.send_frame
+        send, pinged = WebSocketWriter.send_frame, list[int]()
         monkeypatch.setattr(WebSocketWriter, "send_frame", seen)
         relay.reads.set()
         loud = [block(2400 * i, 2400) for i in range(13)] + [block(31_200, 1442)]
@@ -137,7 +139,9 @@ def test_each_message_leaves_whole_in_the_step_it_was_due_and_a_part_is_the_last
         steps: list[object] = ["opened"]
         for each in sent:
             steps += [each, "turn"] if each else ["turn"]
+            steps += [WSMsgType.PING] * (each == whole)
         assert voice.steps == [*steps, "part", PART, (1000).to_bytes(2)]
+        assert pinged == [*range(len(sent), 0, -int(TURNS_PER_PING))]
         assert running.cancelled() and b"".join(relay.frames) == b"".join(sent) + PART
         asked = relay.requests[-1]
         shown = [name for name, each in asked.headers.items() if relay.resume in each]

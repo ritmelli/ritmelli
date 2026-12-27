@@ -14,6 +14,8 @@ from aiohttp import WSMsgType
 from ritmelli.kernel import Constant
 
 SEND_EVERY_S = Constant(0.02, "s", why="As long as one frame, so none waits here.")
+TURNS_PER_PING = Constant(50, "turns", why="About 1 s, so a stall queues little.")
+HEARTBEAT_S = Constant(10.0, "s", why="A silent relay would hold the voice for good.")
 OPEN_S = Constant(10.0, "s", why="The relay reaches the call before it answers.")
 CLOSE_S = Constant(1.0, "s", why="The goodbye shows the part was read. The app waits.")
 RELAY_BYTES = Constant(1024, "bytes", why="The relay says only goodbye here.")
@@ -48,6 +50,8 @@ class AudioLink:
                 socket = await self._session.ws_connect(
                     self._address,
                     headers={"Authorization": f"Bearer {resume}"},
+                    autoping=False,
+                    heartbeat=HEARTBEAT_S,
                     max_msg_size=int(RELAY_BYTES) + 1,
                 )
             opened()
@@ -61,9 +65,10 @@ class AudioLink:
 async def _carried(socket: Dialed, frames: Frames) -> After:
     """The end is a task apart, so a cancel waits for it and is raised after it."""
     loop, cancel = asyncio.get_running_loop(), None
-    answer = loop.create_task(_answer(socket))
+    heard = asyncio.Event()
+    answer = loop.create_task(_answer(socket, heard))
     try:
-        await _send(socket, frames, answer)
+        await _send(socket, frames, answer, heard)
     finally:
         ending = asyncio.Task(_end(socket, frames, answer), loop=loop, eager_start=True)
         while not ending.done():
@@ -76,10 +81,14 @@ async def _carried(socket: Dialed, frames: Frames) -> After:
     return "again" if answer.cancelled() else answer.result()
 
 
-async def _send(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> None:
-    """A cancel of `run` lands in the sleep, before the next `due`. Nothing waits after
-    `due`, so what goes out is still due. The answer ends this, also when a send waits.
-    A lost link is for the answer to tell."""
+async def _send(
+    socket: Dialed, frames: Frames, answer: asyncio.Task[After], heard: asyncio.Event
+) -> None:
+    """A cancel of `run` lands in the sleep or in the wait for `heard`, before the next
+    `due`. Nothing waits after `due`, so what goes out is still due. Past a ping that
+    the relay did not hear, only the sound of its second is asked for, so a stall queues
+    little. The answer ends this, also when a send waits. A lost link is for the answer
+    to tell."""
 
     def stop(_: object) -> None:
         with suppress(RuntimeError):
@@ -89,9 +98,13 @@ async def _send(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> 
         async with asyncio.timeout(None) as sending:
             answer.add_done_callback(stop)
             while True:
-                await sleep(SEND_EVERY_S)
-                if sound := frames.due():
-                    await socket.send_bytes(sound)
+                heard.clear()
+                await socket.ping(b"heard")
+                for _ in range(int(TURNS_PER_PING)):
+                    await sleep(SEND_EVERY_S)
+                    if sound := frames.due():
+                        await socket.send_bytes(sound)
+                await heard.wait()
 
 
 async def _end(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> None:
@@ -109,8 +122,15 @@ async def _end(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> N
         await socket.close()
 
 
-async def _answer(socket: Dialed) -> After:
-    """The code comes from the goodbye: `close_code` loses it if the relay hangs up."""
-    while (said := await socket.receive()).type in (WSMsgType.TEXT, WSMsgType.BINARY):
-        pass
+async def _answer(socket: Dialed, heard: asyncio.Event) -> After:
+    """The code comes from the goodbye: `close_code` loses it if the relay hangs up. A
+    pong with no text answers the heartbeat, not `_send`. Ours fails if the relay hung
+    up, with its goodbye still to read."""
+    kept = WSMsgType.TEXT, WSMsgType.BINARY, WSMsgType.PING, WSMsgType.PONG
+    while (said := await socket.receive()).type in kept:
+        if said.type is WSMsgType.PING:
+            with suppress(ConnectionError):
+                await socket.pong(said.data)
+        elif said.type is WSMsgType.PONG and said.data:
+            heard.set()
     return "never" if said.data == REFUSED else "again"
