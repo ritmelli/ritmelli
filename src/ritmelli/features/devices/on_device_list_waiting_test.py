@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
+from ritmelli.features.devices.on_device_list_changed_test import NO_MIC
 from ritmelli.features.devices.on_mic_checked import mic_checked
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.state import DevicesState
@@ -46,7 +47,7 @@ def test_a_setup_that_failed_with_no_input_listed_is_said_once_the_mic_is_back()
 ):
     listed = State().put(replace(NO_INPUT, inputs=("Usb",)))
     running = mic_checked(listed, UNFILTERED).state
-    left = device_list_changed(running, replace(BACK, inputs=(), default_input=None))
+    left = device_list_changed(running, NO_MIC)
     waits = mic_setup_ended(left.state, FAILED)
     back = device_list_changed(waits.state, BACK)
     assert said(left.state) == ("devices.mic_setup_running", {"name": "Usb"})
@@ -55,9 +56,9 @@ def test_a_setup_that_failed_with_no_input_listed_is_said_once_the_mic_is_back()
 
 
 def test_only_a_mic_checked_after_its_setup_is_said_not_ready_once_it_is_back() -> None:
-    listed = State().put(replace(NO_INPUT, inputs=("Usb",)))
+    listed = State().put(replace(NO_INPUT, inputs=("Usb",), mic_setup_for=("Desk",)))
     running = mic_checked(listed, UNFILTERED).state
-    left = device_list_changed(running, replace(BACK, inputs=(), default_input=None))
+    left = device_list_changed(running, NO_MIC)
     middle = mic_checked(left.state, UNFILTERED)
     ended = mic_setup_ended(middle.state, replace(FAILED, error=None))
     waits = mic_checked(ended.state, UNFILTERED)
