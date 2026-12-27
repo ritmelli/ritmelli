@@ -110,9 +110,10 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
         if not waited:
             made.end("closed")
         join(writer)
-    assert (writer.daemon, waited, slept) == (True, [(1.0, False)], [0.002] * 251)
+    assert (writer.daemon, waited, slept) == (True, [(journal.LAST_WORDS_S, False)], [])
     [_, *told, end] = lines(tmp_path / journal.FILE)
-    assert (len(told), end["cause"], end["lost"]) == (5001, "closed", 3)
+    assert len(told) == 1 + journal.MOST_WAITING
+    assert (end["cause"], end["lost"]) == ("closed", 3)
 
 
 def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(
