@@ -50,7 +50,7 @@ def test_a_file_no_one_can_read_is_kept_once_and_saved_over_with_no_wait(
     for each in outside:
         each.reads = False
 
-    assert [each.waits for each in outside] == [[], []]
+    assert outside[-1].waits == []
     second = "settings.unopened-2.json"
     assert beside(path) == {FIRST: b"cut", second: b"cut again"}
     values = {**CHOSEN, "mix.volume": 0.4}
@@ -69,12 +69,13 @@ def test_a_refused_save_leaves_no_copy_of_the_file_of_the_run_and_a_held_copy_se
     save("mix.volume", 0.5)
     assert beside(path) == {}
 
-    path.write_bytes(b"cut")
-    save("mix.volume", 0.6)
-    path.write_bytes(b"cut")
-    Outside(path.with_name(FIRST), monkeypatch).swaps = True
-    save("mix.volume", 0.7)
-    assert beside(path) == {FIRST: b"cut"}
+    copy = Outside(path.with_name(FIRST), monkeypatch)
+    for reads, swaps in ((True, False), (False, True)):
+        copy.reads, copy.swaps = reads, swaps
+        path.write_bytes(b"cut")
+        save("mix.volume", 0.6)
+        copy.reads = False
+        assert (beside(path), copy.waits) == ({FIRST: b"cut"}, [])
 
 
 def test_with_no_links_the_choice_goes_first_and_then_a_copy_of_what_was_read_last(

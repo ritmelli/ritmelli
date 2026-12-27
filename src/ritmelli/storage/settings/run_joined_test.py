@@ -103,19 +103,23 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(
         outside.reads = refused
 
     rows = (
-        (on, off, False, true, false),
-        (on, off, True, true, true),
-        (on, whole(CHOSEN), False, true, none),
+        (off, False, False, false),
+        (off, False, True, false),
+        (off, True, False, true),
+        (whole(CHOSEN), False, False, none),
     )
-    for first, last, refused, then, after in rows:
-        path.write_bytes(first)
+    for last, refused, next_refused, after in rows:
+        path.write_bytes(on)
         outside.fsync.side_effect = partial(written, last, refused)
-        for theirs in (then, after, after):
+        for theirs in (true, after, after):
             save("mix.volume", 0.2)
-            outside.fsync.side_effect, outside.reads = None, False
+            outside.reads = False
             saved = disk.read(path)
             assert isinstance(saved, dict)
             assert saved["values"] == {**CHOSEN, **theirs}
+            outside.fsync.side_effect = partial(written, path.read_bytes(), False)
+            outside.reads = next_refused
+        outside.reads = False
 
     outside.swaps, waits = True, len(outside.waits)
     outside.at[waits + 1] = partial(path.write_bytes, off)
