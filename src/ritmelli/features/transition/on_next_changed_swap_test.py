@@ -30,7 +30,7 @@ def test_the_album_track_is_looked_up_and_the_clip_stream_prepares_nothing() -> 
     due = PLAYING.put(QueueState(items=(replace(CHOSEN, ref=ALBUM),)))
     ended = waited(due, ENDED)
     changed = next_changed(ended.state, NextChanged(swapped=True))
-    assert (*ended.effects, *changed.effects) == (LOOKUP,)
+    assert (*ended.effects, *changed.effects) == (LOOKUP, WAIT)
 
 
 def test_a_transition_armed_for_the_clip_is_dropped_for_the_album_track() -> None:

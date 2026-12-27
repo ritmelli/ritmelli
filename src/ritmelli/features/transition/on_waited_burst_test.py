@@ -17,6 +17,7 @@ from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.on_transition_planned import transition_planned
 from ritmelli.features.transition.on_transition_planned_test import PLANNED
 from ritmelli.features.transition.on_waited import waited
+from ritmelli.features.transition.on_waited_test import ENDED
 from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.features.transition.upcoming_test import EARLY, PLAYING, SHELF
 from ritmelli.kernel import Outcome, State
@@ -25,7 +26,6 @@ from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.storage.effects import FindAudio
 
 WAITED = Waited(WAIT, "2026-01-01T00:00:01+00:00")
-OTHER = Waited(replace(WAIT, lane="transition.again:q3"), WAITED.at)
 CHANGED = TransitionState(stage="finding", qid="q2", burst="changed")
 ON_AIR = PLAYING[PlaybackState]
 PAUSED = PlaybackState(replace(ONE, duration=100.0), "paused")
@@ -38,7 +38,7 @@ FILE = FindAudio("r5", lane="transition.next")
 def test_the_end_of_a_burst_asks_once_for_the_first_entry_of_now() -> None:
     for deck in (ON_AIR, PAUSED, STARVED):
         state = NOW_FIRST.put(CHANGED).put(deck)
-        assert waited(state, OTHER) == Outcome(state)
+        assert waited(state, ENDED) == Outcome(state)
         ended = waited(state, WAITED)
         after = TransitionState(stage="finding", qid="q3")
         assert ended == Outcome(state.put(after), effects=(LOOKUP,))
@@ -67,7 +67,7 @@ def test_the_end_of_a_wait_with_nothing_left_to_ask_asks_nothing() -> None:
     ):
         ended = replace(state[TransitionState], burst=None)
         assert waited(state, WAITED) == Outcome(state.put(ended))
-        assert waited(state, OTHER) == Outcome(state)
+        assert waited(state, ENDED) == Outcome(state)
 
 
 def test_the_first_change_and_the_end_of_the_wait_ask_for_the_first_entry() -> None:

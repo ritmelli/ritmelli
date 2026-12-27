@@ -10,7 +10,7 @@ from ritmelli.features.transition.on_deck_changed_test import ONE
 from ritmelli.features.transition.on_next_changed_test import TWO as OTHER
 from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.on_waited import waited
-from ritmelli.features.transition.on_waited_test import WAITED
+from ritmelli.features.transition.on_waited_burst_test import WAITED
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
@@ -58,6 +58,8 @@ def test_a_file_gone_during_a_burst_leaves_the_first_entry_of_now_to_be_asked() 
         still = PLAYING.put(QueueState(items=(first, HEAD))).put(finding)
         changed = still.put(replace(finding, burst="changed"))
         assert audio_missing(changed, MISSING) == Outcome(changed)
+        local = changed.put(LibraryState(shelf=(replace(RECORD, youtube_id=None),)))
+        assert audio_missing(local, MISSING) == Outcome(local)
         assert waited(changed, WAITED).state == still
         lone = audio_missing(still.put(replace(finding, burst="asked")), MISSING)
         assert lone.effects == audio_missing(still, MISSING).effects
