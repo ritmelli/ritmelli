@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/features/transition/on_resolved_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"},
     {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T21:49:50+00:00", "tool": "lint-imports"}
   ],
-  "fingerprint": "4da52ff684e2542153af2650fe051861032523487b34e828b9f93847137ad1de"
+  "fingerprint": "012d01940cfa99797a110ff15a09f2bee357ab30baf8eed7e7736898802913f5"
 }
