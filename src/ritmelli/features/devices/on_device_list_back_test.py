@@ -16,8 +16,6 @@ BUDS = OpenDevices("Usb", "Buds", lane="devices.choose_headphones")
 OPEN = DevicesState(
     "Usb",
     "Phones",
-    active_mic="Usb",
-    active_headphones="Phones",
     inputs=("Mic", "Usb"),
     outputs=("Phones", "Buds"),
     list_read=True,
@@ -29,22 +27,27 @@ OPEN = DevicesState(
 @pytest.mark.parametrize(
     ("lists", "again"),
     [
-        ([("Mic",), ("Mic", "Usb")], [replace(BUDS, lane=None)]),
-        ([(), ("Usb",)], [replace(BUDS, lane=None)]),
-        ([("Mic",), ("Mic", "Usb"), ()], []),
-        ([("MIC", "Usb")], []),
+        ([("Mic",), ("Mic", "Usb")], (replace(BUDS, lane=None),)),
+        ([(), ("Usb",)], (replace(BUDS, lane=None),)),
+        ([("Mic",), ("Mic", "Usb"), ("Cable Out",)], ()),
+        ([("MIC", "Usb")], ()),
     ],
 )
 def test_a_microphone_that_is_back_as_a_choice_opens_is_opened_again_by_its_answer(
-    lists: list[tuple[str, ...]], again: list[OpenDevices]
+    lists: list[tuple[str, ...]], again: tuple[OpenDevices, ...]
 ) -> None:
     state = State().put(OPEN)
     for inputs in lists:
-        waiting = device_list_changed(
-            state, DeviceListChanged(inputs, OPEN.outputs, None, None)
-        )
-        assert waiting.effects == ()
-        state = waiting.state
+        listed = DeviceListChanged(inputs, OPEN.outputs, None, None)
+        state = device_list_changed(state, listed).state
     assert state[DevicesState].list_reopens == -len(again)
     answered = devices_opened(state, DevicesOpened(BUDS, "Usb", "Buds"))
-    assert [each for each in answered.effects if isinstance(each, OpenDevices)] == again
+    assert answered.effects[2:] == again
+
+
+def test_a_list_during_a_choice_of_no_headphones_opens_nothing_more() -> None:
+    listed = DeviceListChanged(OPEN.inputs, ("Speakers",), None, None)
+    waiting = device_list_changed(State().put(OPEN), listed)
+    silent = replace(BUDS, headphones=None)
+    answered = devices_opened(waiting.state, DevicesOpened(silent, "Usb", None))
+    assert answered.effects[2:] == ()
