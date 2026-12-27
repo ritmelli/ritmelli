@@ -33,16 +33,17 @@ def filled_by(sizes: Sequence[int], voice: RawBlock) -> NDArray[np.int64]:
 
 
 def same_as_in_seconds(sizes: Sequence[int], rate: int) -> None:
-    """The same second over and over gives, in blocks of these sizes, the sound it has
-    in blocks of a second, and each block gives the frames it fills."""
-    second = noise(rate)
-    twice = RawBlock(3, 0, rate, np.tile(second, 2))
-    first, later = turned(To24k(), twice, repeat(rate))
-    voice = RawBlock(3, 0, rate, np.resize(second, sum(sizes)))
+    """The same two seconds over and over give, in blocks of these sizes, the sound they
+    have in blocks of a second, and each block gives the frames it fills."""
+    two = noise(2 * rate)
+    twice = RawBlock(3, 0, rate, np.tile(two, 2))
+    seconds = np.concatenate(turned(To24k(), twice, repeat(rate)))
+    voice = RawBlock(3, 0, rate, np.resize(two, sum(sizes)))
     out = turned(To24k(), voice, sizes)
     assert all(map(len, out[1::2]))
     pieces = np.concatenate(out)
-    whole = np.concatenate((first, np.resize(later, (len(pieces) - 50, 480))))
+    whole = np.resize(seconds[100:], pieces.shape)
+    whole[:100] = seconds[:100]
     apart = pieces - whole.astype(np.int32)
     assert np.abs(apart).max() <= 1
     assert np.array_equal(np.cumsum([*map(len, out)]), filled_by(sizes, voice))

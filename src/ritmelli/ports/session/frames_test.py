@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from itertools import product, repeat
+from itertools import cycle, product, repeat
 from random import Random
 
 import numpy as np
@@ -17,6 +17,8 @@ DRAWN_RATES = [
 ]
 RARE_RATES = (12300, 37800, 48048, 50000, *DRAWN_RATES)
 ANY_RATE = (*EVERY_RATE, *RARE_RATES)
+HOUR = 3600
+STARTS = (62, 600, HOUR, 5 * HOUR, 24 * HOUR, 25 * HOUR, 2400 * HOUR)
 
 
 def noise(size: int) -> NDArray[np.float32]:
@@ -81,6 +83,9 @@ def test_what_24_khz_cannot_hold_does_not_fold_back_into_the_voice() -> None:
         sent = noise(rate // 10)
         apart = heard(sent, rate) - by_way_of_48k(sent, rate).astype(np.int32)
         assert np.abs(apart[480:]).max() <= 1
+        sent[0] = 0
+        late = heard(np.concatenate((np.zeros(rate, np.float32), sent)), rate)[24000:]
+        assert np.abs(late - heard(sent, rate).astype(np.int32)).max() <= 1
 
 
 def test_a_long_voice_with_no_cut_stays_right_to_its_end() -> None:
@@ -90,14 +95,26 @@ def test_a_long_voice_with_no_cut_stays_right_to_its_end() -> None:
         seconds = out.reshape(62, 24000)
         assert np.array_equal(seconds[1, 480:], seconds[0, 480:])
         assert np.array_equal(seconds[2:], seconds[1:-1])
-    hour = 3600
-    starts = (62, 600, hour, 5 * hour, 24 * hour, 25 * hour, 2400 * hour)
     for rate in ANY_RATE:
-        voice = RawBlock(900, 0, rate, noise(rate))
+        voice = RawBlock(3, 0, rate, noise(rate))
         from_0 = np.concatenate(turned(To24k(), voice, repeat(rate // 25)))
-        for start in starts:
-            late = voice._replace(start=start * rate)
+        for start in STARTS:
+            late = voice._replace(generation=900, start=start * rate)
             out = np.concatenate(turned(To24k(), late, repeat(rate // 25)))
+            assert np.array_equal(out, from_0)
+
+
+def test_one_voice_after_another_comes_out_the_same_at_any_hour() -> None:
+    mixed = (1, 1, 2, 1, 3, 2, 2, 3, 3)
+    for rate, tens in product(ANY_RATE, ((1,), (2,), (3,), (4,), mixed)):
+        sizes = [rate * n // 100 for n in tens]
+        voice = RawBlock(3, 0, rate, noise(rate // 4))
+        to24k, whole = To24k(), To24k()(voice)
+        from_0 = np.concatenate(turned(to24k, voice, cycle(sizes)))
+        assert np.abs(from_0 - whole.astype(np.int32)).max() <= 1
+        for generation, start in enumerate((*STARTS, 0), 10**6):
+            late = voice._replace(generation=generation, start=start * rate)
+            out = np.concatenate(turned(to24k, late, cycle(sizes)))
             assert np.array_equal(out, from_0)
 
 
@@ -134,16 +151,21 @@ def test_after_a_cut_the_voice_is_the_one_of_a_new_start() -> None:
 
 
 def test_a_click_keeps_its_shape_and_a_loud_voice_stops_at_full_scale() -> None:
-    for level, full in (
+    levels = (
         (0.00002, 1),
         (0.0005, 16),
         (0.7, 22938),
         (0.8, 26214),
         (1.5, 32767),
         (-1.5, -32768),
-    ):
+    )
+    for level, full in levels:
         steady = heard(np.full(1920, level, np.float32), 48000)
         assert set(steady[480:]) == {full}
+    for rate, tens, (level, full) in product(ANY_RATE, (1, 2, 3, 4), levels):
+        voice = RawBlock(3, 0, rate, np.full(rate // 10, level, np.float32))
+        steady = np.concatenate(turned(To24k(), voice, repeat(rate * tens // 100)))
+        assert set(steady[1:].ravel()) == {full}
     click = np.zeros(1920, np.float32)
     click[960] = 1
     voice = heard(click, 48000)
