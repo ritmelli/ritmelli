@@ -5,7 +5,7 @@ import pytest
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_mic_checked import mic_checked
-from ritmelli.features.devices.on_mic_checked_test import PLAY_FAILED
+from ritmelli.features.devices.on_mic_checked_test import NOT_READY
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.ops.errored import errored
@@ -69,7 +69,7 @@ def test_a_mic_setup_that_ended_as_a_choice_opens_is_read_by_its_answer() -> Non
 
 @pytest.mark.parametrize(
     ("inputs", "outputs", "other"),
-    [((), ("Speakers",), None), (("CABLE",), (), PLAY_FAILED)],
+    [((), ("Speakers",), None), (("CABLE",), (), NOT_READY)],
 )
 def test_the_last_mic_that_left_while_it_opened_or_was_prepared_is_said_nothing_of(
     inputs: tuple[str, ...], outputs: tuple[str, ...], other: Message | None
