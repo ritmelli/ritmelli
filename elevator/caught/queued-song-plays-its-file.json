@@ -9,5 +9,5 @@
     {"file": "zz_plants.py", "rule": "E741", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
     {"file": "zz_plants.py", "rule": "uv run ruff format --check", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "4b752bb393f6d53674f661afe11c0fa3fd4ef137c1a6df0beb090dfb2322ffa3"
+  "fingerprint": "799c8ec8106013c9dbbd47125ca62718965ab23193ac96b0af0f9caefabadf45"
 }
