@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.library.delete_test import AT, ONE, THREE, TWO, held
 from ritmelli.features.library.on_waited import waited
+from ritmelli.features.library.ops.tuning import RETRY
 from ritmelli.features.library.state import Download, LibraryState, Removed
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Effect, Outcome, State
@@ -37,9 +38,9 @@ def test_a_download_that_runs_holds_the_file_it_may_have_found() -> None:
 
 def test_the_listen_of_a_deleted_record_on_the_deck_waits_for_it_to_come_back() -> None:
     start = State().put(PlaybackState(Track("shelf:r2", "Two"), "playing"))
-    start = start.put(replace(HELD, listen_ref="shelf:r2", listen_left=8.0))
-    mark, again, lap = (Wait(s, lane="library.listen") for s in (8.0, 1.0, 10.0))
-    assert waited(start, Waited(mark, AT)) == Outcome(start, effects=(again,))
+    start = start.put(replace(HELD, listen_ref="shelf:r2"))
+    again, lap = (Wait(s, lane="library.listen") for s in (RETRY, 10.0))
+    assert waited(start, Waited(again, AT)) == Outcome(start, effects=(again,))
     gone = start.put(replace(start[LibraryState], removed=()))
     assert waited(gone, Waited(again, AT)) == Outcome(gone)
     back = start.put(replace(start[LibraryState], shelf=(TWO,)))
