@@ -29,6 +29,7 @@ QUEUED = Entry(
     "q5", NEW.ref, "New", 90.0, "Channel", "mock:thumb", video=NEW_TRACK.video
 )
 HEARD = Hit("youtube:heard123456", "Heard", 100.0, None, None)
+REFUSED = Hit("youtube:refused1234", "Refused", 100.0, None, None)
 LIVE = Hit("youtube:livelive123", "Tide (Ao Vivo)", 100.0, None, None)
 LIVE_REMIX = Hit("youtube:liveremix12", "Tide (Ao Vivo) [Remix]", 100.0, None, None)
 REMIX = Hit("youtube:remix123456", "Tide (Remix)", 100.0, None, None)
@@ -110,7 +111,8 @@ def test_another_skips_the_deck_the_queue_the_played_and_the_song_on_deck() -> N
     deck = replace(SHELF_ONE, title="Band - Tide 2 (Official Video)")
     queue = QueueState((Entry("q2", "shelf:r2", "Two"),), played=(HEARD.ref,))
     start = SHELF.put(queue).put(PlaybackState(deck, "playing"))
-    taken = (ONE, TWO, HEARD, LIVE)
+    start = start.put(AutoplayState(refused=(REFUSED.ref,)))
+    taken = (ONE, TWO, HEARD, REFUSED, LIVE)
     assert found(start, (*taken, NEW), "now another") == asked(start, NEW_TRACK, "New")
     none = Requested("no_other_found", None, None)
     assert found(start, taken, "queue another") == Outcome(start, result=none)

@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.autoplay.ops.refuse import refuse
 from ritmelli.features.autoplay.state import SimilarAsked
 from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.queue.ops.take import without
@@ -25,8 +26,7 @@ def passed_over(state: State, /) -> Outcome[Result] | None:
     if count >= FAILURES_BEFORE_WAIT:
         return None
     passed = PassedOver(video_of(state, on_air.ref, on_air.video), count)
-    played = (first.ref, *queue.played)
-    left = replace(without(queue, first.qid), played=played)
+    left = refuse(state.put(without(queue, first.qid)), (first,))
     counted = replace(state[TransitionState], passed=passed)
     asked = (SimilarAsked(), NextChanged())
-    return Outcome(state.put(left).put(counted), events=asked)
+    return Outcome(left.put(counted), events=asked)

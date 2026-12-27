@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from ritmelli.features.autoplay.state import SimilarAsked
+from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.passed_over import passed_over
 from ritmelli.features.queue.ops.retire_test import ONE, SHELF, VIDEO
@@ -22,13 +22,9 @@ ON_AIR = SHELF.put(PlaybackState(ONE, "playing")).put(DUE)
 def test_a_refused_similar_song_leaves_and_counts_for_the_song_on_air() -> None:
     order = ("q3", "q0", "q1", "q2")
     queue = QueueState(SIMILAR, shuffle=True, built_order=order, played=(VIDEO,))
-    left = replace(
-        queue,
-        items=SIMILAR[1:],
-        built_order=("q3", "q1", "q2"),
-        played=(SIMILAR[0].ref, VIDEO),
-    )
+    left = replace(queue, items=SIMILAR[1:], built_order=("q3", "q1", "q2"))
     after = ON_AIR.put(left).put(replace(DUE, passed=PassedOver(VIDEO, 1)))
+    after = after.put(AutoplayState(refused=(SIMILAR[0].ref,)))
     asked = (SimilarAsked(), NextChanged())
     assert passed_over(ON_AIR.put(queue)) == Outcome(after, events=asked)
 
