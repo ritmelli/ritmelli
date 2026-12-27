@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from itertools import cycle, product, repeat
+from itertools import chain, cycle, product, repeat
 from random import Random
 
 import numpy as np
@@ -15,8 +15,9 @@ EVERY_RATE = [base << up for base in (8000, 11025, 12000) for up in range(5)]
 DRAWN_RATES = [
     rate for top in (192001, 48001) for rate in Random(5).sample(range(8000, top), 3)
 ]
-RARE_RATES = (12300, 37800, 48048, 50000, *DRAWN_RATES)
-ANY_RATE = (*EVERY_RATE, *RARE_RATES)
+RARE_RATES = (12300, 37800, 40000, 48048, 50000, *DRAWN_RATES)
+HIGH_RATES = (352800, 384000)
+ANY_RATE = (*EVERY_RATE, *RARE_RATES, *HIGH_RATES)
 HOUR = 3600
 STARTS = (62, 600, HOUR, 5 * HOUR, 24 * HOUR, 25 * HOUR, 2400 * HOUR)
 
@@ -66,6 +67,11 @@ def test_a_tone_keeps_its_pitch_length_and_loudness_from_any_microphone() -> Non
         assert len(voice) == 48000
         assert np.abs(np.fft.rfft(voice)).argmax() == 2000
         assert abs(lost(1000, rate)) < 0.5
+    level = np.broadcast_to(np.float32(0.25), 600 * 48000)
+    sizes = chain(repeat(480, 121 * 100), repeat(3840))
+    out = np.concatenate(turned(To24k(), RawBlock(3, 0, 48000, level), sizes))
+    assert out.shape == (600 * 50, 480)
+    assert np.all(out[1:] == 8192)
 
 
 def test_what_24_khz_cannot_hold_does_not_fold_back_into_the_voice() -> None:

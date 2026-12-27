@@ -1,5 +1,5 @@
 from collections.abc import Iterable, Iterator, Sequence
-from itertools import count, repeat
+from itertools import count, product, repeat
 from random import Random
 
 import numpy as np
@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 from ritmelli.audio.raw_voice.gate import RawBlock
 from ritmelli.ports.session.frames import To24k
 from ritmelli.ports.session.frames_test import (
+    ANY_RATE,
     EVERY_RATE,
     RARE_RATES,
     RATES,
@@ -30,6 +31,12 @@ def filled_by(sizes: Sequence[int], voice: RawBlock) -> NDArray[np.int64]:
     """How many frames the voice has filled at the end of each block of these sizes."""
     taken = np.cumsum(sizes).clip(max=len(voice.pcm))
     return -(-taken * 48000 // voice.rate) // 960
+
+
+def gate_sizes(rate: int, tens: Sequence[int], up: int) -> list[int]:
+    """The sizes of blocks of this many times 10 ms. Where that is no whole number of
+    samples, some have one more than others: with `up` at 99, the first one does."""
+    return np.diff((np.cumsum((0, *tens)) * rate + up) // 100).tolist()
 
 
 def same_as_in_seconds(sizes: Sequence[int], rate: int) -> None:
@@ -109,3 +116,15 @@ def test_a_block_to_a_second_gives_its_frames_at_a_common_rate() -> None:
 
 def test_a_block_to_a_second_gives_its_frames_at_a_rare_rate() -> None:
     larger_blocks(RARE_RATES)
+
+
+def test_the_blocks_the_gate_gives_have_the_sound_of_one_at_any_rate() -> None:
+    joined = [[tens] * (36 // tens) for tens in range(1, 9)]
+    joined.append([1, 8, 2, 7, 3, 6, 4, 5])
+    for rate, tens, up in product(ANY_RATE, joined, (0, 99)):
+        sizes = gate_sizes(rate, tens, up)
+        voice = RawBlock(3, 0, rate, noise(sum(sizes)))
+        out = turned(To24k(), voice, sizes)
+        apart = np.concatenate(out) - To24k()(voice).astype(np.int32)
+        assert np.abs(apart).max() <= 1
+        assert np.array_equal(np.cumsum([*map(len, out)]), filled_by(sizes, voice))
