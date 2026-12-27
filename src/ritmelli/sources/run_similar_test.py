@@ -93,17 +93,16 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     keeper = Recording(discover(ritmelli.features), {}, FINDING)
     before = keeper.snapshot()
     after = before._replace(state=QUEUE)
-    last = standby.RECHECK / 2
-    end = standby.PREPARE
-    times = iter(
-        [*[0] * 9, end - last, end, *[32] * 6, *[40] * 4, 40 + standby.WAIT - last]
-    )
-    monkeypatch.setattr(children, "clock", lambda: next(times))
+    monkeypatch.setattr(children, "clock", lambda: 0.0)
     snapshots = [before, before, after, after]
     with patch.object(keeper, "snapshot", side_effect=snapshots):
         with patch.object(standby, "wait", side_effect=[SimpleNamespace(done=False)]):
             run.resolve(NEXT, keeper.post)
     assert keeper.posted == [ResolveFailed(NEXT, "no longer requested")] and not asked
+    last = standby.RECHECK / 2
+    end = standby.PREPARE
+    times = iter([0, 0, 0, end - last, end, *[32] * 10, 32 + standby.WAIT - last])
+    monkeypatch.setattr(children, "clock", lambda: next(times))
     pause = SimpleNamespace(done=False)
     with patch.object(standby, "wait", return_value=pause) as poll:
         run.resolve(NEXT, lambda e: keeper.post(e))
@@ -126,6 +125,5 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     with patch.object(standby, "wait") as waiting:
         run.resolve(second, events.append)
     waiting.assert_not_called()
-    assert events == [Resolved(second, STREAM)]
-    assert calls[1][2]() == last
+    assert events == [Resolved(second, STREAM)] and calls[1][2]() == last
     assert 3.5 < asked[1][2] == run.RESOLVE_TIMEOUT - standby.WAIT

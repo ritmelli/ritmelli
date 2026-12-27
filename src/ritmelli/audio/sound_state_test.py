@@ -100,26 +100,31 @@ def test_the_planner_plans_with_the_downbeat_model_given_to_the_sound(
 def test_a_failed_download_hands_over_only_from_the_retry_cutoff(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records, start: int, n: int
 ) -> None:
+    class Watched(Sound):
+        def released(self) -> bool:
+            return self._feeders[0].kept() is None
+
     advance = a_to_b_test.manual_playback(monkeypatch)
     monkeypatch.setattr("ritmelli.audio.sound.STREAM_AHEAD", tuning.STREAM_AHEAD)
     told, first = Told(), Tape(music(0.25), None)
-    polls, a = Polls(monkeypatch, told), Gate(music(*[0.25] * n), 100, OSError())
+    polls, a = Polls(monkeypatch, told), Tape(music(*[0.25] * n), OSError())
     ready = int(tuning.NEXT_AHEAD)
     b = Gate(music(*[0.25] * ready), ready)
-    with rigged(text, told, opener(first, a, b), advance=advance) as (sound, _):
+    tapes = opener(first, a, b)
+    with rigged(text, told, tapes, advance=advance, engine=Watched) as (sound, _):
         assert first.closed.wait(1)
         sound.feed(0, Feed(3, Growing("part"), start, False, False, retry_before=165))
         sound.send(messages.Load(3, 0, 3, start))
         advance(1)
-        assert a.allow(100)
-        advance(1)
+        assert a.reading.wait(1)
         sound.prepare(next_track(4, "b"), (None, None), told)
-        assert b.allow(ready) and a.allow(n) and polls.quiet() and a.allow(n + 1)
+        assert b.allow(ready)
         if n == 1999:
             assert a.closed.wait(1) and polls.quiet()
-            advance(n)
+            advance(n + 1)
             [ended] = told.wait(messages.Ended)
             assert ended.seconds == 164.99 and not told.of(Planned)
+            assert isinstance(sound, Watched) and sound.released()
             sound.send(messages.Load(5, 0, 5, ended.seconds))
             advance(1)
             assert polls.quiet()

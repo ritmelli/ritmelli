@@ -159,25 +159,31 @@ def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_noth
 def test_a_seek_past_the_end_after_a_cut_still_reports_an_unready_track(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records
 ) -> None:
+    advance = manual_playback(monkeypatch)
     told, broken = Told(), Growing("broken.webm")
-    a = Gate(music(*[0.25] * 50), 50, OSError("the download failed during playback"))
+    a = Tape(music(*[0.25] * 50), OSError("the download failed during playback"))
     polls, b = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 50)
     tapes = {"a.webm": Tape(music(0.25), None), broken: a, TITLE: b}
-    tapes["past"] = Tape(music(), None)
-    with rigged(text, told, named(tapes)) as (sound, _):
-        sound.feed(0, Feed(3, broken, 60.0, False, False, retry_before=165.0))
+    with rigged(text, told, named(tapes), advance=advance) as (sound, _):
+        feed = Feed(3, broken, 60.0, False, False, retry_before=165.0)
+        sound.feed(0, feed)
         sound.send(messages.Load(3, 0, 3, 60.0))
-        assert a.allow(50) and told.wait(messages.Started)
+        advance(1)
+        assert a.closed.wait(1)
+        advance(1)
         sound.prepare(next_track(4, TITLE), (None, None), told)
         assert b.allow(50) and polls.quiet()
-        sound.feed(0, Feed(5, "past", 90.0, False, False))
-        assert a.closed.wait(1) and polls.quiet()
-        sound.send(messages.Jump(5, 0, 5, 90.0))
-        assert told.wait(messages.Ended)
+        tapes[broken] = past = Tape(music(), None)
+        sound.feed(0, feed._replace(generation=5, seconds=169.95))
+        sound.send(messages.Jump(5, 0, 5, 169.95))
+        advance(1)
+        assert past.closed.wait(1)
+        advance(1)
+        assert told.wait(messages.Ended)[0].seconds == 169.95
         sound.drop()
         assert polls.rested(2)
     part = {"ready_whole": False, "ready_seconds": 0.5}
-    assert reasons(recorded) == [("transition.next_not_ready", part)]
+    assert reasons(recorded, "feeder.read") == [("transition.next_not_ready", part)]
 
 
 def raising(error: Exception) -> Callable[..., Planned | Plan]:

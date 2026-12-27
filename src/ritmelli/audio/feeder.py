@@ -388,7 +388,8 @@ class Feeder:
         finally:
             self._decoder = None
             decoder.close()
-        rewound = reading.sent and self._until(feed, partial(self._rewound, reading))
+        tail = reading.sent and reading.ended
+        rewound = tail and self._until(feed, partial(self._rewound, reading))
         return reading.feed if rewound else None
 
     def _read(self, reading: Reading, decoder: Swappable) -> tuple[int, str]:
