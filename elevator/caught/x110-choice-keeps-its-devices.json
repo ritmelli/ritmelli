@@ -1,0 +1,10 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/devices/choose_devices.py", "rule": "command-scenarios-across-files", "time": "2026-12-26T17:00:44+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/devices/on_devices_failed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T17:00:44+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/devices/on_devices_opened_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T17:00:44+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/lint/command_scenarios_across_files_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:02:30+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/devices/ops/wanted_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T17:54:03+00:00", "tool": "ruff format"}
+  ],
+  "fingerprint": "2e8c7ae7c63ca6386d3faf2771998f8886010ced31a318ee2500da39396e810e"
+}
