@@ -59,7 +59,8 @@ def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
             monkeypatch.setattr(Link, "messages", asyncio.StreamReader)
         await bench.heard(2)
         socket, wire = bench.relay.open[-1]
-        monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: 0)
+        loop = asyncio.get_running_loop()
+        monkeypatch.setattr(loop, "time", loop.time if clogged else lambda: 0)
         monkeypatch.setattr(Link, "messages", reads)
         wire.write(frames)
         if lets_go:

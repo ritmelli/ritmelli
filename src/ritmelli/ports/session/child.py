@@ -8,7 +8,8 @@ from typing import Any, NamedTuple
 
 from aiohttp import ClientSession
 
-from ritmelli.ports.session.commands import Broken, Commands
+from ritmelli.kernel import Constant
+from ritmelli.ports.session.commands import REPLIES_WAITING, Broken, Commands
 from ritmelli.ports.session.cut import Cut
 from ritmelli.ports.session.from_server import Refused
 from ritmelli.ports.session.link import Link
@@ -16,6 +17,8 @@ from ritmelli.ports.session.local_app import LocalApp
 from ritmelli.ports.session.pace import Pace
 from ritmelli.ports.session.relink import Clock
 from ritmelli.ports.session.states import States
+
+PACK_S = Constant(0.1, "s", why="aiohttp packs a snapshot of 1 MiB in 35 ms or less.")
 
 
 class Asked(NamedTuple):
@@ -96,12 +99,12 @@ class Child:
                 await self._link.close(code)
 
     async def _ended(self, *, up: bool) -> str:
-        """The reason in the `end` of the relay. Replies go out between the commands."""
+        """The reason in the `end`. Its wait lets replies out from behind a snapshot."""
         messages = self._link.messages()
         while (message := await anext(messages))["type"] != "end":
             if up and message["type"] == "command":
                 self._commands.take(message)
-                await asyncio.sleep(0)
+                await asyncio.sleep(PACK_S / REPLIES_WAITING)
         return str(message["reason"])
 
     async def _tell(self, caps: Mapping[str, object]) -> None:

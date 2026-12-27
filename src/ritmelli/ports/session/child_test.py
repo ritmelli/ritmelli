@@ -8,7 +8,7 @@ from aiohttp import web
 
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
-from ritmelli.kernel import Role, State
+from ritmelli.kernel import State
 from ritmelli.kernel.command import Registry
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.keeper import Keeper
@@ -35,20 +35,16 @@ async def until(done: Callable[[], object], turns: int = 10**5) -> None:
 
 
 class Bench:
-    """A child in this process. Its clock jumps over each wait."""
-
-    def __init__(self, port: int | None, relay: Relay, sent: list[web.Request]) -> None:
+    def __init__(self, port: Any, relay: Relay, sent: list[web.Request]) -> None:
         self.port, self.relay, self.sent = port, relay, sent
         self.said, self.left = list[str](), asyncio.Queue[str]()
-        self.ended = asyncio.create_task(self._run())
+        url = str(relay.make_url("/").origin())
+        asked = Asked(url, HELLO["app"], port, TOKEN, HELLO["invite"])
+        self.ended = asyncio.create_task(self._run(asked))
 
-    async def _run(self) -> str | None:
-        port, relay = self.port, str(self.relay.make_url("/").origin())
-        assert port is not None
-        asked = Asked(relay, HELLO["app"], port, TOKEN, HELLO["invite"])
+    async def _run(self, what: Asked) -> str | None:
         async with Outbound(TLS).opened() as out:
-            made = Child(asked, out, self.said.append, Time().clock)
-            return await made.run(self.left)
+            return await Child(what, out, self.said.append, Time().clock).run(self.left)
 
     async def ask(self, *messages: dict[str, Any]) -> None:
         for message in messages:
@@ -68,10 +64,6 @@ def between(
     logged, told = map(request.getfixturevalue, ("caplog", "recorded"))
     sent: list[web.Request] = []
 
-    def role_of(one: web.Request, /) -> Role:
-        sent.append(one)
-        return by_token(one)
-
     async def talk(client: Client) -> None:
         async with (relay := Relay()):
             bench = Bench(client.port, relay, sent)
@@ -80,7 +72,7 @@ def between(
             finally:
                 bench.ended.cancel()
 
-    served(given or planted(request), role_of, talk)
+    served(given or planted(request), lambda r: sent.append(r) or by_token(r), talk)
     gc.collect()
     assert (logged.records, told) == ([], [])
 
@@ -89,10 +81,11 @@ def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_sessio
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     posts, ends, goodbye = LocalApp.post, Link.end, asyncio.Event()
+    benches = list[Bench]()
 
     async def post(app: LocalApp, *ask: Any) -> object:
-        if ask[2] == "b3":
-            await goodbye.wait()
+        if ask[2] != "a2":
+            await (goodbye.wait() if ask[2] == "b3" else benches[0].heard(7))
         reply = await posts(app, *ask)
         return reply | {"rev": 4} if ask[2] == "a2" else reply
 
@@ -102,6 +95,7 @@ def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_sessio
         await ends(link, reason)
 
     async def said(bench: Bench) -> None:
+        benches.append(bench)
         messages = await bench.heard(3)
         state = FROM_PC["nothing playing"] | {"state": {"keeper_test": {}}}
         caps = CAPS | {"commands": ["skip"], "run": messages[1]["run"]}
@@ -114,8 +108,7 @@ def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_sessio
         early = FROM_PC["a reply with no data"] | {"rev": 4, "data": {"n": 1}}
         assert (await bench.heard(6))[5:] == [early]
         await bench.ask(*(SKIP | {"id": f"b{n}"} for n in range(5)))
-        ids = {"b0", "b1", "b2", "b4"}
-        await until(lambda: ids <= {each.get("id") for each in messages})
+        await until(lambda: {"b0", "b1", "b2", "b4"} <= {m.get("id") for m in messages})
         await until(lambda: messages[-1] == state | {"rev": 4})
         assert messages[-1] == state | {"rev": 4}
         await bench.ask(*[STOP] * 101)
@@ -155,5 +148,13 @@ def test_an_app_that_is_back_gives_its_caps_and_its_cut_snapshot_on_the_same_lin
         assert (await bench.ended, bench.said) == ("host_left", ["linked"])
         assert bench.relay.messages[7:] == [FROM_PC["the app closed"]]
 
+    async def hurried(bench: Bench) -> None:
+        heard = await bench.heard(3)
+        await bench.ask(*[SKIP] * 120)
+        await until(lambda: bench.ended.done() or sum("ok" in m for m in heard) == 120)
+        bench.left.put_nowait("host_ended")
+        assert (await bench.ended, bench.said) == ("host_ended", ["linked"])
+
     monkeypatch.setattr("ritmelli.ports.session.local_app.sleep", Time().sleep)
     between(request, said, given)
+    between(request, hurried, given)
