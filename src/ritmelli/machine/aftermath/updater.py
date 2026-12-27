@@ -30,8 +30,7 @@ NO_NETWORK = frozenset(
 
 
 def _number(version: object, /) -> Number:
-    """() for none. The parse_version of the update task would bring the library that
-    checks signatures into the app that plays."""
+    """Unlike parse_version, this loads no signature library in the app."""
     return tuple(int(each) for each in re.findall(r"\d+", str(version)))
 
 
@@ -46,23 +45,12 @@ def _no_network(found: Any, /) -> bool:
 
 
 def _on_offer(fault: Any, /) -> bool:
-    """Whether it broke in the download or the start of the setup on offer. An error of
-    the check, or of the rest of a round, is about no version. Nor is one of a write of
-    the state, which can still have the offer of an older round."""
+    """A failed state write can leave an older offer, even during a download."""
     frames = fault["fault"]["frames"]
     if any(each["file"] == STATE_WRITER for each in frames):
         return False
     steps = {each["function"] for each in frames}
     return fault["where"] == "download" or "_install" in steps
-
-
-def _broke(state: dict[str, Any], *, reached: bool) -> bool:
-    """Whether an error stopped the round. One about a version that this app already
-    reached is past, such as a setup that the person then ran by hand."""
-    fault = state.get("fault")
-    if fault is not None and not _on_offer(fault):
-        return True
-    return bool(state.get("erro")) and not reached
 
 
 def _told(kept: dict[str, Any], /) -> dict[Number, int]:
@@ -90,12 +78,9 @@ def read_state(opening: Opening, /) -> bytes:
 def _remaining(bookmark: Json, mine: Number, /) -> dict[str, Json]:
     match bookmark:
         case {"offer": [int(a), int(b), int(c)], **rest} if (a, b, c) <= mine:
-            rest.pop("since", None)
-            return rest
-        case dict():
-            return bookmark
+            return {k: v for k, v in rest.items() if k != "since"}
         case _:
-            return {}
+            return bookmark if isinstance(bookmark, dict) else {}
 
 
 @reads("updater")
@@ -124,8 +109,11 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     reached = () < offered <= mine
     ended = state.get("erro") or reached
     under_way = not ended and state.get("estado") in UNDER_WAY
-    broke = _broke(state, reached=reached)
-    more = any(n > told[v] for v, n in ahead.items())
+    fault = state.get("fault")
+    broke = (fault is not None and not _on_offer(fault)) or (
+        bool(state.get("erro")) and not reached
+    )
+    more = [v for v, n in ahead.items() if n > told[v]]
     tells = not under_way and (broke or more)
     if tells:
         told |= ahead
@@ -134,15 +122,15 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     first = kept.get("since")
     if not tells and not (under_way or offered in ahead):
         return mark
-    if offered > mine:
-        mark["offer"] = list(offered)
+    if target := offered if offered > mine else max(more, default=()):
+        mark["offer"] = list(target)
     if not tells:
         return {**kept, **mark}
     since = min(first, now) if type(first) is int else now
-    if broke and (fault := state.get("fault")) is not None:
+    if broke and fault is not None:
         quiet = {"opens": False} if _no_network(fault) else {}
         if not diagnostics.passed("updater", {**fault, **quiet}):
             raise ValueError
     days, setups_failed = (now - since) // DAY_S, sum(ahead.values())
     diagnostics.reason("updater.failing", days=days, setups_failed=setups_failed)
-    return {**mark, "since": since}
+    return {**kept, **mark, "since": since}

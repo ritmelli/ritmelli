@@ -20,7 +20,7 @@ from ritmelli.update import client, run_state
 from ritmelli.update.client_test import NEW, PID, VERSION, Fake, publish, run
 
 OLDER, MINE, NEWER, NEWEST = (
-    {"versao": each, "tamanho": 5} for each in ("1.1.0", "1.2.0", "1.10.0", "1.11.0")
+    {"versao": each} for each in ("1.1.0", "1.2.0", "1.10.0", "1.11.0")
 )
 WRONG = client.failure(LookupError())
 
@@ -102,21 +102,30 @@ def test_days_since_the_first_failure_after_a_good_round(pc: Pc) -> None:
 
 
 def test_installing_the_offer_by_hand_ends_the_streak(pc: Pc) -> None:
+    offer, check = {"versao": "1.10.1"}, diagnostics.described(OSError(), "check")
     download = diagnostics.described(OSError(), "download")
-    for install in ("1.9.0", "1.10.0", "1.11.0"):
+    for install in ("1.10.0", "1.10.1", "1.11.0", "1.12.0"):
         pc.version, pc.bookmark = "1.2.0", None
-        pc.round_ends(1, nova=NEWER, erro="x", fault=download)
+        left: dict[str, object] = {"nova": offer, "falhas": {"1.11.0": 1}}
+        if install == "1.12.0":
+            left = {"nova": None, "falhas": {"1.10.1": 1}}
+            pc.round_ends(1, **left)
+            pc.reads("days")
+            pc.round_ends(2, **left, erro="x", fault=check)
+        else:
+            pc.round_ends(1, **left, erro="x", fault=download)
         pc.reads("days")
         pc.version = install
         if install != "1.11.0":
             pc.recorded.clear()
-            pc.bookmark = readers["updater"](pc.opening, pc.bookmark)
+            with mock.patch.object(json, "loads", side_effect=AssertionError):
+                pc.bookmark = readers["updater"](pc.opening, pc.bookmark)
             assert not pc.recorded
-            assert isinstance(pc.bookmark, dict)
-            assert ("since" in pc.bookmark) == (install == "1.9.0")
+            assert isinstance(pc.bookmark, dict) and pc.bookmark["setups"]
+            assert ("since" in pc.bookmark) == (install == "1.10.0")
         for day in (4, 5):
-            pc.round_ends(day, nova=NEWER, **WRONG)
-            assert pc.reads("days") == [day - (1 if install == "1.9.0" else 4)]
+            pc.round_ends(day, **left, erro="x", fault=check)
+            assert pc.reads("days") == [day - (1 if install == "1.10.0" else 4)]
 
 
 def test_a_damaged_or_old_bookmark_starts_again(pc: Pc) -> None:
@@ -124,7 +133,8 @@ def test_a_damaged_or_old_bookmark_starts_again(pc: Pc) -> None:
     pc.reads("days")
     assert isinstance(pc.bookmark, dict)
     seen, since = pc.bookmark["seen"], 9 * 86400
-    assert pc.bookmark == {"seen": seen, "since": since, "setups": [[1, 10, 0, 1]]}
+    told = {"seen": seen, "since": since, "setups": [[1, 10, 0, 1]]}
+    assert pc.bookmark == {**told, "offer": [1, 10, 0]}
     damaged: list[Json] = [seen, *({"since": each} for each in ("x", 1.5, True))]
     unread: list[Json] = [5, [5], [[]], [[1, 10, 0, "x"]]]
     for lost in [*damaged, *({"setups": each} for each in unread)]:

@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/machine/aftermath/updater.py", "rule": "PLR0915", "time": "2026-12-27T18:52:52+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/machine/aftermath/updater.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-27T18:53:59+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "ad71ad6dcac4c52144c4fe90dcd85773d49764d9302e95fe35938ca29123d1d5"
+  "fingerprint": "a6526b96331311f15962b57393c8ecde2d31b43bffcd4cb109605a268a83a4fb"
 }
