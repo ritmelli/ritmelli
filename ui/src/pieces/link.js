@@ -1,6 +1,16 @@
+/** The link of a YouTube video, as one word, with the id as its group: the same forms as LINK of video_id.py. */
+const LINK =
+  /^(?:[^/]*\/\/)?(?:[^/?#]*[^\w/?#-])?(?:youtu\.be(?::\d+)?\/+|(?:youtu\.be|youtube(?:(?:kids|-nocookie)?\.com|\.googleapis\.com))(?::\d+)?(?=[/?#])(?:[^#]*#!?(?=\/))?\/*(?:(?:v|e|embed|live|shorts)\/(?!videoseries|live_stream)|(?:(?:watch|movie|playlist)(?:_popup)?(?:\.php)?\/?)?(?:\?|#(?!!?\/)!?)(?:.*?[&;])??v=))([\w-]{11})/i;
+const ADDRESS = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
+
 /**
- * Finds the id of the video in a YouTube link, as its first group. The link of another site gives none, and /v/, /e/ and
- * /live/ count only right after the site.
+ * The id of the first YouTube video that a text links to.
+ * @param {string} text
  */
-export const LINK =
-  /(?:^|\s)(?:[^\s/]*\/\/)?(?=(?:[^\s/?#]*[^\w/?#-])?(?:youtube(?:(?:kids|-nocookie)?\.com|\.googleapis\.com)|youtu\.be)(?::\d+)?[/?#])(?:[^\s/?#]*\.com(?::\d+)?\/(?:v|e|live)\/(?!videoseries|live_stream)|\S*?(?:v=|youtu\.be\/|(?:shorts|embed)\/(?!videoseries|live_stream)))([A-Za-z0-9_-]{11})/i;
+export const videoIn = (text) => text.split(/\s+/).map((word) => LINK.exec(word)?.[1]).find(Boolean);
+
+/** @param {string} text */
+export const startsWithVideo = (text) => LINK.test(text.split(/\s/, 1)[0]);
+
+/** @param {string} text */
+export const holdsLink = (text) => ADDRESS.test(text) || Boolean(videoIn(text));

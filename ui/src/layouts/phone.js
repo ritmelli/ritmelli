@@ -3,6 +3,7 @@ import { popBack, pushBack } from "../pieces/back.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
 import { icon } from "../pieces/icons.js";
+import { startsWithVideo } from "../pieces/link.js";
 import { mount as miniHeader } from "../pieces/mini_header/piece.js";
 import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as nextLine } from "../pieces/next_line/piece.js";
@@ -172,7 +173,7 @@ export function mount(root, tools) {
     field.select();
     const link = await navigator.clipboard?.readText?.().catch(() => null);
     if (typeof link !== "string") hint.textContent = tools.t("phone.paste_hint");
-    else if (YOUTUBE.test(link)) {
+    else if (YOUTUBE.test(link) || startsWithVideo(link)) {
       field.value = link;
       field.dispatchEvent(new Event("input"));
     }

@@ -1,7 +1,6 @@
 """Request: search songs for the text, and videos when no song comes back; pick one
-hit, and play it now or put it in the queue. A text that starts with the http:// or
-https:// address of YouTube and holds an id LINK finds skips the songs: its hit is the
-video of that id.
+hit, and play it now or put it in the queue. A text that starts with the link of a video
+of YouTube, as LINK finds it, skips the songs: its hit is that video.
 A hit the deck plays, loads or holds paused stays there, and goes on when paused.
 Otherwise a paused deck makes the mode now. A hit in the queue is never added twice:
 now plays that entry, queue answers with its place. For queue, a video only a similar
@@ -11,7 +10,6 @@ and of the moved ones right behind the last. A new hit over a day is refused; an
 plays now when the deck is idle or ended. Once the app is closing, nothing plays. The
 reply says what happened, with the title and the place."""
 
-import re
 from dataclasses import dataclass
 from typing import Literal
 
@@ -29,7 +27,6 @@ OTHER_HITS = Constant(
 EXACT_HITS = Constant(
     5, "hits", why="The remote searched for five hits to pass over the versions."
 )
-YOUTUBE = re.compile(r"https?://(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)/")
 
 
 @command(roles={Role.PC, Role.PHONE, Role.REMOTE}, example={"text": "zzz"})
@@ -53,7 +50,7 @@ class Request(Command):
         text = self.text.strip()
         if not text:
             return Outcome(state, rejected=Rejected("request.empty"))
-        if YOUTUBE.match(text) and (link := LINK.search(text)):
+        if link := LINK.match(text.split()[0]):
             video = f"https://youtu.be/{link[1]}"
             return Outcome(state, reply_on=SearchTracks(video, 1, 0, tag=self.mode))
         choice, hits = (
