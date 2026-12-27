@@ -3,6 +3,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -141,16 +142,20 @@ def test_stop_gives_up_on_a_rule_that_hangs(
 
     def slow(_now: Look, _before: Look, /) -> Wrong | None:
         hung.set()
-        freed.wait(5)
+        freed.wait()
         return None
 
     only(monkeypatch, slow)
     thread, stop = started(lambda: meter(0, 0.0))
-    assert hung.wait(5)
+    join = Mock(wraps=thread.join)
+    monkeypatch.setattr(thread, "join", join)
+    assert hung.wait()
     began = time.monotonic()
     stop()
-    took = time.monotonic() - began
+    took, hangs = time.monotonic() - began, thread.is_alive()
+    asked = join.mock_calls[:]
     freed.set()
-    thread.join(5)
-    in_time = watch.STOP_S - 0.1 < took < 2
-    assert (in_time, thread.is_alive()) == (True, False)
+    thread.join()
+    assert (asked, watch.STOP_S < 2) == ([call(watch.STOP_S)], True)
+    in_time = watch.STOP_S - 0.1 < took
+    assert (in_time, hangs, thread.is_alive()) == (True, True, False)

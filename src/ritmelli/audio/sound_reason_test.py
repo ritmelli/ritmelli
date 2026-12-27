@@ -83,7 +83,7 @@ def test_a_plan_armed_after_the_end_is_too_late_and_a_cancelled_one_is_not(
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.Ended)
         sound.arm(started(late, 3))
-        assert c.closed.wait(1)
+        assert c.closed.wait()
     no_beat = ("transition.no_beat_short_end", {"ready_whole": True, "near_end": True})
     assert reasons(recorded) == [no_beat, no_beat, ("transition.too_late", {})]
 

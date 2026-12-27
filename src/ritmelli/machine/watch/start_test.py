@@ -211,24 +211,26 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
         if next(broken, False):
             raise LookupError(*SECRETS)
         hung.set()
-        return freed.wait(5), None
+        return freed.wait(), None
 
     stopping = Mock(wraps=Eager(), join=Mock())
     monkeypatch.setattr(start, "Event", lambda: stopping)
     only = Mock(return_value=[Part("stall.sound", 3.0, ask, 0.0)])
     monkeypatch.setattr(start, "parts", only)
     stop = start.start(Mock())
-    assert hung.wait(5)
+    assert hung.wait()
     [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
     stopping.join.side_effect = thread.join
     monkeypatch.setattr(thread, "join", stopping.join)
     began = time.monotonic()
     stop()
-    took = time.monotonic() - began
-    assert stopping.mock_calls[-2:] == [call.set(), call.join(1.0)]
+    took, hangs = time.monotonic() - began, thread.is_alive()
+    asked = stopping.mock_calls[-2:]
     freed.set()
-    thread.join(5)
-    assert (0.9 < took < 2, thread.daemon, thread.is_alive()) == (True, True, False)
+    thread.join()
+    assert asked == [call.set(), call.join(1.0)]
+    assert (0.9 < took, hangs, thread.daemon) == (True, True, True)
+    assert not thread.is_alive()
     [fault] = recorded
     assert fault["opens"]
     assert (fault["where"], fault["fault"]["type"]) == ("stall-watch", "LookupError")

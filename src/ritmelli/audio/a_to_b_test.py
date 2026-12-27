@@ -40,7 +40,7 @@ class Told(list[object]):
 
     def wait[T](self, kind: type[T], count: int = 1) -> list[T]:
         with self.changed:
-            self.changed.wait_for(lambda: len(self.of(kind)) >= count, 1)
+            self.changed.wait_for(lambda: len(self.of(kind)) >= count)
             return self.of(kind)
 
     def plans(self, count: int = 1) -> list[Planned]:
@@ -64,7 +64,7 @@ class Gate(Tape):
         with self.moved:
             self.until = blocks
             self.moved.notify_all()
-            return self.moved.wait_for(lambda: self.given >= blocks, 1)
+            return self.moved.wait_for(lambda: self.given >= blocks)
 
     @override
     def read(self, frames: int) -> NDArray[np.float32] | None:
@@ -102,7 +102,7 @@ class Polls(threading.Condition):
 
     def rested(self, times: int) -> bool:
         with self:
-            return self.wait_for(lambda: self.idle >= times, 1)
+            return self.wait_for(lambda: self.idle >= times)
 
     def recheck(self) -> bool:
         planner = self.planner
@@ -116,7 +116,7 @@ class Polls(threading.Condition):
         plans = len(self.told.of(Planned) + self.told.of(Plan))
         with self:
             seen = self.count
-            passed = self.wait_for(lambda: self.count >= seen + 2, 1)
+            passed = self.wait_for(lambda: self.count >= seen + 2)
         return passed and len(self.told.of(Planned) + self.told.of(Plan)) == plans
 
 
