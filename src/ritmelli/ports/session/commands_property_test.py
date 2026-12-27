@@ -24,6 +24,9 @@ ONE["play"] = {"id": "r1", "start": 2, "resume": True, "repeat": True, "on_top":
 TWO: dict[str, dict[str, object]] = {"request": {"text": "three", "mode": "queue"}}
 TWO["play"] = {"id": "r2", "on_top": False, "repeat": False}
 CASES = {1: ONE, 2: TWO, 3: {"play": ONE["play"] | {"resume": False, "on_top": True}}}
+for size, option in enumerate(({"start": 3.5}, {"resume": True}, {"repeat": False}), 4):
+    CASES[size] = {"play": {"id": "r1", **option}}
+CASES[7] = {"play": {"id": "r2", "on_top": False}}
 CHANGES: dict[str, tuple[Any, ...]] = {"link": ("takes", "holds", "drops")}
 CHANGES["offered"] = ((), OFFERED, OFFERED, OFFERED[1:15:2], OTHERS[4:])
 CHANGES.update(fits=(True, True, False), rev=(0, 101, 102))
@@ -43,7 +46,6 @@ class Session:
         self.expected, self.ended = list[Any](), WeakSet[Any]()
 
     async def until(self, free: Callable[[], bool]) -> None:
-        """It takes some turns of the loop more to end, also when it is cancelled."""
         try:
             while not free():
                 await asyncio.sleep(0)
@@ -85,7 +87,6 @@ class Session:
         return kind, self.now[kind]
 
     def take(self, torn: bool) -> tuple[str, object]:
-        """The first rule that holds decides, and its row says what must come of it."""
         draw, now = self.draw, self.now
         self.newest += draw.random() < 0.6
         id_ = IDS[self.newest - draw.choice((0, draw.randrange(16)))]
@@ -126,7 +127,6 @@ class Session:
 
 
 async def sequence(seed: int, kept: int, answers: list[Any]) -> list[str]:
-    """An hour goes by in each turn of the loop. Four seeds in a row close four ways."""
     loop, idle = asyncio.get_running_loop(), (seed % 2 == 0, seed % 4 < 2)
     broke = {"ConnectionResetError()"}
     loop.set_exception_handler(lambda _, told: broke.add(repr(told.get("exception"))))

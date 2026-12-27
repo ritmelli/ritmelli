@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportArgumentType", "time": "2026-12-27T19:09:45+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportConstantRedefinition", "time": "2026-12-27T19:31:14+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "dd230e5cb59e96b1c02fa45de8c51a4c10c1f9d0e5611887481aa08558580199"
+  "fingerprint": "c4e28ec44170c2301da7e2eb76e79f6609f2794b95bc7da7f944461a78e2e434"
 }
