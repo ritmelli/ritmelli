@@ -1,4 +1,4 @@
-import { NO_REPLY } from "../send.js";
+import { noReply } from "../send.js";
 
 /** @import { Commands } from "../contract.js" */
 /** @import { Page } from "../mirror.js" */
@@ -9,6 +9,9 @@ import { NO_REPLY } from "../send.js";
  */
 
 const ERROR_STATUS = "send.error_status";
+/** A browser refuses a fetch with keepalive once the bodies in flight pass 64 KiB: over 20 of these, at 3 bytes a letter. */
+const KEPT_LETTERS = 1000;
+const ANSWER_MS = 4000;
 
 /**
  * @param {Response} response
@@ -21,7 +24,9 @@ function notJson(response) {
 }
 
 /**
- * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY.
+ * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY. One of up to KEPT_LETTERS
+ * still comes to the app when the page leaves meanwhile. A search and a waveform only read, and can take seconds: they
+ * leave with the page, or they would hold the few connections that the browser gives the next one.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -29,14 +34,27 @@ function notJson(response) {
  */
 export async function command(name, args) {
   try {
+    const body = JSON.stringify(args);
     const response = await fetch(`/api/command/${name}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(args),
+      body,
+      keepalive: name !== "search" && name !== "waveform" && body.length <= KEPT_LETTERS,
     });
     return await response.json().catch(() => notJson(response));
   } catch {
-    return { ok: false, rev: -1, error: { key: NO_REPLY, params: {}, text: NO_REPLY } };
+    return noReply();
+  }
+}
+
+/** Whether the app answers a small request within ANSWER_MS. Safari before 16 has no AbortSignal.timeout. */
+export async function answers() {
+  const limit = new AbortController();
+  setTimeout(() => limit.abort(), ANSWER_MS);
+  try {
+    return (await fetch("/api/contract", { method: "HEAD", cache: "no-store", signal: limit.signal })).ok;
+  } catch {
+    return false;
   }
 }
 
