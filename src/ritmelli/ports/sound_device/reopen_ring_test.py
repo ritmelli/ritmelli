@@ -126,10 +126,10 @@ def test_a_loss_counted_in_a_reopen_is_not_told_after_it_and_a_later_one_is(
         filters_give_a_block(mapping, False)
 
     def a_reader_joins_inside_a_lap_and_reads(laps: int) -> None:
-        beat, reads = Ring.heartbeat, iter([True] * laps)
+        beat, reads = Ring.heartbeat, iter([2] * laps)
 
         def beats(ring: Ring, mute: bool) -> None:
-            mapping.record["leitor"][0]["dono"][0] = next(reads, False)
+            mapping.record["leitor"][0]["dono"][0] = next(reads, 0)
             beat(ring, mute)
 
         with monkeypatch.context() as patched:
@@ -137,8 +137,8 @@ def test_a_loss_counted_in_a_reopen_is_not_told_after_it_and_a_later_one_is(
             laps_run(mapping, laps + 2)
 
     monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", reader_leaves)
-    outcomes = [closing(log, n) for n in range(3)] + [REFUSED]
-    started(monkeypatch, request, log, outcomes, [123, 123, 123], mapping, post)
+    outcomes = [closing(log, n) for n in range(4)] + [REFUSED]
+    started(monkeypatch, request, log, outcomes, [123] * 4, mapping, post)
     filters_give_a_block(mapping, True)
     assert pump.told() == [BACK]
     open_devices(ASKED, post)
@@ -152,10 +152,13 @@ def test_a_loss_counted_in_a_reopen_is_not_told_after_it_and_a_later_one_is(
     a_reader_joins_inside_a_lap_and_reads(3)
     pump.delivers.set()
     assert pump.told() == [DevicesOpened, BACK, LOST]
+    stays = partial(filters_give_a_block, mapping, True)
+    monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", stays)
+    open_devices(ASKED, post)
+    a_reader_joins_inside_a_lap_and_reads(1)
+    assert pump.told() == [DevicesOpened, BACK, LOST]
     pump.delivers.clear()
     filters_give_a_block(mapping, True)
-    stays = partial(filters_give_a_block, mapping)
-    monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", stays)
     open_devices(OpenDevices(UMC, None, lane="devices.reader_reopen"), post)
     pump.delivers.set()
     assert pump.told() == [DevicesFailed, BACK, LOST]

@@ -16,7 +16,7 @@ PRESET_AGAIN_MS = Constant(
     why="The filter of the old microphone answers until its next block, 10 ms later.",
 )
 PRESET_ASKS = Constant(
-    20, "asks", why="One that hangs keeps the answer for 500 ms: 20 asks last 1 s."
+    20, "asks", why="Keep asking past the time a stalled filter owns the reply."
 )
 MODEL_THREADS = Constant(
     2, "threads", why="The downbeat model shares the CPU with a game on the same PC."

@@ -107,6 +107,7 @@ def chain_of() -> Callable[[bytes], Chain | str]:
 class _RingOfEachOpening(Ring):
     _there: Sequence[object] = ()
     _seen: tuple[int, ...] = ()
+    _carry: tuple[int, ...] = ()
     _lap: tuple[Opened | None, bool] | None = None
     _asks: tuple[int, ...] = ()
 
@@ -119,13 +120,13 @@ class _RingOfEachOpening(Ring):
             opening, seen = self._lap
             self._lap = None
             slots = self._slots[self._alive()]
-            self._seen = tuple(map(int, slots["dono"]))
+            self._seen, self._carry = tuple(map(int, slots["dono"])) or self._carry, ()
             if opening is None:
                 self._there = self._slots.tolist()
             elif self._there and any(s not in self._there for s in slots.tolist()):
                 self._there = ()
                 if seen:
-                    self._seen = ()
+                    self._carry, self._seen = self._seen, ()
             if self._seen and not seen:
                 _backs.append(None if self._there else opening)
         return self._seen
