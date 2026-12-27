@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ritmelli.kernel import Effect, Event
 
@@ -10,6 +10,7 @@ class OpenDevices(Effect):
 
     mic: str
     headphones: str | None
+    lane: str | None = field(default="devices.open", kw_only=True)
 
 
 @dataclass(frozen=True)
