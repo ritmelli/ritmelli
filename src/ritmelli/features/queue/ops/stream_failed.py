@@ -14,7 +14,7 @@ from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.queue.tuning import FAILURES_BEFORE_WAIT, NEXT_TRY_AFTER
-from ritmelli.kernel import Message, Outcome, Result, State
+from ritmelli.kernel import Message, Outcome, Rejected, Result, State
 from ritmelli.ports.clock.effects import Wait
 
 
@@ -39,6 +39,8 @@ def stream_failed(
         case PlaybackState(Track(ref, title) as track) as deck if saving(state, ref):
             state = using_save(state, track, True)
             cleared = state.put(replace(deck, load_sent=False, backup=()))
+            if deck.backup:
+                return Outcome(cleared, rejected=Rejected("kernel.superseded"))
             return Outcome(errored(cleared, waiting), result=NowPlaying(ref, title))
         case PlaybackState(track=Track(similar=True), status="loading") if not retrying:
             return _similar_failed(state, reason)

@@ -1,6 +1,7 @@
 from io import DEFAULT_BUFFER_SIZE
 from pathlib import Path
 from threading import Condition, Event, Thread
+from unittest.mock import patch
 
 import pytest
 
@@ -60,6 +61,25 @@ def test_a_failed_transfer_stays_failed_when_another_reader_stops(
     assert not list(stream.blocks(stopped))
     with pytest.raises(OSError, match="the download failed during playback"):
         next(stream.blocks(Event()))
+
+
+@pytest.mark.parametrize("early", [True, False])
+def test_failed_audio_waits_for_its_readers(tmp_path: Path, early: bool) -> None:
+    file = tmp_path / "part.webm"
+    file.write_bytes(b"part")
+    with patch.object(growing, "Condition") as lock:
+        stream = Growing(str(file))
+    first, last = stream.blocks(Event()), stream.blocks(Event())
+    assert next(first) == next(last) == b"part"
+    if early:
+        first.close()
+        last.close()
+    stream.notify(False)
+    stream.discard(file.unlink)
+    first.close()
+    assert file.exists() != early
+    last.close()
+    assert not file.exists() and lock.return_value.__enter__.call_count == 8
 
 
 def test_a_growing_file_keeps_its_waveform_and_loudness_like_a_remote_stream() -> None:

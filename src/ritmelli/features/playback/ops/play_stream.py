@@ -34,6 +34,7 @@ def play_stream(state: State, found: Resolved | AudioFound, /) -> Outcome[NowPla
         lufs,
         video,
         keep_waveform=keep_waveform(found),
+        stream_duration=found.duration if isinstance(found, Resolved) else None,
         paused=deck.status == "paused",
         lane="deck.load",
     )

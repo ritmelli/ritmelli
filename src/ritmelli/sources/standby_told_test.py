@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from itertools import count
 from pathlib import Path
+from threading import Event as Stop
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
@@ -15,7 +16,7 @@ from ritmelli.kernel.command import discover
 from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.sources import children, run, standby
 from ritmelli.sources.children import SourceFailed, SourceGone, SourceLate, SourceQuit
-from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
+from ritmelli.sources.effects import Resolved, ResolveFailed
 from ritmelli.sources.prepare_test import EARLY
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import SENT
@@ -73,16 +74,13 @@ def plant(monkeypatch: pytest.MonkeyPatch, error: SourceFailed) -> None:
     monkeypatch.setattr(children, "once", once)
 
 
-def play_what_came(
-    monkeypatch: pytest.MonkeyPatch, emit: Emit, *effects: Resolve
-) -> Callable[..., None]:
+def play_what_came(monkeypatch: pytest.MonkeyPatch, emit: Emit) -> Callable[..., None]:
     calls = delayed(monkeypatch)
     standby.prepare(EARLY, lambda: True)
     [(_, request, _, progress, done)] = calls
     (Path(request["folder"]) / "abcdefghijk.webm").write_bytes(b"part")
     progress(0.3)
-    for effect in effects or (DECK,):
-        run.resolve(effect, emit)
+    run.resolve(DECK, emit)
     return done
 
 
@@ -160,10 +158,17 @@ def test_a_file_that_fails_while_the_deck_plays_it_tells_how(
     assert codes(recorded) == ["standby.late", "standby.malformed"]
     assert capsys.readouterr().err.split()[1::4] == ["SourceLate", "KeyError"]
     assert not [secret for secret in SECRETS if secret in repr(recorded)]
-    play_what_came(monkeypatch, lambda _: None, DECK, CHOSEN)(SourceLate(TEXT))
+    ends = play_what_came(monkeypatch, lambda _: None)
+    run.resolve(CHOSEN, lambda _: None)
+    stream = standby.kept[DECK.ref].ready.result()
+    assert stream
+    reader = stream.blocks(Stop())
+    assert next(reader) == b"part"
+    ends(SourceLate(TEXT))
+    assert Path(stream).exists()
+    reader.close()
     assert capsys.readouterr().err == "backup: SourceLate preparing abcdefghijk\n"
-    [left] = standby.until_exit
-    assert Path(left.name, "abcdefghijk.webm").is_file() and not standby.kept
+    assert not Path(stream).parent.exists() and not standby.kept
     assert not caplog.records
 
 

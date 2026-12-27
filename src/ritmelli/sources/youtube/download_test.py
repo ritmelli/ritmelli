@@ -27,6 +27,9 @@ def test_only_its_webm_reports(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 
     def downloads(options: dict[str, Any]) -> dict[str, Any]:
         assert options["nopart"]
+        check = options["match_filter"]
+        assert check(VIDEO) is None and check(VIDEO | {"is_live": True})
+        assert check(VIDEO | {"duration": None})
         partial = {"status": "downloading", "downloaded_bytes": 1, "total_bytes": 2}
         progress = options["progress_hooks"][0]
         progress(partial)

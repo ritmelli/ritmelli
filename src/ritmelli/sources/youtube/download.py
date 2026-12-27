@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from yt_dlp.postprocessor.common import PostProcessor
+from yt_dlp.utils import match_filter_func
 
 from ritmelli.sources.youtube import address, attested, client, failures, ids
 
@@ -106,6 +107,7 @@ def download(
     }
     if temporary:
         chosen["nopart"] = True
+        chosen["match_filter"] = match_filter_func("!is_live & duration > 0")
     file, kept = _save(url, chosen, temporary)
     channel = kept["channel"] or kept["uploader"]
     return {

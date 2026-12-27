@@ -27,7 +27,7 @@ def test_the_mock_keeps_the_music_gain_and_emits_nothing() -> None:
 
 def test_the_mock_starts_the_deck_with_its_gain_and_fails_a_broken_stream() -> None:
     one = LoadDeck("memory:mock:one", 12.5, False, -30.0)
-    broken = LoadDeck("memory:mock:broken", 0.0, False, None)
+    broken = LoadDeck("memory:mock:broken", 0.0, False, None, stream_duration=180)
     events: list[Event] = []
     load_deck(one, events.append)
     load_deck(broken, events.append)

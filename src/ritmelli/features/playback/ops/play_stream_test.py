@@ -50,6 +50,7 @@ def test_play_stream_cuts_the_anchor_against_the_duration_the_stream_gives() -> 
         load_sent=True,
     )
     load_deck = LoadDeck("memory:mock:one", 99.95, False, None, lane="deck.load")
+    load_deck = replace(load_deck, stream_duration=found.duration)
     assert play_stream(State().put(loading), found) == Outcome(
         State().put(told), reply_on=load_deck
     )

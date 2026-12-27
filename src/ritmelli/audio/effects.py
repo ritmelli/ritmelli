@@ -33,6 +33,7 @@ class LoadDeck(Effect):
     tag: str | None = None
     keep_waveform: bool = False
     paused: bool = False
+    stream_duration: float | None = None
 
     @property
     def streaming(self) -> bool:
