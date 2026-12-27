@@ -4,7 +4,7 @@ import sys
 from dataclasses import asdict
 from errno import EACCES, ENOSPC
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import DEFAULT, Mock
 
 import pytest
 
@@ -135,19 +135,23 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
 def test_a_file_replaced_or_wanted_again_stays_also_if_the_disk_refuses_to_hear_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    names = ("missing", ONE, TWO, "third", "replaced")
+    names = ("held", ONE, TWO, "third", "replaced")
     shelf, library = saved(tmp_path, *names), tmp_path / "library"
     copy = shutil.copy2(library / "replaced.webm", tmp_path)
     run.save_shelf(SaveShelf((), waiting=names), events.append)
     os.replace(copy, library / "replaced.webm")
     run.save_shelf(SaveShelf((), waiting=("replaced",)), events.append)
     run.delete_audio(DeleteAudio("replaced", in_use=False), events.append)
-    (library / "missing.webm").unlink()
     asked = (DownloadAsked(f"youtube:{TWO}", "T"),)
+    wanted = SaveShelf((*shelf[:2], shelf[4]), asked=asked)
+    dated = Mock(wraps=os.utime, side_effect=(OSError("held"), DEFAULT, DEFAULT))
     with monkeypatch.context() as refusing:
         refusing.setattr(disk, "write", Mock(side_effect=OSError(EACCES, "refused")))
+        refusing.setattr(os, "utime", dated)
         with pytest.raises(OSError, match="refused"):
-            run.save_shelf(SaveShelf(shelf[:2], asked=asked), events.append)
+            run.save_shelf(wanted, events.append)
+    assert (library / "replaced.webm").stat().st_mtime == 1
+    (library / "held.webm").unlink()
     run.opened(tmp_path, State())
     assert there(library) == {ONE, TWO, "replaced"}
 

@@ -222,9 +222,11 @@ def _keep_unsaid(now: Opened, asked: Sequence[str], /) -> None:
     """The disk still lists a file that is wanted again, and refuses to hear it. With
     another time, the file is not the one listed."""
     for each in now.on_disk:
+        path = now.here / each.file
         if _named(now, each) or _asked(asked, each):
             with suppress(OSError):
-                os.utime(now.here / each.file)
+                if _seen(path) == each:
+                    os.utime(path)
 
 
 @runs(SaveShelf, rail="storage")
