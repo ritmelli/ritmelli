@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/machine/watch/start_test.py", "rule": "reportDeprecated", "time": "2026-12-27T22:21:26+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "cfa25f25ce951696d38a52a0e5f1690eacfb4569bba76caf1cb5ee732a2daa34"
+  "fingerprint": "c565262387a9a6ffb13dbd50737979c4585189bf930cf671d146c6d2d08e2dd1"
 }

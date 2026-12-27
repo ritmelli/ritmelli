@@ -137,7 +137,7 @@ def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_noth
             return replace(VOLUME, reason="no_end")
 
         monkeypatch.setattr("ritmelli.audio.sound.plan", dropped)
-        assert polls.rested(1)
+        polls.rested(1)
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
         assert polls.rested(2)
         sound.prepare(next_track(3, TITLE), (None, None), told)

@@ -221,16 +221,23 @@ def held_watch(
             finally:
                 finished.set()
 
+    def finish() -> None:
+        stopped.set()
+        freed.set()
+        for worker in workers:
+            if worker.ident is not None or worker in threading.enumerate():
+                finished.wait()
+                worker.join()
+
     monkeypatch.setattr(module, "Thread", Worker)
     try:
         yield workers
     finally:
-        stopped.set()
-        freed.set()
-        for worker in workers:
-            if worker.ident is not None:
-                finished.wait()
-                worker.join()
+        try:
+            finish()
+        except BaseException:
+            finish()
+            raise
 
 
 @pytest.mark.timeout(10)
@@ -250,6 +257,11 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
         hung.set()
         return freed.wait(), None
 
+    def now() -> float:
+        return 0.0
+
+    monkeypatch.setattr(start, "awake", now)
+    monkeypatch.setattr(start, "time", SimpleNamespace(monotonic=now, process_time=now))
     stopped = Eager()
     stopping = Mock(wraps=stopped, join=Mock())
     monkeypatch.setattr(start, "Event", lambda: stopping)
