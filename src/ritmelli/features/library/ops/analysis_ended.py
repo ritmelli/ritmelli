@@ -11,7 +11,7 @@ def analysis_ended(state: State, record: str, /) -> Outcome[Result]:
     library = state[LibraryState]
     analyzed = (*library.analyzed, record)
     ended = state.put(replace(library, analyzed=analyzed, analyzing=None))
-    return deck_analysis_if_due(ended)
+    return deck_analysis_if_due(ended, ())
 
 
 def failed_analysis_ended(state: State, record: str, /) -> Outcome[Result]:

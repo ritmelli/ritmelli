@@ -48,12 +48,12 @@ def test_the_deck_keeps_the_video_of_its_record_as_played_and_an_empty_one_no() 
     library = LibraryState(shelf=shelf, removed=(Removed(ONE, ()),))
     assert run(START, Delete("r1")) == Outcome(
         START.put(library).put(played),
-        effects=(SaveShelf(shelf, waiting=("r1",)), held("r1")),
+        effects=(SaveShelf(shelf), held("r1")),
         events=(TempoAsked(),),
     )
     assert run(idle, Delete("r1")) == Outcome(
         idle.put(library).put(left),
-        effects=(SaveShelf(shelf, waiting=("r1",)), held("r1")),
+        effects=(SaveShelf(shelf), held("r1")),
         events=(TempoAsked(),),
     )
 
@@ -67,12 +67,12 @@ def test_a_record_on_top_waits_for_the_sound_and_each_keeps_its_place() -> None:
     second = run(START, Delete("r2"))
     assert second == Outcome(
         START.put(on_top),
-        effects=(SaveShelf((ONE, THREE), waiting=("r2",)), held("r2")),
+        effects=(SaveShelf((ONE, THREE)), held("r2")),
         events=(TempoAsked(),),
     )
     assert run(START, Delete("r3")) == Outcome(
         START.put(off_both).put(left),
-        effects=(SaveShelf((ONE, TWO), waiting=("r3",)), held("r3")),
+        effects=(SaveShelf((ONE, TWO)), held("r3")),
         events=(NextChanged(), TempoAsked()),
     )
     again = replace(LIBRARY, removed=(Removed(replace(TWO, title="Old"), ()),))

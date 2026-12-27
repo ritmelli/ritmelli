@@ -23,13 +23,6 @@ reply = {ok = true}
 state = {"library.shelf" = [{id = "r1"}, {id = "r2", title = "Mine", added = "2000-01-02T00:00:00", last_position = 42.0, plays = 3, quick = true, short_title = "M", icon = "bell"}, {id = "r3"}], "queue.items" = [], "library.downloads" = []}
 
 [[step]]
-role = "phone"
-command = "restore"
-args = {id = "r2"}
-reply = {ok = true}
-state = {"library.shelf" = [{id = "r1"}, {id = "r2", plays = 3}, {id = "r3"}]}
-
-[[step]]
 role = "pc"
 command = "restore"
 args = {id = "r9"}
@@ -39,7 +32,7 @@ reply = {ok = false, status = 409, error = {key = "restore.too_late"}}
 restart = true
 
 [[step]]
-role = "pc"
+role = "phone"
 command = "restore"
 args = {id = "r2"}
 reply = {ok = true}

@@ -1,25 +1,17 @@
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
-from typing import cast
+from dataclasses import dataclass, replace
 
 from ritmelli.kernel import Constant
-from ritmelli.kernel.codec import Json, decode
+from ritmelli.kernel.codec import Json
 
 VERSION = 1
-KNOWN = ("version", "records", "imported", "downloads", "waiting")
+KNOWN = ("version", "records", "imported", "downloads")
 STARTS = Constant(
     3,
     "starts",
     why="A download that did not end is asked for again at this many starts, whatever"
     " the reason. So a video that is gone, or a web radio, does not come back for ever.",
 )
-
-
-@dataclass(frozen=True)
-class WaitingFile:
-    file: str
-    size: int
-    modified: int
 
 
 @dataclass(frozen=True)
@@ -30,13 +22,6 @@ class Shelf:
     aside: tuple[Json, ...]
     blocked: str | None
     downloads: tuple[Mapping[str, Json], ...]
-    waiting: tuple[WaitingFile, ...] = ()
-
-
-def _waiting(rows: Json, /) -> tuple[WaitingFile, ...]:
-    given = rows if isinstance(rows, list) else []
-    read = [decode(WaitingFile, row) for row in given if isinstance(row, dict)]
-    return tuple(each for each in read if isinstance(each, WaitingFile))
 
 
 def _left(rows: Json, /) -> tuple[Mapping[str, Json], ...]:
@@ -58,9 +43,8 @@ def opened(
         case {"records": list(rows), "imported": list(imported)}:
             unknown = {key: value for key, value in new.items() if key not in KNOWN}
             downloads = _left(new.get("downloads"))
-            waiting = _waiting(new.get("waiting"))
         case _:
-            rows, imported, unknown, downloads, waiting = [], [], {}, (), ()
+            rows, imported, unknown, downloads = [], [], {}, ()
     records: list[Mapping[str, Json]] = []
     aside: list[Json] = []
     taken = set(imported)
@@ -81,7 +65,7 @@ def opened(
             listed.add(row["id"])
             entered.append(row["id"])
     ids = (*imported, *entered)
-    return Shelf(tuple(records), ids, unknown, tuple(aside), None, downloads, waiting)
+    return Shelf(tuple(records), ids, unknown, tuple(aside), None, downloads)
 
 
 def blocked(old: Sequence[Mapping[str, Json]] | None, reason: str, /) -> Shelf:
@@ -95,25 +79,18 @@ def written(
     asked: Sequence[Mapping[str, Json]],
     ended: Sequence[str],
     /,
-) -> Shelf:
+) -> tuple[Shelf, dict[str, Json]]:
     audio = {record_id: {"file": name} for record_id, name in files.items()}
     before = audio | {row["id"]: row for row in shelf.records}
     rows = tuple({**before.get(fields["id"], {}), **fields} for fields in records)
     left = {row["ref"]: row for row in shelf.downloads}
     left |= {row["ref"]: {**row, "starts": 0} for row in asked}
     downloads = tuple(row for ref, row in left.items() if ref not in ended)
-    return replace(shelf, records=rows, downloads=downloads)
-
-
-def data(shelf: Shelf, /) -> dict[str, Json]:
-    waiting: list[Json] = [asdict(each) for each in shelf.waiting]
-    records = cast(tuple[dict[str, Json], ...], shelf.records)
-    downloads = shelf.downloads
-    return {
+    data: dict[str, Json] = {
         "version": VERSION,
-        "records": [*records, *shelf.aside],
+        "records": [*rows, *shelf.aside],
         "imported": list(shelf.imported),
         **({"downloads": [*map(dict, downloads)]} if downloads else {}),
-        **({"waiting": waiting} if waiting else {}),
         **shelf.unknown,
     }
+    return replace(shelf, records=rows, downloads=downloads), data

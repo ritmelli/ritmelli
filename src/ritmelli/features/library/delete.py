@@ -1,14 +1,14 @@
 """Delete a record from the shelf, and its file. The deck, or a quick sound on top,
 keeps playing it, or the next deck holds it for a transition, and the file goes when
-the sound lets go or at the next start, unless a download may bring it or the library of
+the sound lets go of it, unless the record is saved again first or the library of
 v0.7.0 lists the file. The file of a record under analysis waits for the end of the
 analysis first. The record and the entries of its video leave the queue and the
 history; the record stays out of both when it leaves the deck, unless it plays from
 its stream: then its video goes to the history. A record off the shelf refuses, and
 so does a delete while the shelf file did not open. As the DELETE /api/library/{iid}
-in `server.py:2090-2099` of `v0.7.0`. For a while before the file goes, restore puts
-the record back; a download that runs, which may have found the file, holds it for as
-long again."""
+in `server.py:2090-2099` of `v0.7.0`. For a while before the
+file goes, restore puts the record back; a download that runs, which may have found
+the file, holds it for as long again. The app that closes in that time lets it go."""
 
 from dataclasses import dataclass, replace
 
@@ -92,8 +92,7 @@ class Delete(Command):
         ordered = order_by_tempo(handed.state)
         left = ordered.state
         wait = Wait(KEPT_AFTER_DELETE, lane=f"library.removed:{self.id}")
-        saved = SaveShelf(shelf, waiting=(self.id,))
-        effects = (saved, *handed.effects, wait)
+        effects = (SaveShelf(shelf), *handed.effects, wait)
         if record.lufs is not None and record.youtube_id is not None:
             video = f"youtube:{record.youtube_id}"
             loudness = loudness_for(left, video, record.lufs)
