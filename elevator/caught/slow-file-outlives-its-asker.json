@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/conformance_test.py", "rule": "uv run pytest", "time": "2026-12-26T16:37:19+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/audio/sound_reason_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T01:16:39+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "7999161c9824803bea107ba2527fb2f31abd78e331af9a28dce69862748d0b66"
+  "fingerprint": "d7c05dc0b07b7698b8da4a4ba5e101a3bc2cd408c578ad8bf10bfec82b7ba2ed"
 }

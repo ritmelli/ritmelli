@@ -8,6 +8,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future, wait
 from dataclasses import dataclass
+from math import inf
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -39,16 +40,15 @@ class Life:
     in the last FREEZE_S."""
 
     def __init__(self, seconds: float, ready: Future[Growing | None]) -> None:
-        self._read = self.piece = children.clock()
+        self.piece = children.clock()
         self._limit = self.piece + seconds
         self._ready = ready
 
     def left(self) -> float:
         now = children.clock()
         stream = self._ready.result() if self._ready.done() else None
-        if stream is not None and stream.has_reader:
-            self._read = now
-        needed = min(self._read + SEEK, self.piece + FREEZE_S)
+        read = stream.last_read if stream is not None else -inf
+        needed = min(read + SEEK, self.piece + FREEZE_S)
         return min(max(self._limit, needed) - now, RECHECK)
 
 

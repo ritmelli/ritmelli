@@ -1,6 +1,7 @@
 import threading
 from collections.abc import Generator
 from dataclasses import replace
+from math import inf
 from pathlib import Path
 from threading import Event
 from typing import Any
@@ -8,6 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from ritmelli.audio import growing
 from ritmelli.audio.growing import Growing
 from ritmelli.ports.ffmpeg.tuning import EXIT_S, FREEZE_S
 from ritmelli.ports.process.child import Child
@@ -27,7 +29,14 @@ OTHER = replace(DECK, ref="youtube:bbbbbbbbbbb")
 def now(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     moment = [0.0]
     monkeypatch.setattr(children, "clock", lambda: moment[0])
+    monkeypatch.setattr(growing, "monotonic", children.clock)
     return moment
+
+
+def reading(stream: Growing) -> Generator[bytes]:
+    blocks = stream.blocks(Event())
+    assert next(blocks) == b"part"
+    return blocks
 
 
 class Download:
@@ -44,20 +53,17 @@ class Download:
     def opened(self, effect: Resolve) -> Generator[bytes]:
         hit = prepared(effect)
         assert hit and isinstance(hit.stream, Growing)
-        blocks = hit.stream.blocks(Event())
-        assert next(blocks) == b"part"
-        return blocks
+        return reading(hit.stream)
 
     def ends(self) -> float:
         [kept] = self._now
         while (seconds := self.left()) > 0:
             self._now[0] += seconds
         end, self._now[0] = self._now[0], kept
-        self.left()
         return end
 
 
-def test_a_download_nobody_reads_ends_at_the_limit_of_its_first_request(
+def test_only_a_read_extends_the_download_even_between_polls(
     monkeypatch: pytest.MonkeyPatch, now: list[float]
 ) -> None:
     calls, limit = delayed(monkeypatch), standby.PREPARE
@@ -67,8 +73,17 @@ def test_a_download_nobody_reads_ends_at_the_limit_of_its_first_request(
     now[0] = limit - 0.375
     download.piece()
     hit = prepared(DECK)
-    assert hit and isinstance(hit.stream, Growing) and not hit.stream.has_reader
+    assert hit and isinstance(hit.stream, Growing)
+    assert hit.stream.last_read == -inf
     assert download.ends() == limit
+    now[0] = limit - standby.RECHECK
+    assert download.left() == standby.RECHECK
+    now[0] = limit - 0.2
+    blocks = reading(hit.stream)
+    now[0] = closed = limit - 0.005
+    blocks.close()
+    now[0] = limit
+    assert download.ends() == closed + standby.SEEK
 
 
 @pytest.mark.parametrize("refused", (False, True))
@@ -100,8 +115,7 @@ def test_past_its_limit_a_download_lasts_while_the_deck_reads_it_and_pieces_come
         blocks.close()
         assert download.ends() == piece + min(closed + standby.SEEK, FREEZE_S)
         now[0] = piece + min(closed + EXIT_S + 0.5, FREEZE_S - 0.125)
-        blocks = stream.blocks(Event())
-        assert next(blocks) == b"part"
+        blocks = reading(stream)
         assert download.ends() == piece + FREEZE_S
     blocks.close()
     now[0] += FREEZE_S / 2

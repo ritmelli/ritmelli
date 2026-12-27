@@ -1,8 +1,10 @@
 from collections.abc import Generator
 from contextlib import contextmanager
 from io import DEFAULT_BUFFER_SIZE
+from math import inf
 from pathlib import Path
 from threading import Condition, Event
+from time import monotonic
 
 
 class Growing(str):
@@ -11,6 +13,7 @@ class Growing(str):
     def __init__(self, _path: str) -> None:
         self._changed = Condition()
         self._finished: bool | None = None
+        self._closed = -inf
         self._readers: list[Event] = []
 
     def notify(self, finished: bool | None = None) -> None:
@@ -25,8 +28,9 @@ class Growing(str):
             return self._finished is True
 
     @property
-    def has_reader(self) -> bool:
-        return bool(self._readers)
+    def last_read(self) -> float:
+        with self._changed:
+            return monotonic() if self._readers else self._closed
 
     @contextmanager
     def _reading(self, stopped: Event) -> Generator[None]:
@@ -34,7 +38,9 @@ class Growing(str):
         try:
             yield
         finally:
-            self._readers.remove(stopped)
+            with self._changed:
+                self._closed = monotonic()
+                self._readers.remove(stopped)
 
     def blocks(self, stopped: Event) -> Generator[bytes]:
         with self._reading(stopped), Path(self).open("rb") as file:

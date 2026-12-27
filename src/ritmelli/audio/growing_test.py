@@ -1,6 +1,7 @@
 from io import DEFAULT_BUFFER_SIZE
+from math import inf
 from pathlib import Path
-from threading import Condition, Event, Thread
+from threading import Condition, Event, Lock, Thread
 
 import pytest
 
@@ -50,11 +51,20 @@ def test_a_reader_waits_at_the_current_end_and_drains_the_last_bytes(
 
 
 def test_a_failed_transfer_stays_failed_when_another_reader_stops(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    lock, now = Lock(), 1.0
+
+    def clock() -> float:
+        assert lock.locked()
+        return now
+
+    monkeypatch.setattr(growing, "Condition", lambda: Condition(lock))
+    monkeypatch.setattr(growing, "monotonic", clock)
     file = tmp_path / "audio.webm"
     file.write_bytes(b"partial")
     stream = Growing(str(file))
+    assert stream.last_read == -inf
     stopped = Event()
     closed = stream.blocks(Event())
     assert next(closed) == b"partial"
@@ -64,9 +74,11 @@ def test_a_failed_transfer_stays_failed_when_another_reader_stops(
     assert not list(stream.blocks(stopped))
     with pytest.raises(OSError, match="the download failed during playback"):
         next(stream.blocks(Event()))
-    assert stream.has_reader
+    now = 2.0
+    assert stream.last_read == now
     closed.close()
-    assert not stream.has_reader
+    now = 3.0
+    assert stream.last_read == 2.0
 
 
 def test_a_growing_file_keeps_its_waveform_and_loudness_like_a_remote_stream() -> None:
