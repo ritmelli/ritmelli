@@ -8,6 +8,8 @@
   --refraction-floating-fill: linear-gradient(172deg, rgb(255 255 255 / 5%), rgb(8 8 17 / 16%) 70%, rgb(8 8 17 / 12%));
   --refraction-floating-shadow: 0 15px 35px -9px rgb(0 0 0 / 47%);
   --radius-dialog: 26px;
+  --glass-coral-fill: linear-gradient(135deg, color-mix(in srgb, var(--coral) 10%, transparent), rgb(255 255 255 / 4%) 45%,
+    rgb(10 8 18 / 15%));
   --glass-anchored: blur(22px) saturate(1.75) brightness(.92);
   --glass-pill: blur(14px) saturate(1.65) brightness(1.06);
   --ruby-fill: rgb(220 48 72 / 34%);
@@ -125,11 +127,17 @@ dialog.glass-floating:not(.compact) { padding: 22px 24px; border-radius: 30px; }
 dialog.glass-floating:not(.compact) > form > h2, dialog.glass-floating:not(.compact) > form > * > h2 {
   font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; color: white;
 }
+/* A dialog that opens on its title shows no ring there. */
+dialog.glass-floating h2:focus { outline: none; }
 /* A dialog of glass with a box that scrolls where the window is too short for it, while the rest stays in view. The box
-   keeps room for the focus ring around its controls. */
+   keeps room for the focus ring around its controls. The limits of the dialog are the ones of the browser, in the units
+   of the window: with the percentages of the browser, Chrome can leave the box with no bar once the window shrinks. */
+dialog.scrolls { max-width: calc(100vw - 6px - 2em); max-height: calc(100dvh - 6px - 2em); }
 dialog.scrolls[open], dialog.scrolls > form { display: flex; flex-direction: column; }
 dialog.scrolls > form { min-height: 0; }
-dialog.scrolls > form > .scroll { overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
+dialog.scrolls > .scroll, dialog.scrolls > form > .scroll {
+  overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px;
+}
 
 /* In the app window with no Windows title bar, a dialog, a popover and the notice take their own clicks over the drag
    region, and so does the veil of a dialog, which inherits its app-region from its dialog. Under the card of the app
