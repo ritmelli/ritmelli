@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,7 +23,7 @@ class Saves:
             disk.write(self.path, data)
 
     @contextmanager
-    def saving(self, gets: object, emit: Emit, /) -> Iterator[None]:
+    def saving(self, gets: object, emit: Emit, /) -> Generator[None]:
         unsaved = gets != self.kept
         try:
             yield
