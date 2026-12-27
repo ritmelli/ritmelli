@@ -78,11 +78,17 @@ def _settings(held: disk.Held, /) -> Settings | disk.Unreadable:
             return {}, {}
 
 
-def _theirs(held: disk.Held, seen: disk.Held, theirs: Settings, /) -> Settings:
-    """What another program has in the file: the settings of held, once it opens and is
-    not what the run saw last."""
-    settings = theirs if held == seen else _settings(held)
-    return theirs if isinstance(settings, disk.Unreadable) else settings
+def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
+    """What another program has in the file, after the looks of a save. A look that is
+    refused, one that finds what the look before it found, or the bytes the run knows,
+    and a file that does not open change nothing."""
+    theirs = now.theirs
+    read = (held for held in looks if not isinstance(held, disk.Unreadable))
+    for seen, held in pairwise((now.known, *read)):
+        settings = theirs if held == seen else _settings(held)
+        if not isinstance(settings, disk.Unreadable):
+            theirs = settings
+    return theirs
 
 
 def _beside(now: Opened, held: disk.Held, /) -> Path | None:
@@ -147,41 +153,52 @@ def opened(
     return state, tuple(notes)
 
 
+def _refusal(held: disk.Held, read: disk.Held, /) -> str | None:
+    """Why a run that opened with none of the settings does not go over the file now."""
+    if isinstance(held, disk.Unreadable):
+        return held.reason
+    return None if held == read else f"{FILE} changed as it was saved"
+
+
 def _saved(now: Opened, /) -> Opened:
-    """The run after the save. One that opened with none of the settings has nothing
-    that the file lacks: it goes over the file only once another name has it, and only
-    while the file is the one it read."""
+    """The run after the save. The file may have settings that a run that opened with
+    none of them lacks: such a run goes over the file only once another name has it,
+    and only while the file is the one it read."""
     unopened = isinstance(now.known, disk.Unreadable)
     held = [disk.contents(now.path, disk.TRIES if unopened and not now.refused else 1)]
-    if unopened and isinstance(held[0], disk.Unreadable):
-        raise PermissionError(held[0].reason)
-    theirs = _theirs(held[0], now.known, now.theirs)
+    lacking = list[bytes]()
+    if unopened and (why := _refusal(held[0], held[0])):
+        raise PermissionError(why)
+    theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data = disk.encoded({**unknown, "version": VERSION, "values": values})
 
-    def copy() -> None:
-        if isinstance(held[-1], bytes) and (beside := _beside(now, held[-1])):
-            disk.write_bytes(beside, held[-1])
+    def copy(looks: Sequence[disk.Held], /) -> None:
+        for each in looks:
+            if isinstance(each, bytes) and (beside := _beside(now, each)):
+                disk.write_bytes(beside, each)
 
     def look() -> None:
         """A link keeps the file with no read and no room on the disk. One held against
         the swap gets none that it does not need."""
         held.append(disk.contents(now.path))
-        if unopened and held[-1] != held[0]:
-            raise PermissionError(f"{FILE} changed or was held as it was saved")
+        if unopened:
+            if why := _refusal(held[-1], held[0]):
+                raise PermissionError(why)
+            return
+        lacking[:] = [each for each in held[-1:] if isinstance(each, bytes)]
         with suppress(OSError):
             if beside := _beside(now, held[-1]):
                 os.replace(now.path, now.path)
                 os.link(now.path, beside)
+            lacking.clear()
 
     if unopened:
-        copy()
+        copy(held)
     disk.write_bytes(now.path, data, look)
     with suppress(OSError):
-        copy()
-    for seen, each in pairwise(held):
-        theirs = _theirs(each, seen, theirs)
-    return now._replace(known=data, theirs=theirs)
+        copy(lacking)
+    return now._replace(known=data, theirs=_theirs(now, held))
 
 
 @runs(SaveSettings, rail="storage")

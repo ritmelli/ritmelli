@@ -1,5 +1,6 @@
 import os
 import tomllib
+from functools import partial
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -65,18 +66,25 @@ def test_a_save_that_fails_keeps_its_choice_and_the_file_put_there_next_too(
     assert (path.read_bytes(), beside(path)) == (CUT, {})
     with monkeypatch.context() as patch:
         patch.setattr(os, "link", Mock(side_effect=OSError(95, "Not supported")))
-        outside.fsync.side_effect = [None, OSError(28, "No space left on device")]
-        with pytest.raises(OSError, match="No space left"):
-            save("mix.volume", 0.3)
-    assert (path.read_bytes(), beside(path)) == (CUT, {FIRST: CUT})
+        full = OSError(28, "No space left on device")
+        for fsyncs, kept in (([full, None], {}), ([None, full], {FIRST: CUT})):
+            outside.fsync.side_effect = fsyncs
+            with pytest.raises(OSError, match="No space left"):
+                save("mix.volume", 0.3)
+            assert (path.read_bytes(), beside(path)) == (CUT, kept)
 
-    def repaired(_: int) -> None:
+    def repaired(refused: bool, _: int) -> None:
         path.write_bytes(WHOLE)
+        outside.reads = refused
 
-    outside.fsync.side_effect = repaired
-    with pytest.raises(PermissionError, match="changed or was held as it was saved"):
-        save("mix.volume", 0.3)
-    assert path.read_bytes() == WHOLE
+    for refused, why in ((False, "changed as it was saved"), (True, "denied")):
+        path.write_bytes(CUT)
+        outside.fsync.side_effect = partial(repaired, refused)
+        with pytest.raises(PermissionError, match=why):
+            save("mix.volume", 0.3)
+        outside.reads = False
+        assert path.read_bytes() == WHOLE
+    outside.fsync.side_effect = None
     save("autoplay.on", False)
 
     assert beside(path) == {FIRST: CUT, "settings.unopened-2.json": WHOLE}
