@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from ritmelli.features.playback.ops.stream_again import stream_again
 from ritmelli.features.queue.ops.passed_over import passed_over
 from ritmelli.features.queue.state import QueueState
@@ -18,7 +20,10 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
 
 
 def _failed(state: State, reason: str, /) -> Outcome[Result]:
-    first, dropped = state[QueueState].items[0], offline(reason)
+    dropped = offline(reason)
+    if not dropped and (passed := passed_over(state)):
+        left = given_up(passed.state, "finding")
+        return replace(passed, state=left.state)
+    first = state[QueueState].items[0]
     again = dropped or (first.similar and not first.pinned)
-    left = given_up(state, "finding", again=again)
-    return left if dropped else passed_over(left.state) or left
+    return given_up(state, "finding", again=again)

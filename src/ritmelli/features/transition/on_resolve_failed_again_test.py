@@ -1,5 +1,7 @@
 from dataclasses import replace
+from unittest.mock import patch
 
+from ritmelli.features.autoplay.state import SimilarAsked
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
@@ -43,7 +45,11 @@ def test_a_refused_entry_that_a_person_put_there_stays_until_its_turn() -> None:
 
 
 def test_a_refused_similar_entry_leaves_the_last_one_is_tried_again() -> None:
-    left = resolve_failed(_finding(SIMILAR), REFUSED).state
+    with patch("ritmelli.features.transition.ops.try_again.Wait", wraps=Wait) as wait:
+        skipped = resolve_failed(_finding(SIMILAR), REFUSED)
+    wait.assert_not_called()
+    assert skipped.events == (SimilarAsked(), NextChanged())
+    left = skipped.state
     assert left[QueueState].items == (AFTER,)
     found = next_changed(left, NextChanged())
     lookup = replace(LOOKUP, ref=AFTER.ref, similar=True, on_air=ONE.ref)
