@@ -2,6 +2,8 @@
 YouTube video a person chose goes on the deck from the queue, a play or a request, they
 leave, unless it is the video that left the deck last, and the list empties until the
 radio of that video, a record of the shelf by its video, answers. Previous keeps them.
+One a person moved stays where it was put, named only as similar, unless it is that same
+video, or the lookups so far give both the same album track.
 The room fills from the list while it has a track left to add: none a person took out,
 none that played, none on the deck or in the queue, and no video an album track replaced
 in this session. With none left, the radio of the last similar track that started
@@ -9,6 +11,8 @@ becomes the list, unless the list is that radio already. One radio is asked at a
 and after a failed one the queue can run out. On fills the room the same way; off takes
 the similar entries out, and the one a skip waits for no longer plays by itself. It is
 saved, and a new install starts with it on.
+The room takes no album track that the lookups so far give a video that stays out, nor
+another video with its title once that video started or a person took it out.
 See `automatico.py:76-83` of `v0.7.0`, `automatico.py:114-129` of `v0.7.0`,
 `automatico.py:210-238` of `v0.7.0`, `server.py:588-589` of `v0.7.0` and
 `server.py:2240-2242` of `v0.7.0`.
