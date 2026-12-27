@@ -98,12 +98,18 @@ def test_a_crash_that_waits_with_no_bookmark_is_told_also_once_the_app_opened_ag
     def opened_after(began: float) -> None:
         pc.ran_before({"at": datetime.fromtimestamp(began, UTC).isoformat()}, began)
 
-    pc.crash("1", pc.now, "ritmelli.exe")
-    opened_after(T)
-    assert pc.turn() == []
-    pc.now += SETTLED_S
-    opened_after(pc.now)
-    assert [pc.turn(), pc.turn()] == [[("app", 1, True)], []]
+    crashed = pc.now
+    for older in ((), (T - 1,), (T - 1, T)):
+        pc.log.clear()
+        pc.bookmark, pc.now = "null", crashed
+        for at in older:
+            pc.crash("1", at, "audiodg.exe")
+        pc.crash("2", crashed, "ritmelli.exe")
+        opened_after(T)
+        assert pc.turn() == [("filter", 1, False)] * (T in older), older
+        pc.now += SETTLED_S
+        opened_after(pc.now)
+        assert [pc.turn(), pc.turn()] == [[("app", 2, True)], []], older
 
 
 def test_no_line_of_the_file_is_lost_when_the_journal_turns_it_into_the_copy_meanwhile(
