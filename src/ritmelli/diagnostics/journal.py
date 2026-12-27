@@ -189,7 +189,7 @@ class Journal:
                 self._write(line)
                 with contextlib.suppress(Exception):
                     self._hear(record, line)
-            if not count % SLICE:
+            if self._open and not count % SLICE:
                 time.sleep(PAUSE_S)
         self._close()
 

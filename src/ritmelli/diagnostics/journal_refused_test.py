@@ -161,3 +161,27 @@ def test_an_error_that_ends_the_app_is_told_before_the_end_and_goes_on(
     assert [diagnostics.kept(again), diagnostics.kept(again)] == [True, True]
     [_, end] = lines(tmp_path / journal.FILE)[3:]
     assert (end["kind"], end["cause"]) == ("end", "closed")
+
+
+def test_the_journal_pauses_once_in_each_slice_of_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paused = list[tuple[int, float]]()
+
+    def fills() -> Record:
+        for _ in range(journal.MOST_WAITING - 1):
+            made.put({})
+        made.put(lambda: made.ended("closed"))
+        return {}
+
+    def pause(seconds: float) -> None:
+        written = (tmp_path / journal.FILE).read_bytes().count(b"\n") - 1
+        paused.append((written, seconds))
+
+    monkeypatch.setattr(journal.time, "sleep", pause)
+    made = journal.Journal(tmp_path, {})
+    [writer] = [each for each in threading.enumerate() if each.name == "journal"]
+    made.put(fills)
+    writer.join()
+    slices = range(0, journal.MOST_WAITING, journal.SLICE)
+    assert paused == [(1 + before, journal.PAUSE_S) for before in slices]
