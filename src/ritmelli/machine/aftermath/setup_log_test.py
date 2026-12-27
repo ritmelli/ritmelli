@@ -2,13 +2,12 @@ import json
 from collections.abc import Callable, Iterator
 from itertools import count
 from pathlib import Path
-from unittest import mock
 
 import pytest
 
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.aftermath import readers, start, updater
-from ritmelli.machine.aftermath.mic_setup_test import told
+from ritmelli.machine.aftermath.mic_setup_test import before_growth, told
 from ritmelli.machine.aftermath.start_test import opened
 from ritmelli.machine.mic_setup_result_test import TEXT
 from ritmelli.reports.allowlist_test import SECRETS
@@ -114,7 +113,9 @@ def test_a_damaged_state_is_told_by_its_own_reader_and_names_no_log(
     """One that grows once its size was taken still looks small by its path, and Windows
     refuses one while the update task swaps it."""
     (folder / LOG).write_bytes(log(VOICES))
-    monkeypatch.setattr(Path, "stat", mock.Mock(return_value=folder.stat()))
+    state = folder / run_state.NAME
+    state.write_bytes(named())
+    before_growth(state, monkeypatch)
     full = named().ljust(updater.MOST_BYTES)
     for damaged in (named()[:-9], full + b" "):
         assert {*told(tmp_path, recorded, damaged)} == {("app", "aftermath.updater")}

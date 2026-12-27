@@ -1,8 +1,10 @@
 import json
+import os
 import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import pytest
@@ -25,6 +27,15 @@ def result(kept: Callable[[], Record], tmp_path: Path) -> Path:
     """The file that a mic setup with nothing wrong left."""
     assert mic_setup.main(["instala-todos"]) == 0
     return tmp_path / "microfone" / "result.json"
+
+
+def before_growth(file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    stat, small = Path.stat, file.stat()
+
+    def earlier(path: Path, **options: Any) -> os.stat_result:
+        return small if path == file else stat(path, **options)
+
+    monkeypatch.setattr(Path, "stat", earlier)
 
 
 def told(app: Path, recorded: Told, state: bytes | None = None) -> list[object]:
@@ -92,7 +103,7 @@ def test_a_damaged_result_tells_one_error_of_the_read_and_what_is_still_whole(
     bad = [unended | {"at": "2026-12-26T13:31:00"}, unended | {"by_task": TEXT}]
     bad += [whole | {n: TEXT} for n in "by_task ok faults failed_microphones".split()]
     full = json.dumps(whole).rjust(MOST_BYTES)
-    monkeypatch.setattr(Path, "stat", mock.Mock(return_value=tmp_path.stat()))
+    before_growth(result, monkeypatch)
     result.write_text(full, "ascii")
     assert told(tmp_path, recorded) == []
     for each in (*map(json.dumps, bad), f" {full}"):
