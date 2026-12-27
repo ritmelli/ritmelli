@@ -12,7 +12,7 @@ from ritmelli.ports.window.effects import CloseWindow
 from ritmelli.storage.effects import DeleteAudio
 from ritmelli.testing import run
 
-SILENT = State().put(PlaybackState()).put(AutoplayState())
+SILENT = State().put(PlaybackState()).put(AutoplayState()).put(LibraryState())
 LAST = (*STOP, CloseWindow())
 
 
@@ -29,7 +29,7 @@ def test_with_no_second_to_read_the_sound_stops_and_then_the_window_closes() -> 
 def test_a_record_that_plays_has_its_second_read_before_the_window_closes() -> None:
     deck = PlaybackState(Track("shelf:r1", "One"), "playing")
     assert run(State().put(deck), Shutdown()) == Outcome(
-        State().put(deck).put(WindowState(closing=True)),
+        State().put(deck).put(LibraryState()).put(WindowState(closing=True)),
         reply_on=ReadPosition("shelf:r1"),
     )
 

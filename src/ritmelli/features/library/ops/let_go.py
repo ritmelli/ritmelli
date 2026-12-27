@@ -11,7 +11,7 @@ def let_go(state: State, given: tuple[Removed, ...], /) -> Outcome[Result]:
     """A download that runs may have found one of the files, so it holds them all. The
     analysis holds the one it reads."""
     library = state[LibraryState]
-    if not given or any(each.status == "running" for each in library.downloads):
+    if any(each.status == "running" for each in library.downloads):
         return Outcome(state)
     gone = [each for each in given if each.record.id != library.analyzing]
     removed = tuple(each for each in library.removed if each not in gone)

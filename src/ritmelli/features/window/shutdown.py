@@ -1,8 +1,8 @@
 """Shut the app down, as closing its window does: a record of the shelf that plays,
 or is paused after it started, keeps the second it stopped at, the deck and the quick
 sounds go silent, and then the window closes. The files of the records that a restore
-could still put back go too. Only the pc, since only the pc turns it back on.
-As `server.py:2360-2372` of `v0.7.0`."""
+could still put back go too, but for those a download or the analysis holds. Only the
+pc, since only the pc turns it back on. As `server.py:2360-2372` of `v0.7.0`."""
 
 from dataclasses import dataclass, replace
 

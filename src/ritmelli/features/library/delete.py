@@ -8,7 +8,8 @@ its stream: then its video goes to the history. A record off the shelf refuses, 
 so does a delete while the shelf file did not open. As the DELETE /api/library/{iid}
 in `server.py:2090-2099` of `v0.7.0`. For a while before the
 file goes, restore puts the record back; a download that runs, which may have found
-the file, holds it for as long again. The app that closes in that time lets it go."""
+the file, holds it for as long again. The app that closes in that time lets it go,
+unless a download runs or the analysis reads it."""
 
 from dataclasses import dataclass, replace
 
