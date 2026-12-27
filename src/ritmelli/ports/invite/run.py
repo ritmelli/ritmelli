@@ -44,18 +44,19 @@ class Lines(io.BufferedReader):
 def _line(text: str, /) -> str:
     """The text with no control character and no line or paragraph separator."""
     shown = "".join(each for each in text if category(each) not in ("Cc", "Zl", "Zp"))
-    return shown.strip()[:MOST_LETTERS].rstrip()
+    return shown.lstrip()[:MOST_LETTERS].rstrip()
 
 
 def _to_final(reply: Any, /) -> None:
     """http.client stops at an interim reply that is no 100, and sees no chunks when a
     space follows the word that announces them. A 101 is not passed over."""
     for _ in range(MOST_INTERIM):
-        if 101 < reply.status < 200:
-            reply.headers = None
-            reply.begin()
+        if not 101 < reply.status < 200:
+            break
+        reply.headers = None
+        reply.begin()
     if reply.getheader("Transfer-Encoding", "").strip(" \t").lower() == "chunked":
-        reply.chunked, reply.chunk_left, reply.length = True, None, None
+        reply.chunked, reply.chunk_left = True, None
 
 
 def _asked(effect: FindInvite, /) -> Event:

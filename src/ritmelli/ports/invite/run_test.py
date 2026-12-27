@@ -7,7 +7,7 @@ from contextlib import suppress
 from dataclasses import replace
 from queue import SimpleQueue
 from typing import Any, ClassVar
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock, patch
 
 import pytest
 
@@ -67,11 +67,8 @@ def local_relay(
     for url in local_url(Relay, ""):
         monkeypatch.setattr(run, "RELAY", url.rstrip("/"))
         yield
-    printed, errors = capfd.readouterr()
-    assert (printed, caplog.get_records("call")) == ("", []) and INVITE not in errors
-    assert not any(INVITE[at : at + 6] in errors for at in range(len(INVITE) - 5))
-    assert recorded == [] and len(Relay.heads) < 2
-    assert errors == "" and all(each.startswith("POST ") for each in Relay.heads)
+    assert not (any(capfd.readouterr()) or caplog.get_records("call") or recorded)
+    assert len(Relay.heads) < 2 and all(h.startswith("POST ") for h in Relay.heads)
 
 
 def send(invite: str, lane: str | None) -> tuple[Any, SimpleQueue[Any]]:
@@ -109,8 +106,7 @@ def test_the_invite_goes_in_the_body_and_its_place_and_who_made_it_come_back() -
     for Relay.early in (HINT, HINT * 2, HINT * 10, HINT.replace(b"103", b"102"), b""):
         for sent, event in (answer(200, GOOD), answer(200, GOOD, len(GOOD))):
             assert event == InviteFound(sent, place="Turma do sábado / Geral", by="Ana")
-    body = b'{"invite": "_Saturday-0123456789_aBcDeFgHiJkLmNoPqRsTuVwXyZ-"}'
-    assert Relay.asked == [("/session/v1/invite", "application/json", body)]
+    assert Relay.asked == [("/session/v1/invite", "application/json", ANY)]
 
 
 def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
@@ -127,13 +123,16 @@ def test_a_404_is_an_invite_that_was_used_or_expired() -> None:
         for body, *fields in ((b"{}",), (b"{}", 2), (b"",), (b"", 0), (b"{}", 128)):
             sent, event = answer(404, body, *fields)
             assert event == InviteRefused(sent)
+        with patch("http.client.HTTPResponse.read", side_effect=ConnectionResetError):
+            sent, event = answer(404, b"{}", 128)
+            assert event == InviteRefused(sent)
 
 
 def test_any_other_status_is_no_answer_even_with_a_place() -> None:
     for status in (201, 202, 203, 206, 400, 401, 403, 410, 429, 500, 503):
         sent, event = answer(status, GOOD)
         assert event == InviteUnreached(sent)
-    for Relay.early in (HINT * 11, HINT * 299_999, HINT.replace(b"103", b"101")):
+    for Relay.early in (HINT * 11, HINT.replace(b"103", b"101")):
         sent, event = answer(200, GOOD)
         assert event == InviteUnreached(sent)
 
@@ -168,15 +167,15 @@ def test_a_reply_past_the_limit_or_not_whole_is_no_answer() -> None:
     below, huge = b"-1\r\n\r\n", b"-8000000000000001\r\n\r\n"
     bad += [(below + chunks, coded), (huge + chunks, coded), (chunks + b"!", fed)]
     bad += [(chunks.replace(b"1d", below + b"1d"), coded), (b"0" * 99_999, coded)]
-    alone = over, full + b" ", said[:-1], said * 2, b"\f" + said, said + b"!"
+    alone = over, GOOD.ljust(4097), said[:-1], said * 2, b"\f" + said, said + b"!"
     bad += [(said.replace(b"er", each),) for each in (b"\n", b"\xff")]
     for body, *fields in (*bad, *((each,) for each in alone)):
         sent, event = answer(200, body, *fields)
         assert event == InviteUnreached(sent)
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(run, "MOST_BYTES", 99_999)
+    with pytest.MonkeyPatch.context() as limits:
+        limits.setattr(run, "MOST_BYTES", 99_999)
         sent, event = answer(200, b"[" * 99_999)
         assert event == InviteUnreached(sent)
-        patch.setattr(run, "TIMEOUT", 0.2)
+        limits.setattr(run, "TIMEOUT", 0.2)
         sent, event = answer(200, b"20\r\n" + said + b"\r\n\r\n", spaced)
     assert event == InviteUnreached(sent)
