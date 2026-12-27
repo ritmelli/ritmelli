@@ -60,8 +60,6 @@ RING: dict[str, DTypeLike] = {
     "pista_escrito": "<i8",
     "pista_batida": "<i8",
     "pista_inicio": "<i8",
-    "voz_dono": "<u4",
-    "voz_batida": "<i8",
     "pista_reservado": "<u4",
 }
 READER: dict[str, DTypeLike] = {
@@ -127,23 +125,6 @@ class Layout:
         )
 
 
-class RawLook(NamedTuple):
-    """One look at the raw voice in the ring. `source` changes each time a copy of the
-    filter on the target opens, closes or takes over the voice. With `stranger`, one
-    that does not know its microphone may write it. Not `whole`, the filter may have
-    written over part of `pcm`, or counted back."""
-
-    permission: int
-    target: int
-    app_ms: int
-    voice_ms: int
-    source: tuple[int, ...]
-    stranger: bool
-    whole: bool
-    rate: int
-    pcm: NDArray[np.float32]
-
-
 class Ring:
     def __init__(
         self, memory: NDArray[np.uint8], layout: Layout, now_ms: Callable[[], int]
@@ -166,8 +147,6 @@ class Ring:
         self._voice_written: NDArray[np.int64] = record["voz_escrito"]
         self._voice_rate: NDArray[np.uint32] = record["voz_taxa"]
         self._voice_at = int(self._voice_written[0])
-        self._voice_owner: NDArray[np.uint32] = record["voz_dono"]
-        self._voice_heartbeat: NDArray[np.int64] = record["voz_batida"]
         self._permission: NDArray[np.uint32] = record["pista_reservado"]
         self._voice_fx: NDArray[np.float32] = record["voz_fx"][0]
         self._fx_written: NDArray[np.int64] = record["fx_escrito"]
@@ -186,7 +165,7 @@ class Ring:
         self._voice_track_read: NDArray[np.int64] = record["pista_lido"][0]
         self._voice_track_at = int(self._voice_track_written[0])
         self._voice_track_beat_ms = layout.constants["MICFX_PISTA_MS"]
-        self._now_ms = now_ms
+        self.now_ms = now_ms
 
     def readers(self) -> tuple[int, ...]:
         return tuple(int(self._slots[index]["dono"]) for index in self._alive())
@@ -211,8 +190,8 @@ class Ring:
         self._written[0] += count
         return count
 
-    def heartbeat(self, mute: bool) -> None:
-        self._heartbeat[0] = self._now_ms()
+    def heartbeat(self, mute: bool, at: int | None = None) -> None:
+        self._heartbeat[0] = self.now_ms() if at is None else at
         self._mute[0] = mute
 
     def target(self, value: int) -> None:
@@ -223,30 +202,6 @@ class Ring:
 
     def session_voice(self, permission: int) -> None:
         self._permission[0] = permission
-
-    def raw_voice(self) -> RawLook:
-        """What each side writes last is read first: new sound never comes with an
-        older owner, nor a new heartbeat of the app with an older permission."""
-        start, end = self._voice_at, int(self._voice_written[0])
-        rate, voice_beat = self.voice_rate(), int(self._voice_heartbeat[0])
-        app_beat, permission = int(self._heartbeat[0]), self.voice_permission()
-        target, owner = int(self._target[0]), int(self._voice_owner[0])
-        pcm = np.concatenate((self._voice[:0], *between(self._voice, start, end)))
-        written, now = int(self._voice_written[0]), self._now_ms()
-        self._voice_at, slots = end, self._slots
-        marks = [int(s["dono"] or s["batida"]) for s in slots if s["ep"] == target]
-        live = [s["ep"] for s in slots if self._beats(s, now)]
-        return RawLook(
-            permission,
-            target,
-            app_ms=now - app_beat,
-            voice_ms=now - voice_beat,
-            source=(owner, *marks),
-            stranger=0 in live or len(live) == len(slots),
-            whole=start <= end <= written <= start + len(self._voice) // 2,
-            rate=rate,
-            pcm=pcm,
-        )
 
     def voice(self) -> tuple[tuple[NDArray[np.float32], ...], int]:
         start, self._voice_at = self._voice_at, int(self._voice_written[0])
@@ -282,7 +237,7 @@ class Ring:
         self._voice_track_on[0] = on
 
     def voice_track_heartbeat(self) -> None:
-        self._voice_track_heartbeat[0] = self._now_ms()
+        self._voice_track_heartbeat[0] = self.now_ms()
 
     def voice_track_write(self, samples: NDArray[np.float32]) -> int:
         frames = len(self._voice_track)
@@ -313,19 +268,18 @@ class Ring:
     def voice_track_alive(self) -> bool:
         beat = int(self._voice_track_heartbeat[0])
         return bool(self._voice_track_on[0]) and (
-            self._now_ms() - beat < self._voice_track_beat_ms
+            self.now_ms() - beat < self._voice_track_beat_ms
         )
 
     def _alive(self) -> list[int]:
-        now, target = self._now_ms(), self._target[0]
+        now, target = self.now_ms(), self._target[0]
         return [
             index
             for index, slot in enumerate(self._slots)
-            if self._beats(slot, now) and slot["ep"] in (target, 0)
+            if slot["dono"]
+            and now - slot["batida"] <= self._beat_ms
+            and slot["ep"] in (target, 0)
         ]
-
-    def _beats(self, slot: Any, now: int) -> bool:
-        return bool(slot["dono"] and now - slot["batida"] <= self._beat_ms)
 
 
 def between(
@@ -425,15 +379,16 @@ class Lap:
         lap = 0.0 if self._top is None else now - self._top
         self._top = now
         self._laps.add(lap)
-        device, target = self.port
         try:
             self._connect_live(now)
             ring = self._ring(now)
+            beat = ring.now_ms() if ring is not None else None
+            device, target = self.port
             if ring is not None:
                 ring.target(target)
                 self._answer(ring, target)
                 self._share(ring, target)
-                ring.heartbeat(self._mixer.mute or self._voice_by_app)
+                ring.heartbeat(self._mixer.mute or self._voice_by_app, beat)
                 self._listen(ring, target, now)
             else:
                 self._answer_alone()

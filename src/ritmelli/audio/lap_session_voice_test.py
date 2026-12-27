@@ -10,7 +10,6 @@ from ritmelli.audio.effects import MuteVoice, SendVoicePreset, ShareRawVoice
 from ritmelli.audio.feeder_test import opener
 from ritmelli.audio.messages import BLOCK, CutVoice
 from ritmelli.audio.ring import Lap, Layout, Ring
-from ritmelli.audio.ring_raw_voice_test import MIC, OTHER
 from ritmelli.audio.ring_test import NOW, Recording, opened
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.ring_voice_by_app_test import Doubled
@@ -20,6 +19,8 @@ from ritmelli.audio.sound_test import Heard, Realtime, drawer
 from ritmelli.kernel import Effect
 from ritmelli.kernel.effect import executors
 
+MIC = 25684882
+OTHER = 4057
 SHARE = ShareRawVoice(True)
 MUTE = MuteVoice(True)
 UNMUTE = MuteVoice(False)
@@ -31,6 +32,7 @@ class Bench:
         _, self.record = opened(text)
         memory, layout = self.record.view(np.uint8), Layout.parse(text)
         laps, self.now = list[Lap](), 0.0
+        self.clock: Callable[[], int] = lambda: NOW
         self.in_the_lap: Callable[[], Any] = lambda: None
 
         def kept(*parts: Any) -> Lap:
@@ -39,7 +41,7 @@ class Bench:
 
         monkeypatch.setattr("ritmelli.audio.sound.Lap", kept)
         self.sound = Sound(
-            lambda: (Ring(memory, layout, lambda: NOW), lambda: None),
+            lambda: (Ring(memory, layout, self.clock), lambda: None),
             lambda _app: self.in_the_lap() or "missing",
             *(opener(), drawer(), 12000, Realtime(), Heard(), None, None),
         )
