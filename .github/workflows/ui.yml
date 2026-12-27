@@ -59,6 +59,7 @@ jobs:
             shoot crossing phone "$size" --expect '#player[data-crossing]'
           done
           parts=(--expect '#player > .title=Three' --expect '#mix .volume:not([hidden]) .slider=' --expect '#request form:not([hidden])=' --expect '#queue .count=8')
+          for size in 320x180 480x270 180x320; do shoot remote hosted "$size"; done
           for size in 1100x620 700x420 390x844 844x390; do shoot remote hosted "$size" "${parts[@]}"; done
           # with the alert of YouTube hidden, the warning of the unread shelf lies over the hero, of these sizes only at this one
           shoot unread pc 1920x1080 --expect '#hero[data-alert]'
