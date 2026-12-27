@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/storage/settings/run_joined_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-27T02:26:03+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/storage/saves.py", "rule": "reportDeprecated", "time": "2026-12-27T18:53:06+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "bcc233163460f9f0e2f029a2bd6d1efbe23a27acfe667f3f00d47b90521a2acf"
+  "fingerprint": "0c600d751dc57f697e7968d1cec627eae2e82787a59547e74173577d64295539"
 }
