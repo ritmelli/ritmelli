@@ -4,12 +4,10 @@ from ritmelli.features.library.ops.played import downloaded_id
 from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
 from ritmelli.features.queue.ops.track_video import download_refs
-from ritmelli.features.queue.ops.video_id import LINK_PREFIXES
+from ritmelli.features.queue.ops.video_id import LINK_REFS
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry
 from ritmelli.kernel import State
-
-LINK_REFS = tuple(f"youtube:{prefix}" for prefix in LINK_PREFIXES)
 
 
 def stream_ref(

@@ -2,9 +2,11 @@ import re
 from dataclasses import replace
 
 from ritmelli.audio.effects import ReadPosition
+from ritmelli.features.library.ops.played import played
 from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.deleted import deleted
+from ritmelli.features.queue.ops.video_id import LINK_REFS
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Constant, State
@@ -24,7 +26,10 @@ def retire(state: State, /) -> tuple[State, tuple[ReadPosition, ...]]:
     queue, track = state[QueueState], state[PlaybackState].track
     if track is None or deleted(state, track.ref):
         return state, ()
-    history = (*queue.history, track)[-int(HISTORY) :]
-    played = played_with(queue.played, video_of(state, track.ref, track.video))
     read = (ReadPosition(f"save:{track.ref}"),) if positioned(state) else ()
-    return state.put(replace(queue, history=history, played=played)), read
+    video = video_of(state, track.ref, track.video)
+    if video.startswith(LINK_REFS) and (record := played(state, video)):
+        track = replace(track, ref=f"shelf:{record.id}")
+    history = (*queue.history, track)[-int(HISTORY) :]
+    videos = played_with(queue.played, video)
+    return state.put(replace(queue, history=history, played=videos)), read

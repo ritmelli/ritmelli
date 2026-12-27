@@ -14,6 +14,9 @@ VIDEO = "youtube:abcdefghijk"
 def test_a_loading_record_counts_as_its_video_and_a_mock_or_a_link_does_not() -> None:
     loading = SHELF.put(PlaybackState(ONE, "loading", starting=True))
     assert retire(loading)[0][QueueState].played == (VIDEO,)
+    stream = Track(VIDEO, "One")
+    playing = SHELF.put(PlaybackState(stream, "playing"))
+    assert retire(playing)[0][QueueState].history == (stream,)
     mock = State().put(PlaybackState(Track("mock:one", "One"), "playing"))
     assert retire(mock)[0][QueueState].played == ()
     pasted = Track("youtube:https://example.com/song", "Song")

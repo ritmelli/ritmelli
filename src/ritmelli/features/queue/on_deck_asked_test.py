@@ -44,6 +44,16 @@ def test_the_track_on_the_deck_goes_to_the_history_and_the_start_is_cut() -> Non
     library = LibraryState(shelf=(record,))
     assert deck_asked(playing.put(library), asked).state == after.put(library)
 
+    channel = "youtube:https://www.youtube.com/@example/live"
+    retry = Download(channel, "download", "One", "running", 0.0, None, "r1", False, 0.0)
+    old = replace(record, youtube_id="aaaaaaaaaaa")
+    saving = State().put(LibraryState(shelf=(old,), downloads=(retry,)))
+    live = Track(channel, "Live", video="bbbbbbbbbbb")
+    on_air = saving.put(PlaybackState(live, "playing"))
+    replay = DeckAsked(Track("youtube:bbbbbbbbbbb", "Live"), 0.0, False)
+    assert deck_asked(on_air, asked).state[QueueState].history == (live,)
+    assert deck_asked(on_air, replay).state[QueueState].history == ()
+
 
 @pytest.mark.parametrize("ref", ("youtube:aaaaaaaaaaa", "shelf:r1", LINK))
 def test_the_song_on_the_deck_asked_again_stays_out_of_the_history(ref: str) -> None:
