@@ -165,15 +165,20 @@ def test_a_forget_lets_go_of_the_list_and_a_new_keep_starts_at_the_deck(
 def test_an_error_in_a_keep_ends_the_list_with_what_it_read_and_its_lufs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    polls, deck = Polls(monkeypatch), Deck(25)
+    deck, found = Deck(25), list[Kept | None]()
     deck.switch(1, 0.0)
     audio = tone(1.0, 0.5)
     feeder = Feeder(deck, opener(Tape(audio, RuntimeError("exit code 1"))), 25, 25, {})
-    with feeding(feeder):
-        feeder.ask(Feed(1, "https://a", 0.0, True, False))
-        feeder.keep(1)
-        assert polls.until(partial(ended, feeder))
-        kept = feeder.kept()
-    assert kept is not None and kept.lufs == pytest.approx(-6.0206, abs=0.001)
+
+    def full(_: float) -> None:
+        found.append(feeder.kept())
+
+    monkeypatch.setattr("ritmelli.audio.feeder.sleep", full)
+    feeder.ask(Feed(1, "https://a", 0.0, True, False))
+    feeder.keep(1)
+    feeder.run(lambda: not found)
+    [kept] = found
+    assert kept is not None and kept.ended
+    assert kept.lufs == pytest.approx(-6.0206, abs=0.001)
     assert kept.first == 0
     np.testing.assert_array_equal(np.concatenate(kept.blocks), audio, strict=True)
