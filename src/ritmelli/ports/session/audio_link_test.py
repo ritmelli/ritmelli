@@ -17,7 +17,7 @@ from ritmelli.ports.session.outbound import Outbound
 from ritmelli.ports.session.outbound_test import TLS
 from ritmelli.ports.session.relay_test import LIMITS, Held, Relay, block, framed, stamp
 
-_, _, PART = framed("audio_from_pc")
+SOUND, _, PART = framed("audio_from_pc")
 REFUSAL = b"\x88\2" + (4400).to_bytes(2)
 
 
@@ -195,9 +195,11 @@ def test_the_voice_stops_and_the_end_is_whole(caplog: pytest.LogCaptureFixture) 
     async def said(link: AudioLink, relay: Slow) -> None:
         relay.reads.set()
         wrongs = (), (ZeroDivisionError(),), (OSError(22, "lost"),)
-        for given, cancels, every, wrong in product(range(3), range(9), (0, 1), wrongs):
-            left = cancels = cancels or int(not wrong)
-            voice = Voice(*[stamp(0)] * given, *wrong, stamp(0))
+        stops = [(n, err) for err in wrongs for n in range(int(not err), 9)]
+        for given, every, (cancels, wrong) in product(range(3), (0, 1), stops):
+            left = cancels
+            sent = [SOUND, stamp(240)][:given]
+            voice = Voice(*sent, *wrong, block(240, 240))
             running = started(link, voice, relay.resume)
             socket, transport = await relay.taken.get()
             while not running.done():
@@ -210,7 +212,7 @@ def test_the_voice_stops_and_the_end_is_whole(caplog: pytest.LogCaptureFixture) 
             assert running.cancelled() if cancels else running.exception() in wrong
             assert not running_tasks() and (every or socket.close_code == 1000)
             assert (await relay.ended.get()).close_code == 1000
-            assert (relay.frames, len(voice.left)) == ([stamp(0)] * given + [PART], 1)
+            assert (relay.frames, len(voice.left)) == ([*sent, PART], 1)
             relay.frames.clear()
         for last, turns in product((REFUSAL, b"\x89\0"), range(40)):
             running = started(link, Voice(), relay.resume)
@@ -225,12 +227,9 @@ def test_the_voice_stops_and_the_end_is_whole(caplog: pytest.LogCaptureFixture) 
     assert "audio_link" not in caplog.text
 
 
-def test_what_the_relay_says_is_ignored_and_a_long_message_closes_the_link(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@patch.object(WebSocketWriter, "close", AsyncMock(side_effect=ClientError))
+def test_what_the_relay_says_is_ignored_and_a_long_message_closes_the_link() -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
-        hung_up = AsyncMock(side_effect=ClientError)
-        monkeypatch.setattr(WebSocketWriter, "close", hung_up)
         for sound, last, after in (
             (stamp(0), b"\x82\x7e\4\1" + bytes(1025), "again"),
             (stamp(0), b"", "again"),
@@ -250,11 +249,12 @@ def test_what_the_relay_says_is_ignored_and_a_long_message_closes_the_link(
 
 def test_a_relay_that_never_answers_holds_neither_the_start_nor_the_end() -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
-        failing = started(link, Voice(wrong := ZeroDivisionError()), relay.resume)
-        lost = started(link, Voice(TimeoutError()), relay.resume)
+        bad = Voice(wrong := ZeroDivisionError())
+        failing = started(link, bad, relay.resume)
+        lost = started(link, out := Voice(TimeoutError()), relay.resume)
         ending = started(link, voice := Voice(stamp(0)), relay.resume)
         voice.last = PART * 10**6
-        while voice.left or relay.taken.qsize() < 3:
+        while voice.left or bad.left or out.left:
             await asyncio.sleep(0)
         ending.cancel()
         relay.audio_answer = 503
