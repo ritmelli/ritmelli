@@ -72,10 +72,10 @@ def test_a_tone_keeps_its_pitch_length_and_loudness_from_any_microphone() -> Non
     out = np.concatenate(turned(To24k(), RawBlock(3, 0, 48000, level_and_hiss), sizes))
     assert out.shape == (600 * 50, 480)
     assert np.all(out[1:] == 8192)
-    to24k, second = To24k(), RawBlock(3, 0, 48000, noise(48000))
-    starts = range(0, 130 * 48000, 48000)
-    seconds = [to24k(second._replace(start=start)) for start in starts]
-    assert all(np.array_equal(late, seconds[1]) for late in seconds[2:])
+    repeated = RawBlock(3, 0, 48000, np.tile(noise(48000), 130))
+    blocks = turned(To24k(), repeated, repeat(960))
+    seconds = np.concatenate(blocks).reshape(130, 24000)
+    assert np.all(seconds[2:] == seconds[1])
 
 
 def test_what_24_khz_cannot_hold_does_not_fold_back_into_the_voice() -> None:
