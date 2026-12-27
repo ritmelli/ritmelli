@@ -15,7 +15,7 @@ from ritmelli.kernel import State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk, effects
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
-from ritmelli.storage.shelf import run
+from ritmelli.storage.shelf import file, run
 from ritmelli.storage.shelf.file import WaitingFile
 
 ONE = "fixture0001"
@@ -105,7 +105,7 @@ def test_a_file_waits_for_a_possible_download(tmp_path: Path) -> None:
         tell.assert_called_once_with(effects.SaveTurned("library/shelf.json", False))
         run.delete_audio(DeleteAudio(ONE, in_use=True), unheard)
         run.audio_released(AudioReleased(str(library / f"{ONE}.webm")), unheard)
-        for _ in range(3):
+        for _ in range(int(file.STARTS)):
             run.opened(tmp_path, State())
             assert ONE in there(library)
             run.save_shelf(SaveShelf(()), unheard)
