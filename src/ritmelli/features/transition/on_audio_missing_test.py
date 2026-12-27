@@ -48,3 +48,18 @@ def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> No
     for items, transition in moments:
         start = PLAYING.put(QueueState(items=items)).put(transition)
         assert audio_missing(start, MISSING) == Outcome(start)
+
+
+def test_the_next_song_is_as_sure_as_its_record_or_as_the_answer_to_its_id() -> None:
+    answer = Resolved(Resolve(VIDEO), "memory:two", "AbcdefghijK")
+    bare, sure = replace(HEAD, ref=VIDEO), replace(HEAD, from_youtube=True)
+    closed = LibraryState(unread=("library/shelf.json",))
+    cases = (
+        (HEAD, LibraryState(shelf=(RECORD,)), False),
+        (sure, LibraryState(shelf=(replace(RECORD, from_youtube=True),)), True),
+        (bare, closed, True),
+    )
+    for head, library, told in cases:
+        start = PLAYING.put(library).put(QueueState(items=(head,))).put(FINDING)
+        ready = resolved(audio_missing(start, MISSING).state, answer).state
+        assert ready[QueueState].items == (replace(bare, from_youtube=told),)

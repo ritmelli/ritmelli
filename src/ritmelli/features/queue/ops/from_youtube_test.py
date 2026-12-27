@@ -1,4 +1,12 @@
-from ritmelli.features.queue.ops.from_youtube import from_youtube, pasted_from_youtube
+from dataclasses import replace
+
+from ritmelli.features.library.state import Download, LibraryState, Record
+from ritmelli.features.queue.ops.from_youtube import (
+    from_youtube,
+    pasted_from_youtube,
+    youtube_answered,
+)
+from ritmelli.kernel import State
 
 ID = "private-keY"
 
@@ -23,3 +31,21 @@ def test_a_pasted_link_is_sure_when_it_names_the_video_and_an_id_alone_is_not() 
         ID: False,
     }
     assert {each: pasted_from_youtube(each) for each in given} == given
+
+
+def test_an_answered_id_is_sure_if_asked_for_and_no_record_of_it_is_not() -> None:
+    ref, live = f"youtube:{ID}", f"youtube:https://www.youtube.com/live/{ID}"
+    job = Download(ref, "download", "", "running", 0.0, None, None, False, 0.0)
+    plain = Record("r1", "Mine", 180.0, ID, None, None, "")
+    sure, other = replace(plain, from_youtube=True), replace(plain, youtube_id="other")
+    asked = LibraryState(shelf=(sure, other), downloads=(replace(job, id=live), job))
+    given = (
+        (asked, (ref, ID), True),
+        (asked, (ref, "abcdefghijk"), False),
+        (asked, (live, ID), False),
+        (replace(asked, shelf=(sure, plain)), (ref, ID), False),
+        (replace(asked, downloads=asked.downloads[:1]), (ref, ID), False),
+        (LibraryState(unread=("library/shelf.json",)), (ref, ID), True),
+    )
+    told = [youtube_answered(State().put(library), *of) for library, of, _ in given]
+    assert told == [sure for *_, sure in given]
