@@ -6,6 +6,10 @@ pt = "Mixagem"
 en = "Game"
 pt = "Jogo"
 
+["mix.music"]
+en = "Music"
+pt = "Música"
+
 ["mix.monitor_volume"]
 en = "Headphones"
 pt = "Fone"

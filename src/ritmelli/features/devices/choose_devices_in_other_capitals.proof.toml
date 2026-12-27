@@ -1,0 +1,9 @@
+[seed.devices]
+inputs = ["USB MIC"]
+chosen_mic = "Usb mic"
+
+[[step]]
+role = "pc"
+command = "choose_devices"
+args = {headphones = "Speakers"}
+state = {"devices.active_mic" = "Usb mic"}
