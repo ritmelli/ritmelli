@@ -34,7 +34,7 @@ from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
 from ritmelli.health import ends, shelf_gone
 from ritmelli.health import watch as health
-from ritmelli.kernel import Constant, Effect, Event, Role
+from ritmelli.kernel import Constant, Effect, Emit, Event, Role
 from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
@@ -182,23 +182,9 @@ def remote_token(data_folder: Path, /) -> str:
     return token
 
 
-def start_counted() -> bool:
-    """Whether the disk has this start in the count of each download left."""
-    try:
-        shelf.count_start()
-    except OSError as error:
-        print(
-            f"downloads left wait for the next start, this one is not counted: {error}",
-            file=sys.stderr,
-        )
-        return False
-    return True
-
-
 def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
     """Starts the sources, and gives the keeper with the state the app opens with and
-    the setup of the sound. The downloads that the last runs did not end go on, once
-    this start is counted."""
+    the setup of the sound."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     loaded = loaded.put(
@@ -221,9 +207,26 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
         railed(mixed_executors()),
         loaded.put(seeded).put(voiced),
     )
-    if left := shelf.left():
-        keeper.post(DownloadsLeft(left, start_counted()))
     return keeper, setup
+
+
+def post_downloads_left(post: Emit, /) -> None:
+    """The downloads that the last runs did not end go on, once the disk has this start
+    in their count. An app that does not open asks for none, so this comes after the
+    port and the sound, which can fail."""
+    left = shelf.left()
+    if not left:
+        return
+    try:
+        shelf.count_start()
+    except OSError as error:
+        print(
+            f"downloads left wait for the next start, this one is not counted: {error}",
+            file=sys.stderr,
+        )
+        post(DownloadsLeft(left, counted=False))
+    else:
+        post(DownloadsLeft(left, counted=True))
 
 
 def served(port: int, invite: str | None = None, /) -> Served:
@@ -251,6 +254,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         keeper.snapshot().state[MixState].volume,
         flush=True,
     )
+    post_downloads_left(keeper.post)
     keeper.start()
     gc.freeze()
     stop_aftermath = aftermath.start()

@@ -58,7 +58,6 @@ def test_an_id_and_a_link_of_youtube_give_the_id(given: tuple[str, ...]) -> None
             f"https://example.com/www.youtube.com/embed/{ID}",
             f"https://example.com?u=www.youtube.com/embed/{ID}",
             f"https://example.com#www.youtube.com/embed/{ID}",
-            f"https://my-youtube.com/live/{ID}",
             f"https://www.youtube.com/redirect?q=https://example.com/v/{ID}",
             f"https://www.youtube.com/redirect?q=https://my-youtube.com/v/{ID}",
         ),

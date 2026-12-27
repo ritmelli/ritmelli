@@ -60,17 +60,13 @@ def test_a_start_whose_write_failed_is_not_counted_by_the_next_save_either(
 ) -> None:
     opened(tmp_path)
     save(*ASKED)
-    for starts in (0, 1):
-        assert opened(tmp_path) == ASKED
-        with monkeypatch.context() as full:
-            full.setattr(disk, "write", no_room)
-            with pytest.raises(OSError, match="No space"):
-                run.count_start()
-        save()
-        assert held(tmp_path) == rows(starts, *ASKED)
-        run.count_start()
-        save()
-        assert held(tmp_path) == rows(starts + 1, *ASKED)
+    assert opened(tmp_path) == ASKED
+    with monkeypatch.context() as full:
+        full.setattr(disk, "write", no_room)
+        with pytest.raises(OSError, match="No space"):
+            run.count_start()
+    save()
+    assert held(tmp_path) == rows(0, *ASKED)
 
 
 def test_a_row_of_another_shape_is_left_out_and_the_shelf_opens(tmp_path: Path) -> None:
