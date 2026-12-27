@@ -113,11 +113,16 @@ def test_a_file_waits_while_a_shelf_file_does_not_open(tmp_path: Path) -> None:
     assert shelf_file_of(tmp_path) == {"version": 1, "records": [], "imported": []}
 
 
-@pytest.mark.parametrize(("code", "goes"), [(ENOSPC, True), (EACCES, False)])
+@pytest.mark.parametrize(
+    ("code", "long", "goes"),
+    [(ENOSPC, 99, True), (ENOSPC, 1, False), (EACCES, 99, False)],
+)
 def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
-    code: int, goes: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    code: int, long: int, goes: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     saved(tmp_path, *IDS)
+    for name in IDS:
+        (tmp_path / "library" / f"{name}.webm").write_text(name * long, "utf-8")
     tried: list[float] = []
     write, audio = disk.write, tmp_path / "library" / f"{ONE}.webm"
 
@@ -140,7 +145,7 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     left = () if goes else IDS
     assert tuple(each.id for each in state[LibraryState].shelf) == left
     assert {each.stem for each in audio.parent.glob("*.webm")} == {*left}
-    said = "library/shelf.json is not saved. [Errno 13] refused"
+    said = f"library/shelf.json is not saved. [Errno {code}] refused"
     assert (closed, notes) == (() if goes else (said,), ())
     assert tried == [disk.TRIES] * (5 if goes else 3) + [1] + [disk.TRIES] * goes
 
@@ -174,9 +179,9 @@ def test_a_file_that_is_held_waits_and_the_others_go(
         run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
         hold(monkeypatch, "shelf.json", code=code)
         _, notes = run.opened(tmp_path, State())
-        assert audio.exists() == (code == EACCES)
+        assert audio.exists()
         assert notes == (f"library/shelf.json is not saved. [Errno {code}] held",)
-        assert swaps[-1] == (1 if code == EACCES else disk.TRIES)
+        assert swaps[-1] == 1
         hold(monkeypatch)
     saved(tmp_path, ONE)
     run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)

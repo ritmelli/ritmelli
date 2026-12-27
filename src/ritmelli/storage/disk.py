@@ -51,8 +51,12 @@ def versioned(
     return data
 
 
+def encoded(data: Json, /) -> bytes:
+    return json.dumps(data, indent=1).encode()
+
+
 def write(path: Path, data: Json, tries: float = TRIES, /) -> None:
-    write_bytes(path, json.dumps(data, indent=1).encode(), tries)
+    write_bytes(path, encoded(data), tries)
 
 
 def write_bytes(path: Path, data: bytes, tries: float = TRIES, /) -> None:

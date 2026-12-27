@@ -183,12 +183,15 @@ def _save(now: Opened, shelf: file.Shelf, tries: float = disk.TRIES, /) -> None:
     now.saved = shelf
 
 
-def _catch_up(now: Opened, gone: file.Shelf, tries: float = disk.TRIES, /) -> None:
-    """The disk says that a file left before it goes, unless it goes to make room."""
+def _catch_up(
+    now: Opened, gone: file.Shelf, room: int, tries: float = disk.TRIES, /
+) -> None:
+    """The disk says that a file left before it goes, unless it goes to make room, and
+    leaves enough of it for the disk to say so right after."""
     try:
         _save(now, gone, tries)
     except OSError as error:
-        if error.errno != ENOSPC:
+        if error.errno != ENOSPC or room < len(disk.encoded(file.data(gone))):
             raise
 
 
@@ -200,7 +203,7 @@ def _delete(now: Opened, path: Path, /) -> None:
     if same and not cited and (left := (_seen if listed else _listed)(path)):
         now.shelf = replace(gone, waiting=(*others, left))
         if now.saved != gone:
-            _catch_up(now, gone)
+            _catch_up(now, gone, left.size)
         try:
             path.unlink()
         except OSError:
@@ -222,7 +225,7 @@ def delete_waiting() -> tuple[str, ...]:
     held: list[WaitingFile] = []
     notes: list[str] = []
     try:
-        _catch_up(now, gone, 1)
+        _catch_up(now, gone, min(each.size for each in now.shelf.waiting), 1)
         for each in now.shelf.waiting:
             path = now.here / each.file
             try:
