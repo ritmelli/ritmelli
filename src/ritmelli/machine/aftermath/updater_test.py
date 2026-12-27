@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import os
@@ -8,8 +9,8 @@ from unittest import mock
 import pytest
 
 from ritmelli.diagnostics.calls_test import Told
+from ritmelli.machine.aftermath.readers import Opening, readers
 from ritmelli.machine.aftermath.start_test import opened, state
-from ritmelli.machine.aftermath.updater import Updater
 from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.update import client, run_state
 from ritmelli.update.client_test import Served, publish, run
@@ -41,23 +42,24 @@ def left(folder: Path, reached: int, *refused: OSError) -> bytes:
     return (folder / run_state.NAME).read_bytes()
 
 
-def test_each_error_of_the_update_task_is_told_once_each_time_the_app_opens(
+def test_each_round_that_failed_is_told_once_also_when_the_app_opens_again(
     tmp_path: Path, recorded: Told
 ) -> None:
     text = " ".join([*SECRETS, "Áudio"])
     first = state(tmp_path, LookupError(text), nova={"notas": SECRETS}, log=text)
+    before = first.replace(json.loads(first)["quando"].encode(), b"before")
     second, well = caused("KeyError"), b'{"estado": "pronta"}'
     offline = caused("URLError", "gaierror")
-    states = [None, first, first, second, well, first, second, offline, offline]
+    states = [None, offline, offline, well, before, None, before]
     opened(tmp_path, *states, first, second)
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
     once = [("updater", "round", True), ("updater", "check", True)]
-    assert told == [*once, ("updater", "check", False)]
+    assert told == [("updater", "check", False), once[0], *once]
     gone, busy = (caused("HTTPError", http=each) for each in (404, 503))
     ready = [each.replace(b"parado", b"pronta") for each in (gone, busy)]
     assert opened(tmp_path, second, gone, *ready) == [20, *[600] * 4]
     types = [each["fault"]["type"] for each in recorded]
-    assert types == "LookupError KeyError URLError KeyError HTTPError HTTPError".split()
+    assert types == ["URLError", *["LookupError"] * 2, "KeyError", *["HTTPError"] * 3]
     assert not [secret for secret in SECRETS if secret in str(recorded)]
 
 
@@ -79,7 +81,8 @@ def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
     ]
     rest = "Refused HTTPError ValueError BadStatusLine SSLError BrokenPipeError".split()
     others += [each for name in rest for each in ((name,), (name, "URLError"))]
-    opened(tmp_path, *(caused(*types) for types in (*offline, *others) * 2))
+    twice = [caused(*types) for types in (*offline, *others) for _ in range(2)]
+    opened(tmp_path, *twice)
     told = [(each["process"], each["opens"]) for each in recorded]
     quiet = [("updater", False)] * len(offline)
     assert told == [*quiet, *[("updater", True)] * len(others)]
@@ -117,8 +120,10 @@ def test_a_state_swapped_for_a_bigger_one_as_it_opens_is_held_to_the_limit(
 ) -> None:
     """Windows refuses the swap of an open file, so it closes before the decoding."""
     bigger, next_ = tmp_path / "bigger", tmp_path / "next"
-    small, updater = caused("LookupError"), Updater(tmp_path)
-    for file in (tmp_path / run_state.NAME, next_):
+    small = state(tmp_path, LookupError(), nova={"versao": "x", "notas": "x"}, log="x")
+    app = Opening(tmp_path, mock.Mock())
+    opened(tmp_path, None)
+    for file in (tmp_path / "atualizacao" / run_state.NAME, next_):
         file.write_bytes(small)
     bigger.write_bytes(caused("KeyError") + b" " * (256 << 10))
     swaps, loads, steps = [bigger, next_], json.loads, list[object]()
@@ -140,8 +145,8 @@ def test_a_state_swapped_for_a_bigger_one_as_it_opens_is_held_to_the_limit(
     monkeypatch.setattr(Path, "open", opens)
     monkeypatch.setattr(json, "loads", decodes)
     with pytest.raises(ValueError):
-        updater.read()
-    updater.read()
+        readers["updater"](app, None)
+    assert readers["updater"](app, None) == hashlib.sha256(small).hexdigest()
     assert steps == ["rb", (256 << 10) + 1, "rb", len(small), "decoded"]
     assert [each["fault"]["type"] for each in recorded] == ["LookupError"]
 
@@ -159,6 +164,6 @@ def test_a_damaged_or_huge_state_is_an_error_of_the_read_and_tells_nothing_of_it
     unread = [("aftermath.updater", each) for each in ("JSONDecodeError", "ValueError")]
     assert told == [*unread, unread[1], ("check", "LookupError")]
     assert "Secreto" not in str(recorded)
-    (tmp_path / "unreadable" / run_state.NAME).mkdir(parents=True)
+    (tmp_path / "unreadable/atualizacao" / run_state.NAME).mkdir(parents=True)
     with pytest.raises(OSError):
-        Updater(tmp_path / "unreadable").read()
+        readers["updater"](Opening(tmp_path / "unreadable", mock.Mock()), None)
