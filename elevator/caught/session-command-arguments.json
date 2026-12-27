@@ -1,7 +1,8 @@
 {
   "caught": [
     {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T21:38:26+00:00", "tool": "pyright"},
-    {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportArgumentType", "time": "2026-12-27T19:09:45+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportArgumentType", "time": "2026-12-27T19:09:45+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportConstantRedefinition", "time": "2026-12-27T19:31:14+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "62ef383cb6488b46ee247d0db47efcd117b279aa606b1638edd33b19294e7f34"
+  "fingerprint": "2ef5255ba3cf36b07cf327cbe0b5ea548673540d04abd791559f25673ad89a69"
 }

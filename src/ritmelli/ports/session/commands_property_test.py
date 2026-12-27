@@ -15,21 +15,23 @@ IDS = [form.format(n) for n in range(300) for form in ("{}", "a_{:->62}", "A_{:-
 OTHERS = "duck move pause play play_queued previous remove resume skip volume".split()
 OFFERED = (*["request"] * 4, *OTHERS, "play_test_tone", "warm_up") * 3
 NEVER_OFFERED = ("../play", "SKIP", " skip", "", *("skip" + c for c in " \n\0/"))
+NAMES = (*OFFERED, *NEVER_OFFERED, "warm-up", "skip?a", "%73kip")
 ARGS = [(k, v) for k in "T exact_title id level mode qid text to".split() for v in JSON]
-OPTIONS: dict[str, dict[str, object]] = {"request": {"text": "three", "another": True}}
-OPTIONS.update(volume={"step": "down"}, previous={"track": True})
+ARGS.extend([("db", 9.0), ("ms", -9)])
+CASES: dict[str, dict[str, object]] = {"request": {"text": "three", "another": True}}
+CASES.update(volume={"step": "down"}, previous={"track": True})
+CASES["play"] = {"id": "r1", "start": 2, "resume": True, "repeat": True, "on_top": True}
 CHANGES: dict[str, tuple[Any, ...]] = {
     "link": ("takes", "holds", "drops"),
     "offered": ((), OFFERED, OFFERED, OFFERED[1:15:2], OTHERS[4:]),
     "fits": (True, True, False),
     "rev": (0, 101, 102),
 }
+STEPS = (*["take"] * 9, *["end"] * 3, *["torn"] * 2, *CHANGES)
 HOURS = iter(range(0, 10**12, 3600)).__next__
 
 
 class Session:
-    """A fake app, a fake link, and what the rules say that each one gets."""
-
     def __init__(self, seed: int, kept: int, answers: list[Any]) -> None:
         self.draw, self.kept, self.answers = random.Random(seed), kept, answers
         self.now = now = {kind: values[0] for kind, values in CHANGES.items()}
@@ -72,8 +74,7 @@ class Session:
         self.ended.add(asyncio.current_task())
 
     def step(self) -> tuple[str, object]:
-        kind = self.draw.choice((*["take"] * 9, *["end"] * 3, *["torn"] * 2, *CHANGES))
-        if kind in ("take", "torn"):
+        if (kind := self.draw.choice(STEPS)) in ("take", "torn"):
             return self.take(kind == "torn")
         if kind == "end":
             id_ = self.draw.choice([*self.running, IDS[self.newest + 1]])
@@ -88,9 +89,8 @@ class Session:
         draw, now = self.draw, self.now
         self.newest += draw.random() < 0.6
         id_ = IDS[self.newest - draw.choice((0, draw.randrange(16)))]
-        name = draw.choice((*OFFERED, *NEVER_OFFERED, "warm-up", "skip?a", "%73kip"))
-        args = dict(draw.sample([*ARGS, ("db", 9.0), ("ms", -9)], draw.randrange(16)))
-        args = OPTIONS.get(name, args) if not torn and len(args) == 1 else args
+        name, args = draw.choice(NAMES), dict(draw.sample(ARGS, draw.randrange(16)))
+        args = CASES.get(name, args) if not torn and len(args) == 1 else args
         message = {"type": "command", "id": id_, "name": name, "args": args, "later": 1}
         if torn:
             field, *own = draw.choice((("id", "{}", "abc."), ("name",), ("args", "{}")))
