@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
 
@@ -15,6 +16,7 @@ VERSION = 1
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
 type Fields = Mapping[str, tuple[type[Any], str]]
+type Settings = tuple[dict[str, Json], dict[str, Json]]
 
 
 class Opened(NamedTuple):
@@ -22,6 +24,8 @@ class Opened(NamedTuple):
     fields: Fields
     values: dict[str, Json]
     unknown: dict[str, Json]
+    known: disk.Held
+    theirs: Settings
     blocked: str | None
 
 
@@ -56,9 +60,7 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
-def _settings(
-    held: disk.Held, /
-) -> tuple[dict[str, Json], dict[str, Json]] | disk.Unreadable:
+def _settings(held: disk.Held, /) -> Settings | disk.Unreadable:
     data = disk.parsed(held)
     if not isinstance(data, disk.Unreadable | None):
         data = disk.versioned(data, VERSION, {"values": dict})
@@ -71,16 +73,11 @@ def _settings(
             return {}, {}
 
 
-def _joined(now: Opened, *contents: disk.Held) -> Opened:
-    """The settings of each content that opens join those of the run, which win. Of two
-    contents, the last one wins."""
-    values, unknown = dict[str, Json](), dict[str, Json]()
-    for held in contents:
-        settings = _settings(held)
-        if not isinstance(settings, disk.Unreadable):
-            values |= settings[0]
-            unknown |= settings[1]
-    return now._replace(values=values | now.values, unknown=unknown | now.unknown)
+def _theirs(held: disk.Held, seen: disk.Held, theirs: Settings, /) -> Settings:
+    """What another program has in the file: the settings of held, once it opens and is
+    not what the run saw last."""
+    settings = theirs if held == seen else _settings(held)
+    return theirs if isinstance(settings, disk.Unreadable) else settings
 
 
 def opened(
@@ -108,7 +105,8 @@ def opened(
         )
         old_pedal = {}
     path = folder / LIBRARY / NAME
-    settings = _settings(disk.contents(path))
+    held = disk.contents(path)
+    settings = _settings(held)
     if isinstance(settings, disk.Unreadable):
         notes.append(
             f"{LIBRARY}/{NAME} is blocked ({settings.reason}):"
@@ -125,7 +123,7 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    memory[:] = [Opened(path, fields, values, unknown, blocked)]
+    memory[:] = [Opened(path, fields, values, unknown, held, ({}, {}), blocked)]
     return state, tuple(notes)
 
 
@@ -149,7 +147,10 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
         )
     now.values[effect.name] = effect.value
     held = [disk.contents(now.path)]
-    joined = _joined(now, *held)
-    data: Json = {**joined.unknown, "version": VERSION, "values": joined.values}
-    disk.write(now.path, data, lambda: held.append(disk.contents(now.path)))
-    memory[0] = _joined(now, held[0], held[-1])
+    theirs = _theirs(held[0], now.known, now.theirs)
+    values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
+    data = disk.encoded({**unknown, "version": VERSION, "values": values})
+    disk.write_bytes(now.path, data, lambda: held.append(disk.contents(now.path)))
+    for seen, each in pairwise(held):
+        theirs = _theirs(each, seen, theirs)
+    memory[0] = now._replace(known=data, theirs=theirs)

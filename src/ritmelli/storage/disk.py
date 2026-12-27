@@ -67,10 +67,12 @@ def versioned(
     return data
 
 
-def write(
-    path: Path, data: Json, /, before: Callable[[], object] = lambda: None
-) -> None:
-    write_bytes(path, json.dumps(data, indent=1).encode(), before)
+def encoded(data: Json, /) -> bytes:
+    return json.dumps(data, indent=1).encode()
+
+
+def write(path: Path, data: Json, /) -> None:
+    write_bytes(path, encoded(data))
 
 
 def write_bytes(
