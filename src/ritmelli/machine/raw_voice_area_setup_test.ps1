@@ -54,7 +54,7 @@ switch ($Part) {
       Set-ItemProperty -LiteralPath $key -Name _dll_sha256 -Value (Get-Hash $dll)
     }
     $now = Get-ItemProperty -LiteralPath $key
-    "the PC: audiosrv $((Get-Service audiosrv).Status), the hook '$Hook', micfx.dll $(Get-Hash $dll), _dll_sha256 $($now._dll_sha256), _sources $($now._sources), the one of the setup $(Get-Hash "$App\_internal\microfone\micfx.dll")"
+    "the PC: new files belong to $([Security.Principal.WindowsIdentity]::GetCurrent().Owner), audiosrv $((Get-Service audiosrv).Status), the hook '$Hook', micfx.dll $(Get-Hash $dll), _dll_sha256 $($now._dll_sha256), _sources $($now._sources), the one of the setup $(Get-Hash "$App\_internal\microfone\micfx.dll")"
   }
   # What happens on the PC while a run goes on, each with its time, and a file for each moment at which the test acts
   'watch' {

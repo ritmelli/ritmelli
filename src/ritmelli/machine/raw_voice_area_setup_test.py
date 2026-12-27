@@ -4,6 +4,7 @@ photo that says so is made here, from the outside, with no function of the scrip
 in raw_voice_area_script_test.py, says which cases a push runs."""
 
 import base64
+import ctypes
 import difflib
 import hashlib
 import json
@@ -21,6 +22,7 @@ from typing import Any
 import pytest
 
 from ritmelli.machine.installed import APO_KEY, OUR_CLSIDS
+from ritmelli.machine.protected_folder import ADMINISTRATORS
 from ritmelli.machine.raw_voice_area_script_test import (
     NOW,
     ROOT,
@@ -112,6 +114,30 @@ def refusals() -> list[str]:
     return bad
 
 
+def own_by_administrators() -> None:
+    """The bash of the job makes the user the owner of each new file. The PowerShell
+    that a person opens as administrator gives them to Administrators, and the app
+    refuses a folder of another owner."""
+    windows: Any = ctypes
+    kernel = windows.WinDLL("kernel32", use_last_error=True)
+    rights = windows.WinDLL("advapi32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    process = ctypes.c_void_p(kernel.GetCurrentProcess())
+    token, administrators = ctypes.c_void_p(), ctypes.c_void_p()
+    query_and_adjust_default, token_owner = 0x0088, 4
+    done = rights.OpenProcessToken(
+        process, query_and_adjust_default, ctypes.byref(token)
+    )
+    done = done and rights.ConvertStringSidToSidW(
+        ctypes.c_wchar_p(ADMINISTRATORS), ctypes.byref(administrators)
+    )
+    size = ctypes.sizeof(administrators)
+    done = done and rights.SetTokenInformation(
+        token, token_owner, ctypes.byref(administrators), size
+    )
+    assert done, windows.WinError(windows.get_last_error())
+
+
 def ask(part: str, work: Path, *more: str, seconds: float = 60) -> str:
     log = work / f"{part}-{new_id()}.txt"
     code, said = finish(start(asked(part, work, *more), log), log, seconds)
@@ -176,7 +202,15 @@ def registry() -> Photo:
         except FileNotFoundError:
             later = []
     seen["restart|the files that Windows moves as it restarts"] = json.dumps(later)
+    return seen | firewall()
+
+
+def firewall() -> Photo:
+    """The rules of Ritmelli whole, with the id that Windows gives to each apart."""
+    seen: Photo = {}
     rules: Counter[str] = Counter()
+    if sys.platform != "win32":
+        return seen
     with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, RULES) as key:
         for index in range(winreg.QueryInfoKey(key)[1]):
             name, data, _ = winreg.EnumValue(key, index)
@@ -460,6 +494,7 @@ def pc(request: pytest.FixtureRequest) -> Iterator[Pc]:
     if bad := refusals():
         pytest.fail(f"nothing was downloaded nor installed: {'; '.join(bad)}")
     here = Pc(request.config.pluginmanager.getplugin("capturemanager"))
+    own_by_administrators()
     here.work.mkdir()
     git = ["git", "hash-object", str(SCRIPT)]
     blob = subprocess.run(git, capture_output=True, text=True, cwd=ROOT, timeout=20)
