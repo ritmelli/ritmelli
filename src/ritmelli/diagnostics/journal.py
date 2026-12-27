@@ -74,10 +74,10 @@ def _marked(told: bytes, /) -> bool:
 def previous_of(file: Path, /) -> Previous | None:
     """None before the first run, when the file cannot be read, or after a run that left
     no line in it, even one whose earlier lines fill the copy. An older run with lines
-    in the file still comes, with its own cause, when the last one could not do what
-    _mark_refused does, or when a power cut took all its lines, unless the older one had
-    closed and the cut left something, such as zeros, after its end line. A run that
-    filled a file goes on in the next one, under the same start line."""
+    in the file still comes, with its own cause, when the last was killed before its
+    first line, could not do what _mark_refused does, or lost all to a power cut, unless
+    the older had closed and the cut left something, such as zeros, after its end line.
+    A run that filled a file goes on in the next one, under the same start line."""
     try:
         with file.open("rb") as live:
             told, seen = live.read(), os.fstat(live.fileno())
@@ -133,8 +133,8 @@ class Journal:
         self._counted = dict[str, Counted]()
         self._door = threading.RLock()
         self._due = time.monotonic() + PULSE_S
-        self._thread = threading.Thread(target=self._run, name="journal", daemon=True)
-        self._thread.start()
+        self.writer = threading.Thread(target=self._run, name="journal", daemon=True)
+        self.writer.start()
 
     def put(self, told: Told, /) -> None:
         with self._door:
@@ -173,7 +173,7 @@ class Journal:
     def end(self, cause: str, /) -> None:
         """Waits for the disk, but only up to LAST_WORDS_S."""
         self.ended(cause)
-        self._thread.join(LAST_WORDS_S)
+        self.writer.join(LAST_WORDS_S)
 
     def _run(self) -> None:
         self._write(b"")
@@ -189,7 +189,7 @@ class Journal:
                 self._write(line)
                 with contextlib.suppress(Exception):
                     self._hear(record, line)
-            if not count % SLICE:
+            if self._open and not count % SLICE:
                 time.sleep(PAUSE_S)
         self._close()
 
@@ -321,14 +321,15 @@ def ended(cause: LiteralString, /) -> None:
 
 
 @contextlib.contextmanager
-def journal(logs: Path, build: Mapping[str, str], /) -> Generator[None]:
-    """While it is open, every record of this process goes to the journal in logs."""
+def journal(logs: Path, build: Mapping[str, str], /) -> Generator[threading.Thread]:
+    """While it is open, every record of this process goes to the journal in logs. Gives
+    the thread that writes them, which can go on after the end."""
     made = Journal(logs, build)
     _running.append(made)
     calls.record_with(made.put)
     cause = "closed"
     try:
-        yield
+        yield made.writer
     except Exception as error:
         cause = "fault"
         calls.fault(error, "main")
