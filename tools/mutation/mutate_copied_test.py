@@ -81,10 +81,11 @@ def test_the_linux_supervisor_reaps_each_generation_even_on_a_stop(
 ) -> None:
     libc, calls = mock.Mock(), mock.MagicMock()
     worker = calls.open.return_value.__enter__.return_value
-    worker.wait.side_effect = KeyboardInterrupt
+    worker.wait.side_effect = lambda: signal.raise_signal(signal.SIGINT)
     worker.returncode = -9
     libc.prctl.return_value = 0
-    monkeypatch.setattr(ctypes, "CDLL", mock.Mock(return_value=libc))
+    calls.load.return_value = libc
+    monkeypatch.setattr(ctypes, "CDLL", calls.load)
     monkeypatch.setattr(subprocess, "Popen", calls.open)
     monkeypatch.setattr(os, "waitpid", calls.wait)
     monkeypatch.setattr(mutate, "terminate", calls.end)
@@ -95,6 +96,7 @@ def test_the_linux_supervisor_reaps_each_generation_even_on_a_stop(
     assert ctypes.c_ubyte(mutate.run(args)).value == mutate.TEST_FAILED
     children.read_text.assert_called_with("utf-8")
     path.assert_called_once_with("/proc/thread-self/children")
+    calls.load.assert_called_once_with(None)
     libc.prctl.assert_called_once_with(36, 1, 0, 0, 0)
     calls.open.assert_called_once_with(["test"])
     worker.kill.assert_called_once_with()
