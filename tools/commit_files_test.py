@@ -44,7 +44,7 @@ def committed_by_git(root: Path, mode: str, named: str, path: bytes) -> None:
 
 
 def test_each_file_of_the_commit_comes_out_with_the_bytes_of_its_object(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     git(tmp_path, "init", "-q")
     git(tmp_path, "config", "core.attributesFile", str(tmp_path / ".git/of_the_person"))
@@ -57,6 +57,7 @@ def test_each_file_of_the_commit_comes_out_with_the_bytes_of_its_object(
     whole = {path: text.encode() for path, text in FILES.items()}
     whole["ui/src/a\tb.js"] = whole["LICENSE"]
     whole["ui/src/caf\udce9.js"] = whole["ui/src/main.js"]
+    monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path.parent))
     assert commit_files.committed(tmp_path) == whole
 
 
@@ -99,7 +100,7 @@ def test_a_commit_that_git_cannot_give_whole_or_in_time_is_an_error(
     for _ in range(2):
         with pytest.raises(subprocess.TimeoutExpired):
             commit_files.committed(tmp_path)
-    asked = [(call.args[0][3], call.kwargs["timeout"]) for call in run.mock_calls]
+    asked = [(call.args[0][4], call.kwargs["timeout"]) for call in run.mock_calls]
     assert asked == [("ls-tree", GIT_TIMEOUT)] * 2 + [("cat-file", GIT_TIMEOUT)]
 
 

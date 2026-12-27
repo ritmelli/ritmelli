@@ -2,10 +2,10 @@
 the bytes of its object. A byte of a name that is not UTF-8 comes out as surrogateescape
 writes it.
 
-No attribute, no replaced object and no change with no commit reaches them, and git is
-told to fetch none. With no commit, no git, an object that the clone does not hold
-whole, or a link or a submodule, which is no plain file, it ends with one line and gives
-no file."""
+No attribute, no replaced object, no GIT_WORK_TREE and no change with no commit reaches
+them, and git is told to fetch none. With no commit, no git, an object that the clone
+does not hold whole, or a link or a submodule, which is no plain file, it ends with one
+line and gives no file."""
 
 import os
 import subprocess
@@ -16,7 +16,7 @@ from subprocess import CompletedProcess
 
 from check import GIT_TIMEOUT
 
-GIT = ("git", "--git-dir=.git", "--no-replace-objects")
+GIT = ("git", "--git-dir=.git", "--work-tree=.", "--no-replace-objects")
 NO_FETCH = {"GIT_NO_LAZY_FETCH": "1"}
 NO_PAGE = "no page written: it comes from the commit that this clone is on, and git"
 PLAIN_FILE = (b"100644", b"100755")
