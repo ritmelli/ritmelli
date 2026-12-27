@@ -106,7 +106,7 @@ def find_album_track(effect: FindAlbumTrack, emit: Emit, /) -> None:
         emit(AlbumTrackFound(effect, None))
 
 
-@runs(DownloadAudio, rail="storage")
+@runs(DownloadAudio, rail="sources")
 def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
     source, _, name = effect.ref.partition(":")
     if source != "mock":

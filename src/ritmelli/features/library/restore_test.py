@@ -2,12 +2,13 @@ from dataclasses import replace
 
 from ritmelli.features.library.delete import Delete
 from ritmelli.features.library.delete_test import ONE, THREE, TWO
+from ritmelli.features.library.ops.let_go import let_go
 from ritmelli.features.library.restore import Restore
 from ritmelli.features.library.state import LibraryState, Removed
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.spread_tempo_test import EMPTY
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.kernel import Outcome, Rejected
+from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.storage.effects import SaveShelf
 from ritmelli.testing import run
 
@@ -26,6 +27,8 @@ def test_two_records_deleted_and_put_back_in_any_order_take_their_places() -> No
     assert run(run(down, Restore("r3")).state, Restore("r2")).state == start
     assert run(run(up, Restore("r2")).state, Restore("r3")).state == start
     assert run(run(up, Restore("r3")).state, Restore("r2")).state == start
+    assert let_go(start, (Removed(MINE, ()),)).effects == ()
+    assert let_go(State(), ()) == Outcome(State())
 
 
 def test_a_record_saved_again_gives_place_and_name_to_the_one_of_before() -> None:

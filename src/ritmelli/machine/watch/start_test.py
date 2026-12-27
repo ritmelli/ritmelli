@@ -11,6 +11,7 @@ import pytest
 from ritmelli.audio import run as audio
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.mock import meter
+from ritmelli.diagnostics.box import running
 from ritmelli.diagnostics.calls import Record, record_with
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch import start
@@ -49,7 +50,7 @@ class Pc:
     go on by each wait of the watch, and by what holds the whole app in that turn. That
     comes right after as many reads of a clock as each of `after` says: 0 is still in
     the wait, and from 1 to 3 the watch has read some of its clocks and not the rest, or
-    not come back from the last."""
+    not come back from the last. The app closes once each job ended."""
 
     def __init__(
         self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /, *after: int
@@ -101,6 +102,7 @@ class Pc:
             def wait(self, timeout: float | None = None) -> bool:
                 nonlocal holds
                 if (by := next(left, None)) is None:
+                    running.clear()
                     by = closed
                     ended.set()
                 else:

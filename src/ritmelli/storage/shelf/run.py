@@ -1,12 +1,9 @@
 import ntpath
-import os
 from collections.abc import Iterable, Mapping
-from contextlib import suppress
 from dataclasses import asdict, dataclass, fields, replace
-from errno import ENOSPC
 from pathlib import Path, PureWindowsPath
 
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.kernel import Emit, State, message, runs
 from ritmelli.kernel.codec import Json, decode
 from ritmelli.storage import disk
@@ -21,7 +18,7 @@ from ritmelli.storage.effects import (
 from ritmelli.storage.legacy import library
 from ritmelli.storage.legacy.folder import LIBRARY
 from ritmelli.storage.shelf import file
-from ritmelli.storage.shelf.file import Shelf, WaitingFile
+from ritmelli.storage.shelf.file import Shelf
 
 NAME = "shelf.json"
 OLD = "library.json"
@@ -37,7 +34,6 @@ class Opened:
     cited: set[str]
     undeletable: str | None
     pending: dict[str, Path]
-    saved: Shelf
 
 
 memory: list[Opened] = []
@@ -148,9 +144,9 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     shelf = _shelf(here, _split(f"{LIBRARY}/{OLD}", [*old], notes)[0], notes, unread)
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
-    memory[:] = [Opened(here, shelf, files, cited, shelf.blocked or note, {}, shelf)]
+    memory[:] = [Opened(here, shelf, files, cited, shelf.blocked or note, {})]
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
-    return state.put(shown), (*notes, *delete_waiting())
+    return state.put(shown), tuple(notes)
 
 
 def _opened() -> Opened:
@@ -159,82 +155,16 @@ def _opened() -> Opened:
     return memory[0]
 
 
-def _seen(path: Path, /) -> WaitingFile | None:
-    if not path.is_file():
-        return None
-    found = path.stat()
-    return WaitingFile(path.name, found.st_size, found.st_mtime_ns)
-
-
-def _listed(path: Path, /) -> WaitingFile | None:
-    """With the time of now, so a copy put back from a backup is not the one listed."""
-    with suppress(OSError):
-        os.utime(path)
-    return _seen(path)
-
-
-def _cited(now: Opened, /) -> set[str]:
-    aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
-    return now.cited | _names(now.shelf.records) | aside
-
-
-def _save(now: Opened, shelf: file.Shelf, /) -> None:
-    disk.write(now.here / NAME, file.data(shelf))
-    now.saved = shelf
-
-
-def _catch_up(now: Opened, gone: file.Shelf, /) -> None:
-    """The disk says that a file left before it goes, unless it goes to make room."""
-    try:
-        _save(now, gone)
-    except OSError as error:
-        if error.errno != ENOSPC:
-            raise
+def left() -> tuple[DownloadAsked, ...]:
+    """The downloads that the last runs did not end. While the shelf file does not open
+    there are none, since no record could be saved."""
+    rows = _opened().shelf.downloads
+    return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
 
 
 def _delete(now: Opened, path: Path, /) -> None:
-    listed = [each for each in now.shelf.waiting if each.file == path.name]
-    others = tuple(each for each in now.shelf.waiting if each.file != path.name)
-    gone, same = replace(now.shelf, waiting=others), not listed or _seen(path) in listed
-    cited = ntpath.normcase(path.name) in _cited(now)
-    if same and not cited and (left := (_seen if listed else _listed)(path)):
-        now.shelf = replace(gone, waiting=(*others, left))
-        if now.saved != gone:
-            _catch_up(now, gone)
-        try:
-            path.unlink()
-        except OSError:
-            _save(now, now.shelf)
-            raise
-    now.shelf = gone
-    if now.saved != gone:
-        _save(now, gone)
-
-
-def delete_waiting() -> tuple[str, ...]:
-    """As the app opens and holds no file, deletes each one a delete left waiting."""
-    now = _opened()
-    if now.undeletable or not now.shelf.waiting:
-        return ()
-    cited, gone = _cited(now), replace(now.shelf, waiting=())
-    held: list[WaitingFile] = []
-    notes: list[str] = []
-    try:
-        _catch_up(now, gone)
-        for each in now.shelf.waiting:
-            path = now.here / each.file
-            try:
-                if each == _seen(path) and ntpath.normcase(each.file) not in cited:
-                    path.unlink()
-            except OSError as error:
-                held.append(each)
-                notes.append(f"{LIBRARY}/{each.file} waits for the next start. {error}")
-        now.shelf = replace(gone, waiting=tuple(held))
-        if now.saved != now.shelf:
-            _save(now, now.shelf)
-    except OSError as error:
-        notes.append(f"{LIBRARY}/{NAME} is not saved. {error}")
-    return tuple(notes)
+    if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records):
+        path.unlink(missing_ok=True)
 
 
 @runs(SaveShelf, rail="storage")
@@ -250,18 +180,10 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
             )
     names = now.files | {each.record: each.name for each in effect.files}
     rows = [asdict(record) for record in effect.shelf]
-    now.shelf = file.written(now.shelf, rows, names)
+    asked = [asdict(each) for each in effect.asked]
+    now.shelf, data = file.written(now.shelf, rows, names, asked, effect.ended)
     now.files |= _files(now.shelf.records)
-    left = () if now.undeletable else effect.waiting
-    paths = [_audio(now.here, names.get(record)) for record in left]
-    found = [*now.shelf.waiting, *filter(None, map(_listed, filter(None, paths)))]
-    cited = _cited(now)
-    kept = [each for each in found if ntpath.normcase(each.file) not in cited]
-    for back in {*now.shelf.waiting} - {*kept}:
-        with suppress(OSError):
-            os.utime(now.here / back.file)
-    now.shelf = replace(now.shelf, waiting=tuple(kept))
-    _save(now, now.shelf)
+    disk.write(now.here / NAME, data)
 
 
 @runs(FindAudio, rail="storage")

@@ -21,11 +21,13 @@ def analysis_if_due(
     return Outcome(asked, effects=(*effects, ask_or_wait(asked, record.id)))
 
 
-def deck_analysis_if_due(state: State, /) -> Outcome[Result]:
+def deck_analysis_if_due(
+    state: State, effects: tuple[Effect, ...], /
+) -> Outcome[Result]:
     on_deck = listened(state)
     if on_deck is None:
-        return Outcome(state)
-    return analysis_if_due(state, on_deck, ())
+        return Outcome(state, effects=effects)
+    return analysis_if_due(state, on_deck, effects)
 
 
 def ask_or_wait(state: State, record: str, /) -> Effect:
