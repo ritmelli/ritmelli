@@ -62,7 +62,6 @@ def test_a_cut_file_is_replaced_with_the_runs_choices(tmp_path: Path) -> None:
     path = opened(tmp_path)
     path.write_bytes(b"{\n")
     save("mix.volume", 0.3)
-
     values = {**CHOSEN, "mix.volume": 0.3}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
@@ -106,10 +105,10 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(
 ) -> None:
     path = opened(tmp_path)
     outside = Outside(path, monkeypatch)
-    on, off = whole({"autoplay.on": True}), whole({"autoplay.on": False})
     true: dict[str, Json] = {"autoplay.on": True}
     false: dict[str, Json] = {"autoplay.on": False}
     none: dict[str, Json] = {}
+    on, off = whole(true), whole(false)
 
     def written(data: bytes, refused: bool, _: int) -> None:
         path.write_bytes(data)
@@ -148,8 +147,10 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(
     outside.fsync.side_effect = None
     save("mix.volume", 0.2)
     assert len(outside.waits) == waits + 3
-    values = {**CHOSEN, "autoplay.on": False}
-    assert disk.read(path) == {"version": 1, "values": values, "later": 7}
+    assert disk.read(path) == {"version": 1, "values": CHOSEN | false, "later": 7}
+    path.rename(tmp_path / run.NAME)
+    save("mix.volume", 0.2)
+    assert disk.read(path) == {"version": 1, "values": CHOSEN, "later": 7}
 
 
 def test_a_save_writes_once_and_has_every_try_of_the_swap_whatever_happens_meanwhile(
