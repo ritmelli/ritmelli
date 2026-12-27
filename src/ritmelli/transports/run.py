@@ -214,16 +214,23 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     return keeper, setup
 
 
+def runner_of(
+    registry: Registry, keeper: Keeper, token: str, hosts: set[str], /
+) -> tuple[web.AppRunner, Visits]:
+    """The server of the app, and the visits of the phones that it notes."""
+    visits = Visits(keeper)
+    role_of = visits.noting(by_address(keeper, token))
+    made = app(keeper, contract(registry), role_of, hosts, online(keeper))
+    return web.AppRunner(made, shutdown_timeout=REPLY_WAIT), visits
+
+
 def served(port: int, invite: str | None = None, /) -> Served:
     registry = discover(ritmelli.features)
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
     keeper, setup = keeper_of(registry, data_folder)
     hosts: set[str] = set()
-    visits = Visits(keeper)
-    role_of = visits.noting(by_address(keeper, token))
-    made = app(keeper, contract(registry), role_of, hosts, online(keeper))
-    runner = web.AppRunner(made, shutdown_timeout=REPLY_WAIT)
+    runner, visits = runner_of(registry, keeper, token, hosts)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
@@ -263,8 +270,9 @@ def served(port: int, invite: str | None = None, /) -> Served:
         stop_sound()
         children.close()
 
-    came = visits.hosts, visits.forget
-    return Served(given, hosts, *came, runner, loop, close, keeper.post)
+    return Served(
+        given, hosts, visits.hosts, visits.forget, runner, loop, close, keeper.post
+    )
 
 
 def routed_address() -> str | None:

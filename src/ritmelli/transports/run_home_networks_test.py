@@ -82,16 +82,17 @@ def test_the_wifi_of_a_phone_stays_beside_the_cable_until_the_pc_leaves_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     both = [WIFI, CABLE]
-    routes = [WIFI.address, WIFI.address, *[CABLE.address] * 6]
-    adapters = [[WIFI], [WIFI], both, both, [BARE_WIFI, CABLE], both, [CABLE], both]
-    phones = [WIFI.address, CABLE.address]
+    wifi, cable = WIFI.address, CABLE.address
+    routes = [wifi, cable, wifi, cable, cable, wifi, cable, cable]
+    adapters = [[WIFI], both, both, both, [BARE_WIFI, CABLE], both, [CABLE], both]
+    phones = [wifi, cable]
     network = went(monkeypatch, Network(routes, set(), {4}, OSError, adapters, phones))
     assert network.done[:2] == [f"opened {WIFI_SITE}", f"opened {CABLE_SITE}"]
-    assert network.done[2:4] == [f"closed {WIFI.address}", f"closed {CABLE.address}"]
+    assert network.done[2:4] == [f"closed {wifi}", f"closed {cable}"]
     assert sorted(network.done[4:6]) == sorted(network.done[:2])
-    assert network.done[6:] == [f"closed {WIFI.address}"]
-    assert network.hosts == [ONE, ONE, *[ONE | TWO] * 4, TWO, TWO]
-    assert network.posted == [url(WIFI.address), url(CABLE.address)]
+    assert network.done[6:] == [f"closed {wifi}"]
+    assert network.hosts == [ONE, *[ONE | TWO] * 5, TWO, TWO]
+    assert network.posted == [url(wifi), url(cable)] * 3
 
 
 def test_another_network_that_gives_the_address_of_the_wifi_does_not_take_it_over(

@@ -21,10 +21,10 @@ from ritmelli.storage import disk
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
 from ritmelli.transports.events_test import EVENTS
-from ritmelli.transports.http_local import COOKIE, REMOTE
+from ritmelli.transports.http_local import REMOTE
 from ritmelli.transports.http_local_test import Client, said, served
 from ritmelli.transports.phone import by_address
-from ritmelli.transports.phone_test import TWO
+from ritmelli.transports.phone_test import TWO, keyed
 from ritmelli.transports.run_data_test import posted
 from ritmelli.transports.run_test import cold, quiet
 
@@ -167,29 +167,30 @@ def test_the_run_mode_notes_the_host_of_each_phone_until_the_pc_disconnects_the_
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
     running = run.served(0)
-    running.hosts.update({f"pc:{running.port}", f"gone:{running.port}"})
+    running.hosts.update({f"pc:{running.port}", f"alone:{running.port}"})
     try:
         for source, name, key in (
             (run.HOST, "pc", "one"),
+            ("127.0.0.2", run.HOST, "two"),
             ("127.0.0.2", run.HOST, "one"),
             ("127.0.0.2", "localhost", "one"),
             ("127.0.0.2", "localhost", "two"),
-            ("127.0.0.2", "gone", "two"),
+            ("127.0.0.2", "alone", "one"),
         ):
-            headers = {"Host": f"{name}:{running.port}", "Cookie": f"{COOKIE}={key}"}
+            headers = {"Host": f"{name}:{running.port}", **keyed(key)}
             opened = HTTPConnection(run.HOST, running.port, 1, (source, 0))
             with closing(opened) as client:
                 client.request("GET", "/api/contract", headers=headers)
                 assert client.getresponse().status == 200
         noted = [running.phone_hosts()]
-        running.forget_host(f"gone:{running.port}")
-        noted.append(running.phone_hosts())
         for phone in ("p1", "p2"):
             posted(f"{run.HOST}:{running.port}", "disconnect", {"id": phone})
             noted.append(running.phone_hosts())
+            running.forget_host(f"localhost:{running.port}")
+            noted.append(running.phone_hosts())
     finally:
         running.close()
-    host, local, gone = (
-        {f"{each}:{running.port}"} for each in (run.HOST, "localhost", "gone")
+    host, local, alone = (
+        {f"{each}:{running.port}"} for each in (run.HOST, "localhost", "alone")
     )
-    assert noted == [host | local | gone, host | local, local, set()]
+    assert noted == [host | local | alone, host | local, host, set(), set()]
