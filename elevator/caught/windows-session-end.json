@@ -1,0 +1,9 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/diagnostics/journal_refused_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T17:42:48+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/diagnostics/journal_refused_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T17:42:48+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/window/run_ended_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T18:10:21+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/window/run_ended_test.py", "rule": "B007", "time": "2026-12-26T18:12:46+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "9afe1c8a02822cf19c8218ac7d2df7e4d8c935ab86c86153c38de09c7820b221"
+}
