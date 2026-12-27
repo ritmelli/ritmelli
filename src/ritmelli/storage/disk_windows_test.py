@@ -1,6 +1,5 @@
 import sys
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
@@ -18,12 +17,3 @@ def test_a_file_held_open_the_whole_time_stays_and_the_write_gives_up(
         disk.write(target, {"records": []})
     assert target.read_bytes() == b"[]"
     assert [path.name for path in tmp_path.iterdir()] == ["shelf.json"]
-
-
-def test_a_refused_file_is_unreadable_with_no_second_try(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    refused = Mock(side_effect=PermissionError(13, "Permission denied"))
-    monkeypatch.setattr(Path, "read_bytes", refused)
-    assert disk.read(tmp_path) == disk.Unreadable("[Errno 13] Permission denied")
-    refused.assert_called_once_with()

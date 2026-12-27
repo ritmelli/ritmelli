@@ -30,6 +30,7 @@ class Outside:
         patch.setattr(os, "replace", self._swapped)
         patch.setattr(os, "fsync", self.fsync)
         patch.setattr(disk.time, "sleep", self._slept)
+        patch.setattr(disk.time, "monotonic", lambda: self.now)
 
     def _contents(self, each: Path, /) -> bytes:
         if each == self._path:
@@ -74,9 +75,18 @@ def test_each_try_of_the_swap_looks_first_and_a_refused_look_is_a_try_too(
 
     outside.swaps = False
     refused = Mock(side_effect=[REFUSED] * WAITS + [None])
-    disk.write(path, [], refused)
-    assert (path.read_bytes(), len(outside.waits)) == (b"[]", 2 + 2 * WAITS)
+    disk.write_bytes(path, b"last", refused)
+    assert (path.read_bytes(), len(outside.waits)) == (b"last", 2 + 2 * WAITS)
     with pytest.raises(OSError, match="No space left"):
-        disk.write(path, [1], Mock(side_effect=OSError(28, "No space left")))
-    assert (path.read_bytes(), len(outside.waits)) == (b"[]", 2 + 2 * WAITS)
+        disk.write_bytes(path, b"no", Mock(side_effect=OSError(28, "No space left")))
+    assert (path.read_bytes(), len(outside.waits)) == (b"last", 2 + 2 * WAITS)
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
+
+
+def test_a_refused_file_is_unreadable_with_no_second_try(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refused = Mock(side_effect=REFUSED)
+    monkeypatch.setattr(Path, "read_bytes", refused)
+    assert disk.read(tmp_path) == disk.Unreadable("[Errno 13] Permission denied")
+    refused.assert_called_once_with()

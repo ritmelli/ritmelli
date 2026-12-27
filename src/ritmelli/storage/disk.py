@@ -79,10 +79,8 @@ def encoded(data: Json, /) -> bytes:
     return json.dumps(data, indent=1).encode()
 
 
-def write(
-    path: Path, data: Json, /, before: Callable[[], object] = lambda: None
-) -> None:
-    write_bytes(path, encoded(data), before)
+def write(path: Path, data: Json, /) -> None:
+    write_bytes(path, encoded(data))
 
 
 def write_bytes(

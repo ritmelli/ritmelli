@@ -2,7 +2,7 @@ import os
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
-from itertools import count
+from itertools import count, pairwise
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
 
@@ -21,6 +21,7 @@ VERSION = 1
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
 type Fields = Mapping[str, tuple[type[Any], str]]
+type Settings = tuple[dict[str, Json], dict[str, Json]]
 
 
 class Opened(NamedTuple):
@@ -29,6 +30,7 @@ class Opened(NamedTuple):
     values: dict[str, Json]
     unknown: dict[str, Json]
     known: disk.Held
+    theirs: Settings
     refused: bool
 
 
@@ -63,9 +65,7 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
-def _settings(
-    held: disk.Held, /
-) -> tuple[dict[str, Json], dict[str, Json]] | disk.Unreadable:
+def _settings(held: disk.Held, /) -> Settings | disk.Unreadable:
     data = disk.parsed(held)
     if not isinstance(data, disk.Unreadable | None):
         data = disk.versioned(data, VERSION, {"values": dict})
@@ -78,16 +78,11 @@ def _settings(
             return {}, {}
 
 
-def _joined(now: Opened, *contents: disk.Held) -> Opened:
-    """The settings of each content that opens join those of the run, which win. Of two
-    contents, the last one wins."""
-    values, unknown = dict[str, Json](), dict[str, Json]()
-    for held in contents:
-        settings = _settings(held)
-        if not isinstance(settings, disk.Unreadable):
-            values |= settings[0]
-            unknown |= settings[1]
-    return now._replace(values=values | now.values, unknown=unknown | now.unknown)
+def _theirs(held: disk.Held, seen: disk.Held, theirs: Settings, /) -> Settings:
+    """What another program has in the file: the settings of held, once it opens and is
+    not what the run saw last."""
+    settings = theirs if held == seen else _settings(held)
+    return theirs if isinstance(settings, disk.Unreadable) else settings
 
 
 def _beside(now: Opened, held: disk.Held, /) -> Path | None:
@@ -148,7 +143,7 @@ def opened(
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
     refused = isinstance(held, disk.Unreadable)
-    memory[:] = [Opened(path, fields, values, unknown, known, refused)]
+    memory[:] = [Opened(path, fields, values, unknown, known, ({}, {}), refused)]
     return state, tuple(notes)
 
 
@@ -160,33 +155,33 @@ def _saved(now: Opened, /) -> Opened:
     held = [disk.contents(now.path, disk.TRIES if unopened and not now.refused else 1)]
     if unopened and isinstance(held[0], disk.Unreadable):
         raise PermissionError(held[0].reason)
-    joined = _joined(now, *held)
-    data = disk.encoded({**joined.unknown, "version": VERSION, "values": joined.values})
-
-    def link() -> None:
-        """A link keeps the file with no read and no room on the disk. One held against
-        the swap gets none that it does not need."""
-        with suppress(OSError):
-            if beside := _beside(now, held[-1]):
-                os.replace(now.path, now.path)
-                os.link(now.path, beside)
+    theirs = _theirs(held[0], now.known, now.theirs)
+    values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
+    data = disk.encoded({**unknown, "version": VERSION, "values": values})
 
     def copy() -> None:
         if isinstance(held[-1], bytes) and (beside := _beside(now, held[-1])):
             disk.write_bytes(beside, held[-1])
 
     def look() -> None:
+        """A link keeps the file with no read and no room on the disk. One held against
+        the swap gets none that it does not need."""
         held.append(disk.contents(now.path))
         if unopened and held[-1] != held[0]:
             raise PermissionError(f"{FILE} changed or was held as it was saved")
-        link()
+        with suppress(OSError):
+            if beside := _beside(now, held[-1]):
+                os.replace(now.path, now.path)
+                os.link(now.path, beside)
 
     if unopened:
         copy()
     disk.write_bytes(now.path, data, look)
     with suppress(OSError):
         copy()
-    return _joined(now, held[0], held[-1])._replace(known=data)
+    for seen, each in pairwise(held):
+        theirs = _theirs(each, seen, theirs)
+    return now._replace(known=data, theirs=theirs)
 
 
 @runs(SaveSettings, rail="storage")
