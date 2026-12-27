@@ -28,7 +28,11 @@ def replace_similar(state: State, entry: Entry, /) -> tuple[State, Entry]:
     }
     left = _drop(state, similar)
     armed = state[TransitionState].armed
-    if armed and armed.entry.qid in similar:
+    if (
+        armed
+        and armed.entry.qid in similar
+        and video_of(state, armed.entry.ref, armed.entry.video) == video
+    ):
         return left, replace(entry, qid=armed.entry.qid)
     return numbered(left, entry)
 

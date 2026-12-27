@@ -1,5 +1,9 @@
 {
   "caught": [
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-27T21:05:12+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/features/queue/enqueue_test.py", "rule": "command-cases-packed", "time": "2026-12-27T21:05:51+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/lint/command_scenarios_across_files_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:08:24+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/voice_changer/converter_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:11:21+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "ea07eca20523efc4131594186ed6deb9242b9361100999dbd70f47104bcf19f3"
+  "fingerprint": "ae76c610bfd2197c9079d7b3363bce3fd5ee6d3f74159deb65803db969304c92"
 }

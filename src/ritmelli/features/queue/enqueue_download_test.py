@@ -19,7 +19,8 @@ ENQUEUE = Enqueue(youtube_id="abcdefghijk", title="X")
 
 def test_choosing_an_armed_video_starts_its_download_and_keeps_its_qid() -> None:
     old = Entry("q2", VIDEO, "Similar", similar=True, pinned=True)
-    armed = Armed(old, PLAN)
+    link = "youtube:https://www.youtube.com/live/abcdefghijk"
+    armed = Armed(replace(old, ref=link, video="abcdefghijk"), PLAN)
     start = PLAYING.put(TransitionState(PLAN, stage="armed", qid=old.qid, armed=armed))
     earlier = Entry("q1", VIDEO, "Earlier")
     queue = QueueState((old, earlier), next_qid=3)
@@ -34,6 +35,11 @@ def test_choosing_an_armed_video_starts_its_download_and_keeps_its_qid() -> None
     track = Track(VIDEO, "X", thumb=THUMB, video="abcdefghijk")
     assert take(added.state, armed.entry.qid) == (left, track)
     assert run(added.state, ENQUEUE).result == Queued("q3", 3, playing=False)
+    clip = replace(old, ref="youtube:clip0000001")
+    swapped = start.put(replace(start[TransitionState], armed=Armed(clip, PLAN)))
+    album = run(swapped.put(queue), ENQUEUE)
+    assert album.result == Queued("q3", 2, playing=False)
+    assert album.state[QueueState].items == (earlier, replace(chosen, qid="q3"))
 
 
 def test_with_the_shelf_file_not_open_the_video_queues_and_asks_no_download() -> None:

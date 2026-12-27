@@ -54,15 +54,6 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         events=(TempoAsked(),),
         result=Queued("q5", 2, playing=False),
     )
-    pinned = Entry("q1", VIDEO, "Live", similar=True, pinned=True)
-    hit = Hit(VIDEO, "Live", 180.0, None, None)
-    listed = start.put(AutoplayState(found=(Similar(hit, "song"),)))
-    moved = listed.put(QueueState((pinned,), next_qid=2))
-    for path in ("live", "v", "e"):
-        link = f"https://www.youtube.com/{path}/abcdefghijk?si=share"
-        ref = f"youtube:{link}"
-        chosen = Entry("q2", ref, link, job=ref, video="abcdefghijk")
-        assert run(moved, Enqueue(url=link)).state[QueueState].items == (chosen,)
     waits = QueueState(waiting=Waiting(ZERO, 30.0, 1))
     silent = start.put(replace(deck, status="loading")).put(waits)
     assert run(silent, Enqueue(id="r1")).result == Queued("q0", 1, playing=True)
@@ -76,7 +67,25 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         Enqueue(url=HTTPS, duration=86400.0),
     )
     heard = start.put(AutoplayState(analyzed=(VideoTempo(VIDEO, BPM),)))
-    assert [run(heard, each).state[QueueState].items for each in asked] == [
+    pinned = Entry("q1", VIDEO, "Live", similar=True, pinned=True)
+    hit = Hit(VIDEO, "Live", 180.0, None, None)
+    listed = start.put(AutoplayState(found=(Similar(hit, "song"),)))
+    moved = listed.put(QueueState((pinned,), next_qid=2))
+    links = (
+        "https://www.youtube.com/live/abcdefghijk?si=share",
+        "https://www.youtube.com/v/abcdefghijk?version=3",
+        "https://www.youtube.com/e/abcdefghijk?si=share",
+        "https://www.youtube.com/v/abcdefghijk&hl=en&fs=1",
+        "https://youtube.googleapis.com/v/abcdefghijk?version=3",
+        "https://www.youtube.com/#/e/abcdefghijk",
+    )
+    cases = [(heard, each) for each in asked]
+    chosen: list[tuple[Entry]] = []
+    for link in links:
+        cases.append((moved, Enqueue(url=link)))
+        ref = f"youtube:{link}"
+        chosen.append((Entry("q2", ref, link, job=ref, video="abcdefghijk"),))
+    assert [run(state, each).state[QueueState].items for state, each in cases] == [
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),
@@ -84,6 +93,7 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         (Entry("q0", VIDEO, "X", None, "C", "T", VIDEO, tempo=BPM),),
         (Entry("q0", f"youtube:{HTTP}", HTTP, 0.0, job=f"youtube:{HTTP}"),),
         (Entry("q0", f"youtube:{HTTPS}", HTTPS, 86400.0, job=f"youtube:{HTTPS}"),),
+        *chosen,
     ]
 
 

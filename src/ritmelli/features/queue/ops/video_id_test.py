@@ -63,7 +63,7 @@ def test_a_link_of_another_site_or_a_text_with_no_id_gives_none(
 
 
 def test_a_direct_link_keeps_its_address_but_identifies_the_video() -> None:
-    for path in ("live", "v", "e"):
+    for path in ("live", "v", "e", "#/e"):
         link = f"https://www.youtube.com/{path}/{ID}"
         assert video_id(link) is None
         assert direct_id(link) == ID
@@ -71,3 +71,7 @@ def test_a_direct_link_keeps_its_address_but_identifies_the_video() -> None:
         assert direct_id(f"{link}x") is None
         assert direct_id(f"https://example.com/{path}/{ID}") is None
         assert direct_id(f"https://youtube.com/redirect?url=/{path}/{ID}") is None
+    assert direct_id(f"https://youtube.googleapis.com/v/{ID}?version=3") == ID
+    assert direct_id(f"https://youtube.googleapis.com/v/{ID}x") is None
+    assert direct_id(f"https://notyoutube.googleapis.com/v/{ID}") is None
+    assert direct_id(f"https://youtube.googleapis.com.example.com/v/{ID}") is None
