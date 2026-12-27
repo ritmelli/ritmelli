@@ -1,7 +1,0 @@
-{
-  "caught": [
-    {"file": "src/ritmelli/transports/run_downloads_test.py", "rule": "uv run pytest", "time": "2026-12-27T01:40:00+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/storage/saves_test.py", "rule": "uv run pytest", "time": "2026-12-27T19:01:12+00:00", "tool": "pytest"}
-  ],
-  "fingerprint": "b6a2126ad5d7e209dc4145ef0e671826ddc9a907828db80120fd142d9f1ab9e5"
-}

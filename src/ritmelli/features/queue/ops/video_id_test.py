@@ -28,6 +28,7 @@ PLAYERS = (f"videoseries?list=x&v={ID}", f"live_stream?channel=x&v={ID}")
         (
             f"youtube.com?v={ID}",
             f"m.youtube.com#/watch?v={ID}",
+            f"https://m.youtube.com/?gl=US&hl=en#/watch?v={ID}",
             f"YouTu.be/{ID}",
             f"HTTPS://WWW.YOUTUBE.COM:443/watch?v={ID}",
         ),

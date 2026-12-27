@@ -147,7 +147,8 @@ def test_a_song_asked_for_goes_on_at_each_start_until_its_starts_run_out(
     first = [(name, ONE) for name in REFUSED]
     for form in FORMS:
         first += [("save", ONE), *((name, form.format(ONE)) for name in BY_LINK)]
-    draw, given = random.Random(1), [*SONGS, *LINKS]
+    given = [*SONGS, *LINKS]
+    draw = random.Random(1)
     for evening in range(2):
         runs = Runs(tmp_path / str(evening), live)
         acts = [*first, *(("save", song) for song in SONGS), ("close", LINK)]

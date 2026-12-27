@@ -220,10 +220,7 @@ def post_downloads_left(post: Emit, /) -> None:
     try:
         shelf.count_start()
     except OSError as error:
-        print(
-            f"downloads left wait for the next start, this one is not counted: {error}",
-            file=sys.stderr,
-        )
+        print(f"downloads left uncounted this start: {error}", file=sys.stderr)
         post(DownloadsLeft(left, counted=False))
     else:
         post(DownloadsLeft(left, counted=True))
