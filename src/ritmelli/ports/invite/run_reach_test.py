@@ -17,9 +17,8 @@ from ritmelli.ports.invite.run_test import local_relay as local_relay
 def test_a_relay_that_hangs_up_leaves_the_rail_free_and_is_no_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    given = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    given, connect = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT), socket.create_connection
     given.set_alpn_protocols(["the-given-tls"])
-    connect = socket.create_connection
     asked: list[tuple[tuple[str, int], float, bool]] = []
 
     with socket.create_server(("127.0.0.1", 0)) as relay:
@@ -44,6 +43,7 @@ def test_a_relay_that_hangs_up_leaves_the_rail_free_and_is_no_answer(
 
 def test_the_proxy_of_the_pc_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(urllib.request, "getproxies", lambda at=run.RELAY: {"http": at})
+    monkeypatch.setattr(urllib.request, "proxy_bypass", Mock(return_value=False))
     monkeypatch.setattr(run, "RELAY", "http://relay.test")
     sent, event = answer(200, GOOD)
     assert event == InviteFound(sent, place="Turma do sábado / Geral", by="Ana")
