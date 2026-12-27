@@ -20,8 +20,9 @@ from ritmelli.features.queue.on_stream_asked import stream_asked
 from ritmelli.features.queue.on_waited import waited
 from ritmelli.features.queue.on_waited_test import ENDED
 from ritmelli.features.queue.ops.advance import advance
+from ritmelli.features.queue.ops.change_copies import change_copies
 from ritmelli.features.queue.ops.forget import forget
-from ritmelli.features.queue.ops.keep_trying_test import AGAIN, DOWN, NEAR, SIMILAR
+from ritmelli.features.queue.ops.keep_trying_test import AGAIN, DOWN, NEAR, NEW, SIMILAR
 from ritmelli.features.queue.ops.retry_test import DROPPED, RESOLVE
 from ritmelli.features.queue.previous import Previous
 from ritmelli.features.queue.state import QueueState, StreamAsked
@@ -135,9 +136,19 @@ def test_a_recommendation_that_plays_trims_both_lists() -> None:
         played=(*before.played[1:], SONG.ref),
     )
     assert encode(tried[QueueState]) == encode(pending)
-    for state in (tried, forget(tried, SIMILAR.ref)):
+
+    def check_history(state: State, history: tuple[Track, ...]) -> None:
+        assert state[QueueState].history == history
         after = _started(state)
-        assert after.history == tried[QueueState].history
-        assert after.played == tried[QueueState].played
+        assert after.history == history
+        assert after.played == pending.played
         assert type(after.history) is tuple and type(after.played) is tuple
         assert after.waiting is None
+
+    check_history(tried, pending.history)
+    check_history(forget(tried, SIMILAR.ref), pending.history)
+    *earlier, last = before.history[1:]
+    check_history(forget(tried, last.ref), (*earlier, SONG))
+    edited = change_copies(tried, lambda item: NEW if item.ref == last.ref else {})
+    renamed = replace(last, title=NEW["title"])
+    check_history(edited, (*earlier, renamed, SONG))

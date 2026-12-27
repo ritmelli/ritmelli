@@ -2,7 +2,8 @@
   "caught": [
     {"file": "src/ritmelli/features/queue/ops/trial.py", "rule": "ARG004", "time": "2026-12-27T18:37:56+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/features/queue/ops/trial.py", "rule": "ARG002", "time": "2026-12-27T18:37:56+00:00", "tool": "ruff check"},
-    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-27T18:38:20+00:00", "tool": "lint-imports"}
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-27T18:38:20+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/features/queue/ops/keep_trying_history_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T19:58:56+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "0feac0dc3c52212023186cc0e90d9222dd822f0dc423b15ae69358f96849ae38"
+  "fingerprint": "b2803018c427b3b15bf78f6f5f40915119d79d1c4db16924f3f31c83be04263a"
 }
