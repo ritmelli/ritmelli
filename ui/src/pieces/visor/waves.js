@@ -97,14 +97,18 @@ function wanted(ref) {
 
 /**
  * Runs send in the turn of this page, which lasts until the reply. mine is false for a page out of view with the turn
- * at another tab, and for one that left the view while it waited. With no locks, send runs at once.
+ * at another tab, and for one that left the view while it waited. A page that asked out of view, and is back in view
+ * when it hears that the turn is at another tab, waits for its turn. With no locks, send runs at once.
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
+ * @returns {Promise<Reply>}
  */
 async function inTurn(send) {
   const away = document.hidden;
   try {
-    return await navigator.locks.request("waveform", { ifAvailable: away }, (lock) =>
-      send(away ? lock !== null : !document.hidden));
+    return await navigator.locks.request("waveform", { ifAvailable: away }, (lock) => {
+      if (!lock && !document.hidden) return inTurn(send);
+      return send(away ? lock !== null : !document.hidden);
+    });
   } catch {
     return send(true);
   }
