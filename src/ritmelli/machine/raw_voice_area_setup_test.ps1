@@ -66,7 +66,8 @@ switch ($Part) {
       $now, $inBack, $setups = @{}, $false, $false
       foreach ($p in @(Get-Process -Name 'ritmelli', 'Ritmelli-*' -ErrorAction SilentlyContinue)) {
         $path = try { "$($p.Path)" } catch { '' }
-        $now["process $($p.Name) $($p.Id)"] = "runs, from $(if ($path) { Split-Path -Parent $path })"
+        $k = "process $($p.Name) $($p.Id)"
+        $now[$k] = if ($path) { "runs, from $(Split-Path -Parent $path)" } elseif ($was[$k]) { $was[$k] } else { 'runs' }
         if ($p.Name -ne 'ritmelli') { $setups = $true }
         if ($path -like "$Safe\Ritmelli-*-setup.exe") { $inBack = $true }
         if ($p.Name -eq 'ritmelli' -and $p.MainWindowTitle -eq 'Ritmelli') { & $mark 'the-app-is-open' }

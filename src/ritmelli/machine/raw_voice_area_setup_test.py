@@ -12,6 +12,8 @@ import os
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 import zlib
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -88,7 +90,19 @@ CHILDREN = (
     ("HKLM", APO_KEY),
 )
 
-ACCEPTED: dict[str, str] = {}
+ACCEPTED: dict[str, str] = {
+    "app|unins000.dat": (
+        "Inno Setup adds the log of each install to the data of its uninstaller"
+    ),
+    "firewall|Ritmelli|the id of rule 1": (
+        "[Run] of ritmelli.iss deletes the rule Ritmelli and adds it again, and Windows"
+        " gives the new one another id; the rule itself is compared apart"
+    ),
+    rf"reg|HKLM\{IS1}|EstimatedSize": (
+        "Inno Setup writes the size of what this install had to copy, and [Files] of"
+        " ritmelli.iss copies a voice only when it is missing, as in the first install"
+    ),
+}
 
 Photo = dict[str, str]
 Difference = tuple[str, str | None, str | None]
@@ -331,6 +345,19 @@ class Pc:
         )
         assert code == 0, "\n".join(lines[-30:])
 
+    def open_and_close_the_app(self) -> None:
+        """As a person does on a PC in use, with the real data folder."""
+        begun, out = time.monotonic(), self.work / "app.txt"
+        app = start([str(self.app / "ritmelli.exe")], out)
+        opened = until(lambda: posted("focus_window") == 200, 90)
+        shown_in = time.monotonic() - begun
+        closed = posted("shutdown")
+        ended = until(lambda: app.poll() is not None, 60)
+        self.say(
+            f"SEEN the app opened by hand: a window: {opened}, in {shown_in:.1f} s; shutdown answered {closed}, it ended: {ended}, exit code {app.poll()}"
+        )
+        assert opened and ended
+
     def prepare(self, hook: str, *, old_dll: bool = False) -> None:
         more = ["-Hook", hook, *(["-OldDll"] if old_dll else [])]
         self.say("SEEN " + ask("prepare", self.work, *more))
@@ -405,6 +432,21 @@ class Pc:
         return (
             f"SEEN the uninstall at the end: {took:.1f} s, left: {there or 'nothing'}"
         )
+
+
+def posted(command: str) -> int:
+    """The status that the app answers to a command, or 0 when it does not answer."""
+    address = f"http://127.0.0.1:8799/api/command/{command}"
+    kind = {"Content-Type": "application/json"}
+    request = urllib.request.Request(address, b"{}", kind, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=5) as answer:
+            return answer.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except OSError:
+        time.sleep(0.5)
+        return 0
 
 
 def until(done: Callable[[], bool], seconds: float) -> bool:
@@ -503,6 +545,11 @@ def pc(request: pytest.FixtureRequest) -> Iterator[Pc]:
     here.download()
     try:
         here.install("the published setup on the clean runner")
+        here.prepare("none")
+        new = here.photo("the published setup installed")
+        here.open_and_close_the_app()
+        used = here.photo("the app opened and closed by hand")
+        here.compare("the app opened and closed by hand", new, used)
         yield here
     finally:
         here.leave()
@@ -516,17 +563,24 @@ def case(name: str, seconds: int) -> Callable[[Any], Any]:
     return marked
 
 
-@case("the setup over itself", 420)
+@case("nothing at all", 200)
+def test_what_changes_with_nothing_at_all(pc: Pc) -> None:
+    pc.say("=== The photo with 100 s of nothing between two, as long as a case")
+    before = pc.photo("nothing at all, before")
+    time.sleep(100)
+    after = pc.photo("nothing at all, after")
+    changed = pc.compare("nothing at all", before, after)
+    assert all(key.startswith("service|") for key in changed)
+
+
+@case("the setup over itself", 200)
 def test_what_a_setup_over_itself_changes(pc: Pc) -> None:
-    pc.say("=== The photo with nothing between two, and with the published setup alone")
+    pc.say("=== The photo with the published setup by hand between two")
     pc.prepare("none")
-    one = pc.photo("control, before")
-    two = pc.photo("control, with nothing between")
-    still = pc.compare("nothing between", one, two)
+    before = pc.photo("the setup by hand, before")
     pc.install("the published setup over itself, by hand")
-    three = pc.photo("control, after the setup by hand")
-    again = pc.compare("the setup by hand", two, three)
-    assert not still + again
+    after = pc.photo("the setup by hand, after")
+    assert not pc.compare("the setup by hand", before, after)
 
 
 @case("as it is", 200)

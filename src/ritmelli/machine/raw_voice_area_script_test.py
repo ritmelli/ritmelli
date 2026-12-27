@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-NOW = ("the setup over itself", "as it is", "halfway")
+NOW = ("nothing at all", "halfway", "killed")
 pytestmark = [
     pytest.mark.skipif(
         sys.platform != "win32" or os.environ.get("GITHUB_ACTIONS") != "true",
