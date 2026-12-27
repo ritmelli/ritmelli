@@ -28,9 +28,9 @@ def _finding(first: Entry) -> State:
 def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
     state = _finding(CHOSEN)
     due = state.put(TransitionState(stage="due"))
+    changed = state.put(replace(state[TransitionState], burst="changed"))
     for failed in (OFFLINE, CUT):
         assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
-        changed = state.put(replace(state[TransitionState], burst="changed"))
         assert resolve_failed(changed, failed) == Outcome(changed)
 
 

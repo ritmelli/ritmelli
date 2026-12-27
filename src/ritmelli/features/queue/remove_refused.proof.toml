@@ -21,4 +21,4 @@ role = "phone"
 command = "remove"
 args = {qid = "q2"}
 reply = {ok = true}
-state = {"transition.stage" = "armed", "transition.qid" = "q3", "queue.items" = [{qid = "q3"}]}
+state = {"transition.stage" = "finding", "transition.burst" = "changed", "transition.qid" = "q3", "queue.items" = [{qid = "q3"}]}

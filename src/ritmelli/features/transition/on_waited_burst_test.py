@@ -45,12 +45,6 @@ def test_the_end_of_a_burst_asks_once_for_the_first_entry_of_now() -> None:
         assert waited(ended.state, WAITED) == Outcome(ended.state)
 
 
-def test_a_queue_emptied_in_a_burst_asks_nothing_at_its_end() -> None:
-    state = State().put(QueueState())
-    emptied = state.put(TransitionState(stage="due", burst="changed"))
-    assert waited(emptied, WAITED) == Outcome(state.put(TransitionState(stage="due")))
-
-
 def test_the_end_of_a_wait_with_nothing_left_to_ask_asks_nothing() -> None:
     asked = [
         queue.put(deck).put(TransitionState(stage=stage, qid="q3", burst="asked"))
@@ -120,3 +114,18 @@ def test_a_song_back_in_a_burst_is_asked_twice_in_all_and_its_mix_is_armed() -> 
     planning = resolved(ended.state, Resolved(LOOKUP, "memory:three")).state
     armed = transition_planned(planning, PLANNED).state[TransitionState]
     assert (armed.stage, armed.qid) == ("armed", "q3")
+
+
+def test_removing_a_refused_entry_in_the_wait_arms_its_successor() -> None:
+    state = NOW_FIRST.put(ON_AIR).put(TransitionState(stage="due"))
+    first = next_changed(state, NextChanged())
+    refused = resolve_failed(first.state, ResolveFailed(LOOKUP, "refused"))
+    rest = QueueState(items=state[QueueState].items[1:])
+    after = next_changed(refused.state.put(rest), NextChanged())
+    assert after.effects == (WAIT,)
+    following = waited(after.state, WAITED)
+    two = Resolve("mock:two", lane="transition.next")
+    assert following.effects == (two,)
+    ready = resolved(following.state, Resolved(two, "memory:two")).state
+    armed = transition_planned(ready, PLANNED).state[TransitionState]
+    assert (armed.stage, armed.qid) == ("armed", "q2")

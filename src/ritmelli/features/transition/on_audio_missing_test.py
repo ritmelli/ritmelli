@@ -53,12 +53,13 @@ def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> No
 
 
 def test_a_file_gone_during_a_burst_leaves_the_first_entry_of_now_to_be_asked() -> None:
+    library = LibraryState(shelf=(replace(RECORD, youtube_id=None),))
     for first in (OTHER, HEAD, replace(HEAD, qid="q6")):
         finding = replace(FINDING, qid=first.qid)
         still = PLAYING.put(QueueState(items=(first, HEAD))).put(finding)
         changed = still.put(replace(finding, burst="changed"))
         assert audio_missing(changed, MISSING) == Outcome(changed)
-        local = changed.put(LibraryState(shelf=(replace(RECORD, youtube_id=None),)))
+        local = changed.put(library)
         assert audio_missing(local, MISSING) == Outcome(local)
         assert waited(changed, WAITED).state == still
         lone = audio_missing(still.put(replace(finding, burst="asked")), MISSING)
