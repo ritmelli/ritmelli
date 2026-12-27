@@ -102,7 +102,8 @@ def test_days_since_the_first_failure_after_a_good_round(pc: Pc) -> None:
 
 
 def test_installing_the_offer_by_hand_ends_the_streak(pc: Pc) -> None:
-    offer, check = {"versao": "1.10.1"}, diagnostics.described(OSError(), "check")
+    offer = {"versao": "1.10.1", "tamanho": 5}
+    check = diagnostics.described(OSError(), "check")
     download = diagnostics.described(OSError(), "download")
     for install in ("1.10.0", "1.10.1", "1.11.0", "1.12.0"):
         pc.version, pc.bookmark = "1.2.0", None
