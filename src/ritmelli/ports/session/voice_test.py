@@ -32,8 +32,7 @@ class Jump(SelectSelector):
     """Moves the clock where a real one would wait. Before a long wait, an echo crosses
     the loopback twice, so what was on its way there has come, and its answer too."""
 
-    at = 1000.0
-    waits = 0
+    at, waits = 1000.0, 0
     echo = socket(type=SOCK_DGRAM)
     echo.bind(("127.0.0.1", 0))
 
@@ -43,11 +42,9 @@ class Jump(SelectSelector):
             self.echo.sendto(b"", self.echo.getsockname())
             self.echo.recv(1)
             ready = super().select(0)
-            if ready:
-                break
         if timeout and not ready:
-            Jump.at += timeout
-            Jump.waits += 1
+            Jump.at += min(timeout, 3)
+            Jump.waits += timeout <= 0.5
         return ready
 
 
@@ -112,7 +109,7 @@ class Session:
         link = "no text link" if self.resume is None else self.answered * "answered"
         link = link or (self.call is None) * "no first mic"
         link = link or (self.again_at is not None) * "a wait"
-        voice = (not self.on) * "voice off" or self.over * "closed for good"
+        voice = (not self.on) * "voice off" or bool(self.over) * "closed for good"
         voice = voice or (not self.reads) * "no microphone"
         return [why for why in (link, voice) if why]
 
@@ -190,10 +187,11 @@ class Session:
         self.seen[line if common else "voice and another reason"] += 1
 
     def check(self) -> None:
+        """A 4400 closes the microphone before the clock moves, not in the same turn."""
         self.look()
         self.since = self.now()
         allowed = [raw.allowed for raw in self.raws if not raw.closed]
-        assert allowed == [self.call is True] * self.reads
+        assert self.over == self.now() or allowed == [self.call is True] * self.reads
 
     def open_mic(self) -> Raw | None:
         assert not self.over
@@ -223,7 +221,8 @@ class Session:
                 await asyncio.sleep(0.02)
             after = await self.audio_link.run(resume, self, opened)
             self.seen[f"answer {after}"] += 1
-            self.answered, self.over = after == "next_link", after == "never"
+            self.answered = after == "next_link"
+            self.over = after == "never" and self.now()
             self.reads = self.reads and not self.over
             self.again_at = self.now() if after == "again" else None
             self.spent = after != "again"
@@ -304,43 +303,42 @@ def lived(scenario: Callable[[Session], Awaitable[None]]) -> Callable[[], None]:
             await asyncio.wait([run])
             assert {session.audio, *(r.closed for r in session.raws)} <= {"down", True}
             await asyncio.sleep(15)
-            while relay.audio:
-                await asyncio.sleep(1)
-            assert session.failed == 0
+            assert (relay.audio, session.failed) == (None, 0)
 
     return lambda: asyncio.run(whole(), loop_factory=lambda: SelectorEventLoop(Jump()))
 
 
 def test_any_order_of_steps_keeps_each_rule() -> None:
     draw, seen = random.Random(4821), Counter[str]()
-    for _ in range(25):
+    for _ in range(35):
         lived(partial(steps, draw=draw, seen=seen))()
     assert (len(seen), all(seen.values())) == (34, True), seen
 
 
 async def steps(session: Session, draw: random.Random, seen: Counter[str]) -> None:
-    relay = session.relay
-    for _ in range(100):
-        session.no_mic, session.slow, stuck = (draw.random() < 1 / n for n in (5, 5, 2))
+    relay, shut = session.relay, session.shut_by
+    answers = [0] * 6 + [429, 1001, 1013] * 3 + [401, 4400] * 2
+    for _ in range(60):
+        session.no_mic, session.slow = draw.random() < 0.25, draw.random() < 0.2
         session.drawn = draw.choice((0, 0.3, 1))
-        answers = [0] * 8 + [429, 1001, 1013] * 4 + [401, 401, 4400]
         relay.audio_answer = draw.choice(answers)
-        if held := relay.audio:
-            (held[1].pause_reading if stuck else held[1].resume_reading)()
-            if draw.random() < 0.02:
-                held[1].abort()
-        if draw.random() < 0.4 and session.reads:
-            session.raws[-1].block(draw.choice([None] * 14 + [*get_args(Blocked)]))
-        for _ in range(draw.choice((0, 0, 0, 1, 2, 6))):
-            mics = [session.mic] * 8 * bool(session.resume)
+        if relay.audio:
+            _, wire = relay.audio
+            draw.choice([wire.pause_reading, wire.resume_reading] * 25 + [wire.abort])()
+        if draw.random() < 0.6 and session.reads:
+            session.raws[-1].block(draw.choice([None] * 10 + [*get_args(Blocked)]))
+        for _ in range(draw.choice((1, 2, 6) if shut() else (0, 0, 0, 1, 2, 6))):
+            mics = [session.mic] * (2 if shut() else 6) * bool(session.resume)
             links = [session.text, session.turn] * (session.room > 5)
             for act in draw.choices([*mics, *links], k=bool(mics or links)):
                 act(draw.random() < 0.6)
             for _ in range(draw.choice((0, 0, 1, 2))):
                 await asyncio.sleep(0)
-        await session.wait(draw.choice([0.02, 0.03, 0.1] * 8 + [2.5] * 4 + [6]))
-    if relay.audio:
-        relay.audio[1].resume_reading()
+        short = [0.02, 0.1] * 30 if shut() else [0.02, 0.03, 0.1, 0.1] * 8
+        await session.wait(draw.choice(short + [2.5] * 4 + [6]))
+    session.no_mic = session.slow = relay.audio_answer = False
+    session.speak()
+    await session.wait(3)
     seen.update(session.seen)
 
 

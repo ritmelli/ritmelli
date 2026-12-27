@@ -2,11 +2,14 @@
 its state keeps it as data until the next round. A setup that failed, or that changed
 after its check, leaves only a text there, and nothing here tells it."""
 
+import hashlib
 import json
-from pathlib import Path
 from typing import Any
 
 from ritmelli import diagnostics
+from ritmelli.kernel.codec import Json
+from ritmelli.machine.aftermath.readers import Opening, reads
+from ritmelli.machine.installed import UPDATE_FOLDER
 from ritmelli.update import run_state
 
 MOST_BYTES = 256 << 10
@@ -27,28 +30,25 @@ def _no_network(found: Any, /) -> bool:
     return CERTIFICATE not in types and not NO_NETWORK.isdisjoint(stopped)
 
 
-class Updater:
-    """Tells the journal the exception that stopped a round, and an equal one only once
-    while the app is open. A PC with no network is no reason for a report."""
-
-    def __init__(self, folder: Path, /) -> None:
-        self._folder = folder
-        self._told: list[Any] = []
-
-    def read(self) -> None:
-        """The update task swaps the whole file at once, which Windows refuses while it
-        is open here. So it is measured by what is read, and decoded once it closes."""
-        try:
-            with (self._folder / run_state.NAME).open("rb") as file:
-                state = file.read(MOST_BYTES + 1)
-        except FileNotFoundError:
-            return
-        if len(state) > MOST_BYTES:
-            raise ValueError
-        found = json.loads(state).get("fault")
-        if found is None or found in self._told:
-            return
+@reads("updater")
+def updater(opening: Opening, bookmark: Json, /) -> Json:
+    """The bookmark is a digest of the whole state, which holds the time of its last
+    change: the same state tells nothing again, and an equal exception in a later round
+    does. A PC with no network is no reason for a report. Windows refuses the swap of a
+    file open here, so it is measured by what is read, and decoded once it closes."""
+    try:
+        with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
+            state = file.read(MOST_BYTES + 1)
+    except FileNotFoundError:
+        return bookmark
+    if len(state) > MOST_BYTES:
+        raise ValueError
+    digest = hashlib.sha256(state).hexdigest()
+    if digest == bookmark:
+        return bookmark
+    found = json.loads(state).get("fault")
+    if found is not None:
         fault = {**found, "opens": False} if _no_network(found) else found
         if not diagnostics.passed("updater", fault):
             raise ValueError
-        self._told.append(found)
+    return digest

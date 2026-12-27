@@ -74,9 +74,9 @@ class Child:
         self._states = States(self._show, Cut.shortened, clock.now, clock.sleep)
         rev, allows = self._states.rev, Pace(clock.now).allows
         self._commands = Commands(self._app.post, self._reply, rev, allows)
-        self._relink = Relink(self._once, say, clock)
+        self._relink, self._offered = Relink(self._once, say, clock), dict[str, Any]()
         self._voice = Voice(lambda: None, AudioLink(asked.relay, out).run, say, clock)
-        self._caps, self._offered = asyncio.Queue[dict[str, Any]](), dict[str, Any]()
+        self._caps = asyncio.Queue[dict[str, Any]]()
         self._goodbye = ""
 
     async def run(self, orders: asyncio.Queue[str]) -> str | None:
@@ -111,8 +111,7 @@ class Child:
         return await self._relink.run()
 
     async def _once(self, up: Callable[[], None]) -> str | None:
-        """What came before a failure is still read: an `end` in it is the reason. What
-        still waits on the last link had 1 s or more between the two to fail alone."""
+        """What came before a failure is still read: an `end` in it is the reason."""
         self._next.set()
         self._next, link, code = asyncio.Event(), self._made(), 1000
         try:
@@ -161,14 +160,14 @@ class Child:
 
     async def _show(self, snapshot: str) -> None:
         """The app gives its caps again when the child is back to it after a drop. A
-        long snapshot is still packed after its cancel: a failure there is read here."""
+        long snapshot is still packed after its cancel: `_say` reads a failure there."""
         while not self._caps.empty():
             self._offered = self._caps.get_nowait()
             await self._link.say(self._offered)
         await self._say(snapshot)
 
     async def _say(self, message: Mapping[str, Any] | str) -> None:
-        """Goes on until the next link when its caller is cancelled."""
+        """When its caller is cancelled, it goes on until the next link: 1 s or more."""
         sent = first(self._link.say(message), self._next.wait())
         done = asyncio.gather(sent, return_exceptions=True)
         if isinstance(failed := (await asyncio.shield(done))[0], Exception):
