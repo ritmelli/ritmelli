@@ -7,6 +7,7 @@ import { icon } from "../icons.js";
 import { LINK } from "../link.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
+import { clickPressedOnly } from "../pressed_button.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short as shortSound } from "../quick/piece.js";
 import { refract } from "../refraction.js";
@@ -75,15 +76,6 @@ function clock(seconds) {
  */
 function made(tag, name, text = "") {
   return Object.assign(document.createElement(tag), { className: name, textContent: text });
-}
-
-/**
- * The name of the button an element is in, with its result, or "" for none. A row drawn again keeps the names.
- * @param {EventTarget | null} target
- */
-function buttonName(target) {
-  const button = target instanceof Element ? target.closest("button") : null;
-  return button ? `${button.closest("li")?.dataset.ref} ${button.classList[0]}` : "";
 }
 
 /**
@@ -162,9 +154,6 @@ export function mount(root, { send, mirror, t }) {
   let timer = 0;
   let opened = false;
   let pressed = false;
-  /** @type {PointerEvent | null} */
-  let touch = null;
-  let touched = "";
   let shelfDrawn = "[]";
   let tailDrawn = "";
   let pane = document.body.dataset.pane;
@@ -684,19 +673,7 @@ export function mount(root, { send, mirror, t }) {
   overlay.addEventListener("click", (event) => {
     if (pressed && event.target === overlay) shut();
   });
-  // A finger clicks what lies under it as it lifts, where a mouse needs the same button at both ends. When the results
-  // changed in between, the click does nothing, as with a mouse: it acts only on the button the finger pressed. iOS
-  // clicks the button nearest to a finger that pressed none, and that acts while no button came to where it landed.
-  // During a view transition the root of the page takes each press, whatever lies there, and its click acts.
-  document.addEventListener("pointerdown", (event) => {
-    touch = event.pointerType === "mouse" || event.target === document.documentElement ? null : event;
-    if (touch) touched = buttonName(event.target);
-  }, true);
-  roll.addEventListener("click", (event) => {
-    if (!touch || !event.detail) return;
-    const at = touched ? event.target : document.elementFromPoint(touch.clientX, touch.clientY);
-    if (buttonName(at) !== touched) event.stopPropagation();
-  }, true);
+  clickPressedOnly(roll, "data-ref");
   document.addEventListener("keydown", (event) => {
     const asked = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
     const target = root.contains(/** @type {Node | null} */ (event.target)) ? null : event.target;
