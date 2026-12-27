@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/machine/aftermath/setup_log_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T01:52:57+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "a8b856a61e50179d922d716014bf5de2541aff6a289b7f7d20bec7825b490c62"
+  "fingerprint": "af7faf38fcb79a283cc5ce8fc600cc6cda743506cb5e960a4f8075e1e21513a5"
 }

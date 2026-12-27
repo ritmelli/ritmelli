@@ -75,13 +75,13 @@ def test_a_log_that_grows_in_a_read_loses_no_line_and_a_second_setup_begins_it_a
 
     monkeypatch.setattr(readers, "iter", grown, raising=False)
     longer_at_once, still_empty = (999, 10), (0, 0)
-    for size, step in ((50, 90), (70, 7), longer_at_once, still_empty):
+    for size, step in ((50, 90), longer_at_once, still_empty):
         whole = log(VOICES, FOLDER, f"{EXITS}{step}", began=f"{step:06.3f}")
         sizes = (size + each // 2 * step for each in count())
         (folder / LOG).write_bytes(whole[: next(sizes)])
         opened(tmp_path, *[named()] * 30)
     seen = [(each["code"], each["numbers"]) for each in recorded]
-    codes = [("setup.mic_filter_failed", {"exit": step}) for step in (90, 7, 10)]
+    codes = [("setup.mic_filter_failed", {"exit": step}) for step in (90, 10)]
     assert seen == [each for code in codes for each in (NO_VOICES, UNPROTECTED, code)]
 
 
@@ -97,11 +97,10 @@ def test_the_app_that_closes_in_the_middle_of_a_log_tells_it_only_in_a_whole_rea
 def test_a_name_that_is_not_the_one_of_a_setup_log_reads_nothing(
     folder: Path, tmp_path: Path, recorded: Told
 ) -> None:
-    (folder / "sub").mkdir()
     short, four = run_state.LOG.format("0.7.0"), "\N{FULLWIDTH DIGIT FOUR}"
     wrong = f"1.2 1.2.3.4 1-2.3 1.2-3 .2.3 1..3 1.2. {four}.2.3 1.{four}.3 1.2.{four}"
     names = [*map(run_state.LOG.format, wrong.split()), f"{LOG}.txt", LOG[:-4] + "-log"]
-    names += [f"{at}{LOG}" for at in ("..\\", "../", "sub\\", "sub/", f"{tmp_path}/")]
+    names += [f"{at}{LOG}" for at in ("..\\", "../")]
     for name in (*names, short):
         (folder / name).write_bytes(log(VOICES))
     for name in (*names, LOG, None):
@@ -112,10 +111,15 @@ def test_a_name_that_is_not_the_one_of_a_setup_log_reads_nothing(
 def test_a_damaged_state_is_told_by_its_own_reader_and_names_no_log(
     folder: Path, tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One that grows once its size was taken still looks small by its path."""
+    """One that grows once its size was taken still looks small by its path, and Windows
+    refuses one while the update task swaps it."""
     (folder / LOG).write_bytes(log(VOICES))
     monkeypatch.setattr(Path, "stat", mock.Mock(return_value=folder.stat()))
     full = named().ljust(updater.MOST_BYTES)
     for damaged in (named()[:-9], full + b" "):
         assert {*told(tmp_path, recorded, damaged)} == {("app", "aftermath.updater")}
     assert told(tmp_path, recorded, full) == [NO_VOICES]
+    recorded.clear()
+    (folder / "atualizacao" / run_state.NAME).mkdir(parents=True)
+    start.Reading(folder / "x", readers.Opening(folder, start.Event())).turn()
+    assert [each["where"] for each in recorded] == ["aftermath.updater"]

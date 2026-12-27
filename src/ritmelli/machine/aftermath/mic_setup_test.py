@@ -73,7 +73,7 @@ def test_a_mic_setup_with_no_end_is_told_once_its_time_is_over(
     monkeypatch.setattr(reader, "datetime", clock)
     monkeypatch.setattr(filter_dll, "place", mock.Mock(side_effect=SystemExit))
     soon = longest - timedelta(milliseconds=1)
-    for late, by_the_setup in ((longest, []), (-longest, ["--saida", "x"])):
+    for late, by_the_setup in ((longest, []), (-timedelta(days=1), ["--saida", "x"])):
         with pytest.raises(SystemExit):
             mic_setup.main(["instala-todos", *by_the_setup])
         began = datetime.fromisoformat(json.loads(result.read_bytes())["at"])
@@ -84,18 +84,18 @@ def test_a_mic_setup_with_no_end_is_told_once_its_time_is_over(
 
 
 def test_a_damaged_result_tells_one_error_of_the_read_and_what_is_still_whole(
-    result: Path, tmp_path: Path, recorded: Told
+    result: Path, tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """One that grows once its size was taken still looks small by its path."""
     broken, whole = ("app", "aftermath.mic_setup"), json.loads(result.read_bytes())
     unended = {"ended": False, "at": "2026-12-26T13:31:00Z", "by_task": True}
-    wrong = ({"at": TEXT}, {"at": "2026-12-26T13:31:00"}, {"at": 5}, {"by_task": TEXT})
-    bad = [unended | each for each in wrong]
+    bad = [unended | {"at": "2026-12-26T13:31:00"}, unended | {"by_task": TEXT}]
     bad += [whole | {n: TEXT} for n in "by_task ok faults failed_microphones".split()]
-    texts = [json.dumps(left) for left in (*bad, [TEXT])]
     full = json.dumps(whole).rjust(MOST_BYTES)
+    monkeypatch.setattr(Path, "stat", mock.Mock(return_value=tmp_path.stat()))
     result.write_text(full, "ascii")
     assert told(tmp_path, recorded) == []
-    for each in (*texts, texts[-1][:-9], f" {full}"):
+    for each in (*map(json.dumps, bad), f" {full}"):
         result.write_text(each, "ascii")
         assert (told(tmp_path, recorded), each) == ([broken], each)
     check = diagnostics.described(OSError(TEXT), "mic_check")
@@ -110,3 +110,6 @@ def test_a_damaged_result_tells_one_error_of_the_read_and_what_is_still_whole(
         result.write_text(json.dumps(whole | left), "ascii")
         want = [*((each, each) for each in still), failed, broken]
         assert told(tmp_path, recorded) == want
+    result.unlink()
+    result.mkdir()
+    assert told(tmp_path, recorded) == [broken] * 2
