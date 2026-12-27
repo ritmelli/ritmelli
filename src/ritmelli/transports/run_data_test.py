@@ -37,10 +37,14 @@ from ritmelli.transports.run_test import first as first
 V070 = Path(__file__).parents[1] / "storage" / "legacy" / "fixtures" / "v0.7.0"
 
 
-def posted(address: str, name: str, args: dict[str, str]) -> None:
+def sent(address: str, name: str, args: dict[str, str]) -> HTTPConnection:
     connection = HTTPConnection(address, timeout=1)
     connection.request("POST", f"/api/command/{name}", json.dumps(args))
-    connection.getresponse().read()
+    return connection
+
+
+def posted(address: str, name: str, args: dict[str, str]) -> None:
+    sent(address, name, args).getresponse().read()
 
 
 def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to_errors(
@@ -146,7 +150,7 @@ def test_a_window_closed_by_hand_or_by_shutdown_saves_the_position_before_the_st
             posted(address, "shutdown", {})
 
     monkeypatch.setattr(run, "PORT", 0)
-    monkeypatch.setattr(run, "home_address", lambda: None)
+    monkeypatch.setattr(run, "routed_address", lambda: None)
     monkeypatch.setattr(run, "mixed_executors", mixed)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
