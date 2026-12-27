@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/features/conformance_test.py", "rule": "uv run pytest", "time": "2026-12-26T16:37:19+00:00", "tool": "pytest"}
+    {"file": "src/ritmelli/features/conformance_test.py", "rule": "uv run pytest", "time": "2026-12-26T16:37:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/sound_reason_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T01:16:39+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "c42d61abe199e1d4024751190475b5553a53804299ea23a9a792b4a3fe4aa4b0"
+  "fingerprint": "110b60bb59cc26d1a1435764ff5c479641b21787a207b08d766af05187fbfebd"
 }

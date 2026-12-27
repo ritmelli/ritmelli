@@ -251,6 +251,12 @@ class Feeder:
         self._swaps: dict[int, tuple[str, float]] = {}
         self._measures = measures
         self._bending = Lock()
+        self._cut: int | None = None
+
+    @property
+    def cut(self) -> bool:
+        deck = self._deck
+        return deck.failed is not None and self._cut == deck.generation
 
     def ask(self, feed: Feed) -> None:
         self._wanted = (feed.generation, feed.repeat)
@@ -393,7 +399,6 @@ class Feeder:
         frames = 0
         reason = "the decoder gave no audio"
         whole = feed.seconds == 0
-        cut = False
         try:
             while (
                 self._wants(feed)
@@ -415,7 +420,7 @@ class Feeder:
             reason = str(error)
             whole = False
             if isinstance(reading.feed.stream, Growing):
-                frames, cut = 0, True
+                frames, self._cut = 0, feed.generation
         finally:
             if accumulator is not None:
                 accumulator.flush()
@@ -423,7 +428,7 @@ class Feeder:
             if whole and reading.feed.keep_waveform and frames and not live:
                 self._waves.finish(key)
             reading.measuring.stop(whole)
-        reading.ended = not cut
+        reading.ended = self._cut != feed.generation
         self._until(feed, partial(self._drained, reading))
         return frames, reason
 

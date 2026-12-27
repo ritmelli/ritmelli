@@ -452,7 +452,7 @@ class Sound:
                 while (both := self._both(out, into)) is None and self._wanted(prepare):
                     ready = _ready(self._feeders[into].kept())
                     self._planning.wait(BLOCK / RATE)
-                    cut = cut or self._decks[out].failed is not None
+                    cut = cut or self._feeders[out].cut
             if both is None:
                 ended = on_air is not None and on_air.over and not cut
                 if self._running() and ended:
