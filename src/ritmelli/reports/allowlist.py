@@ -38,7 +38,7 @@ PLACES = (
     " ritmelli-feeder-1 ritmelli-pump ritmelli-waveform ritmelli-planner _drain look"
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
     " _check_apart _copy _decode _reserve _tell aftermath.updater"
-    " aftermath aftermath.bookmarks"
+    " aftermath aftermath.bookmarks aftermath.filter_log"
     " aftermath.mic_setup aftermath.setup_log"
 ).split()
 VERSION = re.compile(r"[0-9.]+")
