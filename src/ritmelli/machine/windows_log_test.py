@@ -12,6 +12,7 @@ from unittest.mock import Mock
 import pytest
 
 from ritmelli.machine.aftermath.readers import Stopped
+from ritmelli.machine.protected_folder_test import SY
 from ritmelli.machine.windows_log import Logged, events
 
 AT = datetime(2026, 12, 26, 5, 40, 0, 123456, UTC).timestamp()
@@ -92,9 +93,9 @@ def test_an_event_reads_the_same_with_names_for_its_texts_and_with_none() -> Non
     texts = ("ritmelli.exe", "", "Descrição &lt;&amp;&gt;")
     bare = "".join(f"<Data>{each}</Data>" for each in texts)
     named = "".join(f"<Data Name='A{n}'>{each}</Data>" for n, each in enumerate(texts))
-    log = Wevtapi(xml(7, bare), xml(8, named, " UserID='S-1-5-18'"))
+    log = Wevtapi(xml(7, bare), xml(8, named, f" UserID='{SY}'"))
     told = ("ritmelli.exe", "", "Descrição <&>")
-    expected = [Logged(8, AT, "S-1-5-18", told), Logged(7, AT, None, told)]
+    expected = [Logged(8, AT, SY, told), Logged(7, AT, None, told)]
     assert list(read(log)) == expected
 
 

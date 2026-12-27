@@ -66,7 +66,7 @@ def _since_the_run_before() -> tuple[float, float]:
     or past the last sign of life since the clock of the PC went back, the first is
     PULSE_S before that sign, so the crash that ended the run is still in. The other
     threads of the run go on while Windows logs that crash, so that sign can come before
-    it or after it."""
+    it or after it. With no previous run, both bounds are infinite."""
     if not (before := diagnostics.previous()):
         return math.inf, math.inf
     alive = before.last_alive
@@ -95,7 +95,10 @@ def crashes(opening: Opening, bookmark: Json, /) -> Json:
     ours = filter(None, (_crash(each, opening.app) for each in new))
     if last is None:
         began, until = _since_the_run_before()
-        ours = (each for each in ours if began <= each.logged.at <= until)
+        if began == math.inf:
+            ours = ()
+        else:
+            ours = (each for each in ours if began <= each.logged.at <= until)
     told = deque(ours, MOST)
     for _, process, exception, pid in reversed(told):
         opens = process in ("app", "system")

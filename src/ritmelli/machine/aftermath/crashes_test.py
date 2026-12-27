@@ -106,6 +106,15 @@ def test_retry_after_a_render_error(pc: PC) -> None:
     log.told[2] = event(11)
     assert [pc.turn(), pc.turn()] == [[("app", 11, True), ("app", 12, True)], []]
 
+    for bookmark in ("null", "[11, 0, -1]"):
+        pc.bookmark = bookmark
+        pc.windows = log = Wevtapi(None, event(11))
+        assert pc.turn() == []
+        assert log.left == [1]
+        log.told[1] = event(10)
+        log.told[3] = event(12).replace("ritmelli.exe", "audiodg.exe")
+        assert [pc.turn(), pc.turn()] == [[("filter", 12, False)], []]
+
 
 def test_with_no_good_bookmark_only_crashes_since_the_run_before_are_told(
     pc: PC,
