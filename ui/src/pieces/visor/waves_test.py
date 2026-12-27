@@ -75,11 +75,12 @@ for (const leave of ["stay", "hide", "pagehide"]) {
     ]
 
 
-def test_a_turn_during_an_outage_waits_for_the_first_state_on_reconnection() -> None:
+def test_the_first_state_after_an_outage_recovers_a_missed_turn() -> None:
     scenario = """
 role = "pc";
 const { ask, waveOf } = await import(process.argv[1] + "/pieces/visor/waves.js");
 const gate = Promise.withResolvers();
+const fresh = Promise.withResolvers();
 const other = navigator.locks.request("waveform", () => gate.promise);
 let ref = "shelf:one";
 const tell = EventSource.prototype.tell;
@@ -90,18 +91,22 @@ EventSource.prototype.tell = function(name, data) {
   }
   tell.call(this, name, data);
 };
-function read(cmd, args) {
+async function read(cmd, args) {
   say(args.ref, mirror.state !== before);
-  return send(cmd, args);
+  const got = await send(cmd, args);
+  if (!got.ok && release === "late") await fresh.promise;
+  return got;
 }
 let before;
 mirror.subscribe(() => {
-  if (before && mirror.online === releaseOnline) gate.resolve();
+  if (before && release === (mirror.online ? "open" : "offline")) gate.resolve();
+  if (before && mirror.state !== before) fresh.resolve();
   ask({ mirror, send: read });
 });
 await pass(1);
 before = mirror.state;
 closed = true;
+if (release === "drop" || release === "late") setTimeout(gate.resolve, 300);
 await pass(outage);
 say(mirror.online, sent);
 ref = back;
@@ -112,14 +117,20 @@ await other;
 say(mirror.online, sent, waveOf(ref)?.count);
 """
     for back in ("shelf:one", "shelf:two"):
-        for outage, online in ((4, "false"), (4, "true"), (0.5, "true")):
-            setup = (
-                f'const back = "{back}", outage = {outage}, releaseOnline = {online};'
-            )
+        for outage, release in ((4, "offline"), (4, "open"), (0.5, "open")):
+            setup = f'const back = "{back}", outage = {outage}, release = "{release}";'
             assert ran(setup + scenario) == [
                 [outage == 0.5, 0],
                 [back, True],
                 [True, 1, 1],
+            ]
+        for release in ("drop", "late"):
+            setup = f'const back = "{back}", outage = 0.6, release = "{release}";'
+            assert ran(setup + scenario) == [
+                ["shelf:one", False],
+                [True, 1],
+                [back, True],
+                [True, 2, 1],
             ]
 
 

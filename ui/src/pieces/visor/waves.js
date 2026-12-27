@@ -7,9 +7,10 @@
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
- *   from its file, is asked once unless the page already has its waveform. Any other track is asked again after
- *   AGAIN_MS even when its waveform did not grow. The deck reads its stream, and a jump back fills what a jump ahead
- *   skipped. After a failure the page tries up to RETRIES more times in a row while the track stays on the deck.
+ *   from its file, is asked once unless the page already has its waveform. If there is no reply, the page can try
+ *   again on the first state of a new connection. Any other track is asked again after AGAIN_MS even when its waveform
+ *   did not grow. The deck reads its stream, and a jump back fills what a jump ahead skipped. After a failure the
+ *   page tries up to RETRIES more times in a row while the track stays on the deck.
  *   A page out of view gives up its place in line, keeps the waveforms it has and can try again on the next ask.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
@@ -22,7 +23,7 @@
 
 import { mirror as page } from "../../mirror.js";
 import { alone } from "../../presses.js";
-import { noReply } from "../../send.js";
+import { NO_REPLY, noReply } from "../../send.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
@@ -40,12 +41,15 @@ const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** 
 const waves = new Map();
 /** @type {Map<string, Promise<Wave | null>>} */
 const waiting = new Map();
+/** @type {Set<string>} */
+const unanswered = new Set();
 /** @type {Set<() => void>} */
 const listeners = new Set();
 /** @type {Promise<unknown>} */
 let asking = Promise.resolve();
 let lastState = page.state;
 let reconnecting = false;
+let connection = 0;
 let onDeck = "";
 let visit = 0;
 /** @type {Wave | null} */
@@ -58,8 +62,14 @@ let again = 0;
 
 // Offline, open and caps all announce the old state. A state event replaces it even at the same revision.
 page.subscribe(() => {
+  const wasReconnecting = reconnecting;
   reconnecting = page.state === lastState;
   lastState = page.state;
+  if (wasReconnecting && !reconnecting) {
+    connection++;
+    for (const ref of unanswered) giveUp(ref);
+    unanswered.clear();
+  }
 });
 
 /** @param {string} columns */
@@ -105,6 +115,12 @@ function wanted(ref) {
   return ref === onDeck || named.has(ref);
 }
 
+/** @param {string} ref */
+function giveUp(ref) {
+  named.delete(ref);
+  asked &&= ref !== onDeck;
+}
+
 /**
  * Hiding or leaving the page cancels its wait. Once the lock is granted, abort only removes the listeners and the
  * page holds the lock until the reply. A hidden page asks only for a free turn. If it is back in view by the time
@@ -141,22 +157,31 @@ async function inTurn(send) {
  * @param {Tools} tools
  * @param {string} ref
  */
-function waveform({ send, mirror }, ref) {
+function waveform(tools, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
+  const { send, mirror } = tools;
+  let sentOn = -1;
   const reply = asking.then(() => inTurn((mine) => {
     const started = ref === onDeck && !mirror.state.playback?.starting;
     if (mine && !reconnecting && !mirror.away && mirror.current && (started || named.has(ref))) {
+      sentOn = connection;
+      unanswered.delete(ref);
       return alone(() => send("waveform", { ref }));
     }
-    named.delete(ref);
-    asked &&= ref !== onDeck;
+    giveUp(ref);
     return noReply();
   }));
   asking = reply;
   const wave = reply.then((got) => {
     waiting.delete(ref);
-    if (!got.ok) return null;
+    if (!got.ok) {
+      if (sentOn >= 0 && ref.startsWith("shelf:") && got.error.key === NO_REPLY && wanted(ref)) {
+        if (sentOn === connection) unanswered.add(ref);
+        else waveform(tools, ref);
+      }
+      return null;
+    }
     const shape = shaped(/** @type {{columns: string}} */ (got.data).columns);
     if (wanted(ref)) {
       waves.set(ref, shape);
@@ -206,9 +231,11 @@ export function ask(tools, ...refs) {
   named = new Set(refs.filter(Boolean));
   for (const each of named) if (!before.has(each) && !waves.has(each)) waveform(tools, each);
   for (const each of waves.keys()) if (!wanted(each)) waves.delete(each);
+  for (const each of unanswered) if (!wanted(each)) unanswered.delete(each);
 }
 
 export function hush() {
   clearTimeout(again);
+  unanswered.clear();
   [onDeck, ofStream, named] = ["", null, new Set()];
 }
