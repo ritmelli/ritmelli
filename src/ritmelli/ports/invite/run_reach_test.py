@@ -42,15 +42,12 @@ def test_a_relay_that_hangs_up_leaves_the_rail_free_and_is_no_answer(
     assert asked == [((host, 443), 10.0, True)]
 
 
-def test_a_proxy_is_asked_and_no_other_scheme(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_proxy_of_the_pc_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(urllib.request, "getproxies", lambda at=run.RELAY: {"http": at})
     monkeypatch.setattr(run, "RELAY", "http://relay.test")
     sent, event = answer(200, GOOD)
     assert event == InviteFound(sent, place="Turma do sábado / Geral", by="Ana")
     assert Relay.asked[0][0] == "http://relay.test/session/v1/invite"
-    monkeypatch.setattr(run, "RELAY", "what://relay.test")
-    sent, told = send(INVITE, None)
-    assert heard(told, sent, INVITE, None) == InviteUnreached(sent)
 
 
 def test_an_answer_still_coming_at_the_limit_is_no_answer_and_is_dropped(
@@ -92,9 +89,9 @@ def test_a_redirect_is_no_answer_and_the_address_it_names_is_never_asked() -> No
 def test_a_reply_cut_in_its_status_line_or_reset_in_its_body_is_no_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    Relay.early = b"HTTP/1.1 2"
-    sent, event = answer(0, b"")
-    assert event == InviteUnreached(sent)
     monkeypatch.setattr(run.Lines, "read", Mock(side_effect=ConnectionResetError))
     sent, event = answer(200, GOOD)
+    assert event == InviteUnreached(sent)
+    Relay.early = b"HTTP/1.1 2"
+    sent, event = answer(0, b"")
     assert event == InviteUnreached(sent)

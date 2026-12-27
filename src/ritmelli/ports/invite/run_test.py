@@ -123,7 +123,7 @@ def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
 
 
 def test_a_404_is_an_invite_that_was_used_or_expired() -> None:
-    for Relay.early in (b"", HINT, HINT * 2):
+    for Relay.early in (b"", HINT, HINT + HINT.replace(b"103", b"199")):
         for body in (b"{}", b""):
             sent, event = answer(404, body)
             assert event == InviteRefused(sent)
@@ -133,7 +133,7 @@ def test_any_other_status_is_no_answer_even_with_a_place() -> None:
     for status in (201, 202, 203, 206, 400, 401, 403, 410, 429, 500, 503):
         sent, event = answer(status, GOOD)
         assert event == InviteUnreached(sent)
-    for Relay.early in (HINT * 11, HINT * 9_999, HINT.replace(b"103", b"101")):
+    for Relay.early in (HINT * 11, HINT * 299_999, HINT.replace(b"103", b"101")):
         sent, event = answer(200, GOOD)
         assert event == InviteUnreached(sent)
 

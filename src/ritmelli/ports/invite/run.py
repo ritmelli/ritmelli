@@ -32,7 +32,7 @@ class Lines(io.BufferedReader):
 
     def read(self, size: int, /) -> bytes:
         """A chunk can give a negative size. A read of -1 ends with the connection."""
-        if size != abs(size):
+        if size <= -1:
             raise ValueError
         return super().read(size)
 
@@ -49,7 +49,7 @@ def _line(text: str, /) -> str:
 
 def _to_final(reply: Any, /) -> None:
     """http.client stops at an interim reply that is no 100, and sees no chunks when a
-    space follows the word that announces them. A 101 is no interim reply."""
+    space follows the word that announces them. A 101 is not passed over."""
     for _ in range(MOST_INTERIM):
         if 101 < reply.status < 200:
             reply.headers = None
@@ -65,7 +65,7 @@ def _asked(effect: FindInvite, /) -> Event:
     request = web.Request(address, sent, form)
     opener = web.OpenerDirector()
     try:
-        for each in (web.ProxyHandler(), web.UnknownHandler(), web.HTTPHandler()):
+        for each in (web.ProxyHandler(), web.HTTPHandler()):
             opener.add_handler(each)
         opener.add_handler(web.HTTPSHandler(context=tls()))
         with opener.open(request, timeout=TIMEOUT) as reply:
