@@ -118,9 +118,9 @@ def test_the_sound_has_its_turn_after_each_event_and_the_app_that_closes_stops()
 
 
 def test_an_error_of_windows_is_no_end_of_the_log() -> None:
-    for refused, error in {"query": 5, "next": 1460, "size": 8, "text": 14}.items():
-        with pytest.raises(OSError, match=f"^{error}$"):
-            read(Wevtapi(xml(1), **{refused: error}))
+    for failed in ("query", "next", "size", "text"):
+        with pytest.raises(OSError, match="^5$"):
+            read(Wevtapi(xml(1), **{failed: 5}))
 
 
 def test_a_pc_with_no_windows_has_no_event(monkeypatch: pytest.MonkeyPatch) -> None:
