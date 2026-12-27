@@ -10,9 +10,10 @@
  *   from its file, is asked once, and not at all when the page kept its waveform when it came on the deck. Any other
  *   track is asked again every 2 s for as long as it stays on the deck, whether its waveform grew or not: the deck
  *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
- *   to five times in a row, and then no more while it stays on the deck.
+ *   to five times in a row, and then no more while it stays on the deck. A page out of view does not wait for its
+ *   turn behind another tab: it gives up that request, keeps the waveforms it has, and the next ask makes it again.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
- *   next ask. A page out of view does the same rather than wait for its turn behind another tab.
+ *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
  *   deck, and has followed since, it gives the last waveform of the stream until the one of the file is kept.
  * - isKept(ref) says whether the page keeps the waveform of ref itself: the one of its stream does not count.
@@ -119,8 +120,10 @@ function waveform({ send }, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
   const reply = asking.then(() => inTurn((mine) => {
-    if (!mine) hush();
-    return wanted(ref) ? send("waveform", { ref }) : noReply();
+    if (mine) return wanted(ref) ? send("waveform", { ref }) : noReply();
+    named.delete(ref);
+    asked &&= ref !== onDeck;
+    return noReply();
   }));
   asking = reply;
   const wave = reply.then((got) => {
@@ -143,7 +146,7 @@ function waveform({ send }, ref) {
  */
 function follow(tools, ref) {
   waveform(tools, ref).then((wave) => {
-    if (ref !== onDeck || ref.startsWith("shelf:")) return;
+    if (ref !== onDeck || !asked || ref.startsWith("shelf:")) return;
     if (wave) retries = 0;
     else if (++retries > RETRIES) return;
     again = setTimeout(follow, AGAIN_MS, tools, ref);
