@@ -20,9 +20,12 @@ def test_a_record_the_shelf_lacks_is_refused() -> None:
 
 
 def test_resume_plays_from_the_last_position_and_the_same_record_keeps_repeat() -> None:
-    deck = PlaybackState(Track("shelf:r1", "One"), repeat=True)
-    start = State().put(LibraryState(shelf=(R1,))).put(deck)
-    asked = DeckAsked(Track("shelf:r1", "One", 200.0, "Channel", "cover"), 42.0, True)
+    video = "abcdefghijk"
+    shelf = LibraryState(shelf=(replace(R1, youtube_id=video),))
+    streaming = PlaybackState(Track(f"youtube:{video}", "One"), repeat=True)
+    start = State().put(shelf).put(streaming)
+    track = Track("shelf:r1", "One", 200.0, "Channel", "cover", video=video)
+    asked = DeckAsked(track, 42.0, True)
     played = run(start, Play("r1", resume=True))
     assert played == Outcome(start, events=(asked,), result=DECK)
 

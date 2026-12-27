@@ -30,7 +30,7 @@ export function mount(root, { send, mirror, t }) {
   const dialog = Object.assign(document.createElement("dialog"), {
     ariaLabel: t("usage.title"),
     id: root.id,
-    className: "glass-floating",
+    className: "glass-floating scrolls",
   });
   const form = Object.assign(document.createElement("form"), { method: "dialog" });
   const no = Object.assign(written("button", t("usage.dont_send")), { className: "glass-key", value: "no" });
@@ -39,7 +39,7 @@ export function mount(root, { send, mirror, t }) {
   choices.append(no, yes);
   form.append(
     Object.assign(written("h2", t("usage.title")), { tabIndex: -1, autofocus: true }),
-    written("p", t("usage.text")),
+    Object.assign(written("p", t("usage.text")), { className: "scroll" }),
     choices,
   );
   dialog.append(form);
