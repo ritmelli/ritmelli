@@ -4,15 +4,23 @@ import "./second_press.js";
 const STEPS = /** @type {const} */ (["flight", "search", "slide", "pane"]);
 /** The notice, as the sheets write it too. Its box throws as it is made when it does not match. */
 export const NOTICE = "#notice";
+const SHOWN_NOTICE = `${NOTICE}:popover-open:not([hidden])`;
+const MODAL = "dialog:modal";
 /**
  * The notice and a record in flight are popovers on the desk only to show over what is open. The notice takes no key,
  * and the record only Esc, through its step, so no key waits for them.
  */
-const COVERS = `dialog:modal, :popover-open:not(${NOTICE}, .flying-record)`;
+const COVERS = `${MODAL}, :popover-open:not(${NOTICE}, .flying-record)`;
+/** A card that takes no close request, such as the closing card. */
+const CARD = "dialog[closedby=none]:modal";
 const TYPED = [
   "textarea, select, [contenteditable=true]",
   "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",
 ].join(", ");
+/** The double click of Windows as it comes, and how far apart Chrome still counts two taps of a finger as one. */
+const DOUBLE_MS = 500;
+const DOUBLE_PX = 4;
+const DOUBLE_TAP_PX = 20;
 const MENU_LEFT = 12;
 const MENU_RIGHT = 16;
 const MENU_TOP = 60;
@@ -23,14 +31,34 @@ const steps = new Map();
 /** @typedef {HTMLElement | null | (() => HTMLElement | null | undefined)} Opener */
 /** @type {WeakMap<HTMLDialogElement, (opener: Opener) => void>} */
 const modals = new WeakMap();
+/**
+ * The dialogs of openModal, from the first to the last one that opened.
+ * @type {Set<HTMLDialogElement>}
+ */
+const opened = new Set();
 let watched = 0;
+let openings = 0;
+/**
+ * The last press: its place and time, the openings and the count of open dialogs it found, and whether it was stray:
+ * the second one of a double click, over what a dialog showed, or one that follows a stray press as fast and as near. A
+ * pointerdown brings no count of clicks, so the place and the time tell both.
+ */
+let last = { x: 0, y: 0, at: -Infinity, dialogs: "", stray: false };
+/**
+ * Whether a dialog opened or closed between the last press and the one before it, or that one was stray and the last
+ * one follows it as fast and as near: each later click of a fast run is dropped too.
+ */
+let changed = false;
+let touchTimer = 0;
+let onNotice = false;
 
 /**
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog or a popover
  * covers the page, only a record in flight goes back, and the key goes on to the browser, which closes the dialog or an
  * auto popover such as the record menu, and leaves open a dialog that takes no close request, such as the closing card.
  * The off card keeps the key from the browser, which then closes nothing. When the key went to the search field, the
- * field cancels it to keep its text, and the browser closes nothing.
+ * field cancels it to keep its text, and the browser closes nothing. With one dialog over another, the key closes only
+ * the one on top: the browser would close together the dialogs that opened with no click or key between them.
  * @param {(typeof STEPS)[number]} step
  * @param {() => boolean} open
  * @param {() => void} close
@@ -80,7 +108,11 @@ function typed(target) {
  * the focus left in it or fallen to the page, the focus goes back to the control that opened it, such as the button
  * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
  * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it. The second click of a
- * double click on the veil closes nothing: the first one can have opened this dialog, or closed one over it.
+ * double click acts on nothing when a dialog opened or closed since the first one, and neither does its press, which
+ * moves a slider, or takes the focus to a key of the dialog, where a Space would answer. second_press.js does so only
+ * for a mouse, and only under what the first one closed. The close event comes a frame late, or only once the page is
+ * seen again: by then the dialog can be open again, over one that was on top of it. So its entry of the history goes to
+ * the top as it opens, and the back button closes the same dialog as Escape.
  * @param {HTMLDialogElement} dialog
  * @param {Opener} opener
  */
@@ -122,13 +154,21 @@ export function openMenu(box, source, point) {
 }
 
 /**
- * @param {HTMLDialogElement} dialog
+ * @param {Element | null} element
  * @param {MouseEvent} event
  */
-function onVeil(dialog, event) {
-  const box = dialog.getBoundingClientRect();
+function inside(element, event) {
+  const box = element?.getBoundingClientRect();
   const { clientX: x, clientY: y } = event;
-  return event.target === dialog && !(box.left <= x && x <= box.right && box.top <= y && y <= box.bottom);
+  return box && box.left <= x && x <= box.right && box.top <= y && y <= box.bottom;
+}
+
+/**
+ * The notice above a modal is inert. Its presses would land on the veil or on a control behind it.
+ * @param {MouseEvent} event
+ */
+function hitsNotice(event) {
+  return Boolean(document.querySelector(MODAL) && inside(document.querySelector(SHOWN_NOTICE), event));
 }
 
 /** @param {HTMLDialogElement} dialog */
@@ -136,14 +176,16 @@ function watch(dialog) {
   const key = `dialog-${(watched += 1)}`;
   /** @type {Opener} */
   let from = null;
+  const onVeil = (/** @type {MouseEvent} */ event) => event.target === dialog && !inside(dialog, event);
   let pressed = false;
   dialog.addEventListener("pointerdown", (event) => {
-    pressed = onVeil(dialog, event);
+    pressed = onVeil(event);
   });
   dialog.addEventListener("click", (event) => {
-    if (event.detail < 2 && pressed && onVeil(dialog, event)) dialog.close();
+    if (pressed && onVeil(event)) dialog.close();
   });
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
     popBack(key);
     const at = document.activeElement;
     const control = typeof from === "function" ? from() : from;
@@ -152,7 +194,11 @@ function watch(dialog) {
   /** @param {Opener} opener */
   const open = (opener) => {
     from = opener;
+    openings += 1;
+    opened.delete(dialog);
+    opened.add(dialog);
     dialog.showModal();
+    popBack(key);
     pushBack(key, () => dialog.close());
   };
   modals.set(dialog, open);
@@ -161,11 +207,53 @@ function watch(dialog) {
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (event.repeat) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
   const native = document.querySelector(COVERS);
   const walked = STEPS.filter((name) => !native || name === "flight");
-  const step = walked.map((name) => steps.get(name)).find((each) => each?.open());
+  const dialogs = [...opened].filter((each) => each.open);
+  const over = dialogs.length > 1 && !document.querySelector(CARD) ? dialogs.at(-1) : undefined;
+  const step = walked.map((name) => steps.get(name)).find((each) => each?.open()) ?? over;
   if (!step) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   step.close();
 }, true);
+
+/** @param {TouchEvent} event */
+function cancelStray(event) {
+  if (last.stray) event.preventDefault();
+}
+
+/**
+ * A finger moves a slider by its touch events, so the touchstart of its stray press is cancelled too. That takes a
+ * listener that was there before the finger landed, and each scroll waits for the page while it is there: a finger that
+ * presses over a dialog, or whose press is stray, brings it for the next press, and it leaves after DOUBLE_MS.
+ */
+document.addEventListener("pointerdown", (event) => {
+  const { clientX: x, clientY: y, timeStamp: at } = event;
+  const open = document.querySelectorAll(MODAL).length;
+  const dialogs = `${openings} ${open}`;
+  const near = event.pointerType === "touch" ? DOUBLE_TAP_PX : DOUBLE_PX;
+  const second = at - last.at < DOUBLE_MS && Math.hypot(x - last.x, y - last.y) <= near;
+  changed = dialogs !== last.dialogs || (second && last.stray);
+  last = { x, y, at, dialogs, stray: second && changed };
+  onNotice = hitsNotice(event);
+  if (last.stray || onNotice) event.stopImmediatePropagation();
+  if (event.pointerType !== "touch" || !(open || last.stray)) return;
+  document.addEventListener("touchstart", cancelStray, { capture: true, passive: false });
+  clearTimeout(touchTimer);
+  touchTimer = setTimeout(() => document.removeEventListener("touchstart", cancelStray, true), DOUBLE_MS);
+}, true);
+
+for (const type of /** @type {const} */ (["mousedown", "click"])) {
+  document.addEventListener(type, (event) => {
+    if (!event.detail) return;
+    if (!onNotice && !hitsNotice(event) && (event.detail < 2 || !changed)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+}

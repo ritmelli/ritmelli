@@ -366,6 +366,8 @@ export function mount(root, { send, mirror, t }) {
     handle.addEventListener("pointerup", dropped, { signal: done.signal });
     handle.addEventListener("pointercancel", dropped, { signal: done.signal });
   });
+  // Another dialog can hide the queue popover. Its confirmation would stay modal inside the hidden queue.
+  root.addEventListener("beforetoggle", () => asked.close());
   clear.addEventListener("click", () => {
     asked.returnValue = "";
     openModal(asked, () => (upHead.hidden ? autoplay : clear));

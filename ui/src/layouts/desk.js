@@ -5,6 +5,7 @@ import { mount as effects } from "../pieces/effects/piece.js";
 import { mount as hero } from "../pieces/hero/piece.js";
 import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as mute } from "../pieces/mute/piece.js";
+import { mount as offer } from "../pieces/offer/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { mount as pairing } from "../pieces/pairing/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
@@ -27,7 +28,7 @@ const CAPSULE = ["devices", "pairing"];
 const TOP = ["search", ...CAPSULE, "shutdown"];
 const PANEL = ["mix", "mute", "quick", "effects"];
 const BOTTOM = ["dock", "queue"];
-const OVER = ["welcome", "usage", "offline"];
+const OVER = ["welcome", "usage", "offer", "offline"];
 const COMPACT = matchMedia("(max-width: 999.98px)");
 const SHORT = matchMedia("(max-height: 780px)");
 const TABS = ["shelf", "quick", "mix"];
@@ -267,7 +268,8 @@ export function mount(root, tools) {
   }
   mix(places.mix, tools);
   mute(places.mute, tools);
-  offline(places.offline, tools);
+  const offlineCard = offline(places.offline, tools);
+  offer(places.offer, tools, offlineCard, () => places.queue.matches(":popover-open") ? opener : null);
   pairing(places.pairing, tools);
   queue(places.queue, tools);
   quick(places.quick, tools);

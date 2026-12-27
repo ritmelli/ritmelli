@@ -28,6 +28,7 @@ function keys(mirror) {
  * The card of the app out of reach: a modal dialog that only the app coming back closes, not Escape, so the page under
  * it stays inert and Tab reaches no control under it. It keeps Escape from the browser, which would close a dialog under
  * it that opened with no click or key since, such as the welcome, and holds the back button, which would close any.
+ * An offer under it stays out of reach until the first new state, since the connection comes back before that state.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -48,12 +49,16 @@ export function mount(root, { mirror, t }) {
   refract(dialog, "floating");
   new ResizeObserver(() => box.toggleAttribute("data-overflows", box.scrollHeight > box.clientHeight)).observe(box);
 
+  let stale = /** @type {Tools["mirror"]["state"] | null} */ (null);
   function draw() {
     const [heading, body] = keys(mirror);
     title.textContent = t(heading);
     text.replaceChildren(...bolded(t(body, { folder: LOGS })));
-    if (mirror.online) dialog.close();
-    else if (!dialog.open) dialog.showModal();
+    if (!mirror.online && mirror.state.session?.offer) stale = mirror.state;
+    if (mirror.online && mirror.state !== stale) {
+      stale = null;
+      dialog.close();
+    } else if (!dialog.open) dialog.showModal();
   }
 
   mirror.subscribe(draw);
@@ -61,4 +66,5 @@ export function mount(root, { mirror, t }) {
   addEventListener("offline", draw);
   browser.connection?.addEventListener("change", draw);
   draw();
+  return () => dialog.open;
 }
