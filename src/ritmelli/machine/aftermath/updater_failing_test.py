@@ -42,6 +42,10 @@ class Pc:
         file.write_text(json.dumps(told), "utf-8")
         os.utime(file, (0, day * 86400))
 
+    def read_days(self, day: float, **state: object) -> list[float]:
+        self.round_ends(day, **state)
+        return self.reads("days")
+
     def reads(self, name: str) -> list[float]:
         """One number per failure across two reads of a new state."""
         self.recorded.clear()
@@ -72,7 +76,7 @@ def unwritten(folder: Path, writes: int) -> object:
 
 
 def test_days_since_the_first_failure_after_a_good_round(pc: Pc) -> None:
-    days, ready = list[list[float]](), {"estado": "pronta", "nova": NEWER}
+    ready = {"estado": "pronta", "nova": NEWER}
     under_way = [(3.6, {"estado": "baixando"}), (3.7, {"estado": "instalando"})]
     broke_outside = (3.9, {"estado": "baixando", "erro": "x"})
     failures = [(1.0, WRONG), (3.5, WRONG), *under_way, broke_outside]
@@ -89,14 +93,12 @@ def test_days_since_the_first_failure_after_a_good_round(pc: Pc) -> None:
         (9.0, {"estado": "pronta", "nova": MINE, "falhas": {"1.2.0": 1}}),
     ]
     later += [(day, WRONG) for day in (10.5, 11.5 - 1 / 86400, 11.5)]
-    for day, state in [*failures, *offered_again, *clock_set_back, *later]:
-        pc.round_ends(day, **state)
-        days.append(pc.reads("days"))
+    rounds = [*failures, *offered_again, *clock_set_back, *later]
+    days = [pc.read_days(day, **state) for day, state in rounds]
     told = [[0], [2], [], [], [2], [3], [], [4]]
     started_again = [[], [0], [], [0], [], [0]]
     assert days == [*told, [], [0], [0], [2], *started_again, [0], [1]]
-    pc.round_ends(12.5, estado="instalando", **WRONG)
-    assert pc.reads("days") == [2]
+    assert pc.read_days(12.5, estado="instalando", **WRONG) == [2]
     both = [(each["process"], each.get("where"), each["opens"]) for each in pc.recorded]
     assert both == [("updater", "round", True), ("app", None, False)]
 
@@ -109,31 +111,29 @@ def test_installing_the_offer_by_hand_ends_the_streak(pc: Pc) -> None:
         pc.version, pc.bookmark = "1.2.0", None
         left: dict[str, object] = {"nova": offer, "falhas": {"1.11.0": 1}}
         if install == "1.12.0":
-            left = {"nova": None, "falhas": {"1.10.1": 1, "1.11.0": 1}}
-            pc.round_ends(1, **left)
-            assert pc.reads("days") == [0]
+            reported, new = {"1.13.0": 1}, {"1.10.0": 1, "1.11.0": 1, "1.10.1": 1}
+            assert pc.read_days(0.25, nova=None, falhas=reported) == [0]
+            assert pc.read_days(0.5, nova=None, falhas=reported) == []
+            left = {"nova": None, "falhas": reported | new}
+            assert pc.read_days(1, **left) == [0]
             pc.version = "1.10.1"
-            pc.round_ends(2, **left, erro="x", fault=check)
-            assert pc.reads("days") == [1]
+            assert pc.read_days(2, **left, erro="x", fault=check) == [1]
         else:
-            pc.round_ends(1, **left, erro="x", fault=download)
-            pc.reads("days")
-        pc.version = install
+            assert pc.read_days(1, **left, erro="x", fault=download) == [0]
+        pc.version, since = install, 1 if install == "1.10.0" else 4
         if install != "1.11.0":
             pc.recorded.clear()
             with mock.patch.object(json, "loads", side_effect=AssertionError):
                 pc.bookmark = readers["updater"](pc.opening, pc.bookmark)
             assert not pc.recorded
             assert isinstance(pc.bookmark, dict) and pc.bookmark["setups"]
-            assert ("since" in pc.bookmark) == (install == "1.10.0")
+            assert ("since" in pc.bookmark) == (since == 1)
         for day in (4, 5):
-            pc.round_ends(day, **left, erro="x", fault=check)
-            assert pc.reads("days") == [day - (1 if install == "1.10.0" else 4)]
+            assert pc.read_days(day, **left, erro="x", fault=check) == [day - since]
 
 
 def test_a_damaged_or_old_bookmark_starts_again(pc: Pc) -> None:
-    pc.round_ends(9.0, **WRONG, falhas={"1.10.0": 1})
-    pc.reads("days")
+    pc.read_days(9.0, **WRONG, falhas={"1.10.0": 1})
     assert isinstance(pc.bookmark, dict)
     seen, since = pc.bookmark["seen"], 9 * 86400
     told = {"seen": seen, "since": since, "setups": [[1, 10, 0, 1]]}
