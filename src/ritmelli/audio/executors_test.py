@@ -27,7 +27,6 @@ RAIL_OF = {
     effects.SetMonitorGain: "sound",
     effects.SetAutoLevel: "sound",
     effects.MuteVoice: "sound",
-    effects.ShareRawVoice: "sound",
     effects.SetVoiceMonitor: "sound",
     effects.SetVoiceMonitorGain: "sound",
     effects.AdoptDeck: "sound",

@@ -83,12 +83,6 @@ class Fake(Ring):
     def target(self, value: int) -> None:
         self.calls.append(("target", value))
 
-    def voice_permission(self) -> int:
-        return 0
-
-    def session_voice(self, permission: int) -> None:
-        pass
-
     def shut(self) -> None:
         self.calls.append(("closed", None))
 
