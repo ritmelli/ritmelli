@@ -99,6 +99,7 @@ class Placement(ctypes.Structure):
 
 class Window:
     workers: tuple[str, ...] = ()
+    failed_at_once: Exception | None = None
 
     def __init__(self, done: list[object]) -> None:
         self.events = SimpleNamespace(
@@ -111,11 +112,13 @@ class Window:
                 Settings=settings, ProcessFailed=Fired(self, True)
             ),
             CoreWebView2InitializationCompleted=Fired(self, True),
+            EnsureCoreWebView2Async=self.start_again,
         )
         self.native = SimpleNamespace(
             SetBounds=self.set_bounds,
             Handle=SimpleNamespace(ToInt64=lambda: HWND),
             browser=SimpleNamespace(webview=webview2),
+            FormClosed=Fired(self, True),
         )
         self.done = done
         self.minimized = False
@@ -132,6 +135,10 @@ class Window:
         assert self.native.WindowState is maximized
         return self.native.Bounds
 
+    def start_again(self, environment: None, /) -> None:
+        if self.failed_at_once is not None:
+            self.webview2_started(self.failed_at_once)
+
     def webview2_started(self, error: Exception | None = None) -> None:
         webview2 = self.native.browser.webview
         done = SimpleNamespace(InitializationException=error)
@@ -141,7 +148,12 @@ class Window:
         assert view == HWND + 1
         self.done.append(("title bar off", handle))
         self.native.WindowState = False
-        return lambda: self.done.append("title bar back")
+        return self.put_title_bar_back
+
+    def put_title_bar_back(self) -> None:
+        self.done.append("title bar back")
+        if not self.events.before_show.is_set():
+            self.native.WindowState = False
 
     def is_zoomed(self, hwnd: ctypes.c_void_p) -> int:
         return int(hwnd.value == HWND and self.zoomed)
