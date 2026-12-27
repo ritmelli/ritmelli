@@ -87,6 +87,7 @@ def test_reading_the_state_takes_no_voice_and_writes_nothing(text: str) -> None:
     ring, record = opened(text)
     record["voz"][0][:480], record["voz_escrito"] = 0.5, 480
     record["leitor"] = 7
+    record["alvo"], record["leitor"]["batida"][0][0] = 7, NOW - 1
     before = record.tobytes()
     Recording.writes.clear()
     ring.voice_state()
