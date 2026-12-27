@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/transports/late_page.py", "rule": "reportArgumentType", "time": "2026-12-27T00:17:27+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "6e15919539586c1d5d2e7126ed5b35ef4d9b7a759c99a7b1db9ac90cf459c0cb"
+}
