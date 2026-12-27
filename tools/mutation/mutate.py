@@ -319,4 +319,5 @@ def main(root: Path, base: str) -> int:
 
 
 if __name__ == "__main__":
+    sys.exit("A rehearsal that is never merged: no mutant runs here.")
     sys.exit(main(Path.cwd(), sys.argv[1]))

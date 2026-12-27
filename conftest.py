@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import types
@@ -8,6 +9,9 @@ from itertools import count
 from typing import Any, NoReturn
 
 import pytest
+
+if sys.platform == "win32" or "REHEARSAL" in os.environ:
+    pytest_plugins = ["rehearsal"]
 
 PROGRAMS = (
     "ritmelli.machine.tasks.run",
