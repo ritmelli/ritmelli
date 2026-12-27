@@ -13,7 +13,7 @@
  *   to five times in a row, and then no more while it stays on the deck. A page out of view does not wait for its
  *   turn behind another tab: it gives up that request, keeps the waveforms it has, and the next ask makes it again.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
- *   next ask.
+ *   next ask. So does a request whose turn comes with the page away, or with mirror.current false.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
  *   deck, and has followed since, it gives the last waveform of the stream until the one of the file is kept.
  * - isKept(ref) says whether the page keeps the waveform of ref itself: the one of its stream does not count.
@@ -21,6 +21,7 @@
  * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
 
+import { alone } from "../../presses.js";
 import { noReply } from "../../send.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -120,11 +121,11 @@ async function inTurn(send) {
  * @param {Tools} tools
  * @param {string} ref
  */
-function waveform({ send }, ref) {
+function waveform({ send, mirror }, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
   const reply = asking.then(() => inTurn((mine) => {
-    if (mine) return wanted(ref) ? send("waveform", { ref }) : noReply();
+    if (mine && !mirror.away && mirror.current) return wanted(ref) ? alone(() => send("waveform", { ref })) : noReply();
     named.delete(ref);
     asked &&= ref !== onDeck;
     return noReply();
