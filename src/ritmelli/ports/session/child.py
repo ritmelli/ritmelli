@@ -57,8 +57,7 @@ class Child:
         self._caps, self._goodbye = asyncio.Queue[dict[str, Any]](), ""
 
     async def run(self, left: asyncio.Queue[str]) -> str | None:
-        """The reason put in left, or the one of the link, which has none after a drop.
-        An app that cannot be followed raises, as one that gives another role."""
+        """The reason in left or of the link: a drop has none. A lost app raises."""
         try:
             return await first(self._leave(left), self._linked(), self._app.follow())
         finally:
@@ -95,7 +94,10 @@ class Child:
             return "refused"
         finally:
             await self._commands.close()
-            await (link.end(self._goodbye) if self._goodbye else link.close(code))
+            try:
+                await (link.end(self._goodbye) if self._goodbye else link.close(code))
+            finally:
+                await link.close(code)
 
     async def _ended(self, *, up: bool) -> str:
         """The reason in the `end`. Its wait lets replies out from behind a snapshot."""

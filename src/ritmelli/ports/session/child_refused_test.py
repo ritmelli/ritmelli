@@ -1,6 +1,7 @@
 import asyncio
 import json
 from collections.abc import Mapping
+from itertools import count
 
 import pytest
 from aiohttp import web
@@ -17,7 +18,7 @@ GOOD = STOP, FROM_SERVER["nobody used it"], FROM_SERVER["the call ended"]
 TEXTS = [*map(json.dumps, GOOD), *(e["text"] for e in SHARED["refused_from_server"])]
 ASK, IDLE, OVER, *BAD = (b"\x81\x7e" + len(t).to_bytes(2) + t.encode() for t in TEXTS)
 FULL = ASK * 102
-CLOGS = (FULL, None), (FULL + IDLE, "idle"), (FULL + BAD[0], "refused")
+CLOGS = (FULL, None), (FULL + IDLE, "idle"), (FULL + BAD[0], "refused"), (IDLE, "idle")
 DROPS = (b"", None), (ASK + OVER, "call_ended"), (b"\x88\x02\x11\x31", "expired")
 STAYS = (ASK, None), (ASK + OVER, "call_ended"), *((each, "refused") for each in BAD)
 KINDS = (True, False, CLOGS), (False, True, DROPS), (False, False, STAYS)
@@ -28,8 +29,7 @@ WAYS = [(c, frames, g, why) for c, g, each in KINDS for frames, why in each]
 def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Where the relay lets go, the snapshot fails before the child reads a thing. If
-    not, with a reply, or while aiohttp packs it, or never, if replies wait too."""
+    """The snapshot fails first, or with a reply, or as it is packed, or never ends."""
     says, read, ways = Link.say, Link.messages, [*WAYS]
 
     async def said(bench: Bench) -> None:
@@ -37,16 +37,16 @@ def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
         failed, drop = asyncio.StreamReader(), ConnectionResetError()
 
         async def say(link: Link, message: Mapping[str, object] | str) -> None:
-            if isinstance(message, str):
-                assert bench.said == ["linked"]
-                while lets_go:
-                    await says(link, message)
-                await asyncio.shield(failed.read())
-            elif message["type"] != "reply":
+            if not isinstance(message, str) and message["type"] != "reply":
                 assert bench.said == []
                 return await says(link, message)
-            elif clogged:
+            assert bench.said == ["linked"]
+            if clogged:
                 await asyncio.Event().wait()
+            while lets_go:
+                await says(link, message)
+            if isinstance(message, str):
+                await asyncio.shield(failed.read())
             failed.set_exception(drop)
             raise drop
 
@@ -54,18 +54,17 @@ def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
         monkeypatch.setattr(Link, "messages", asyncio.StreamReader if lets_go else read)
         await bench.heard(2)
         socket, wire = bench.relay.open[-1]
-        loop = asyncio.get_running_loop()
-        monkeypatch.setattr(loop, "time", loop.time if clogged else lambda: 0)
+        loop, ticks = asyncio.get_running_loop(), count(0, 0.001).__next__
+        monkeypatch.setattr(loop, "time", ticks if clogged else lambda: 0)
         monkeypatch.setattr(Link, "messages", read)
         wire.write(frames)
         if lets_go:
             wire.close()
         await until(lambda: "_ended()" not in str(asyncio.all_tasks()))
-        await until(lambda: False, 10)
-        if not clogged:
-            failed.set_exception(drop)
+        await until(lambda: False, 300)
+        assert not clogged or "say()" not in str(asyncio.all_tasks())
+        failed.set_exception(drop)
         assert (await bench.ended, bench.said) == (reason, ["linked"])
-        assert "say()" not in str(asyncio.all_tasks())
         assert len(bench.relay.requests) == 1
         await until(lambda: socket.closed)
         assert lets_go or socket.close_code == (4400 if reason == "refused" else 1000)
