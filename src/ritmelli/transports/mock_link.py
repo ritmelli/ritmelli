@@ -1,14 +1,7 @@
-"""The page link of --mock: what a hosted page and the app say to each other. On any
-port, POST link/pass gives {"pass": "mock-1"}, which opens one link/live, a WebSocket
-with one JSON object in each message. The page says {"type": "hello", "protocol": 1,
-"pass": "mock-1"} within HELLO. It hears CAPS, {"type": "status", "is": "on"} and the
-state, and one more state at each change of the app, also when nothing it sees changed.
-The track holds only TRACK, and an item of the queue only ENTRY. Unlike the server of a
-hosted page, it hides no track that may not be from YouTube and no address in a ref.
-
-The socket closes with 4400 on a hello that is not valid, a message over MAX_BYTES or
-one after the hello, with 4401 on a wrong or used pass or no hello in time, with 4426 on
-another protocol, and with 1001 when the app stops, or 1006 when a state was on its way.
+"""In --mock, POST link/pass gives a single use of link/live on any port.
+A page sends {"type": "hello", "protocol": 1, "pass": "mock-1"} and then only watches.
+It hears caps, status and each state in order. A full outbox disconnects that page.
+Unlike the hosted service, the mock keeps all tracks and their original references.
 """
 
 import asyncio
@@ -28,6 +21,7 @@ from ritmelli.kernel.keeper import Keeper, Snapshot
 
 HELLO = Constant(5, "s", why="A page says hello, or answers a close, in far less.")
 STOP = Constant(0.5, "s", why="A page that reads takes the close in far less.")
+BACKLOG = Constant(64, "messages", why="Allow a second of volume changes at 60 Hz.")
 MAX_BYTES = 4096
 INVALID = 4400
 NOT_KNOWN = 4401
@@ -35,8 +29,6 @@ OTHER_PROTOCOL = 4426
 CAPS: Json = {"type": "caps", "role": Role.REMOTE.value, "commands": []}
 TRACK = ("ref", "title", "duration", "channel", "thumb", "tempo", "video", "similar")
 ENTRY = (*TRACK, "qid", "album_title", "album_artist")
-
-type Outbox = asyncio.Queue[str]
 
 
 def _kept(whole: object, names: tuple[str, ...], /) -> dict[str, object]:
@@ -65,7 +57,7 @@ def _read(message: WSMessage, /) -> Json:
     return said
 
 
-async def _sent(socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
+async def _sent(socket: web.WebSocketResponse, outbox: asyncio.Queue[str], /) -> None:
     with suppress(ConnectionError):
         while text := await outbox.get():
             await socket.send_str(text)
@@ -77,7 +69,7 @@ class PageLink:
         self._numbers = count(1)
         self._passes: set[str] = set()
         self._pages = weakref.WeakKeyDictionary[web.WebSocketResponse, web.Request]()
-        self._outboxes: set[Outbox] = set()
+        self._outboxes: dict[asyncio.Queue[str], web.Request] = {}
         self._listening = ExitStack()
         self._listening.callback(keeper.subscribe(self._changed))
         self._now = keeper.snapshot()
@@ -95,8 +87,11 @@ class PageLink:
         self._now = now
         if self._outboxes:
             text = _state(now)
-            for outbox in self._outboxes:
-                outbox.put_nowait(text)
+            for outbox, page in self._outboxes.items():
+                if outbox.qsize() < BACKLOG:
+                    outbox.put_nowait(text)
+                elif transport := page.transport:
+                    transport.abort()
 
     async def _give(self, _: web.Request, /) -> web.Response:
         given = f"mock-{next(self._numbers)}"
@@ -135,12 +130,12 @@ class PageLink:
         outbox.put_nowait(encode(CAPS))
         outbox.put_nowait(encode({"type": "status", "is": "on"}))
         outbox.put_nowait(_state(self._now))
-        self._outboxes.add(outbox)
+        self._outboxes[outbox] = self._pages[socket]
         sender = asyncio.create_task(_sent(socket, outbox))
         try:
             await socket.receive()
         finally:
-            self._outboxes.remove(outbox)
+            del self._outboxes[outbox]
             outbox.put_nowait("")
         await asyncio.wait([sender])
         return INVALID

@@ -2,12 +2,14 @@ import asyncio
 import gc
 import json
 from collections.abc import Awaitable, Callable
+from functools import partial
 from random import Random
 from typing import Any
 
 import pytest
 from aiohttp import ClientWebSocketResponse, web
 from aiohttp.test_utils import TestClient, TestServer
+from pytest import MonkeyPatch
 
 import ritmelli.features
 from ritmelli.features.mix.state import MixState
@@ -21,7 +23,6 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
 from ritmelli.transports import mock_link
 from ritmelli.transports.http_local_test import Client
-from ritmelli.transports.mock_link import PageLink
 
 SONG: dict[str, Json] = {
     "ref": "mock:one",
@@ -42,11 +43,8 @@ STATE = EMPTY.put(decode(PlaybackState, {**DECK, "track": {**SONG, **UNSEEN}})).
     decode(QueueState, {"items": [UNSEEN_ITEM]})
 )
 LONG: dict[str, Json] = {"items": [{**ITEM, "title": Random(0).randbytes(2**18).hex()}]}
-SEEN = {
-    "playback": {**DECK, "track": SONG},
-    "queue": {"items": [ITEM]},
-    "mix": {"volume": 0.2},
-}
+PLAYING = {**DECK, "track": SONG}
+SEEN = {"playback": PLAYING, "queue": {"items": [ITEM]}, "mix": {"volume": 0.2}}
 
 type Talk = Callable[[Client, Keeper], Awaitable[None]]
 type Linked = Callable[..., None]
@@ -60,7 +58,7 @@ def linked(
 ) -> Linked:
     async def serve(keeper: Keeper, talk: Talk) -> None:
         made = web.Application()
-        PageLink(keeper).join(made)
+        mock_link.PageLink(keeper).join(made)
         async with TestClient(TestServer(made)) as http:
             await talk(http, keeper)
 
@@ -75,7 +73,7 @@ def linked(
     return run
 
 
-def hop(monkeypatch: pytest.MonkeyPatch, seconds: float) -> None:
+def hop(monkeypatch: MonkeyPatch, seconds: float) -> None:
     now = (loop := asyncio.get_running_loop()).time
     monkeypatch.setattr(loop, "time", lambda: now() + seconds)
 
@@ -114,12 +112,11 @@ async def frozen(http: Client, keeper: Keeper, n: int) -> list[ClientWebSocketRe
     pages = [await opened(http, hello(await a_pass(http))) for _ in range(n)]
     while sum(c.writing_paused for c in http.server.handler.connections) < n:
         await changed(keeper)
+        await asyncio.sleep(0.03)
     return pages
 
 
-def test_a_good_hello_hears_the_caps_the_status_and_each_state(
-    linked: Linked, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_each_page_hears_each_state(linked: Linked, monkeypatch: MonkeyPatch) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
         assert [await a_pass(http), await a_pass(http)] == ["mock-1", "mock-2"]
         pages = [await opened(http, hello(f"mock-{n}")) for n in (2, 1)]
@@ -155,9 +152,7 @@ def test_a_good_hello_hears_the_caps_the_status_and_each_state(
     linked(talk)
 
 
-def test_a_socket_closes_with_the_code_of_its_reason(
-    linked: Linked, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_code_of_each_close(linked: Linked, monkeypatch: MonkeyPatch) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
         good = await a_pass(http)
         most = hello("é" * 2000)
@@ -200,11 +195,13 @@ def test_a_socket_closes_with_the_code_of_its_reason(
     linked(talk, EMPTY.put(decode(QueueState, LONG)))
 
 
-def test_a_page_that_says_no_hello_in_time_is_closed(
-    linked: Linked, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_silent_page_falls_behind(linked: Linked, monkeypatch: MonkeyPatch) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
-        late, silent = await opened(http), await opened(http)
+        immediate = partial(web.WebSocketResponse, writer_limit=1)
+        monkeypatch.setattr(web, "WebSocketResponse", immediate)
+        late = await opened(http)
+        [writer] = http.server.handler.connections
+        silent = await opened(http)
         hop(monkeypatch, 4.5)
         await silent.ping()
         await late.send_str(hello(await a_pass(http)))
@@ -213,8 +210,15 @@ def test_a_page_that_says_no_hello_in_time_is_closed(
         await silent.send_str(hello(await a_pass(http)))
         assert await closed(silent) == 4401
         hop(monkeypatch, 60)
-        keeper.submit("volume", {"level": 0.5}, Role.PC, "")
-        await heard(late)
+        writer.pause_writing()
+        reader = await opened(http, hello(await a_pass(http)))
+        await heard(reader, 3)
+        for rev in range(1, 67):
+            assert writer.connected
+            await changed(keeper)
+            assert (await heard(reader))[0]["rev"] == rev
+        assert (await heard(late))[0]["rev"] == 1
+        assert await closed(late) is None
 
     linked(talk)
 
