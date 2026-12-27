@@ -26,9 +26,9 @@ function apart(name) {
  * The box starts clear for each lookup, outside the form so Enter cannot answer. The dialog grows up as the place
  * arrives. On failure the box and Join leave their room empty, so a press on its way there cannot dismiss the error.
  *
- * Two revisions can hide a failure or withdrawal and start another lookup of the same link. Three can bring its
- * result too. Renew `ask` when a retry could be hidden, also after the offline card. Wait for the revision of an
- * answer before asking again. A late close event can find the next offer already open.
+ * Two revisions can hide a withdrawal or failure and start another lookup. Three can bring its result too, or
+ * two if the failure was already shown. A gap that can hide a retry or the offline card resets an open offer.
+ * A closed one remembers the gap until the reply. A late close event can find the next offer already open.
  * @param {HTMLElement} root
  * @param {Tools} tools
  * @param {() => boolean} offlineCard
@@ -86,8 +86,7 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
     const gap = mirror.rev - seen;
     seen = mirror.rev;
     const looking = !place && !failed;
-    const missed = gap > (looking || ask.failed ? 1 : 2);
-    const restarted = looking && !yes.disabled;
+    if (gap > (looking || ask.failed ? 1 : 2)) ask.old = true;
     if (error) title.textContent = t("offer.failed");
     else title.textContent = place ? t("offer.title", { by: apart(by ?? ""), place: apart(place) }) : t("offer.looking");
     what.textContent = error ? said(error) : t("offer.what");
@@ -100,7 +99,7 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
     label.style.visibility = yes.style.visibility = error ? "hidden" : "";
     yes.disabled = !place;
     no.textContent = t(error ? "offer.close" : "offer.not_now");
-    const anew = (ask.old && dialog.open) || (ask.failed && !failed) || restarted || missed;
+    const anew = (ask.old && dialog.open) || (ask.failed && !failed);
     if (same && ask.until < 0 && !anew) {
       ask.failed = failed;
       return;
