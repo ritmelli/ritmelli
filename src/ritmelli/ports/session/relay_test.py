@@ -411,6 +411,7 @@ def test_a_broken_message_closes_with_its_code(monkeypatch: pytest.MonkeyPatch) 
         await waits.send_bytes(json.dumps(LATER).encode())
         assert len(relay.open) == 2
         assert (await closed(waits), relay.audio is None) == (4400, False)
+        await link.send_json(CAPS)
         await link.send_json(HELLO | AGAIN | CAPS | {"role": "pc"})
         assert await link.receive_json() == REFUSED
         assert await closed(link) == 1000
