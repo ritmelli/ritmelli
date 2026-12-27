@@ -33,6 +33,16 @@ class SaveShelf(Effect):
 
 
 @dataclass(frozen=True)
+class SaveTurned(Event, feature="library"):
+    """A save of file, such as library/shelf.json, failed and left a change unsaved, or
+    none is unsaved now. Each save writes the whole file, so one that works takes the
+    changes lost before; or the changes were put back."""
+
+    file: str
+    unsaved: bool
+
+
+@dataclass(frozen=True)
 class FindAudio(Effect):
     record: str
 

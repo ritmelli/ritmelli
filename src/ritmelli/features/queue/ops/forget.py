@@ -16,4 +16,7 @@ def forget(state: State, ref: str, /) -> State:
         track for track in queue.history if ref_by_video(track.ref, track.video) != ref
     )
     left = replace(queue, items=items, built_order=order, history=history)
+    held = queue.waiting
+    if held and held.entry and ref_by_video(held.entry.ref, held.entry.video) == ref:
+        left = replace(left, waiting=replace(held, entry=None))
     return state.put(left)
