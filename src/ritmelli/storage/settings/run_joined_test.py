@@ -40,16 +40,24 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(
     tmp_path: Path,
 ) -> None:
     path = opened(tmp_path)
-    theirs: dict[str, Json] = {"mix.volume": 0.9, "autoplay.on": False}
-    path.write_bytes(whole(theirs, later=8, more=[1]))
+    theirs = whole({"mix.volume": 0.9, "autoplay.on": False}, later=8, more=1)
+    path.write_bytes(theirs)
     save("devices.chosen_mic", "Desk mic")
-    path.unlink()
     save("devices.chosen_mic", "Lamp mic")
+    values = {**CHOSEN, "devices.chosen_mic": "Lamp mic"}
+    first = {"version": 1, "values": {**values, "autoplay.on": False}, "later": 7}
+    assert disk.read(path) == {**first, "more": 1}
     [kept] = (each for each in path.parent.iterdir() if each != path)
-    assert kept.read_bytes() == whole(theirs, later=8, more=[1])
+    assert kept.read_bytes() == theirs
 
-    values = {**CHOSEN, "autoplay.on": False, "devices.chosen_mic": "Lamp mic"}
-    assert disk.read(path) == {"version": 1, "values": values, "later": 7, "more": [1]}
+    path.write_bytes(whole({"autoplay.on": True}, other=2))
+    save("mix.volume", 0.3)
+    values["mix.volume"] = 0.3
+    second = {"version": 1, "values": {**values, "autoplay.on": True}, "later": 7}
+    assert disk.read(path) == {**second, "other": 2}
+    path.write_bytes(whole({}))
+    save("mix.volume", 0.3)
+    assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
 def test_a_file_cut_since_the_opening_is_saved_with_every_choice_of_the_run(
@@ -80,27 +88,42 @@ def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
-def test_a_change_made_during_a_save_goes_in_with_the_next_one_and_the_last_wins(
+def test_a_change_made_during_a_save_goes_in_with_the_next_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = opened(tmp_path)
-    path.write_bytes(whole({"autoplay.on": True}, more=1))
     outside = Outside(path, monkeypatch)
+    on, off = whole({"autoplay.on": True}), whole({"autoplay.on": False})
+    true: dict[str, Json] = {"autoplay.on": True}
+    false: dict[str, Json] = {"autoplay.on": False}
+    none: dict[str, Json] = {}
 
-    def changed(_: int) -> None:
-        path.write_bytes(whole({"autoplay.on": False, "mix.volume": 0.9}, other=2))
+    def written(data: bytes, refused: bool, _: int) -> None:
+        path.write_bytes(data)
+        outside.reads = refused
 
-    outside.fsync.side_effect = changed
-    save("mix.volume", 0.3)
-    outside.fsync.side_effect = None
+    rows = (
+        (on, off, False, true, false),
+        (on, off, True, true, true),
+        (on, whole(CHOSEN), False, true, none),
+    )
+    for first, last, refused, then, after in rows:
+        path.write_bytes(first)
+        outside.fsync.side_effect = partial(written, last, refused)
+        for theirs in (then, after, after):
+            save("mix.volume", 0.2)
+            outside.fsync.side_effect, outside.reads = None, False
+            saved = disk.read(path)
+            assert isinstance(saved, dict)
+            assert saved["values"] == {**CHOSEN, **theirs}
 
-    values = {**CHOSEN, "mix.volume": 0.3, "autoplay.on": True}
-    assert disk.read(path) == {"version": 1, "values": values, "later": 7, "more": 1}
-    path.unlink()
-    save("devices.chosen_mic", "Desk mic")
-    values |= {"devices.chosen_mic": "Desk mic", "autoplay.on": False}
-    unknown = {"later": 7, "more": 1, "other": 2}
-    assert disk.read(path) == {"version": 1, "values": values, **unknown}
+    outside.swaps, waits = True, len(outside.waits)
+    outside.at[waits + 1] = partial(path.write_bytes, off)
+    outside.at[waits + 2] = lambda: (path.write_bytes(b"{"), outside.holds(False))
+    save("mix.volume", 0.2)
+    save("mix.volume", 0.2)
+    values = {**CHOSEN, "autoplay.on": False}
+    assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
 def test_a_save_writes_once_and_has_every_try_of_the_swap_whatever_happens_meanwhile(
@@ -135,7 +158,6 @@ def test_a_save_writes_once_and_has_every_try_of_the_swap_whatever_happens_meanw
     for n, (read, write, until, data, refused) in enumerate(rows):
         outside.now, outside.slow, outside.until = 0.0, read, until
         outside.reads = refused
-        outside.at[len(outside.waits) + 50] = partial(path.write_bytes, data)
         outside.fsync.side_effect = partial(written, write, data)
         save("mix.volume", n / 10)
         values = {**CHOSEN, "mix.volume": n / 10}
