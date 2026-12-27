@@ -107,6 +107,7 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
         "OpenDevices",
         "aftermath.updater",
         "stall-watch",
+        "window.closed",
         "window.page_failed",
         "window.started",
     )
