@@ -36,10 +36,10 @@ def before_growth(file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def told(app: Path, recorded: Told, state: bytes | None = None) -> list[object]:
-    """Check for secrets in records and bookmarks over two reads per opening."""
+    """Check records and bookmarks for secrets after two reads and a restart."""
     recorded.clear()
-    for _ in range(2):
-        opened(app, state, state)
+    opened(app, state, state)
+    opened(app, state)
     bookmarks = (app / "data/logs/aftermath.json").read_text("utf-8")
     assert not [secret for secret in SECRETS if secret in f"{recorded}{bookmarks}"]
     return [
