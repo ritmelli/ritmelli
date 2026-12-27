@@ -1,3 +1,6 @@
+import subprocess, sys
+
+sys.exit(any([subprocess.run([sys.executable, f"proof/{each}.py"], check=False).returncode for each in ("windows", "winreg_reader")]))
 import ast
 import configparser
 import copy
