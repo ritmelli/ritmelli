@@ -9,7 +9,7 @@ from ritmelli.sources.effects import ResolveFailed
 @on(ResolveFailed)
 def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
     deck, of = state[PlaybackState], event.of
-    if deck.track and deck.track.ref == of.ref and of.stream_error and not deck.backup:
-        return Outcome(state, result=NowPlaying(of.ref, deck.track.title))
+    if of.stream_error and not deck.backup and (track := deck.track):
+        return Outcome(state, result=NowPlaying(of.ref, track.title))
     waiting = message(__name__, "queue.stream_refused", detail=event.reason)
     return stream_again(state, event) or stream_failed(state, event.reason, waiting)
