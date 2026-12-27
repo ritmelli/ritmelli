@@ -3,9 +3,10 @@ import unicodedata
 from dataclasses import dataclass, replace
 
 from ritmelli.features.autoplay.ops.ask_album_tracks import ask_album_tracks
+from ritmelli.features.autoplay.ops.left_out import left_out
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
-from ritmelli.features.autoplay.state import AutoplayState, TempoAsked
+from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.ops.resumed import resumed
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -59,11 +60,8 @@ def _same_song(song: str, hit: Hit, /) -> bool:
 
 
 def _other(state: State, hits: tuple[Hit, ...], /) -> Hit | None:
-    queue, deck = state[QueueState], state[PlaybackState].track or Track("", "")
-    gone = (*queue.played, *state[AutoplayState].refused)
-    left = (video_of(state, ref) for ref in gone)
-    held = (video_of(state, each.ref, each.video) for each in queue.items)
-    seen = {video_of(state, deck.ref, deck.video), *left, *held}
+    deck = state[PlaybackState].track or Track("", "")
+    seen = {video_of(state, ref) for ref in left_out(state)}
     song = _plain(BRACKETS.sub(" ", deck.title.split(" - ")[-1]), NOT_A_LETTER)
     fits = (hit for hit in hits if hit.ref not in seen and not _same_song(song, hit))
     return next(fits, None)
