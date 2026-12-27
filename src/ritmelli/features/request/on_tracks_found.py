@@ -165,7 +165,7 @@ def answered(state: State, event: TracksFound | SongsFound, /) -> Outcome[Reques
     if on_deck and deck.status in ("loading", "playing", "paused"):
         going = resumed(state)
         said = Requested("already_playing", track.title, None)
-        return Outcome(going.state, effects=going.effects, result=said)
+        return Outcome(going.state, going.effects, going.events, result=said)
     now = mode == "now" or deck.status == "paused"
     return _queued(state, track, now)
 

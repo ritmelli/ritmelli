@@ -239,13 +239,13 @@ def served(port: int, invite: str | None = None, /) -> Served:
     )
     keeper.start()
     gc.freeze()
-    stop_aftermath = aftermath.start()
+    stop_aftermath = aftermath.start(data_folder)
     stop_health = health.start(keeper.snapshot, meter, data_folder)
     keeper.post(CoversDue())
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
-    stop_stall_watch = stall_watch.start()
+    stop_stall_watch = stall_watch.start(loop)
 
     def close() -> None:
         if not keeper.snapshot().state[WindowState].closing:

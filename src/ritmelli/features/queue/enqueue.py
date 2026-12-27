@@ -3,6 +3,7 @@ that sit right behind it; with shuffle on and no next, at a random place up to t
 video on the shelf goes as its record; one off it starts to download now, unless the
 shelf file did not open. The remote queues by request, in mode queue. An idle deck, or
 one whose track ended, plays the entry now, unless the app is closing.
+One that waits for the internet does so for a shelf record.
 See `server.py:452-481` of `v0.7.0`, `server.py:1267-1350` of `v0.7.0` and
 `comandos.py:162-192` of `v0.7.0`.
 """
@@ -20,6 +21,7 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.from_youtube import pasted_from_youtube
+from ritmelli.features.queue.ops.keep_trying import make_way
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
@@ -70,6 +72,7 @@ class Enqueue(Command):
         if isinstance(found, Rejected):
             return Outcome(state, rejected=found)
         before = state
+        state = make_way(state, found.ref)
         state, entry = numbered(state, found)
         state, at = place(state, entry, self.next)
         asked = (DownloadAsked(entry.ref, entry.title),) if entry.job else ()
