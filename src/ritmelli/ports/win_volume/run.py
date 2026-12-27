@@ -131,12 +131,12 @@ def core_audio() -> SimpleNamespace:
 
     class MuteNotifications(COMObject):
         _com_interfaces_: ClassVar[list[Any]] = [callback]
-        state: tuple[bool, object | None] = False, None
+        state: tuple[object, object | None] = object(), None
 
         def OnNotify(self, notification: Any) -> None:
-            muted = bool(notification.contents.muted)
-            held, latest = self.state
-            self.state = muted, object() if muted and not held else latest
+            muted = notification.contents.muted
+            pending, latest = self.state
+            self.state = (pending, pending) if muted else (object(), latest)
 
     described = GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}")
     return SimpleNamespace(
@@ -254,7 +254,7 @@ class _Registration:
         if self.endpoint is None:
             return
         audio = core_audio()
-        self._mutes, self._seen = audio.MuteNotifications(), None
+        self._mutes, self._seen, self._polled = audio.MuteNotifications(), None, None
         self._listener = audio.Listener()
         try:
             source = audio.Listener.from_param(self._mutes)
@@ -274,13 +274,13 @@ class _Registration:
             del self._listener, self.endpoint
 
     def muted(self) -> bool:
-        before = self._mutes.state
+        pending = self._mutes.state[0]
         now = bool(self.endpoint.GetMute())
-        current = self._mutes.state
-        if current is before:
-            self._mutes.state = now, current[1]
-        last, self._seen = self._seen, current[1]
-        return now or self._seen is not last
+        latest = self._mutes.state[1]
+        last, self._seen = self._seen, latest
+        if now:
+            self._polled = pending
+        return now or latest not in (last, self._polled)
 
 
 _own = local()

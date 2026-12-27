@@ -16,24 +16,27 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows Core Au
 
 LOOKED_UP = ["Activate", REGISTER]
 FINISHED = [*LOOKED_UP, "GetMute", UNREGISTER]
-IN_LOOKUP = ("finalize.__init__", "from_param", "QueryInterface")
+LOOKUP = ("finalize.__init__", "from_param", "QueryInterface", "_Registration.__init__")
 
 
 def test_a_mute_undone_between_two_reads_is_read_once(pc: fake.Pc) -> None:
+    class Snapshot(tuple[Any, ...]):
+        delivered = False
+
+        def __getitem__(self, key: Any, /) -> Any:
+            if key == 1 and not self.delivered:
+                self.delivered = True
+                mic.mute(True, False)
+            return super().__getitem__(key)
+
     other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "BTHENUM")
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
-    for changes in [(True, False), (True, False, True, False)]:
-        mic.mute(*changes)
-        assert (read(), read()) == (True, False)
-    mic.mute(True, False)
-    unread = list[bool | None]()
-    fake.in_a_thread(lambda: unread.append(read()))
-    mic.failing = "GetMute"
-    assert [*unread, read()] == [None, None]
-    mic.failing = ""
-    assert (read(), read()) == (True, False)
-    mic.meanwhile = [True, False]
+    listener = run.core_audio().MuteNotifications
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(listener, "state", Snapshot(listener.state))
+        assert (read(), read(), read()) == (False, True, False)
+    mic.mute(True, False, True, False)
     assert (read(), read()) == (True, False)
     other.meanwhile = [True, False]
     told = run.MicMute().of(target_of(SECOND))
@@ -43,10 +46,11 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: fake.Pc) -> None:
     late = run.MicMute().of(target_of(FIRST))
     assert late is not None
     answers = list[bool | None]()
+    fake.in_a_thread(lambda: answers.append(late()))
     for fails, on in [("GetMute", False), ("", False), ("", True), ("GetMute", True)]:
         mic.failing, mic.muted = fails, on
         answers.append(late())
-    assert answers == [None, True, True, None]
+    assert answers == [None, None, True, True, None]
     mic.mute(False)
     mic.failing, mic.context, mic.meanwhile = "", range(0), [True, False]
     assert (late(), late()) == (True, False), "told with an empty context"
@@ -62,17 +66,21 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: fake.Pc) -> None:
 
 
 def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: fake.Pc) -> None:
-    other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "HDAUDIO")
-    other.muted = True
+    pc.plug(SECOND, "USB").muted = True
+    mic = pc.plug(FIRST, "HDAUDIO")
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
-    fake.in_a_thread(mic.notify)
+    fake.in_a_thread(mic.notify, False)
     assert read() is False
-    mic.mute(True)
-    assert read() is True
-    fake.in_a_thread(mic.notify)
-    mic.mute(False)
-    assert read() is False
+    for poll_first in (False, True):
+        mic.mute(True)
+        assert read() is True
+        mic.muted = False
+        if poll_first:
+            assert read() is False
+        fake.in_a_thread(mic.notify, True, 0.75)
+        fake.in_a_thread(mic.notify, False, 0.75)
+        assert read() is False
     mic.mute(True)
     mic.meanwhile = [False]
     assert read() is True
@@ -96,7 +104,7 @@ def test_replacing_a_lookup(pc: fake.Pc, monkeypatch: pytest.MonkeyPatch) -> Non
     assert [read() for read in old if read] == [None, None, True]
     assert run.MicMute().of(target_of(SECOND)) is not None
     assert [read() for read in old if read] == [None, None, True]
-    fake.in_a_thread(partial(mute.of, target_of(SECOND)))
+    fake.in_a_thread(mute.of, target_of(SECOND))
     assert (len(first.listeners), second.listeners) == (1, [])
     first.unplugged = True
     old.append(mute.of(target_of(SECOND)))
@@ -148,8 +156,7 @@ def test_thread_exit(fails: str, pc: fake.Pc, monkeypatch: pytest.MonkeyPatch) -
         frames[:] = [
             f
             for f in frames[:]
-            if f.f_code.co_qualname.endswith((*IN_LOOKUP, "_Registration.__init__"))
-            and f.f_back.f_globals is vars(run)
+            if f.f_code.co_qualname.endswith(LOOKUP) and f.f_back.f_globals is vars(run)
         ]
         if kept[0] is not None:
             kept.append(kept[0]())

@@ -39,14 +39,12 @@ ENDS_WITH_TWO_REGISTRATIONS = """
 import threading
 import pytest
 from ritmelli.ports.win_volume.mic_mute_test import FIRST, fake_pc, run, target_of
-class Printed(list):
-    append = staticmethod(print)
 def look_up():
     mute.of(target_of(FIRST))
     looked_up.set()
     threading.Event().wait()
 mute, looked_up = run.MicMute(), threading.Event()
-fake_pc(pytest.MonkeyPatch()).plug(FIRST, "USB").called = Printed()
+fake_pc(pytest.MonkeyPatch()).plug(FIRST, "USB").reached = print
 threading.Thread(target=look_up, daemon=True).start()
 looked_up.wait()
 mute.of(target_of(FIRST))
@@ -83,10 +81,10 @@ class Mic:
     def mute(self, *states: bool) -> None:
         for state in states:
             self.muted = state
-            in_a_thread(self.notify)
+            in_a_thread(self.notify, state)
 
-    def notify(self) -> None:
-        told = Notification(tuple(self.context), self.muted, 0.5, 1, (0.5,))
+    def notify(self, state: bool, level: float = 0.5) -> None:
+        told = Notification(tuple(self.context), state, level, 1, (level,))
         for _, listener in self.listeners:
             listener.OnNotify(ctypes.byref(told))
 
@@ -100,8 +98,8 @@ class Pc(NamedTuple):
         return self.mics[-1]
 
 
-def in_a_thread(work: Callable[[], object]) -> int | None:
-    thread = threading.Thread(target=work)
+def in_a_thread(work: Callable[..., object], *args: object) -> int | None:
+    thread = threading.Thread(target=work, args=args)
     thread.start()
     thread.join()
     return thread.ident
@@ -109,18 +107,18 @@ def in_a_thread(work: Callable[[], object]) -> int | None:
 
 def slot(name: str) -> Callable[..., None]:
     def called(endpoint: Any, this: Any, passed: Any) -> None:
-        mic, listener = endpoint.mic, (endpoint, passed)
+        listeners, meanwhile = endpoint.mic.listeners, endpoint.mic.meanwhile
         if name == UNREGISTER:
-            mic.held.append(len(endpoint._instances_))
-            mic.listeners = [each for each in mic.listeners if each != listener]
-        mic.reached(name)
+            endpoint.mic.held.append(len(endpoint._instances_))
+            listeners[:] = [each for each in listeners if each != (endpoint, passed)]
+        endpoint.mic.reached(name)
         if name == REGISTER:
             passed.QueryInterface(passed.__com_interface__)
-            mic.listeners.append(listener)
+            listeners.append((endpoint, passed))
         if name == "GetMute":
-            passed[0] = mic.muted
-        while mic.meanwhile:
-            mic.mute(mic.meanwhile.pop(0))
+            passed[0] = endpoint.mic.muted
+        while meanwhile:
+            endpoint.mic.mute(meanwhile.pop(0))
 
     return called
 
@@ -212,7 +210,7 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     mic.muted = True
     assert read() is True
     assert mic.called == ["Activate", REGISTER, "GetMute", "GetMute"]
-    in_a_thread(mic.notify)
+    in_a_thread(mic.notify, True)
     mic.muted = False
     assert read() is False
     mic.unplugged = True
