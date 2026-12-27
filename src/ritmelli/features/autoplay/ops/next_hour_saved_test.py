@@ -1,6 +1,7 @@
+from ritmelli.features.autoplay.ops.known_songs_test import ROW
 from ritmelli.features.autoplay.ops.next_hour import left_to_add, next_hour, places
 from ritmelli.features.autoplay.ops.next_hour_test import CAND
-from ritmelli.features.autoplay.ops.swap_test import CASED, CLIP, HEAD, SAVED
+from ritmelli.features.autoplay.ops.swap_test import CASED, CLIP, HEAD, SAVED, TRACK
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
@@ -28,10 +29,8 @@ def test_a_song_looked_up_for_a_mix_enters_as_itself_or_not_at_all() -> None:
 
 
 def test_a_saved_song_of_a_mix_that_left_the_queue_comes_back_as_itself() -> None:
-    album = AlbumTrack("youtube:album000001", "Album", "Artist", None, 238.0)
-    row = Similar(Hit(CLIP, "Clip", 200.0, None, None), None)
-    looked_up = (VideoAlbumTrack(CLIP, album),)
-    mix = AutoplayState(found=(row,), looked_up=looked_up)
+    looked_up = (VideoAlbumTrack(CLIP, TRACK),)
+    mix = AutoplayState(found=(ROW,), looked_up=looked_up)
     starts = (State(), SAVED.put(QueueState()))
     entered = [left_to_add(each.put(mix)) for each in starts]
-    assert [[each.ref for each in new] for new in entered] == [[album.ref], [CLIP]]
+    assert [[each.ref for each in new] for new in entered] == [[TRACK.ref], [CLIP]]

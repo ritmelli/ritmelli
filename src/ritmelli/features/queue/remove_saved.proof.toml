@@ -1,7 +1,5 @@
 [seed.library]
-shelf = [
-    {id = "r1", title = "One", duration = 180.0, youtube_id = "abcdefghijk", thumb = "", channel = "", added = "2026-01-01T00:00:00+00:00"},
-]
+shelf = [{id = "r1", title = "One", duration = 180.0, youtube_id = "abcdefghijk", thumb = "", channel = "", added = "2026-01-01T00:00:00+00:00"}]
 
 [seed.autoplay]
 found = [
