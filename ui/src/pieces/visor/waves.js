@@ -1,7 +1,9 @@
 /**
  * The waveforms of the page, kept by ref. The page sends one waveform request at a time, and it never sends a second
- * request for a waveform still on the way. A waveform kept for one of the refs a piece names serves the deck when that
- * track goes on air.
+ * request for a waveform still on the way. The tabs of one browser take turns, so they have one request on the way
+ * between them, except where the page has no locks: over plain HTTP, as on a phone, or with its site data blocked. A
+ * request whose turn comes with its track neither on the deck nor named is not sent. A waveform kept for one of the
+ * refs a piece names serves the deck when that track goes on air.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
@@ -10,7 +12,7 @@
  *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
  *   to five times in a row, and then no more while it stays on the deck.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
- *   next ask.
+ *   next ask. A page out of view does the same rather than wait for its turn behind another tab.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
  *   deck, and has followed since, it gives the last waveform of the stream until the one of the file is kept.
  * - isKept(ref) says whether the page keeps the waveform of ref itself: the one of its stream does not count.
@@ -18,7 +20,10 @@
  * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
 
+import { noReply } from "../../send.js";
+
 /** @import { Tools } from "../../main.js" */
+/** @import { Reply } from "../../send.js" */
 
 /** The seconds of the track in a column of a waveform. */
 export const STEP_S = 1 / 30;
@@ -82,14 +87,33 @@ export function onWave(fn) {
 }
 
 /**
- * The waveform of ref, or null when it was refused or had no reply. It is kept while ref is on the deck or named.
+ * Runs send in the turn of this page, which lasts until the reply. mine is false for a page out of view with the turn
+ * at another tab, and for one that left the view while it waited. With no locks, send runs at once.
+ * @param {(mine: boolean) => Promise<Reply> | Reply} send
+ */
+async function inTurn(send) {
+  const away = document.hidden;
+  try {
+    return await navigator.locks.request("waveform", { ifAvailable: away }, (lock) =>
+      send(away ? lock !== null : !document.hidden));
+  } catch {
+    return send(true);
+  }
+}
+
+/**
+ * The waveform of ref, or null when its request was not sent, was refused or had no reply. It is kept while ref is on
+ * the deck or named.
  * @param {Tools} tools
  * @param {string} ref
  */
 function waveform({ send }, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
-  const reply = asking.then(() => send("waveform", { ref }));
+  const reply = asking.then(() => inTurn((mine) => {
+    if (!mine) hush();
+    return ref === onDeck || named.has(ref) ? send("waveform", { ref }) : noReply();
+  }));
   asking = reply;
   const wave = reply.then((got) => {
     waiting.delete(ref);
