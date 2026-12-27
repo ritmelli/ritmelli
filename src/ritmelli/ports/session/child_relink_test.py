@@ -20,15 +20,12 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Effect, Executor
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
-from ritmelli.ports.session import child_test, local_app, pace, relink
+from ritmelli.ports.session import child_test, cut, local_app, pace, relink, states
 from ritmelli.ports.session.child_test import SKIP, STOP, Bench, between, until
 from ritmelli.ports.session.commands import REPLIES_WAITING
-from ritmelli.ports.session.cut import QUEUE_ITEMS
-from ritmelli.ports.session.local_app import LocalApp
 from ritmelli.ports.session.local_app_test import planted
 from ritmelli.ports.session.relay_test import AGAIN, FROM_SERVER, HELLO, SHARED, Relay
 from ritmelli.ports.session.relink_test import Time
-from ritmelli.ports.session.states import STATES_PER_SECOND
 from ritmelli.storage.effects import SaveSettings
 
 type Ask = tuple[str, dict[str, Any], dict[str, Any]]
@@ -66,17 +63,23 @@ def test_a_link_that_takes_no_more_drops_and_leaves_only_the_caps_to_the_next_on
         bench.sent[0].protocol.force_close()
         await bench.heard(7)
         await bench.ask(*asks)
-        await bench.heard(10)
+        async with packing:
+            await until(lambda: bench.said[3:])
+            given[1]["commands"]["pause"] = {"roles": ["remote"]}
+            bench.sent[-1].protocol.force_close()
+            await until(lambda: bench.sent[-1].transport)
+            await until(lambda: False, 1000)
+        await bench.heard(11)
         types = " ".join(each["type"] for each in messages)
-        assert types == "hello caps hello caps state caps state hello caps state"
-        assert messages[1] == messages[3] != messages[5] == messages[8]
+        assert types == "hello caps hello caps state caps state hello caps caps state"
+        assert messages[1] == messages[3] != messages[5] == messages[8] != messages[9]
         await bench.ask(*asks)
         await until(lambda: asks[-1]["id"] in [each.get("id") for each in messages])
         bench.left.put_nowait("host_ended")
         assert (await bench.ended, bench.said) == ("host_ended", [*BACK, *BACK[1:]])
 
-    monkeypatch.setattr(Time, "sleep", sleep)
     monkeypatch.setattr(local_app, "sleep", Time().sleep)
+    monkeypatch.setattr(Time, "sleep", sleep)
     monkeypatch.setattr(ClientWebSocketResponse, "send_str", full)
     between(request, said, given)
 
@@ -87,8 +90,8 @@ def test_the_numbers_of_the_child_are_those_both_sides_share() -> None:
         "resume_within_s": relink.LOST_S,
         "retry_waits_s": [waits.after_drop() for _ in limits["retry_waits_s"]],
         "retry_reset_s": relink.STEADY_S,
-        "queue_items": QUEUE_ITEMS,
-        "states_per_second": STATES_PER_SECOND,
+        "queue_items": cut.QUEUE_ITEMS,
+        "states_per_second": states.STATES_PER_SECOND,
         "commands_per_second": pace.COMMANDS_PER_SECOND,
         "command_burst": pace.COMMAND_BURST,
         "requests_per_minute": pace.REQUESTS_PER_MINUTE,
@@ -288,7 +291,7 @@ def test_a_session_is_back_from_every_drop_until_its_end(
     silent = {each: Executor(each, "sound", Mock()) for each in effects}
     registry = Registry({"volume": Volume}, (MixState,), {})
     keeper = started(request, Keeper(registry, silent, State()))
-    sends, posts = ClientWebSocketResponse.send_str, LocalApp.post
+    sends, posts = ClientWebSocketResponse.send_str, local_app.LocalApp.post
     for code, end, reason in ENDS:
         plan = planned(draw, code, end)
         for each in plan[:-1]:
@@ -297,7 +300,7 @@ def test_a_session_is_back_from_every_drop_until_its_end(
         with monkeypatch.context() as patch:
             patch.setattr("gc.collect", Mock()) if end != ENDS[-1][1] else None
             patch.setattr("ritmelli.diagnostics.steps.Recent.refuse", Mock())
-            patch.setattr(LocalApp, "post", relay.posting(posts))
+            patch.setattr(local_app.LocalApp, "post", relay.posting(posts))
             patch.setattr(ClientWebSocketResponse, "send_str", relay.sending(sends))
             said = partial(relay.checked, links=len(plan), reason=reason)
             patch.setattr(child_test, "Relay", partial(next, iter([relay])))
