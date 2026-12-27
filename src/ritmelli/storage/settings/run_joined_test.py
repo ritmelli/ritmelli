@@ -99,6 +99,9 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(
         path.write_bytes(data)
         outside.reads = refused
 
+    def held(_: int) -> None:
+        outside.holds(True)
+
     rows = (
         (off, False, False, false),
         (off, False, True, false),
@@ -121,8 +124,13 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(
     outside.swaps, waits = True, len(outside.waits)
     outside.at[waits + 1] = partial(path.write_bytes, off)
     outside.at[waits + 2] = lambda: (path.write_bytes(b"{"), outside.holds(False))
+    outside.at[waits + 3] = lambda: outside.holds(False)
     save("mix.volume", 0.2)
+    outside.fsync.side_effect = held
     save("mix.volume", 0.2)
+    outside.fsync.side_effect = None
+    save("mix.volume", 0.2)
+    assert len(outside.waits) == waits + 3
     values = {**CHOSEN, "autoplay.on": False}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
