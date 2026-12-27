@@ -15,7 +15,13 @@ import { answers, open } from "./transports/local.js";
  *   the phone does not see it.
  * - mirror.rev: the revision of that state; -1 before the first one.
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
- * - mirror.subscribe(fn): fn runs after each change of any of these.
+ * - mirror.subscribe(fn): fn runs after each change of any of these. It does not run as the view changes the next two,
+ *   so read them at the moment of the act, as send does.
+ * - mirror.current: false on a page back in view until its first new state, as the one it shows is of before. It stays
+ *   true on the page of the pc, which keeps its connection out of view, and on a page with no state yet.
+ * - mirror.returns: how many times that first new state came, so what began at another count is of before.
+ * - mirror.away: true while a page that has a state is out of view: it lets its connection go, so nothing tells it what
+ *   is on the deck. It stays false on the page of the pc, and on a page with no state yet.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
  *   the frame its track came on air at, the frame of the anchor of a start or a handover: past the frame of the anchor
@@ -33,6 +39,8 @@ import { answers, open } from "./transports/local.js";
  * Send only through send(name, args), which never rejects. A refusal comes back as {ok: false, error}, and so does no
  * reply, with the key NO_REPLY of ui/src/send.js: show it with notice(error), from ui/src/notice.js. noticeDone(text)
  * there says a success, such as a rename, with a text from t(key).
+ * send counts a command for the last press. One sent from a timer or after a reply goes in ofPress(fn) of
+ * ui/src/presses.js, to count for the press that asked for it, and one that no press asks for goes in alone(fn).
  * Each text is one table of texts.toml, with en and pt, such as ["deck.next"]. t(key, params) gives it in the language
  * of the browser, with each {name} taken from params.
  *
@@ -45,6 +53,10 @@ import { answers, open } from "./transports/local.js";
  * A PC that sleeps and a network that dies close no connection, and the browser can say nothing for minutes. So a page
  * in view that hears nothing for SILENT_MS asks the app for a small answer. With the answer, all is well, as with a
  * paused PC with no sound, and the count starts again. With none, the connection is lost, as one that fails.
+ *
+ * Out of view, a page that has a state lets its connection go. A browser opens at most six connections to one address,
+ * so six tabs of a phone that kept theirs would leave none for a command or for the files of the next tab. The page of
+ * the pc keeps its own, so its window shows the state of now as soon as it is back.
  */
 
 /** @import { Commands, State } from "./contract.js" */
@@ -67,6 +79,8 @@ let state = Object.freeze({});
 let rev = -1;
 let run = "";
 let online = true;
+let current = true;
+let returns = 0;
 /** @type {Readonly<Meter> | null} */
 let meter = null;
 let tries = 0;
@@ -86,6 +100,9 @@ export const mirror = Object.freeze({
   get state() { return state; },
   get rev() { return rev; },
   get online() { return online; },
+  get current() { return current; },
+  get returns() { return returns; },
+  get away() { return document.hidden && !keeps(); },
   get meter() { return meter; },
   /** @param {() => void} fn */
   subscribe(fn) { listeners.add(fn); },
@@ -152,6 +169,16 @@ function lost() {
   tries += 1;
 }
 
+/** Whether the page keeps its connection out of view. */
+function keeps() {
+  return role === "pc" || rev < 0;
+}
+
+function letGo() {
+  clearTimeout(retryTimer);
+  closeTransport?.();
+}
+
 /**
  * What the open transport calls, with each given frozen.
  * @typedef {typeof page} Page
@@ -171,7 +198,10 @@ const page = {
     const seen = Object.entries(given.state).filter(([, slice]) => Object.keys(slice).length);
     ({ rev } = given);
     state = Object.freeze(Object.fromEntries(seen));
+    if (!current) returns += 1;
+    current = true;
     tell();
+    if (mirror.away) letGo();
   },
   /** @param {Readonly<Meter>} given */
   meter(given) {
@@ -182,8 +212,7 @@ const page = {
 };
 
 function connect() {
-  clearTimeout(retryTimer);
-  closeTransport?.();
+  letGo();
   closeTransport = open(page);
   listen();
 }
@@ -191,7 +220,9 @@ function connect() {
 document.addEventListener("visibilitychange", () => {
   clearTimeout(offlineTimer);
   listen();
+  if (mirror.away) letGo();
   if (document.hidden) return;
+  current = keeps();
   connect();
   if (tries) count();
 });
