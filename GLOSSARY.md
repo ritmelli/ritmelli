@@ -173,6 +173,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - rampa da que sai = outgoing ramp (the slow way of the track on air from its own speed to the one it plays the overlap at, at most 2%, before the next one comes in)
 - rampa de volta = return ramp (the slow way back of the next track to its own tempo)
 - rascunho = draft (a report a person asked for, as they read it before it is kept)
+- rastro = aftermath (what a process with no journal of its own left behind, such as the state of the update task, that the app reads while it is open)
 - reação = reaction
 - realce = sheen (the soft light that follows the pointer over a glass control)
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)
@@ -222,7 +223,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - véu = veil (the dark layer behind an open dialog or the open search)
 - vidro = glass (a surface that blurs and saturates the page behind it, in one of the three tiers)
 - vigia = watch (the thread that looks at the app at a steady pace and runs the health rules; it changes nothing)
-- vigia das travas = stall watch (the thread that asks the sound again and again whether it goes on, and records one that does not, and also a sleep, a suspension and a held interpreter)
+- vigia das travas = stall watch (the thread that asks the sound and each job again and again whether it goes on, and records one that does not, and also a sleep, a suspension and a held interpreter)
 - vista = pane (what the middle of the phone shows, one at a time: the player, the effects, the queue, the shelf or the search)
 - volta = lap (the time between two tops of the loop of the sound thread)
 - voz crua = raw voice (the microphone before the music, the effect and the mute)
