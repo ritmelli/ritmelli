@@ -187,11 +187,11 @@ def _catch_up(
     now: Opened, gone: file.Shelf, room: int, tries: float = disk.TRIES, /
 ) -> None:
     """The disk says that a file left before it goes, unless it goes to make room, and
-    leaves enough of it for the disk to say so right after."""
+    leaves enough of it for the disk to say so right after, with any file still held."""
     try:
         _save(now, gone, tries)
     except OSError as error:
-        if error.errno != ENOSPC or room < len(disk.encoded(file.data(gone))):
+        if error.errno != ENOSPC or room < len(disk.encoded(file.data(now.shelf))):
             raise
 
 

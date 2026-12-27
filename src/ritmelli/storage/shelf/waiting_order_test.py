@@ -10,6 +10,7 @@ import pytest
 
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.kernel import State
+from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import run
@@ -134,17 +135,23 @@ def test_any_order_of_actions_deletes_only_what_the_app_deleted_and_all_of_it(
     assert ended > 100
 
 
+@pytest.mark.parametrize("closing", [False, True])
 @pytest.mark.parametrize("missing", [0, 1])
 def test_on_a_full_disk_a_file_goes_first_only_when_the_list_fits_in_its_room(
-    missing: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    missing: int, closing: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    audio = tmp_path / "library" / f"{ONE}.webm"
-    saved(tmp_path, ONE)
-    after = disk.encoded({"version": 1, "records": [], "imported": []})
-    audio.write_bytes(after[missing:])
-    run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
-    run.delete_audio(DeleteAudio(ONE, in_use=True), events.append)
-    hold(monkeypatch, run.NAME, code=ENOSPC)
-    with pytest.raises(OSError):
-        run.audio_released(AudioReleased(str(audio)), events.append)
+    bigger, audio = (tmp_path / "library" / f"{name}.webm" for name in IDS[:2])
+    saved(tmp_path, *IDS[:2])
+    row: Json = {"file": audio.name, "size": 999, "modified": 10**18}
+    both: Json = {"version": 1, "records": [], "imported": [], "waiting": [row, row]}
+    audio.write_bytes(disk.encoded(both)[missing:])
+    bigger.write_bytes(bytes(999))
+    run.save_shelf(SaveShelf((), waiting=IDS[:2]), events.append)
+    run.delete_audio(DeleteAudio(IDS[1], in_use=True), events.append)
+    hold(monkeypatch, run.NAME, bigger.name, code=ENOSPC)
+    if closing:
+        run.delete_waiting()
+    else:
+        with pytest.raises(OSError):
+            run.audio_released(AudioReleased(str(audio)), events.append)
     assert audio.exists() == bool(missing)

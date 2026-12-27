@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/storage/shelf/waiting_order_test.py", "rule": "W505", "time": "2026-12-26T16:24:12+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/storage/shelf/waiting_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T00:09:37+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "ee60526bbebf1dd6126d8280fa1fcf521f18a5e686bd63c01b3f70679aeb55f9"
+  "fingerprint": "d9adbf7f5562a8940157a3980d12abbfe3a8451e0de53d4e68d3a5fa0ff9f554"
 }
