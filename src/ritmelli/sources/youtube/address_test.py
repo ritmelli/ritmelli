@@ -124,7 +124,7 @@ def test_a_video_error_on_both_streams_stops_and_keeps_the_fast_one_on(
     assert [fake.asked for fake in made] == [[WATCH, WATCH, other], [WATCH, WATCH]]
     assert slept == []
     answers = Mock(side_effect=[FORBIDDEN, FORBIDDEN, aged, aged, FORBIDDEN, aged])
-    plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in (1, 2)))
+    plant_music(monkeypatch)
     plant_youtube_dl(monkeypatch, {WATCH: answers})
     for failures_in_a_row in (1, 2):
         with pytest.raises(RuntimeError, match="confirm your age"):

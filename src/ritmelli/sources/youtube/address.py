@@ -29,10 +29,6 @@ sleep = time.sleep
 breaker = 0
 
 
-def usual_first() -> bool:
-    return breaker >= TRIP or attested.refusal_stands()
-
-
 def fast_visitor() -> tuple[str, bool]:
     """The visitor that the fast stream sends, and whether Edge attested it. One read
     says both: between two, it can expire, or another process can drop it."""
@@ -101,13 +97,13 @@ def _usual_error(failed: list[Failure]) -> Exception:
 
 
 def _attempt(
-    target: str, audio: str, off: bool, failed: list[Failure]
+    target: str, audio: str, fast_first: bool, failed: list[Failure]
 ) -> tuple[StreamPath, dict[str, str | float | None]]:
     global breaker
     before = breaker
     fast = ""
     refused = any(path.fast and failures.kind(error) == "bot" for path, error in failed)
-    for use_fast in (not off, off):
+    for use_fast in (fast_first, not fast_first):
         if not use_fast:
             try:
                 return USUAL, _stream(target, stream_options(False) | {"format": audio})
@@ -157,14 +153,14 @@ def resolve(text: str) -> dict[str, str | float | None]:
     """Tells what failed on each path, and the path that gave the address: when YouTube
     refuses the audio later, to ffmpeg, only that record says how its address came."""
     target = ids.target(text)
-    attested.refresh()
-    fast_off = usual_first()
+    fast_off = breaker >= TRIP
+    fast_first = not attested.refusal_stands(refresh_visitor=True)
     failed: list[Failure] = []
     for audio in ATTEMPTS:
         if failed:
             sleep(PAUSE)
         try:
-            path, found = _attempt(target, audio, fast_off, failed)
+            path, found = _attempt(target, audio, fast_first, failed)
         except Exception as error:
             if errors.video_error(str(error)):
                 break

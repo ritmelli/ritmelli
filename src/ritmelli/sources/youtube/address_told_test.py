@@ -49,7 +49,6 @@ def test_the_fast_stream_is_told_with_the_visitor_it_sent_though_dropped_or_with
         plant(None, attested.clock())
         return visitor
 
-    monkeypatch.setattr(address, "usual_first", lambda: False)
     monkeypatch.setattr(attested, "visitor", dropped_once_read)
     made = plant_youtube_dl(monkeypatch, {WATCH: INFO})
     assert address.resolve(VIDEO)["stream"] == STREAM
@@ -80,9 +79,12 @@ def test_not_a_bot_on_the_fast_stream_is_told_though_the_usual_one_answers(
     plant_youtube_dl(monkeypatch, {WATCH: fast_refused})
     assert address.resolve(VIDEO)["stream"] == STREAM
     assert address.resolve(VIDEO)["stream"] == STREAM
+    monkeypatch.setattr(address, "breaker", int(address.TRIP))
+    assert address.resolve(VIDEO)["stream"] == STREAM
     assert reasons(recorded) == [
         ("youtube.stream_bot", FAST | {"times": 1, "recovered": True}),
         (GIVEN, USUAL | {"tries": 2, "fast_off": False}),
+        (GIVEN, USUAL | {"tries": 1, "fast_off": False}),
         (GIVEN, USUAL | {"tries": 1, "fast_off": True}),
     ]
     assert faults(recorded) == []

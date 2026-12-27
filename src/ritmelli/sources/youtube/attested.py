@@ -5,7 +5,7 @@ then plays with Chrome in place of HeadlessChrome. Every child shares it through
 file, since a child lives at most an hour. A thread attests, since a child answers one
 request after the other; one a killed child left running starts again past TIMEOUT.
 Each one that ends tells how, and a child that can start none, with no Edge or no use
-of the file, tells that once. A second file shares refusals across children."""
+of the file, tells that once."""
 
 import contextlib
 import math
@@ -93,16 +93,21 @@ def _refusal() -> tuple[float, str]:
     return max(each for each in known if each[0] <= clock())
 
 
-def visitor() -> str | None:
+def visitor(refusal: tuple[float, str] | None = None) -> str | None:
     kept = _read()
     if isinstance(kept, disk.Unreadable):
         return None
     found, at, _ = kept
-    return found if found != _refusal()[1] and clock() - at < TRUST else None
+    if found is None or found == (refusal or _refusal())[1]:
+        return None
+    return found if clock() - at < TRUST else None
 
 
-def refusal_stands() -> bool:
-    return visitor() is None and clock() - _refusal()[0] < REFUSAL
+def refusal_stands(*, refresh_visitor: bool = False) -> bool:
+    refusal = _refusal()
+    if refresh_visitor:
+        refresh(refusal)
+    return clock() - refusal[0] < REFUSAL and visitor(refusal) is None
 
 
 def _sweep() -> None:
@@ -166,7 +171,7 @@ def _tell_once(code: LiteralString) -> None:
         diagnostics.reason(code)
 
 
-def refresh() -> None:
+def refresh(refusal: tuple[float, str] | None = None) -> None:
     program = edge()
     if program is None:
         _tell_once("youtube.attest_no_edge")
@@ -174,7 +179,7 @@ def refresh() -> None:
     kept = _read()
     if not isinstance(kept, disk.Unreadable):
         found, at, running = kept
-        if found == _refusal()[1]:
+        if found == (refusal or _refusal())[1]:
             found = None
         wait = TIMEOUT if running else TRUST if found is not None else RETRY
         age = clock() - at

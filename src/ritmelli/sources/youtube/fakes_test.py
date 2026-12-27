@@ -116,5 +116,6 @@ def attested_apart(
 
 
 def plant_music(monkeypatch: pytest.MonkeyPatch, *fakes: FakeMusic) -> None:
+    fakes = fakes or (FakeMusic("visitor-1", {}), FakeMusic("visitor-2", {}))
     monkeypatch.setattr(client, "Music", iter(fakes).__next__)
     monkeypatch.setattr(client, "kept_music", None)

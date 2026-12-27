@@ -3,6 +3,7 @@ from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
 from typing import Any
+from unittest.mock import DEFAULT, patch
 
 import pytest
 from yt_dlp.utils import locked_file
@@ -11,7 +12,7 @@ from ritmelli.sources.youtube import address, attested
 from ritmelli.sources.youtube import attested_test as edge
 from ritmelli.sources.youtube.address_test import slept as slept
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
-from ritmelli.sources.youtube.fakes_test import plant_youtube_dl
+from ritmelli.sources.youtube.fakes_test import plant_music, plant_youtube_dl
 
 START = 50_000.0
 
@@ -69,9 +70,7 @@ def test_a_refusal_and_a_run_of_edge_that_end_in_any_order_leave_the_new_visitor
         assert edge.kept()["running"]
         if not counts:
             attested_apart.pop()()
-        with monkeypatch.context() as meanwhile:
-            meanwhile.setattr(attested.disk, "read", guarded)
-            meanwhile.setattr(attested.os, "replace", guarded)
+        with patch.object(attested.disk, "read", guarded), patch("os.replace", guarded):
             attested.forget("visitor-1")
         assert attested.visitor() == "attested-1" and not edge.kept()["running"]
         assert not attested.refusal_stands()
@@ -82,11 +81,16 @@ def test_a_refusal_and_a_run_of_edge_that_end_in_any_order_leave_the_new_visitor
 
 
 def next_song(place: Path, refusal: Path, now: float) -> list[str]:
-    attested.place, attested.refusal_place = place, refusal
-    attested.clock = lambda: now
-    attested.edge = lambda: None
-    asked = youtube(pytest.MonkeyPatch(), "attested-1")
-    streams(1)
+    attested.place, attested.clock = place, lambda: now
+    monkeypatch = pytest.MonkeyPatch()
+    plant_music(monkeypatch)
+    asked = youtube(monkeypatch, "attested-1", "visitor-1")
+    for program in (None, edge.PROGRAM):
+        attested.edge = lambda program=program: program
+        with patch.object(attested, "refusal_place", wraps=refusal) as held:
+            held.read_text.side_effect = [DEFAULT, PermissionError, DEFAULT]
+            streams(1)
+            held.read_text.assert_called_once()
     return asked
 
 
@@ -94,13 +98,8 @@ def next_song(place: Path, refusal: Path, now: float) -> list[str]:
 def test_a_failed_read_preserves_the_refusal_and_the_next_visitor(
     monkeypatch: pytest.MonkeyPatch, now: list[float], attested_apart: edge.Begun
 ) -> None:
-    read = attested.disk.read
-
-    def held_once(path: Path) -> object:
-        assert path == attested.place
-        monkeypatch.setattr(attested.disk, "read", read)
-        return attested.disk.Unreadable("held")
-
+    with patch.object(attested, "refusal_place") as shared:
+        assert attested.visitor() is None and not shared.read_text.called
     for age, counts in ((attested.TRUST - 1, False), (attested.TRUST, True)):
         edge.plant("attested-2", now[0] - age)
         attested.forget("visitor-1")
@@ -112,12 +111,12 @@ def test_a_failed_read_preserves_the_refusal_and_the_next_visitor(
         attested.refused_here = attested.NEVER
         assert attested.visitor() is None
     now[0] += 1
-    monkeypatch.setattr(attested.disk, "read", held_once)
-    attested.forget("visitor-1")
+    with patch.object(attested, "place", wraps=attested.place) as held:
+        held.read_text.side_effect = [PermissionError, DEFAULT]
+        attested.forget("visitor-1")
     with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as child:
         song = child.submit(next_song, attested.place, attested.refusal_place, now[0])
-        assert song.result() == ["usual"]
-    assert attested.visitor() is None
+        assert song.result() == ["usual", "usual"] and attested.visitor() is None
     monkeypatch.setattr(attested, "locked_file", edge.refused)
     attested.forget("visitor-1")
     assert attested.visitor() is None
@@ -127,25 +126,26 @@ def test_a_failed_read_preserves_the_refusal_and_the_next_visitor(
     attested.refused_here = attested.NEVER
     assert attested.visitor() == "attested-2"
     now[0] += 900
-    monkeypatch.setattr(attested.disk, "read", held_once)
-    attested.refresh()
+    with patch.object(attested, "place", wraps=attested.place) as held:
+        held.read_text.side_effect = [PermissionError, DEFAULT]
+        attested.refresh()
     assert (attested_apart, attested.visitor()) == ([], "attested-2")
 
 
-def test_where_each_visitor_is_refused_edge_waits_ten_minutes_from_the_end_of_a_run(
+def test_where_each_visitor_is_refused_edge_waits_from_the_end_of_a_run(
     monkeypatch: pytest.MonkeyPatch, now: list[float], attested_apart: edge.Begun
 ) -> None:
     asked = youtube(monkeypatch)
+    expiry = attested.REFUSAL
     for program, songs, edges, fast in (
         (edge.PROGRAM, (0, 10, 3608, 3620, 3650, 3700), [0, 3608], [0, 10, 3620]),
         (edge.PROGRAM, range(0, 1801, 180), [0, 720, 1440], [0, 180, 900, 1620]),
         (edge.PROGRAM, (10800, 10810, 0, 10, 20), [10800, 10], [10800, 10810, 0, 20]),
-        (None, (0, 3599, 3600, 3610), [], [0, 3600]),
+        (None, (0, expiry - 1, expiry, expiry + 10), [], [0, expiry]),
     ):
         monkeypatch.setattr(attested, "edge", lambda program=program: program)
         start = now[0] + 100_000
-        ran: list[float] = []
-        fast_asked: list[float] = []
+        ran, fast_asked = list[float](), list[float]()
         for at in songs:
             now[0] = start + at
             asked.clear()
@@ -155,7 +155,6 @@ def test_where_each_visitor_is_refused_edge_waits_ten_minutes_from_the_end_of_a_
                 ran.append(at)
                 now[0] += 6
                 page = edge.PAGE.replace("-1", f"-{now[0]}")
-                play = edge.edge_run([], page, edge.PLAYED)
-                monkeypatch.setattr(attested, "run", play)
+                attested.run = edge.edge_run([], page, edge.PLAYED)
                 attested_apart.pop()()
         assert (ran, fast_asked) == (edges, fast)
