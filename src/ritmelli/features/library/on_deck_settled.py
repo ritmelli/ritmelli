@@ -5,4 +5,4 @@ from ritmelli.kernel import Outcome, Result, State, on
 
 @on(DeckSettled)
 def deck_settled(state: State, _event: DeckSettled, /) -> Outcome[Result]:
-    return deck_analysis_if_due(state, ())
+    return deck_analysis_if_due(state)

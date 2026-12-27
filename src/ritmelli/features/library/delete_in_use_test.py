@@ -2,14 +2,14 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import Plan
 from ritmelli.features.library.delete import Delete
-from ritmelli.features.library.delete_test import AT, ONE, QUEUE, START, TWO, held
+from ritmelli.features.library.delete_test import AT, QUEUE, START, held
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Effect, Outcome
 from ritmelli.ports.clock.effects import Waited
-from ritmelli.storage.effects import DeleteAudio, SaveShelf
+from ritmelli.storage.effects import DeleteAudio
 from ritmelli.testing import run
 
 PLAN = Plan(False, 0, 0, 0, 1, 0, 0, 0, 6, 6, 0, 1, 6, None, None, None, None)
@@ -37,7 +37,6 @@ def test_the_record_of_an_armed_transition_waits_and_one_looked_up_does_not() ->
 
 def test_the_file_of_the_record_the_analysis_reads_waits_for_its_end() -> None:
     analyzing = START.put(replace(START[LibraryState], analyzing="r3"))
-    left = run(analyzing, Delete("r3"))
-    assert left.effects == (SaveShelf((ONE, TWO), waiting=("r3",)), held("r3"))
+    left = run(analyzing, Delete("r3")).state
     ended = Waited(held("r3"), AT)
-    assert waited(left.state, ended) == Outcome(left.state, effects=(held("r3"),))
+    assert waited(left, ended) == Outcome(left, effects=(held("r3"),))

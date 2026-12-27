@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -86,8 +87,10 @@ def test_a_download_sends_progress_then_its_file_and_when_it_came(
         DownloadProgressed("j1", 0.5),
         Downloaded(effect, "abcdefghijk.webm", HIT, added),
     ]
+    refused = Mock(side_effect=PermissionError)
+    monkeypatch.setattr(os, "utime", refused)
     run.download_audio(DownloadAudio("j2", "planted:https://e.com/a"), events.append)
-    assert other.stat().st_mtime > 1
+    assert {call.args for call in refused.mock_calls} == {(deleted,), (other,)}
 
 
 def test_a_download_with_no_folder_fails_without_a_child(
@@ -125,11 +128,11 @@ def test_a_download_whose_child_quits_before_the_request_fails_once(
 
     def opened(
         _argv: object, heard: Callable[[str | None], None], *_rest: object
-    ) -> SimpleNamespace:
+    ) -> Mock:
         ends.append(heard)
         if len(ends) == 1:
             heard(None)
-        return SimpleNamespace(send=broken, close=lambda: closed.append(len(ends)))
+        return Mock(send=broken, close=lambda: closed.append(len(ends)))
 
     monkeypatch.setattr(children, "open_child", opened)
     gone, broke = (DownloadAudio(job, "planted:abcdefghijk") for job in ("j1", "j2"))

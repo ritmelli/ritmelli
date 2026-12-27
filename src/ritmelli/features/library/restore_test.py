@@ -1,8 +1,9 @@
 from dataclasses import replace
 
 from ritmelli.features.library.delete import Delete
+from ritmelli.features.library.delete_test import ONE, THREE, TWO
 from ritmelli.features.library.restore import Restore
-from ritmelli.features.library.state import LibraryState, Record, Removed
+from ritmelli.features.library.state import LibraryState, Removed
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.spread_tempo_test import EMPTY
 from ritmelli.features.queue.state import Entry, QueueState
@@ -10,17 +11,14 @@ from ritmelli.kernel import Outcome, Rejected
 from ritmelli.storage.effects import SaveShelf
 from ritmelli.testing import run
 
-ADDED = "2000-01-01T00:00:00"
-ONE = Record("r1", "One", 200.0, None, None, None, ADDED)
-VIDEO = Record("r2", "Video", 180.0, "aaaaaaaaaaa", None, None, ADDED)
+VIDEO = replace(TWO, title="Video", youtube_id="bbbbbbbbbbb")
 MINE = replace(VIDEO, title="Mine", album_title="Mine", album_artist="Singer", plays=3)
-THREE = Record("r3", "Three", 300.0, None, None, None, ADDED)
-FOUR = Record("r4", "Four", 100.0, None, None, None, ADDED)
+FOUR = replace(THREE, id="r4", title="Four")
 SHELF = (ONE, MINE, THREE)
 
 
 def test_two_records_deleted_and_put_back_in_any_order_take_their_places() -> None:
-    streamed = PlaybackState(Track("youtube:aaaaaaaaaaa", "Video"), "playing")
+    streamed = PlaybackState(Track("youtube:bbbbbbbbbbb", "Video"), "playing")
     start = EMPTY.put(LibraryState(shelf=SHELF)).put(streamed)
     down = run(run(start, Delete("r2")).state, Delete("r3")).state
     up = run(run(start, Delete("r3")).state, Delete("r2")).state
@@ -30,9 +28,7 @@ def test_two_records_deleted_and_put_back_in_any_order_take_their_places() -> No
     assert run(run(up, Restore("r3")).state, Restore("r2")).state == start
 
 
-def test_a_record_saved_again_gives_its_place_and_its_name_to_the_one_of_before() -> (
-    None
-):
+def test_a_record_saved_again_gives_place_and_name_to_the_one_of_before() -> None:
     kept = Removed(THREE, ("r1", "r2"))
     library = LibraryState(
         shelf=(ONE, FOUR, VIDEO),

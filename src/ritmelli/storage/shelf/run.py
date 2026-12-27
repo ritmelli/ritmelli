@@ -178,38 +178,37 @@ def _cited(now: Opened, /) -> set[str]:
     return now.cited | _names(now.shelf.records) | aside
 
 
-def _save(now: Opened, /) -> None:
-    disk.write(now.here / NAME, file.data(now.shelf))
-    now.saved = now.shelf
+def _save(now: Opened, shelf: file.Shelf, /) -> None:
+    disk.write(now.here / NAME, file.data(shelf))
+    now.saved = shelf
 
 
-def _catch_up(now: Opened, /) -> None:
-    """A record may come back, so its file goes after this, or first on a full disk."""
+def _catch_up(now: Opened, gone: file.Shelf, /) -> None:
+    """The disk says that a file left before it goes, unless it goes to make room."""
     try:
-        _save(now)
+        _save(now, gone)
     except OSError as error:
         if error.errno != ENOSPC:
             raise
 
 
 def _delete(now: Opened, path: Path, /) -> None:
-    """The list has a file only while it waits: one put back later is the person's."""
     listed = [each for each in now.shelf.waiting if each.file == path.name]
     others = tuple(each for each in now.shelf.waiting if each.file != path.name)
-    same, behind = not listed or _seen(path) in listed, now.saved != now.shelf
+    gone, same = replace(now.shelf, waiting=others), not listed or _seen(path) in listed
     cited = ntpath.normcase(path.name) in _cited(now)
-    if same and not cited and (left := _listed(path)):
-        now.shelf = replace(now.shelf, waiting=(*others, left))
-        if behind:
-            _catch_up(now)
+    if same and not cited and (left := (_seen if listed else _listed)(path)):
+        now.shelf = replace(gone, waiting=(*others, left))
+        if now.saved != gone:
+            _catch_up(now, gone)
         try:
             path.unlink()
         except OSError:
-            _save(now)
+            _save(now, now.shelf)
             raise
-    now.shelf = replace(now.shelf, waiting=others)
-    if now.saved != now.shelf:
-        _save(now)
+    now.shelf = gone
+    if now.saved != gone:
+        _save(now, gone)
 
 
 def delete_waiting() -> tuple[str, ...]:
@@ -217,20 +216,22 @@ def delete_waiting() -> tuple[str, ...]:
     now = _opened()
     if now.undeletable or not now.shelf.waiting:
         return ()
-    cited = _cited(now)
+    cited, gone = _cited(now), replace(now.shelf, waiting=())
     held: list[WaitingFile] = []
     notes: list[str] = []
-    for each in now.shelf.waiting:
-        path = now.here / each.file
-        try:
-            if each == _seen(path) and ntpath.normcase(each.file) not in cited:
-                path.unlink()
-        except OSError as error:
-            held.append(each)
-            notes.append(f"{LIBRARY}/{each.file} waits for the next start. {error}")
-    now.shelf = replace(now.shelf, waiting=tuple(held))
     try:
-        _save(now)
+        _catch_up(now, gone)
+        for each in now.shelf.waiting:
+            path = now.here / each.file
+            try:
+                if each == _seen(path) and ntpath.normcase(each.file) not in cited:
+                    path.unlink()
+            except OSError as error:
+                held.append(each)
+                notes.append(f"{LIBRARY}/{each.file} waits for the next start. {error}")
+        now.shelf = replace(gone, waiting=tuple(held))
+        if now.saved != now.shelf:
+            _save(now, now.shelf)
     except OSError as error:
         notes.append(f"{LIBRARY}/{NAME} is not saved. {error}")
     return tuple(notes)
@@ -254,12 +255,13 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
     left = () if now.undeletable else effect.waiting
     paths = [_audio(now.here, names.get(record)) for record in left]
     found = [*now.shelf.waiting, *filter(None, map(_listed, filter(None, paths)))]
-    kept = [each for each in found if ntpath.normcase(each.file) not in _cited(now)]
+    cited = _cited(now)
+    kept = [each for each in found if ntpath.normcase(each.file) not in cited]
     for back in {*now.shelf.waiting} - {*kept}:
         with suppress(OSError):
             os.utime(now.here / back.file)
     now.shelf = replace(now.shelf, waiting=tuple(kept))
-    _save(now)
+    _save(now, now.shelf)
 
 
 @runs(FindAudio, rail="storage")

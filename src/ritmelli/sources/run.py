@@ -352,8 +352,8 @@ def find_album_track(effect: FindAlbumTrack, emit: Emit, /) -> None:
 
 def _keep(folder: Path, name: str, /) -> None:
     """After the delete, on its rail. A link names no file, so all of them stay."""
-    with suppress(OSError):
-        for each in folder.iterdir():
+    for each in folder.glob("*"):
+        with suppress(OSError):
             if each.stem == name or "/" in name:
                 os.utime(each)
 
