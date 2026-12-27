@@ -3,5 +3,5 @@
     {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-26T15:43:38+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/ports/session/voice_test.py", "rule": "reportUninitializedInstanceVariable", "time": "2026-12-27T00:41:09+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "c1f6acff5c094e92a9e5b06b08c0f93b503c346e5db4bc0d99643931df672aec"
+  "fingerprint": "4c01c6a6f9ea1b239c437f9d4966bc1a0025003e3fc43840ac99e1b6258da457"
 }
