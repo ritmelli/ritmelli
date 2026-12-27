@@ -12,9 +12,10 @@ from ctypes import (
     c_wchar_p,
 )
 from functools import cache
-from threading import Event, Thread
+from threading import Event, Thread, local
 from types import SimpleNamespace
-from typing import Any, NamedTuple
+from typing import Any, ClassVar, NamedTuple
+from weakref import finalize, ref
 
 from ritmelli.audio.ring import target_of
 from ritmelli.kernel import Emit, runs
@@ -59,13 +60,16 @@ def set_mic_volume(effect: SetMicVolume, _emit: Emit, /) -> None:
 def core_audio() -> SimpleNamespace:
     from ctypes import HRESULT
 
-    from comtypes import COMMETHOD, GUID, STDMETHOD, IUnknown
+    from comtypes import COMMETHOD, GUID, STDMETHOD, COMObject, IUnknown
 
     class PropertyKey(Structure):
         _fields_ = [("fmtid", GUID), ("pid", c_uint)]
 
     class PropVariant(Structure):
         _fields_ = [("head", c_uint64), ("text", c_wchar_p), ("tail", c_void_p)]
+
+    class VolumeNotification(Structure):
+        _fields_ = [("context", GUID), ("muted", c_int)]
 
     made: dict[str, Any] = {}
 
@@ -84,10 +88,11 @@ def core_audio() -> SimpleNamespace:
         STDMETHOD(HRESULT, "GetAt"),
         method("GetValue", POINTER(PropertyKey), gives=PropVariant),
     )
+    volume = interface("IAudioEndpointVolume", "{5CDF2C82-841E-4546-9722-0CF74078229A}")
     device = interface(
         "IMMDevice",
         "{D666063F-1587-4E43-81F1-B948E807363F}",
-        method("Activate", POINTER(GUID), c_uint, c_void_p, gives=POINTER(IUnknown)),
+        method("Activate", POINTER(GUID), c_uint, c_void_p, gives=POINTER(volume)),
         method("OpenPropertyStore", c_uint, gives=POINTER(store)),
         method("GetId", gives=c_void_p),
     )
@@ -103,11 +108,14 @@ def core_audio() -> SimpleNamespace:
         method("EnumAudioEndpoints", c_uint, c_uint, gives=POINTER(collection)),
         method("GetDefaultAudioEndpoint", c_uint, c_uint, gives=POINTER(device)),
     )
-    interface(
-        "IAudioEndpointVolume",
-        "{5CDF2C82-841E-4546-9722-0CF74078229A}",
-        STDMETHOD(HRESULT, "RegisterControlChangeNotify"),
-        STDMETHOD(HRESULT, "UnregisterControlChangeNotify"),
+    callback = interface(
+        "IAudioEndpointVolumeCallback",
+        "{657804FA-D6AD-4496-8A60-352752AF4F89}",
+        COMMETHOD([], HRESULT, "OnNotify", ([], POINTER(VolumeNotification))),
+    )
+    volume._methods_ = (
+        STDMETHOD(HRESULT, "RegisterControlChangeNotify", [POINTER(callback)]),
+        STDMETHOD(HRESULT, "UnregisterControlChangeNotify", [POINTER(callback)]),
         STDMETHOD(HRESULT, "GetChannelCount"),
         STDMETHOD(HRESULT, "SetMasterVolumeLevel"),
         STDMETHOD(HRESULT, "SetMasterVolumeLevelScalar", [c_float, POINTER(GUID)]),
@@ -120,9 +128,20 @@ def core_audio() -> SimpleNamespace:
         STDMETHOD(HRESULT, "SetMute"),
         method("GetMute", gives=c_int),
     )
+
+    class MuteNotifications(COMObject):
+        _com_interfaces_: ClassVar[list[Any]] = [callback]
+        count = 0
+
+        def OnNotify(self, notification: Any) -> None:
+            if notification.contents.muted:
+                self.count += 1
+
     described = GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}")
     return SimpleNamespace(
         **made,
+        MuteNotifications=MuteNotifications,
+        Listener=POINTER(callback),
         friendly_name=PropertyKey(described, 14),
         bus=PropertyKey(described, 24),
     )
@@ -197,7 +216,7 @@ def capture_names() -> dict[str, str]:
 
 def _control(device: Any) -> Any:
     control = core_audio().IAudioEndpointVolume
-    return device.Activate(control._iid_, ALL_CONTEXTS, None).QueryInterface(control)
+    return device.Activate(control._iid_, ALL_CONTEXTS, None)
 
 
 def _endpoint(enumerator: Any, name: str) -> Any:
@@ -226,12 +245,61 @@ def _timed_endpoint(target: int) -> Any:
     return _control(found[0])
 
 
+class _Registration:
+    def __init__(self, target: int) -> None:
+        from _ctypes import CopyComPointer
+
+        self.endpoint = _timed_endpoint(target)
+        if self.endpoint is None:
+            return
+        audio = core_audio()
+        self._mutes, self._seen = audio.MuteNotifications(), 0
+        self._listener = audio.Listener()
+        source = audio.Listener.from_param(self._mutes)
+        CopyComPointer(source, ctypes.byref(self._listener))
+        self.endpoint.RegisterControlChangeNotify(self._mutes)
+        self.end = finalize(self, _unless_windows_fails, self._unregister)
+        self.end.atexit = False
+        self._on_exit = ref(_own.life, self.end)
+
+    def _unregister(self) -> None:
+        try:
+            self.endpoint.UnregisterControlChangeNotify(self._mutes)
+        finally:
+            del self._listener, self.endpoint
+
+    def muted(self) -> bool:
+        now = bool(self.endpoint.GetMute())
+        last, self._seen = self._seen, self._mutes.count
+        return now or self._seen != last
+
+
+_own = local()
+
+
+def _end_unread(asks: object) -> None:
+    for (mute, read), ended in [*getattr(_own, "held", {}).items()]:
+        if mute() is asks or not (mute() or read()):
+            _own.held.pop((mute, read), ended).end()
+
+
 class MicMute:
     def of(self, target: int) -> Callable[[], bool | None] | None:
-        endpoint = _unless_windows_fails(lambda: _timed_endpoint(target))
-        if endpoint is None:
+        if not hasattr(_own, "held"):
+            _own.held, _own.life = dict[Any, _Registration](), deque[None]()
+        _end_unread(self)
+        registration = _unless_windows_fails(lambda: _Registration(target))
+        if registration is None or registration.endpoint is None:
             return None
-        return lambda: _unless_windows_fails(lambda: bool(endpoint.GetMute()))
+
+        def muted() -> bool | None:
+            _end_unread(key)
+            asked = getattr(_own, "held", {}).get(key)
+            return None if asked is None else _unless_windows_fails(asked.muted)
+
+        key = ref(self, _end_unread), ref(muted, _end_unread)
+        _own.held[key] = registration
+        return muted
 
 
 def start_volume(

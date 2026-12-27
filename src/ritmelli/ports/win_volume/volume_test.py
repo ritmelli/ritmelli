@@ -58,7 +58,6 @@ class Pc:
     ) -> None:
         com.enter_com()
         import comtypes
-        from comtypes import IUnknown
 
         audio = run.core_audio()
         self.log: list[str] = []
@@ -79,7 +78,7 @@ class Pc:
 
             def Activate(self, iid: Any, context: int, params: int | None) -> Any:
                 self.mic.activated.append((str(iid[0]), context, params))
-                return self.QueryInterface(IUnknown)
+                return self.QueryInterface(audio.IAudioEndpointVolume)
 
             def SetMasterVolumeLevelScalar(
                 self, this: Any, level: float, context: Any
