@@ -4,7 +4,10 @@ from unittest.mock import patch
 from ritmelli.features.autoplay.state import SimilarAsked
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
+from ritmelli.features.transition.on_deck_changed import deck_changed
+from ritmelli.features.transition.on_deck_changed_test import MOVED, ONE, PLAN
+from ritmelli.features.transition.on_deck_marked import deck_marked
+from ritmelli.features.transition.on_deck_marked_test import MARKED
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_waited import waited
@@ -15,7 +18,6 @@ from ritmelli.sources.effects import Resolve, ResolveFailed
 
 SIMILAR = Entry("q20", "youtube:similar0002", "Two", similar=True)
 CHOSEN = replace(SIMILAR, similar=False)
-MOVED = replace(SIMILAR, pinned=True)
 AFTER = Entry("q21", "youtube:similar0003", "Three", similar=True)
 LOOKUP = Resolve(SIMILAR.ref, lane="transition.next")
 REFUSED = ResolveFailed(LOOKUP, "Video unavailable. This video is not available")
@@ -35,8 +37,7 @@ def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
     due = state.put(TransitionState(stage="due"))
     for failed in (OFFLINE, CUT):
         assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
-    similar = _finding(SIMILAR)
-    assert resolve_failed(similar, OFFLINE).effects == (AGAIN,)
+    assert resolve_failed(_finding(SIMILAR), OFFLINE).effects == (AGAIN,)
 
 
 def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
@@ -44,16 +45,20 @@ def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
     ahead = _finding(SIMILAR).put(QueueState(items=(moved, SIMILAR)))
     lookup = replace(LOOKUP, similar=True, on_air=ONE.ref)
     cancelled = ResolveFailed(lookup, "no longer requested")
-    assert resolve_failed(ahead, cancelled) == Outcome(ahead)
-    state = ahead.put(QueueState(items=(SIMILAR, moved)))
+    back = QueueState(items=(SIMILAR, moved))
+    state = ahead.put(back)
+    early = resolve_failed(ahead, cancelled)
+    assert early == Outcome(ahead.put(TransitionState(stage="due")))
+    restarted = next_changed(early.state.put(back), NextChanged())
+    late = resolve_failed(state, cancelled)
+    assert restarted == late == Outcome(state, effects=(lookup,))
     assert next_changed(state, NextChanged()) == Outcome(state)
-    assert resolve_failed(state, cancelled) == Outcome(state, effects=(lookup,))
     planned = state.put(TransitionState(stage="planning", qid=SIMILAR.qid))
     assert resolve_failed(planned, cancelled) == Outcome(planned)
 
 
 def test_a_refused_entry_that_a_person_put_there_stays_until_its_turn() -> None:
-    for first in (CHOSEN, MOVED):
+    for first in (CHOSEN, replace(SIMILAR, pinned=True)):
         state = _finding(first)
         due = state.put(TransitionState(stage="due"))
         assert resolve_failed(state, REFUSED) == Outcome(due)
@@ -79,7 +84,9 @@ def test_a_refused_similar_entry_leaves_the_last_one_is_tried_again() -> None:
     pinned = resolve_failed(moved, replace(REFUSED, of=lookup))
     assert pinned.effects == ()
     assert waited(pinned.state, ended) == Outcome(pinned.state)
-    offline = replace(AGAIN, lane="transition.again:mock:one q21 youtube:similar0003")
+    retry = deck_marked(deck_changed(left, MOVED).state, MARKED)
+    (offline,) = resolve_failed(retry.state, replace(OFFLINE, of=lookup)).effects
+    assert isinstance(offline, Wait) and offline.lane == again.lane
     assert waited(pinned.state, Waited(offline, "now")).effects == (lookup,)
 
 

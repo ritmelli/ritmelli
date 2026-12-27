@@ -14,11 +14,12 @@ from ritmelli.sources.offline import offline
 def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
     items = state[QueueState].items
     qid = state[TransitionState].qid
-    if not items or items[0].qid != qid or items[0].ref != event.of.ref:
+    cancelled = event.reason == "no longer requested"
+    if not items or items[0].qid != qid:
+        return given_up(state, "finding") if cancelled else Outcome(state)
+    if state[TransitionState].stage != "finding" or items[0].ref != event.of.ref:
         return Outcome(state)
-    if state[TransitionState].stage != "finding":
-        return Outcome(state)
-    if event.reason == "no longer requested":
+    if cancelled:
         return find_next(state)
     if retry := stream_again(state, event):
         return retry

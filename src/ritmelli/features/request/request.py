@@ -37,11 +37,11 @@ YOUTUBE = re.compile(r"https?://(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)
 class Request(Command):
     """text is what to search for, and the spaces at its ends do not count.
     mode now plays the hit in place of the deck.
-    another picks a hit that is not on the deck, in the queue or played, nor a similar
-    video skipped after a refusal or removed by a person, nor another version of
-    the song on the deck. Without another, exact_title prefers a hit that is not a
-    live, remix or other version the text does not name. Neither counts for a text
-    that skips the songs."""
+    another skips videos of recommendations you removed or Autoplay skipped after
+    a refusal. It also skips hits on the deck, in the queue or played, and any other
+    version of the song on the deck. Without another, exact_title prefers a hit that
+    is not a live, remix or other version the text does not name. Neither counts for a
+    text that skips the songs."""
 
     TIMEOUT = Constant(30.0, "s", why="A request waits on a search, as a search does.")
 

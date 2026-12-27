@@ -2,15 +2,17 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.on_resolve_failed_try_test import NEXT
 from ritmelli.features.queue.ops.passed_over import passed_over
 from ritmelli.features.queue.ops.retire_test import ONE, SHELF, VIDEO
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged, PassedOver, TransitionState
 from ritmelli.kernel import Outcome, State
 
-SIMILAR = tuple(
-    Entry(f"q{n}", f"youtube:similar000{n}", f"Similar {n}", similar=True)
-    for n in range(5)
+SIMILAR = (
+    Entry("q0", "youtube:similar0000", "Similar 0", similar=True),
+    Entry("q1", "youtube:similar0001", "Similar 1", similar=True),
+    *NEXT,
 )
 CHOSEN = Entry("q5", "youtube:chosen00001", "Chosen")
 DUE = TransitionState(stage="due")
@@ -25,21 +27,16 @@ def test_a_refused_similar_song_leaves_and_counts_for_the_song_on_air() -> None:
     after = after.put(AutoplayState(refused=(SIMILAR[0].ref,)))
     asked = (SimilarAsked(), NextChanged())
     assert passed_over(ON_AIR.put(queue)) == Outcome(after, events=asked)
+    twice = skipped(after)
+    assert twice[QueueState].items == NEXT
+    assert twice[TransitionState].passed == PassedOver(ONE.ref, 2)
+    assert passed_over(twice) is None
 
 
 def skipped(state: State) -> State:
     passed = passed_over(state)
     assert passed is not None
     return passed.state
-
-
-def test_the_third_song_refused_while_one_song_plays_stays() -> None:
-    state = ON_AIR.put(QueueState(items=SIMILAR))
-    for count in (1, 2):
-        state = skipped(state)
-        assert state[QueueState].items == SIMILAR[count:]
-        assert state[TransitionState].passed == PassedOver(ONE.ref, count)
-    assert passed_over(state) is None
 
 
 def test_the_last_similar_song_stays_also_with_a_chosen_one_behind_it() -> None:
