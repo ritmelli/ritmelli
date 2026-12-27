@@ -3,6 +3,7 @@ from typing import Protocol
 
 from ritmelli.features.autoplay.ops.left_out import left_out
 from ritmelli.features.autoplay.ops.songs import held_items, held_songs, songs
+from ritmelli.features.autoplay.ops.with_album_tracks import with_album_tracks
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.ops.tuning import NEWEST_ROWS
 from ritmelli.features.library.ops.video_left import video_left
@@ -24,16 +25,15 @@ def _ref_and_songs(album: AlbumTrack, /) -> set[str]:
 def _videos_in_use(state: State, past: Set[str], /) -> set[str]:
     autoplay = state[AutoplayState]
     listed = {each.hit.ref for each in autoplay.found}
-    out = left_out(state) | held_songs(state)
+    out = with_album_tracks(state, left_out(state)) | held_songs(state)
     albums = {each.ref: each.track for each in autoplay.looked_up if each.track}
-    of_list = {album.ref for video, album in albums.items() if video in listed}
     old_clips = past & albums.keys()
     stays_out = {clip for clip in old_clips if _ref_and_songs(albums[clip]) & out}
     held = set[str]()
     for each in held_items(state):
         ref = video_left(state, each.ref)
         held |= {video_of(state, ref), video_of(state, ref, each.video)}
-    return listed | of_list | stays_out | held
+    return with_album_tracks(state, listed) | stays_out | held
 
 
 def rows_to_keep[Row: _OfVideo](
