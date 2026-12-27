@@ -58,8 +58,7 @@ extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
 
 // Gives in `made` an instance for a microphone of this rate and channels, open as bench_lock opens it. When Windows
 // refuses the format, or the filter refuses to start, returns the error and leaves nothing behind. With no
-// `microphone`, the GUID as "{...}", the instance does not know which one it is on. With `host`, it is the host, with a
-// fake vendor effect inside
+// `microphone` GUID the instance cannot identify its microphone. Set `host` to open a host with a fake vendor effect.
 extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float rate, unsigned channels,
                                                     unsigned max_frames, const wchar_t* microphone, int host,
                                                     Bench** made) {

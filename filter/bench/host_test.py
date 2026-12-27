@@ -90,7 +90,7 @@ def test_the_vendor_runs_and_then_come_the_voice_effect_the_mute_and_the_music(
     plays(ring, host, voice[7], halved[7] + music[7], mute=False, music=music[7])
     assert ring.preset_state() == (seq, 0)
     plays(ring, host, voice[8], music[8], mute=True, music=music[8])
-    dies = layout.constants["MICFX_APP_MS"]
+    dies, places = layout.constants["MICFX_APP_MS"], layout.constants["MICFX_LEITORES"]
     plays(ring, host, voice[9], quiet, late=dies - 1)
     assert_array_equal(np.hstack(ring.voice_fx()), halved[7:].ravel())
     plays(ring, host, voice[8], left[8], late=dies)
@@ -99,7 +99,6 @@ def test_the_vendor_runs_and_then_come_the_voice_effect_the_mute_and_the_music(
     ring.preset(halving(RATE, LATE))
     plays(ring, host, voice[6], both, mute=False, music=music[0], track=track)
     host.unlock()
-    places = layout.constants["MICFX_LEITORES"]
     opened(*[MICROPHONE] * places)
     host.lock()
     assert len(ring.readers()) == places
@@ -107,6 +106,9 @@ def test_the_vendor_runs_and_then_come_the_voice_effect_the_mute_and_the_music(
     plays(ring, host, voice[9], halved[9] + quiet)
     plays(ring, host, voice[9], quiet, mute=True)
     plays(ring, host, voice[9], quiet, track=track)
+    ring.preset(b"")
+    plays(ring, host, quiet, quiet, mute=True, track=voice[1, :, 0], silent=True)
+    plays(ring, host, quiet, track[:, None] + quiet, mute=False, track=track)
 
 
 def test_a_voice_only_filter_gives_the_app_the_raw_voice_and_leaves_the_rest_to_the_host(
@@ -191,9 +193,9 @@ def test_a_host_passes_for_its_vendor_lets_go_of_it_and_adds_nothing_elsewhere(
     _, unaware = opened(None, host=True, rate=44100)
     ring.heartbeat(False)
     ring.voice_track_write(tone(RATE, 2 * BLOCK))
-    ring.write(np.column_stack([tone(RATE, 2 * BLOCK)] * 2))
+    ring.write(np.column_stack([tone(RATE, 2 * BLOCK), quiet.ravel()]))
     heard = np.array(unaware.block(voice[2].ravel()[:441])[0], np.float32)
-    assert_allclose(heard[70:], 2 * tone(44100, 441)[70:], atol=1e-4)
+    assert_allclose(heard[70:], 1.5 * tone(44100, 441)[70:], atol=1e-4)
     ring.target(target_of(MICROPHONE))
     plays(ring, host, voice[2], quiet, mute=True)
     assert ring.preset_state() == (seq, 3)
