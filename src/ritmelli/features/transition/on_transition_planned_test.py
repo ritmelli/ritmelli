@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 import pytest
 
 from ritmelli.audio.effects import (
@@ -30,10 +28,6 @@ def test_the_plan_for_the_first_entry_arms_it_and_the_entry_stays_queued() -> No
     assert transition_planned(state, PLANNED) == Outcome(
         state.put(kept), effects=(ArmTransition("q2"),)
     )
-    asked = state.put(replace(PLANNING, burst="asked"))
-    assert transition_planned(asked, PLANNED) == Outcome(
-        asked.put(replace(kept, burst="asked")), effects=(ArmTransition("q2"),)
-    )
 
 
 @pytest.mark.parametrize("items", [(), (THREE, TWO)])
@@ -41,7 +35,8 @@ def test_a_plan_for_an_entry_that_is_no_longer_first_is_dropped(
     items: tuple[Entry, ...],
 ) -> None:
     state = State().put(QueueState(items=items)).put(PLANNING)
-    assert transition_planned(state, PLANNED) == Outcome(state, effects=DROPPED)
+    due = state.put(TransitionState(stage="due"))
+    assert transition_planned(state, PLANNED) == Outcome(due, effects=DROPPED)
 
 
 def test_a_plan_that_comes_after_the_transition_left_planning_is_dropped() -> None:

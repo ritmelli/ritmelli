@@ -78,9 +78,11 @@ def test_the_fifth_similar_song_after_twenty_chosen_becomes_its_album_track() ->
     start, after = (State().put(QueueState(items=(*before, e))) for e in (clip, placed))
     assert swap(start, clip.ref, TRACK) == after
     active = replace(CHANGED, stage="finding", qid=clip.qid)
-    for due in (CHANGED, replace(CHANGED, burst="asked")):
+    for due in (CHANGED, replace(CHANGED, burst="asked"), replace(CHANGED, burst=None)):
         pending = start.put(replace(active, burst=due.burst))
         assert swap(pending, clip.ref, TRACK) == after.put(due)
         assert replaced(pending, clip, clip.ref) == pending
-    for other in (replace(active, qid="o0"), replace(active, burst=None)):
-        assert swap(start.put(other), clip.ref, TRACK) == after.put(other)
+    plan = replace(CHANGED, stage="planning")
+    assert swap(start.put(replace(plan, qid="q3")), clip.ref, TRACK) == after.put(plan)
+    other = replace(active, qid="o0")
+    assert swap(start.put(other), clip.ref, TRACK) == after.put(other)

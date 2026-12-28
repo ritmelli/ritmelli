@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from ritmelli.audio.effects import Plan
-from ritmelli.features.queue.state import Entry
+from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Event, Role, shown, slice_
 from ritmelli.ports.clock.effects import Wait
 
@@ -46,4 +46,4 @@ class NextChanged(Event, feature="transition"):
 @dataclass(frozen=True)
 class BurstEnded(Event, feature="transition"):
     of: Wait
-    first: tuple[str, str] | None
+    queue: QueueState

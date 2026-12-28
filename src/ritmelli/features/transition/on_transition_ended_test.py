@@ -11,6 +11,8 @@ from ritmelli.features.transition.on_deck_changed_overlap_test import (
 )
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_transition_ended import transition_ended
+from ritmelli.features.transition.on_transition_missed import transition_missed
+from ritmelli.features.transition.on_transition_missed_test import MISSED
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
 
@@ -59,9 +61,9 @@ def test_out_of_the_overlap_only_the_armed_transition_leaves(
         state.put(replace(left, armed=None))
     )
     changed = replace(left, stage="finding", qid="q3", burst="changed")
-    assert transition_ended(state.put(changed), event) == Outcome(
-        state.put(replace(changed, armed=None))
-    )
+    cleared = state.put(replace(changed, armed=None))
+    assert transition_ended(state.put(changed), event) == Outcome(cleared)
+    assert transition_missed(state.put(changed), MISSED) == Outcome(cleared)
 
 
 def test_with_repeat_on_in_the_overlap_the_end_anchors_and_leaves_it_idle() -> None:

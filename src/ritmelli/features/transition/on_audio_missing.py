@@ -20,4 +20,4 @@ def audio_missing(state: State, event: AudioMissing, /) -> Outcome[Result]:
                 return find_as(state, streamed)
             return given_up(state, "finding")
         case _:
-            return failed_lookup(state, moved=True) or Outcome(state)
+            return failed_lookup(state, gone) or Outcome(state)

@@ -1,78 +1,78 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import DropTransition
+from ritmelli.audio.effects import ArmTransition, DropTransition
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.transition import on_transition_planned_test as plan
+from ritmelli.features.transition import on_waited_test as retry
+from ritmelli.features.transition import upcoming_test as upcoming
 from ritmelli.features.transition.on_burst_ended import burst_ended
 from ritmelli.features.transition.on_deck_changed_off_air_test import LOADING
-from ritmelli.features.transition.on_deck_changed_test import ARMED, ONE_AGAIN, PLAN
-from ritmelli.features.transition.on_deck_handed_over_test import THREE
+from ritmelli.features.transition.on_deck_changed_test import ARMED, PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
+from ritmelli.features.transition.on_next_changed_swap_test import FINDING
 from ritmelli.features.transition.on_next_changed_test import ASKED, LOOKUP, TWO, WAIT
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_waited import waited
-from ritmelli.features.transition.on_waited_test import ENDED, PLAYING
-from ritmelli.features.transition.ops.no_burst_test import BACK, CHANGED, WAITED
-from ritmelli.features.transition.state import BurstEnded, NextChanged
-from ritmelli.kernel import Outcome, Result, State
-from ritmelli.sources.effects import ResolveFailed
+from ritmelli.features.transition.ops.no_burst_test import CHANGED, WAITED, finish, told
+from ritmelli.features.transition.state import BurstEnded, NextChanged, TransitionState
+from ritmelli.kernel import Outcome
+from ritmelli.storage.effects import FindAudio
 
-DUE = PLAYING.put(QueueState((THREE, TWO)))
-FINDING = replace(ASKED, burst=None)
+DUE = retry.PLAYING.put(QueueState((plan.THREE, TWO)))
+OTHER = QueueState((TWO, plan.THREE))
 LOOKUP_TWO = replace(LOOKUP, ref=TWO.ref)
-REFUSED = ResolveFailed(LOOKUP, "refused")
+REFUSED = replace(retry.OFFLINE, of=LOOKUP, reason="refused")
 FIRST = DUE.put(ASKED)
-
-
-def finish(state: State, after: State | None = None) -> Outcome[Result]:
-    [end] = waited(state, WAITED).events
-    assert isinstance(end, BurstEnded) and end.of is WAIT
-    assert end.feature == NextChanged.feature
-    return burst_ended(after or state, end)
 
 
 def test_expiry_checks_playback_and_the_queue_before_asking() -> None:
     deck = DUE[PlaybackState]
-    for status in ("playing", "paused", "loading"):
-        state = DUE.put(replace(deck, status=status))
-        assert finish(state.put(CHANGED)) == Outcome(state.put(FINDING), (LOOKUP,))
-    for held in (PlaybackState(), LOADING, replace(deck, repeat=True)):
-        state = DUE.put(held)
-        assert finish(state.put(CHANGED)) == Outcome(state)
-    assert waited(BACK, ENDED) == Outcome(BACK)
-    assert waited(DUE, WAITED) == Outcome(DUE)
-
-
-def test_changes_seen_after_a_return_renew_the_wait_without_dropping_the_mix() -> None:
-    for stage in ("planning", "armed"):
-        kept = replace(ARMED, stage=stage, done=PLAN)
-        back = DUE.put(QueueState((ONE_AGAIN, THREE))).put(kept)
-        returned = back.put(replace(kept, burst="asked"))
-        away = next_changed(returned, NextChanged())
-        again = next_changed(away.state, NextChanged())
-        assert away == again == Outcome(returned, (WAIT,))
-        assert away.effects[0] is not again.effects[0]
-        assert finish(returned) == Outcome(back)
-        pending = replace(CHANGED, done=PLAN, armed=ARMED.armed)
-        for state in (DUE, DUE.put(QueueState())):
-            third = next_changed(again.state.put(state[QueueState]), NextChanged())
-            assert third == Outcome(state.put(pending), (DropTransition(), WAIT))
-
-
-def test_a_change_after_expiry_still_gets_a_full_wait() -> None:
     state = DUE.put(CHANGED)
-    end = BurstEnded(WAIT, (THREE.qid, THREE.ref))
-    assert waited(state, WAITED) == Outcome(state, events=(end,))
-    assert burst_ended(DUE, end) == Outcome(DUE)
-    assert burst_ended(state, BurstEnded(WAIT, None)) == Outcome(state)
-    for items in ((), (replace(THREE, qid="q4"),), (replace(THREE, ref=TWO.ref),)):
-        changed = state.put(QueueState(items))
-        assert burst_ended(changed, end) == Outcome(changed)
+    for status in ("playing", "paused", "loading"):
+        active = state.put(replace(deck, status=status))
+        assert finish(active) == Outcome(active.put(FINDING), (LOOKUP,))
+    shelf = state.put(QueueState((replace(plan.THREE, ref="shelf:r5"),)))
+    song = replace(LOOKUP, ref=upcoming.EARLY.ref, similar=True, on_air=retry.ONE.ref)
+    assert finish(shelf).effects == (FindAudio("r5", lane="transition.next"),)
+    assert finish(upcoming.PLAYING.put(CHANGED)).effects == (song,)
+    for held in (PlaybackState(), LOADING, replace(deck, repeat=True)):
+        assert finish(state.put(held)) == Outcome(DUE.put(held))
+    assert waited(DUE, WAITED) == Outcome(DUE)
+    back = retry.PLAYING.put(CHANGED)
+    assert waited(back, retry.ENDED) == Outcome(back)
+    back = state.put(OTHER).put(replace(state[QueueState]))
+    assert finish(state, back) == waited(back, WAITED)
+    again = told(back).put(OTHER)
+    assert next_changed(again, NextChanged()).effects == (WAIT,)
+    assert burst_ended(DUE, BurstEnded(WAIT, DUE[QueueState])) == Outcome(DUE)
+    for first in (None, replace(plan.THREE, qid="q4"), replace(TWO, qid="q3")):
+        changed = state.put(QueueState((first,) if first else ()))
+        assert finish(state, changed) == waited(changed, WAITED)
+
+
+def test_changes_seen_after_a_return_keep_only_a_live_plan_or_arm() -> None:
+    planning = replace(plan.PLANNING, burst="asked", done=PLAN, armed=ARMED.armed)
+    start = DUE.put(OTHER).put(planning)
+    armed = plan.transition_planned(start, plan.PLANNED)
+    assert armed.effects == (ArmTransition("q2"),)
+    for returned in (start, armed.state):
+        kept = returned[TransitionState]
+        assert told(returned) == returned
+        assert finish(returned) == Outcome(returned.put(replace(kept, burst=None)))
+        pending = replace(CHANGED, done=PLAN, armed=kept.armed)
+        for state in (DUE, DUE.put(QueueState())):
+            third = next_changed(returned.put(state[QueueState]), NextChanged())
+            assert third == Outcome(state.put(pending), (DropTransition(), WAIT))
+    drop = plan.transition_planned(start.put(DUE[QueueState]), plan.PLANNED)
+    due = replace(planning, stage="due", qid=None)
+    assert drop == Outcome(DUE.put(due), (DropTransition(),))
+    assert finish(told(drop.state.put(OTHER))).effects == (LOOKUP_TWO,)
 
 
 def test_a_song_back_in_a_burst_reuses_only_a_lookup_still_running() -> None:
-    assert finish(FIRST) == Outcome(DUE.put(FINDING))
-    left = FIRST.put(QueueState((TWO, THREE)))
+    ended = finish(FIRST)
+    left = FIRST.put(OTHER)
     failed = resolve_failed(left, REFUSED)
     assert next_changed(failed.state, NextChanged()).state == left.put(CHANGED)
     away = next_changed(left, NextChanged())
@@ -81,15 +81,14 @@ def test_a_song_back_in_a_burst_reuses_only_a_lookup_still_running() -> None:
     back = next_changed(away.state.put(DUE[QueueState]), NextChanged())
     assert away.effects == back.effects == (WAIT,)
     assert finish(away.state).effects == (LOOKUP_TWO,)
-    assert finish(back.state) == Outcome(DUE.put(FINDING))
+    assert finish(back.state) == ended == Outcome(DUE.put(FINDING))
+    failure = replace(retry.OFFLINE, of=LOOKUP)
     for again in (replace(LOOKUP, attempt=2, until=15.0), None):
-        failure = ResolveFailed(LOOKUP, "getaddrinfo failed", again)
-        late = resolve_failed(back.state, failure)
+        late = resolve_failed(back.state, replace(failure, again=again))
         assert late == Outcome(DUE.put(CHANGED))
         assert finish(late.state).effects == (LOOKUP,)
-
-
-def test_emptying_after_a_refusal_restarts_the_wait_for_a_refill() -> None:
+    offline = resolve_failed(ended.state.put(OTHER), failure)
+    assert told(offline.state.put(DUE[QueueState]), LOOKUP) == FIRST
     refused = resolve_failed(FIRST, REFUSED).state
     empty = next_changed(refused.put(QueueState()), NextChanged())
     assert empty == Outcome(DUE.put(QueueState()).put(CHANGED), (WAIT,))

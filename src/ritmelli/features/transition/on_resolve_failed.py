@@ -12,7 +12,7 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
     items = state[QueueState].items
     qid = state[TransitionState].qid
     if not items or items[0].qid != qid or items[0].ref != event.of.ref:
-        return failed_lookup(state, moved=True) or Outcome(state)
+        return failed_lookup(state, event.of.ref) or Outcome(state)
     if left := failed_lookup(state):
         return left
     dropped = offline(event.reason)

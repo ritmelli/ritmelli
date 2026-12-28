@@ -16,8 +16,9 @@ def given_up(state: State, stage: str, /, again: bool = False) -> Outcome[Result
     return Outcome(left, effects=waits)
 
 
-def failed_lookup(state: State, /, moved: bool = False) -> Outcome[Result] | None:
-    burst = state[TransitionState].burst
-    if not burst or (burst == "asked" and not moved):
-        return None
-    return given_up(state, "finding")
+def failed_lookup(state: State, moved: str | None = None, /) -> Outcome[Result] | None:
+    mix = state[TransitionState]
+    if moved is None:
+        return given_up(state, "finding") if mix.burst == "changed" else None
+    held = any(e.qid == mix.qid and e.ref == moved for e in state[QueueState].items)
+    return given_up(state, "finding") if held else None

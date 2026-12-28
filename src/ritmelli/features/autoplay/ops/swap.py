@@ -3,7 +3,6 @@ from dataclasses import replace
 from ritmelli.features.autoplay.ops.left_out import left_out
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.ops.given_up import given_up
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
@@ -11,8 +10,9 @@ from ritmelli.sources.effects import AlbumTrack
 
 def replaced(state: State, old: Entry, ref: str, /) -> State:
     transition = state[TransitionState]
-    if transition.burst and transition.qid == old.qid and old.ref != ref:
-        return given_up(state, "finding").state
+    if transition.qid == old.qid and old.ref != ref:
+        stage = "due" if transition.stage == "finding" else transition.stage
+        return state.put(replace(transition, stage=stage, qid=None))
     return state
 
 

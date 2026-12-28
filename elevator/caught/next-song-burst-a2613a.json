@@ -7,5 +7,5 @@
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T18:59:25+00:00", "tool": "python tools/proof/prove.py"},
     {"file": "src/ritmelli/audio/voice_changer/converter_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:40:06+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "eeef77950fd7b7b31d11f5b4634d3264ab6f1435bc4915b34261bfcf4d9db5aa"
+  "fingerprint": "e1538184bb97e15bdf51de18bba464c6084737caa24c38c845a5497be5c2ffbb"
 }

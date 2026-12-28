@@ -1,15 +1,16 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import ResumeDeck
+from ritmelli.audio.effects import DropTransition, ResumeDeck
 from ritmelli.features.autoplay.state import AutoplayState, TempoAsked, VideoTempo
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState, StreamAsked
 from ritmelli.features.request.on_tracks_found import Requested, tracks_found
-from ritmelli.features.transition.ops.no_burst_test import CHANGED
-from ritmelli.features.transition.state import TransitionState
+from ritmelli.features.transition.ops.no_burst_test import ARMED, PLAN, finish, told
+from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Hit, SearchTracks, TracksFound
+from ritmelli.storage.effects import FindAudio
 
 ADDED = "2026-01-01T00:00:00+00:00"
 TEMPO = Tempo(127.46, None)
@@ -104,14 +105,18 @@ def test_a_queued_video_is_never_added_twice_and_a_paused_deck_takes_it_now() ->
     left = paused.put(replace(queue, items=(Q1,), built_order=("q1",)))
     taken = Track("shelf:r2", "Two", 200.0, video="abcdefghijk")
     assert found(paused, (TWO,), "queue") == asked(left, taken, "Two")
-    behind = playing.put(QueueState((Q1, replace(two, similar=True))))
-    for due in (CHANGED, replace(CHANGED, burst="asked")):
-        pending = replace(due, stage="finding", qid=two.qid)
-        chosen = found(behind.put(pending), (TWO,), "queue")
+    video = replace(two, similar=True)
+    start = SHELF.put(QueueState((Q1, video))).put(PlaybackState(SHELF_ONE, "playing"))
+    pending = TransitionState(stage="finding", qid=two.qid, burst="changed")
+    armed = replace(ARMED, armed=Armed(video, PLAN), burst="asked")
+    file = FindAudio("r2", lane="transition.next")
+    for mix in (pending, replace(pending, burst=None), armed):
+        chosen = found(start.put(mix), (TWO,), "queue")
         assert chosen.events == (TempoAsked(),)
-        assert chosen.state[TransitionState] == due
-        entry = chosen.state[QueueState].items[1]
-        assert (entry.qid, entry.ref) == (two.qid, taken.ref)
+        back = chosen.state.put(QueueState(chosen.state[QueueState].items[::-1]))
+        dropped = (DropTransition(),) if mix is armed else ()
+        renewed = told(back, *dropped) if mix.burst else told(back, file)
+        assert finish(renewed).effects == ((file,) if mix.burst else ())
 
 
 def test_an_idle_deck_plays_a_new_hit_now_even_for_the_queue() -> None:

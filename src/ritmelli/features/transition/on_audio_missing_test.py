@@ -9,8 +9,8 @@ from ritmelli.features.transition.on_audio_missing import audio_missing
 from ritmelli.features.transition.on_deck_changed_test import ONE
 from ritmelli.features.transition.on_next_changed_test import TWO as OTHER
 from ritmelli.features.transition.on_resolved import resolved
-from ritmelli.features.transition.on_waited_burst_test import finish
-from ritmelli.features.transition.ops.no_burst_test import CHANGED
+from ritmelli.features.transition.on_waited import waited
+from ritmelli.features.transition.ops.no_burst_test import CHANGED, WAITED, finish
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
@@ -39,7 +39,8 @@ def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
     waiting = start.put(replace(FINDING, burst="asked"))
     fallback = audio_missing(waiting, MISSING)
     assert fallback == Outcome(waiting.put(streamed), (asked,))
-    assert finish(waiting, fallback.state) == Outcome(missed.state)
+    assert finish(waiting, fallback.state) == waited(fallback.state, WAITED)
+    assert finish(fallback.state) == Outcome(missed.state)
     assert audio_missing(finish(waiting).state, MISSING) == missed
     changed = start.put(replace(FINDING, burst="changed"))
     library = LibraryState(shelf=(replace(RECORD, youtube_id=None),))
@@ -52,13 +53,14 @@ def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> No
     moments = (
         ((again, OTHER), FINDING),
         ((swapped, OTHER), FINDING),
-        ((OTHER, HEAD), FINDING),
         ((HEAD, OTHER), replace(FINDING, stage="planning")),
         ((HEAD,), TransitionState(stage="waiting")),
     )
     for items, transition in moments:
         start = PLAYING.put(QueueState(items=items)).put(transition)
         assert audio_missing(start, MISSING) == Outcome(start)
-    moved = PLAYING.put(QueueState((OTHER, HEAD))).put(replace(FINDING, burst="asked"))
-    due = replace(CHANGED, burst="asked")
-    assert audio_missing(moved, MISSING) == Outcome(moved.put(due))
+    moved = PLAYING.put(QueueState((OTHER, HEAD)))
+    for burst in ("asked", None):
+        due = moved.put(replace(CHANGED, burst=burst))
+        start = moved.put(replace(FINDING, burst=burst))
+        assert audio_missing(start, MISSING) == Outcome(due)

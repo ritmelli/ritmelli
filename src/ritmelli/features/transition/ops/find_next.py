@@ -7,10 +7,6 @@ from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
 
 
-def first(state: State, /) -> tuple[str, str] | None:
-    return next(((e.qid, e.ref) for e in state[QueueState].items), None)
-
-
 def find_next(state: State, /) -> Outcome[Result]:
     transition, items = state[TransitionState], state[QueueState].items
     if not items:

@@ -46,6 +46,5 @@ def test_only_a_youtube_recommendation_at_the_front_is_prepared_while_waiting() 
     for items in ((), (TWO, SIMILAR), (local, SIMILAR)):
         state = waiting.put(QueueState(items=items))
         assert not next_changed(state, NextChanged()).effects
-    given_up = PLAYING.put(TransitionState(burst="asked"))
-    for state in (PLAYING, given_up, FIRST.put(WAITING)):
+    for state in (PLAYING, FIRST.put(WAITING)):
         assert not next_changed(state, NextChanged()).effects

@@ -13,7 +13,7 @@ from ritmelli.features.transition.on_deck_handed_over_test import (
     TWO,
 )
 from ritmelli.features.transition.on_next_changed import next_changed
-from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
+from ritmelli.features.transition.state import Armed, NextChanged
 from ritmelli.kernel import Outcome, State
 
 PLAYING = State().put(PlaybackState(ONE, "playing"))
@@ -31,7 +31,7 @@ def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None
     assert dropped.effects[0] == DropTransition()
     assert dropped.state[QueueState] == queue
     handed = deck_handed_over(dropped.state, HANDED).state
-    assert handed[TransitionState].burst is None
+    assert handed[type(armed)].burst is None
     assert handed[QueueState].items == (THREE,)
     video = TWO.ref.removeprefix("youtube:")
     assert handed[PlaybackState].track == Track(TWO.ref, "Two", video=video)
