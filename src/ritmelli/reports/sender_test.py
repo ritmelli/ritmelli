@@ -172,7 +172,7 @@ def chosen(
 
     def may(report: Report) -> bool:
         leaves = run.code.may_leave(report, run.choice, "3")
-        if run.tries or (report.id == "a" and next(asks) == 2):
+        if run.tries or (report.id == (only or "a") and next(asks) == 2):
             say("answers" if run.tries else "asks")
         return leaves
 
@@ -281,12 +281,15 @@ def test_a_no_counts_from_the_next_report_on(
         run, _ = chosen(tmp_path / each, when, *said, only=each)
         assert (run.tries, run.posted) == ((1, []) if each == "a" else (2, [(0, each)]))
         assert not run.spool.waiting()
+    run, _ = chosen(tmp_path / "asks", "asks", ONE, OLDER, only="b")
+    assert (run.tries, run.posted) == (1, [(0, "b")])
+    assert not run.spool.waiting()
     for last, when in product((NO, OLDER), ("clear", "truncate", "unlink")):
         withdrawn(tmp_path / f"{when}-{last.choice}", when, last)
     withdrawn(tmp_path / "again", "truncate", NO, YES)
 
 
-def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> None:
+def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
     def closes() -> None:
         now.undo()
         assert (run.code.id is None) == (run.choice == YES)
@@ -294,7 +297,7 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> None:
 
     def held(*paths: Path) -> None:
         asked.set()
-        let_go.wait(0.1)
+        let_go.wait(2 if tries == 1 else 0.1)
         swap(*paths)
         swapped.set()
 
@@ -308,7 +311,7 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> None:
             let_go.set()
             swapped.wait(0.1)
 
-    disk, swap = sender.disk, os.replace
+    disk, swap, before = sender.disk, os.replace, set(threading.enumerate())
     calls = ((os, "truncate"), (Path, "unlink"), (disk, "write"))
     for said, refused in (((NO, YES), calls), ((OLDER,), ())):
         Installation(folder).draw(lambda: True)
@@ -319,24 +322,52 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, server: Server) -> None:
             run.meanwhile = [partial(run.choose, *said), closes]
             run.sender.start(YES)
         assert Installation(folder).id is None
-    before = set(threading.enumerate())
-    for lock, last in product((Gap, threading.Lock), (NO, YES)):
+    cases = product((Gap, threading.Lock), (NO, YES), (disk.TRIES,))
+    for lock, last, tries in ((threading.Lock, NO, 1), *cases):
         asked, let_go, swapped = (threading.Event() for _ in range(3))
         with patch.context() as now:
+            now.setattr(disk, "TRIES", tries)
             now.setattr(os, "replace", held)
             now.setattr(sender, "Lock", lock)
-            code = Installation(folder)
-            closing = Sender(Spool(folder), server, code, "3", lambda _: True)
-            closing.start(YES)
-            assert asked.wait(1)
-            closing.follow(last)
-            closing.stop()
-            assert swapped.is_set() == (lock is not Gap)
-            for thread in set(threading.enumerate()) - before:
-                assert (thread.name, thread.daemon) == (sender.NAME, True)
+            app = Sender(Spool(folder), http, Installation(folder), "3", lambda _: True)
+            app.start(YES)
+            try:
+                assert asked.wait(1)
+                app.follow(last)
+                app.stop()
+                assert swapped.is_set() == (lock is not Gap and tries > 1)
+            finally:
                 let_go.set()
-                thread.join(1)
+                for thread in set(threading.enumerate()) - before:
+                    thread.join(1)
+                    assert (thread.name, thread.daemon) == (sender.NAME, True)
+                    assert not thread.is_alive()
+        assert swapped.is_set() == (lock is not Gap)
         assert bool(Installation(folder).id) == (last == YES and lock is not Gap)
+
+
+def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server = Server("https://key@example.com/1")
+    for choices in ((YES,), (OLDER,), (YES, NO, YES), (OLDER, YES)):
+        with monkeypatch.context() as clock:
+            run = held_post(tmp_path, clock, server, *choices)
+    Sender(Spool(tmp_path), server, Installation(tmp_path), "3", lambda _: True).stop()
+    assert Installation(tmp_path).id == run.code.id
+
+    def clear() -> None:
+        assert Installation(tmp_path).id is None
+        Spool.clear(run.spool)
+
+    closed(monkeypatch, tmp_path, server)
+    run = Run(monkeypatch, tmp_path)
+    run.put("a", installation=run.code.id)
+    monkeypatch.setattr(run.spool, "clear", clear)
+    monkeypatch.setattr(run.sender, "_run", run.sender.stop)
+    run.sender.start(NO)
+    run.join.assert_called_once_with(sender.disk.TRIES * sender.disk.STEP)
+    assert Installation(tmp_path).id is None and not names(Spool(tmp_path))
 
 
 def held_post(
@@ -375,30 +406,6 @@ def held_post(
     assert [each for _, each in run.posted] == [REPORT["id"]] * (not changes)
     assert names(Spool(tmp_path)) == []
     return run
-
-
-def test_stop_leaves_a_hung_server_behind_and_what_stays_leaves_unless_a_no_took_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    server = Server("https://key@example.com/1")
-    for choices in ((YES,), (OLDER,), (YES, NO, YES), (OLDER, YES)):
-        with monkeypatch.context() as clock:
-            run = held_post(tmp_path, clock, server, *choices)
-    Sender(Spool(tmp_path), server, Installation(tmp_path), "3", lambda _: True).stop()
-    assert Installation(tmp_path).id == run.code.id
-
-    def clear() -> None:
-        assert Installation(tmp_path).id is None
-        Spool.clear(run.spool)
-
-    closed(monkeypatch, tmp_path, server)
-    run = Run(monkeypatch, tmp_path)
-    run.put("a", installation=run.code.id)
-    monkeypatch.setattr(run.spool, "clear", clear)
-    monkeypatch.setattr(run.sender, "_run", run.sender.stop)
-    run.sender.start(NO)
-    run.join.assert_called_once_with(sender.disk.TRIES * sender.disk.STEP)
-    assert Installation(tmp_path).id is None and not names(Spool(tmp_path))
 
 
 def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
