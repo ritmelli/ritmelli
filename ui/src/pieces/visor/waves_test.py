@@ -81,7 +81,9 @@ role = "pc";
 const { ask, waveOf } = await import(process.argv[1] + "/pieces/visor/waves.js");
 const gate = Promise.withResolvers();
 const fresh = Promise.withResolvers();
-const other = navigator.locks.request("waveform", () => gate.promise);
+const hold = () => navigator.locks.request("waveform", () => gate.promise);
+const next = release === "queued" ? "shelf:next" : "";
+let other = next ? null : hold();
 let ref = "shelf:one";
 const tell = EventSource.prototype.tell;
 EventSource.prototype.tell = function(name, data) {
@@ -92,8 +94,10 @@ EventSource.prototype.tell = function(name, data) {
   tell.call(this, name, data);
 };
 async function read(cmd, args) {
-  say(args.ref, mirror.state !== before);
+  say(args.ref, !!before && mirror.state !== before);
   const got = await send(cmd, args);
+  if (release === "timeout") return { ok: false, error: { key: "kernel.timeout" } };
+  if (next && args.ref === ref) other = hold();
   if (!got.ok && release === "late") await fresh.promise;
   return got;
 }
@@ -101,12 +105,13 @@ let before;
 mirror.subscribe(() => {
   if (before && release === (mirror.online ? "open" : "offline")) gate.resolve();
   if (before && mirror.state !== before) fresh.resolve();
-  ask({ mirror, send: read });
+  ask({ mirror, send: read }, next);
 });
+if (release === "timeout") gate.resolve();
 await pass(1);
 before = mirror.state;
 closed = true;
-if (release === "drop" || release === "late") setTimeout(gate.resolve, 300);
+if (release === "drop" || release === "late" || next) setTimeout(gate.resolve, 300);
 await pass(outage);
 say(mirror.online, sent);
 ref = back;
@@ -115,6 +120,7 @@ closed = false;
 await pass(5);
 await other;
 say(mirror.online, sent, waveOf(ref)?.count);
+if (next) say(waveOf(next)?.count);
 """
     for back in ("shelf:one", "shelf:two"):
         for outage, release in ((4, "offline"), (4, "open"), (0.5, "open")):
@@ -132,6 +138,20 @@ say(mirror.online, sent, waveOf(ref)?.count);
                 [back, True],
                 [True, 2, 1],
             ]
+    setup = 'const back = "shelf:one", outage = 0.6;'
+    assert ran(setup + 'const release = "timeout";' + scenario) == [
+        ["shelf:one", False],
+        [True, 1],
+        [True, 1, None],
+    ]
+    assert ran(setup + 'const release = "queued";' + scenario) == [
+        ["shelf:one", False],
+        ["shelf:next", False],
+        [True, 2],
+        ["shelf:next", True],
+        [True, 3, 1],
+        [1],
+    ]
 
 
 def test_a_returning_record_needs_one_read_and_a_queued_stream_keeps_growing() -> None:
