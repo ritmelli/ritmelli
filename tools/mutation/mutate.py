@@ -240,28 +240,29 @@ def mutant(source: bytes, node: Node, new: str) -> bytes:
     return source[:start] + new.encode() + source[end:]
 
 
-def supervise(command: list[str], limit: float, guard: bool) -> int:
+def supervise(argv: list[str], limit: float, guard: bool) -> int:
     if ctypes.CDLL(None).prctl(SET_CHILD_SUBREAPER, 1, 0, 0, 0):
         raise OSError("cannot adopt programs started by pytest")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
-        control = None if guard else subprocess.DEVNULL
-        worker = subprocess.Popen(command, stdin=control, start_new_session=guard)
-        while (code := worker.poll()) is None:
-            if select.select([sys.stdin], [], [], 0.01)[0]:
-                if (code := worker.poll()) is not None:
-                    break
-                timeout_signal = signal.Signals["SIGUSR1"]
-                if not guard:
-                    worker.send_signal(timeout_signal)
-                requested = not guard and worker.returncode is None
-                code = worker.wait(timeout=limit / 2)
-                if requested and code == -timeout_signal:
-                    return TEST_TIMEOUT
-                break
-        if code < 0:
-            return 1
-        return code if guard or not code else TEST_FAILED
+        if guard:
+            worker = subprocess.Popen(argv, start_new_session=True)
+            print(worker.pid, flush=True)
+        else:
+            worker = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=sys.stderr)
+        ran_before_stop = False
+        while worker.poll() is None and not select.select([sys.stdin], [], [], 0.01)[0]:
+            ran_before_stop = not guard
+        if (code := worker.poll()) is None:
+            timeout_signal = signal.Signals["SIGUSR1"]
+            if not guard:
+                worker.send_signal(timeout_signal)
+            requested = ran_before_stop and worker.returncode is None
+            code = worker.wait(timeout=limit / 2)
+            if requested and code == -timeout_signal:
+                return TEST_TIMEOUT
+        result = code if guard or not code else TEST_FAILED
+        return 1 if code < 0 or code == 2 else result
     finally:
         deadline = time.monotonic() + limit / 2
         while left := Path("/proc/thread-self/children").read_bytes().split():
@@ -293,18 +294,19 @@ def pause(remaining: float) -> None:
 def finish(process: subprocess.Popen[bytes], job: WindowsJob | None) -> None:
     deadline = time.monotonic() + TESTS_TIMEOUT
     if job is None:
+        stalled = False
         try:
-            process.communicate(timeout=TESTS_TIMEOUT * 0.75)
+            child = process.communicate(timeout=TESTS_TIMEOUT * 0.75)[0]
         except subprocess.TimeoutExpired:
+            stalled = True
             pid = process.pid
-            children = Path(f"/proc/{pid}/task/{pid}/children").read_bytes().split()
             terminate(-pid)
-            process.wait(timeout=max(0, deadline - time.monotonic()))
-            for child in map(int, children):
-                with contextlib.suppress(ChildProcessError):
-                    os.waitpid(child, WNOHANG)
-            raise
-        if process.returncode == CLEANUP_TIMEOUT:
+            child = process.communicate(timeout=max(0, deadline - time.monotonic()))[0]
+        if process.returncode < 0 and child:
+            with contextlib.suppress(ChildProcessError):
+                while os.waitpid(int(child), WNOHANG) == (0, 0):
+                    pause(deadline - time.monotonic())
+        if stalled or process.returncode == CLEANUP_TIMEOUT:
             raise subprocess.TimeoutExpired("pytest cleanup", TESTS_TIMEOUT)
         if process.returncode not in (0, TEST_FAILED, TEST_TIMEOUT):
             raise RuntimeError("pytest supervision failed")
@@ -327,6 +329,7 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
     windows = sys.platform == "win32"
     if not windows:
+        pytest.append("--continue-on-collection-errors")
         runner, limit = [sys.executable, "-B", __file__], str(TESTS_TIMEOUT)
         pytest = [*runner, "--guard", limit, *runner, "--pytest", limit, *pytest]
     with tempfile.TemporaryFile() as output:
@@ -334,8 +337,8 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
             pytest,
             cwd=root,
             stdin=None if windows else subprocess.PIPE,
-            stdout=output,
-            stderr=subprocess.STDOUT,
+            stdout=output if windows else subprocess.PIPE,
+            stderr=output,
             start_new_session=not windows,
             creationflags=CREATE_SUSPENDED if windows else 0,
         )

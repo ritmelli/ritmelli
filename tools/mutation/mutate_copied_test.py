@@ -1,6 +1,5 @@
 import ctypes
 import os
-import signal
 import subprocess
 import sys
 from ctypes import Array, c_uint32
@@ -22,67 +21,63 @@ FILES = {
 
 
 def test_the_reaper_waits_for_each_child(monkeypatch: pytest.MonkeyPatch) -> None:
-    system, worker, clock = Mock(), Mock(returncode=None), Mock()
-    monkeypatch.setattr(ctypes, "CDLL", system.load)
-    monkeypatch.setattr(mutate, "Path", system.path)
-    monkeypatch.setattr(mutate, "time", clock)
+    system, worker = Mock(), Mock(pid=456, returncode=None)
+    for name in "ctypes Path time select terminate os signal print".split():
+        monkeypatch.setattr(mutate, name, getattr(system, name), raising=False)
     monkeypatch.setattr(subprocess, "Popen", run := Mock(return_value=worker))
-    monkeypatch.setattr(mutate, "select", system)
-    monkeypatch.setattr(signal, "signal", trap := Mock())
-    monkeypatch.setattr(mutate, "terminate", system.kill)
-    monkeypatch.setattr(os, "waitpid", system.wait)
-    system.load.return_value.prctl.side_effect = [0] * 13 + [-1]
-    system.path.return_value.read_bytes.side_effect = [b"12 34 ", *([b""] * 13)]
-    failed, term, stop = mutate.TEST_FAILED, -signal.SIGTERM, 10
-    monkeypatch.setattr(signal, "Signals", {"SIGUSR1": stop})
-    late = TimeoutExpired("", 4)
-    worker.wait.side_effect = [-stop, 0, -9, term, late, TimeoutError, -stop, -stop, 1]
-    worker.poll.side_effect = [None] * 4 + [0, 2, None, term] + [None] * 16 + [failed]
-    system.select.side_effect = [([], [], []), *([([sys.stdin], [], [])] * 11)]
-    clock.monotonic.side_effect = [5, 8.995, *([0] * 12)]
+    system.ctypes.CDLL.return_value.prctl.side_effect = [0] * 15 + [-1]
+    system.Path.return_value.read_bytes.side_effect = [b"12 34 "] + [b""] * 15
+    sig, term, usr, late = system.signal, -15, -10, TimeoutExpired("", 4)
+    sig.SIGTERM, sig.Signals = -term, {"SIGUSR1": -usr}
+    worker.wait.side_effect = [usr, usr, 0, -9, term, late, TimeoutError, usr, usr, 1]
+    fail, exits = mutate.TEST_FAILED, [0, 1, 1, 2, 2, None, term]
+    worker.poll.side_effect = [None] * 6 + exits + [None] * 24 + [fail, fail]
+    system.select.select.side_effect = [(0,)] + [(1,)] * 4 + [(0,), (1,)] * 8
+    system.time.monotonic.side_effect = [5, 8.995] + [0] * 14
     args = ["mutate.py", "--pytest", "8", "python", "-m", "pytest", "a test.py"]
     assert mutate.run(args) == mutate.TEST_TIMEOUT
-    assert system.load.mock_calls == [call(None), call().prctl(36, 1, 0, 0, 0)]
-    system.path.assert_called_with("/proc/thread-self/children")
-    run.assert_called_with(args[3:], stdin=subprocess.DEVNULL, start_new_session=False)
-    trap.assert_called_once_with(signal.SIGTERM, signal.default_int_handler)
-    assert system.select.call_args_list == [call([sys.stdin], [], [], 0.01)] * 2
+    assert system.ctypes.CDLL.mock_calls == [call(None), call().prctl(36, 1, 0, 0, 0)]
+    system.Path.assert_called_with("/proc/thread-self/children")
+    run.assert_called_with(args[3:], stdin=subprocess.DEVNULL, stdout=sys.stderr)
+    sig.signal.assert_called_once_with(sig.SIGTERM, sig.default_int_handler)
+    assert system.select.select.call_args_list == [call([sys.stdin], [], [], 0.01)] * 2
     worker.wait.assert_called_once_with(timeout=4)
-    assert system.kill.call_args_list == [call(12), call(34)]
-    assert system.wait.call_args_list == [call(12, 1), call(34, 1)]
-    clock.sleep.assert_called_once_with(pytest.approx(0.005))
-    assert [mutate.run(args) for _ in range(6)] == [0, failed, 1, 0, 1, 1]
+    assert system.terminate.call_args_list == [call(12), call(34)]
+    assert system.os.waitpid.call_args_list == [call(12, 1), call(34, 1)]
+    system.time.sleep.assert_called_once_with(pytest.approx(0.005))
+    assert mutate.run(args) == 1, "stop request already pending at launch"
+    assert [mutate.run(args) for _ in range(7)] == [0, fail, 1, 1, 0, 1, 1]
     assert [mutate.run(args) for _ in range(2)] == [mutate.CLEANUP_TIMEOUT] * 2
-    worker.send_signal.side_effect = lambda s=stop: setattr(worker, "returncode", -s)
+    worker.send_signal.side_effect = lambda s=-usr: setattr(worker, "returncode", -s)
     assert mutate.run(args) == 1
     args[1], worker.returncode = "--guard", None
-    assert [mutate.run(args) for _ in range(3)] == [1, 1, failed]
-    run.assert_called_with(args[3:], stdin=None, start_new_session=True)
-    assert worker.send_signal.call_args_list == [call(stop)] * 7
+    assert [mutate.run(args) for _ in range(3)] == [1, 1, fail]
+    run.assert_called_with(args[3:], start_new_session=True)
+    assert system.print.call_args_list == [call(456, flush=True)] * 3
+    assert worker.send_signal.call_args_list == [call(-usr)] * 8
     with pytest.raises(OSError, match="cannot adopt"):
         mutate.run(args)
 
 
 def test_the_limit_on_failed_pytest_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
-    process, limit = Mock(pid=123, returncode=mutate.TEST_FAILED), mutate.TESTS_TIMEOUT
+    process, limit = Mock(pid=123, returncode=-9), mutate.TESTS_TIMEOUT
     monkeypatch.setattr(mutate, "windows_job", Mock(return_value=None))
     with pytest.raises(OSError, match="Windows refused the job for pytest"):
         mutate.isolate(process)
     assert process.mock_calls == [call.kill(), call.wait(timeout=limit)]
     monkeypatch.setattr(mutate, "time", clock := Mock())
     monkeypatch.setattr(mutate, "terminate", kill := Mock())
-    monkeypatch.setattr(mutate, "Path", path := Mock())
-    path.return_value.read_bytes.return_value = b"456 "
-    monkeypatch.setattr(os, "waitpid", reap := Mock(side_effect=ChildProcessError))
-    clock.monotonic.side_effect = [5, 5 + limit, *([0] * 5)]
-    process.communicate.side_effect = [late := TimeoutExpired("", limit), *([None] * 5)]
+    reap = Mock(side_effect=[(0, 0), ChildProcessError])
+    monkeypatch.setattr(os, "waitpid", reap)
+    clock.monotonic.side_effect = [0] + [limit - 0.5] * 7
+    late = TimeoutExpired("", limit)
+    process.communicate.side_effect = [late] + [(b"456",)] * 5 + [(b"",)]
     with pytest.raises(TimeoutExpired):
         mutate.finish(process, None)
-    process.communicate.assert_called_once_with(timeout=limit * 0.75)
+    assert process.communicate.call_args_list == [call(timeout=90), call(timeout=0.5)]
     kill.assert_called_once_with(-123)
-    path.assert_called_once_with("/proc/123/task/123/children")
-    reap.assert_called_once_with(456, 1)
-    assert process.wait.call_args_list == [call(timeout=limit), call(timeout=0)]
+    clock.sleep.assert_called_once_with(0.01)
+    process.returncode = mutate.TEST_FAILED
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(subprocess, "Popen", start := Mock(return_value=process))
     assert 0 < process.returncode < 256
@@ -90,18 +85,18 @@ def test_the_limit_on_failed_pytest_cleanup(monkeypatch: pytest.MonkeyPatch) -> 
     args, options = start.call_args
     runner, seconds = [sys.executable, "-B", mutate.__file__], str(limit)
     assert args[0][:10] == [*runner, "--guard", seconds, *runner, "--pytest", seconds]
-    assert options["start_new_session"] and options["stdin"] == subprocess.PIPE
-    assert options["creationflags"] == 0
+    assert options["stdin"] == options["stdout"] == subprocess.PIPE
+    assert options["start_new_session"] and options["creationflags"] == 0
+    assert options["stderr"].closed and "--continue-on-collection-errors" in args[0]
     process.wait.side_effect, process.returncode = [late, late], 0
     assert mutate.failure(Path(), [Path("test.py")]) is None
     process.returncode = mutate.TEST_TIMEOUT
     assert mutate.failure(Path(), [Path("test.py")]) == b"the tests ran past 120 s\n"
-    process.returncode = 1
-    with pytest.raises(RuntimeError, match="pytest supervision failed"):
-        mutate.finish(process, None)
-    process.returncode = mutate.CLEANUP_TIMEOUT
-    with pytest.raises(TimeoutExpired):
-        mutate.finish(process, None)
+    for code, error in ((mutate.CLEANUP_TIMEOUT, TimeoutExpired), (-9, RuntimeError)):
+        process.returncode = code
+        with pytest.raises(error, match="pytest"):
+            mutate.finish(process, None)
+    assert reap.call_args_list == [call(456, 1)] * 2
 
 
 @pytest.mark.timeout(10)
@@ -136,20 +131,15 @@ def test_run():
 """
     test.write_text(scenario, "utf-8")
     launcher = "exec 3<&0; cat <&3 & echo $!; while [ ! -e child ]; do sleep .01; done"
-    cmd, pipe = ["sh", "-c", launcher], subprocess.PIPE
+    cmd, pipe = ["timeout", "5", "sh", "-c", launcher], subprocess.PIPE
     try:
         assert prctl(36, 1, 0, 0, 0) == 0
         with subprocess.Popen(cmd, cwd=tmp_path, stdin=pipe, stdout=pipe) as earlier:
-            assert earlier.stdout
-            pid = int(earlier.stdout.readline())
-            try:
-                assert mutate.failure(tmp_path, [test]) is None
-                assert not Path("/proc", child.read_text("utf-8")).exists()
-                assert earlier.wait(timeout=2) == 0
-                assert earlier.communicate(b"alive", timeout=2)[0] == b"alive"
-                assert os.waitpid(pid, 0) == (pid, 0)
-            finally:
-                child.touch()
+            assert mutate.failure(tmp_path, [test]) is None
+            assert not Path("/proc", child.read_text("utf-8")).exists()
+            assert earlier.wait(timeout=2) == 0
+            pid, reply = earlier.communicate(b"alive", timeout=2)[0].split()
+            assert reply == b"alive" and os.waitpid(int(pid), 0)[1] == 0
         assert prctl(37, ctypes.byref(after), 0, 0, 0) == 0 and after.value == 1
         assert prctl(36, 0, 0, 0, 0) == 0
         for target in ("os.getppid()", "0", "os.getpid()"):
@@ -198,15 +188,13 @@ def test_the_windows_job_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     clock.monotonic = Mock(return_value=0)
     process.wait.side_effect = [TimeoutExpired("pytest", limit), 0]
     assert mutate.failure(Path(), [Path("test.py")]) == b"the tests ran past 120 s\n"
-    process.wait.side_effect, job.end.side_effect = advance, lambda: advance(0.25)
-    with pytest.raises(TimeoutError, match="cleanup exceeded its deadline"):
-        mutate.finish(process, job)
-    process.wait.assert_called_with(timeout=limit - 0.25)
+    process.wait.side_effect = advance
+    for elapsed in (0.25, limit + 1):
+        job.end.side_effect = lambda cost=elapsed: advance(cost)
+        with pytest.raises(TimeoutError, match="cleanup exceeded its deadline"):
+            mutate.finish(process, job)
+        process.wait.assert_called_with(timeout=max(0, limit - elapsed))
     assert clock.sleep.call_args_list == [call(0.01), call(pytest.approx(0.003))]
-    job.end.side_effect = lambda: advance(limit + 1)
-    with pytest.raises(TimeoutError, match="cleanup exceeded its deadline"):
-        mutate.finish(process, job)
-    process.wait.assert_called_with(timeout=0)
     load.return_value.QueryInformationJobObject = Mock(return_value=0)
     monkeypatch.setattr(ctypes, "WinError", PermissionError, raising=False)
     with pytest.raises(PermissionError):

@@ -149,11 +149,13 @@ if not (ready := Path("ready")).exists():
     ready.touch()
     time.sleep(30)
 """
-LISTENER = f"""import os, signal, subprocess, sys
+LISTENER = f"""import faulthandler, os, signal, subprocess, sys
 from pathlib import Path
 def test_listen():
     if Path("stall").exists():
         os.kill(os.getpgrp(), signal.SIGSTOP)
+    if Path("kill").exists():
+        faulthandler.register(signal.SIGUSR1)
     subprocess.check_call([sys.executable, "-c", {HOLDER!r}], start_new_session=True)
 """
 SLOW = "import time\n\n\ndef test_slow():\n    time.sleep(0.3)\n"
@@ -321,6 +323,8 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
         while not ready.exists():
             assert process.poll() is None
             time.sleep(0.01)
+        if (tmp_path / "kill").exists():
+            process.kill()
         raise subprocess.TimeoutExpired(process.args, timeout)
 
     monkeypatch.setattr(subprocess.Popen, "wait", stalled)
@@ -328,17 +332,18 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
     assert caught == b"the tests ran past 120 s\n"
     assert mutate.failure(tmp_path, [test]) is None
     if sys.platform == "linux":
-        (tmp_path / "stall").touch()
-        ready.unlink()
-        monkeypatch.setattr(subprocess.Popen, "wait", stalled)
-        with monkeypatch.context() as patch, pytest.raises(subprocess.TimeoutExpired):
-            patch.setattr(mutate, "TESTS_TIMEOUT", 2)
-            mutate.failure(tmp_path, [test])
-        port = int((tmp_path / "port").read_bytes())
-        socket.create_server(("127.0.0.1", port)).close()
-        (tmp_path / "stall").unlink()
+        for mode, err in (("stall", subprocess.TimeoutExpired), ("kill", RuntimeError)):
+            (tmp_path / mode).touch()
+            ready.unlink()
+            with monkeypatch.context() as patch, pytest.raises(err):
+                patch.setattr(subprocess.Popen, "wait", stalled)
+                patch.setattr(mutate, "TESTS_TIMEOUT", 2)
+                mutate.failure(tmp_path, [test])
+            port = int((tmp_path / "port").read_bytes())
+            socket.create_server(("127.0.0.1", port)).close()
+            (tmp_path / mode).unlink()
         assert mutate.failure(tmp_path, [test]) is None
-        hook = """import os, signal, sys
+        hook = """import os, select, signal, sys
 from pathlib import Path
 def interrupt(pid, sig):
     os.kill = kill
@@ -347,8 +352,8 @@ def interrupt(pid, sig):
     if status.si_code == os.CLD_KILLED and status.si_status == signal.SIGTERM:
         Path("terminated").touch()
     kill(pid, sig)
-if "--pytest" in sys.argv and Path("slow.py").read_bytes().strip() == b"pass":
-    sys.stdin = open(os.devnull)
+if sys.argv[1:2] == ["--pytest"] and Path("slow.py").read_bytes().strip() == b"pass":
+    select.select = lambda *args, wake=iter((False, True)): (next(wake),)
     kill, os.kill = os.kill, interrupt
 """
         (tmp_path / "sitecustomize.py").write_text(hook, "utf-8")

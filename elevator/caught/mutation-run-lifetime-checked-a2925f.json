@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "tools/mutation/mutate.py", "rule": "packed-module-constants", "time": "2026-12-28T00:06:17+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "tools/mutation/mutate.py", "rule": "packed-module-constants", "time": "2026-12-28T00:06:17+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/mutation/mutate_copied_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T09:34:00+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "cda361bf806b02333d572a70bc3db60733392ab343bf23cbad5e336ffba929c6"
+  "fingerprint": "ada1f80e3c2ef38de13122109f3033776da80d11eee996fdec2bee77d2bd70eb"
 }
