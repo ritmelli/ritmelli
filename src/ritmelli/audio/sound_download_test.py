@@ -65,7 +65,8 @@ def test_a_failed_download_hands_over_at_the_cutoff_or_after_save(
     with rigged(text, told, named(tapes), advance=advance, engine=Seen) as (sound, _):
         assert isinstance(sound, Seen)
         out, handover = sound.fail_download(), end == 165 or (at, n, save) in SAVED
-        assert b.allow(ready) and (handover or polls.quiet())
+        assert b.allow(ready) and (save != "short" or b.at_end.wait())
+        assert handover or polls.quiet()
         if handover:
             [planned], kept = told.wait(Planned), out.kept()
             assert planned.file_end == end and kept
@@ -107,7 +108,8 @@ def test_a_seek_past_the_end_after_a_cut_still_reports_an_unready_track(
         assert told.wait(messages.Ended)[0].seconds == 60.5
         polls.rested(1)
         sound.prepare(next_track(4, "b"), (None, None), told)
-        assert b.allow(50) and polls.quiet()
+        b.at_end.wait()
+        assert polls.quiet()
         tapes[feed.stream] = Tape(music(), error)
         sound.feed(0, feed._replace(generation=5, seconds=169.95))
         sound.send(messages.Jump(5, 0, 5, 169.95))
