@@ -16,7 +16,7 @@ from ritmelli.kernel import Role, State
 from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
-from ritmelli.ports.session.commands import Broken, Commands
+from ritmelli.ports.session.commands import REPLIES_KEPT, Broken, Commands
 from ritmelli.ports.session.relay_test import FROM_PC
 
 
@@ -128,18 +128,34 @@ def test_an_id_has_1_to_64_of_the_characters_allowed(recorded: Any, capfd: Any) 
 
 
 def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
-    v, req = [(str(i), "volume") for i in range(524)], [(i, "request") for i in "bcdef"]
+    limit = int(REPLIES_KEPT)
+    v, req = (
+        [(str(i), "volume") for i in range(limit + 24)],
+        [(i, "request") for i in "bcdef"],
+    )
     s0, s1, a, s, z = [(i, "skip") for i in ("s0", "s1", "a", "s", "z")]
-    post, out = AsyncMock(side_effect=[OSError] * 500 + [DONE, DONE]), AsyncMock()
-    denied, pause = [(f"n{i}", "stop") for i in range(500)], ("p", "pause")
-    burst = *v[:500], a, *denied[:499], pause, denied[-1], z
-    assert asyncio.run(taken(post, out, *burst)) == [*v[:500], a, pause]
+    post, out = AsyncMock(side_effect=[OSError] * limit + [DONE, DONE]), AsyncMock()
+    denied, pause = [(f"n{i}", "stop") for i in range(limit)], ("p", "pause")
+    burst = *v[:limit], a, *denied[: limit - 1], pause, denied[-1], z
+    assert asyncio.run(taken(post, out, *burst)) == [*v[:limit], a, pause]
     assert [c.args[0]["ok"] for c in out.call_args_list[-3:]] == [True, False, False]
     start, x = (*v[:8], s0, 10, *v[8:16]), ("x", "volume")
-    fill = *req, *v[16:513], 11, a, s, ("last", "stop"), a, x, 12, x, a
+    fill = *req, *v[16 : limit + 13], 11, a, s, ("last", "stop"), a, x, 12, x, a
     wait = *fill, 120, ("over", "stop"), 121, s0, 240, z, 360, z, 400, a, 481
-    batch = req[0], s1, *v[16:514], req[0], 121, *v[514:], 121, z, 122, s1, 242
-    reuse = batch, [req[0], *v[514:522]], ("s1", 9)
+    batch = (
+        req[0],
+        s1,
+        *v[16 : limit + 14],
+        req[0],
+        121,
+        *v[limit + 14 :],
+        121,
+        z,
+        122,
+        s1,
+        242,
+    )
+    reuse = batch, [req[0], *v[limit + 14 : limit + 22]], ("s1", 9)
     err, cap = reply("s", 3, error("queue.empty")), error("session.too_many")
     for end, extra, saved in (reuse, (wait, [*req[:4], a, s], ("s0", 0))):
         ran, say = [*v[:16], *extra, ("y", "volume")], AsyncMock()
@@ -155,17 +171,37 @@ def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
 
 @pytest.mark.parametrize("failure", [ConnectionResetError, ClientPayloadError])
 def test_keep_completed_and_refused_history(failure: type[Exception]) -> None:
+    limit = int(REPLIES_KEPT)
     empty, bad = reply("s", 3, error("queue.empty")), reply("-1", 7, ASKED[-1][2])
     first = [failure, asyncio.sleep(0, empty), asyncio.Event().wait()]
-    done = AsyncMock(side_effect=[DONE, bad] + [DONE] * 503)
-    post = Mock(side_effect=(first.pop() if first else done() for _ in range(508)))
-    skips, no = [(i, "skip") for i in "sla"], [(f"no{n}", "stop") for n in range(501)]
-    ran = ("held", "request"), *skips, *((str(i), "volume") for i in range(-1, 500))
+    done = AsyncMock(side_effect=[DONE, bad] + [DONE] * (limit + 3))
+    post = Mock(
+        side_effect=(first.pop() if first else done() for _ in range(limit + 8))
+    )
+    skips, no = (
+        [(i, "skip") for i in "sla"],
+        [(f"no{n}", "stop") for n in range(limit + 1)],
+    )
+    ran = ("held", "request"), *skips, *((str(i), "volume") for i in range(-1, limit))
     say, more = AsyncMock(), [(i, "volume") for i in "v held 1 no1 0 no0".split()]
-    full = *no[:499], 60, *ran[:2], no[499], 62, 121, *ran[2:], 181, *ran[1:5]
+    full = (
+        *no[: limit - 1],
+        60,
+        *ran[:2],
+        no[limit - 1],
+        62,
+        121,
+        *ran[2:],
+        181,
+        *ran[1:5],
+    )
     end = 182, skips[0], *more[:3], 241, *ran[2:5], more[4], 3600, no[-1], *more[3::2]
     assert asyncio.run(taken(post, say, *full, *end)) == [*ran, more[0], *more[-2:]]
-    saved = empty, reply("l", 501, AWAY), reply("a", 10**6, {"data": {"title": "One"}})
+    saved = (
+        empty,
+        reply("l", limit + 1, AWAY),
+        reply("a", 10**6, {"data": {"title": "One"}}),
+    )
     assert all(say.mock_calls.count(call(r)) == 3 for r in (*saved, bad))
 
 

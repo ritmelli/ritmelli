@@ -31,7 +31,8 @@
     {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T09:02:55+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/session/commands.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-28T10:37:59+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T10:38:38+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T11:07:12+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T11:07:12+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "I001", "time": "2026-12-28T13:05:00+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "f20b0f57b8c61ade4f1b455dbb4aa6d4a84888fa7bf5a092903c1f7e41380536"
+  "fingerprint": "59cf8f2dd5cb1e9943641f9cff2a6286141b06e56ae04b70acabf5913b68b8f0"
 }
