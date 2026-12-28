@@ -36,11 +36,19 @@ class TryingSimilar(Waiting):
         return live.put(replace(queue, waiting=held))
 
 
+def pinned_prefix(queue: QueueState) -> int:
+    wait = queue.waiting
+    if isinstance(wait, TryingSimilar) and wait.entry and wait.entry.pinned:
+        return sum(e.qid in wait.ahead for e in queue.items)
+    return 0
+
+
 def in_tempo(queue: QueueState, order: Order, kept: Order) -> QueueState:
     held = queue.waiting
     if isinstance(held, TryingSimilar) and held.entry:
+        ahead = held.ahead.intersection(e.qid for e in queue.items)
         built = held.built.intersection(kept)
-        if not held.entry.pinned and held.ahead.issuperset(kept):
-            built = held.ahead
-        held = held.ordered(held.ahead, built)
+        if not held.entry.pinned and ahead.issuperset(kept):
+            built = ahead
+        held = held.ordered(ahead, built)
     return replace(queue, built_order=order, waiting=held)

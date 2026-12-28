@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.autoplay.ops.order_by_tempo_test import similar
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.enqueue import Enqueue
 from ritmelli.features.queue.move import Move
@@ -46,6 +47,18 @@ def test_shuffle_off_keeps_the_built_order_across_a_trial(during: bool) -> None:
     left = run(tried, Remove(MINE.qid)).state
     off = run(left if during else recover(left), Shuffle(False)).state
     check_next(recover(off) if during else off, PINNED, free)
+    a = replace(similar("A", "Beta"), pinned=True)
+    g, e = similar("G", "Beta"), similar("E", "Alpha")
+    c = replace(PINNED, title="C", channel="Alpha")
+    shuffled = QueueState((c, g, a, e), (), True, (a.qid, g.qid, c.qid, e.qid))
+    tried = trial(shuffled)
+    off = run(tried if during else recover(tried), Shuffle(False)).state
+    back = recover(off) if during else off
+    assert back[QueueState].items == (a, g, c, e)
+    check_next(run(back, Remove(a.qid)).state, g, c, e)
+    unpinned = replace(c, pinned=False)
+    tried = trial(QueueState((unpinned, g, e), (), True, (e.qid, c.qid, g.qid)))
+    assert run(tried, Shuffle(False)).state[QueueState].items == (g, e)
 
 
 def test_moving_to_the_top_counts_even_with_only_one_entry_visible() -> None:
@@ -67,6 +80,11 @@ def test_recovery_keeps_new_choices_and_excludes_removed_entries(first: bool) ->
     added = run(removed, Enqueue(youtube_id=video, next=first)).state
     new = added[QueueState].items[0 if first else -1]
     assert new.qid == "q6"
+    empty = run(removed, Remove(OTHER.qid)).state
+    queued = run(empty, Enqueue(youtube_id=video, next=first))
+    assert queued.result
+    gone = run(queued.state, Remove(queued.result.qid)).state
+    assert gone[QueueState].waiting == empty[QueueState].waiting
     back = recover(added)
     check_next(back, *((new, SIMILAR, OTHER) if first else (SIMILAR, OTHER, new)))
     remove = Remove(OTHER.qid)

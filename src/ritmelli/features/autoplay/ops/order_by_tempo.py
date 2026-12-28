@@ -9,7 +9,7 @@ from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.autoplay.tuning import AT_END, REACH, SAME_ARTIST
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.ops.edit_history import in_tempo
+from ritmelli.features.queue.ops.edit_history import in_tempo, pinned_prefix
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.video_of import video_of
@@ -74,7 +74,8 @@ def _ordered(state: State, hour: bool, /) -> State:
     items, start = queue.items, len(queue.items)
     first = items[0].qid if items else None
     held = first if first == state[TransitionState].qid else None
-    while start and _free(items[start - 1], held):
+    boundary = pinned_prefix(queue)
+    while start > boundary and _free(items[start - 1], held):
         start -= 1
     deck = [track] if track is not None else []
     room = int(AT_END) - sum(each.similar for each in items[:start])

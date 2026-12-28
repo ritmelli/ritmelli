@@ -7,5 +7,5 @@
     {"file": "src/ritmelli/features/queue/ops/trial_test.py", "rule": "command-cases-packed", "time": "2026-12-27T23:04:17+00:00", "tool": "python tools/lint/run.py"},
     {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-27T23:06:03+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "307030e4247546b7be7b1e3dae902e7a80d1ae322e27bd14de580d9e904aa2a8"
+  "fingerprint": "81f088d9df13a78f5b02669e54bcb99f741784754b5d5d09a89e870b4e90ca69"
 }
