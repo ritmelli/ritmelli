@@ -154,9 +154,10 @@ def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None
         assert resolve_failed(state, tried) == Outcome(state, reply_on=left)
         assert resolve_failed(played.state, tried) == Outcome(released)
         for status in ("paused", "loading"):
-            held = pinned.put(PlaybackState(ONE, status))
-            due = held.put(TransitionState(stage="due", qid=SIMILAR.qid))
-            assert resolve_failed(held, tried) == Outcome(due, effects=(AGAIN,))
+            for queued in (state, pinned):
+                held = queued.put(PlaybackState(ONE, status))
+                due = held.put(TransitionState(stage="due", qid=SIMILAR.qid))
+                assert resolve_failed(held, tried) == Outcome(due, effects=(AGAIN,))
 
 
 def test_a_failed_lookup_keeps_the_transition_that_came_and_the_one_armed() -> None:
