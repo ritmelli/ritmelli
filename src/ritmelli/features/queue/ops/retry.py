@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.audio.effects import reached_cutoff
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -22,7 +23,7 @@ def retry_before(track: Track, retries: int, /) -> float:
 def retry(state: State, seconds: float, /) -> Outcome[Result] | None:
     deck, queue = state[PlaybackState], state[QueueState]
     track = deck.track
-    if track is None or seconds >= retry_before(track, queue.retries):
+    if track is None or reached_cutoff(seconds, retry_before(track, queue.retries)):
         return None
     state, resolve = load(state, track, seconds, deck.repeat)
     again = replace(state[QueueState], retrying=track.ref, retries=queue.retries + 1)

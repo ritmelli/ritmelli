@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from ritmelli.audio.growing import streaming
-from ritmelli.audio.messages import ByApp
+from ritmelli.audio.messages import RATE, ByApp
 from ritmelli.kernel import Effect, Event
 
 NO_FILTER = -1
@@ -163,6 +163,10 @@ class SwapStream(Effect):
 
     stream: str
     duration: float | None
+
+
+def reached_cutoff(seconds: float, cutoff: float, /) -> bool:
+    return round(seconds * RATE) >= round(cutoff * RATE)
 
 
 @dataclass(frozen=True)
@@ -500,11 +504,13 @@ class Plan:
 class PrepareTransition(Effect):
     """The sound opens the stream of `load` for the deck not on air, without playing
     it, and plans off the sound thread the transition from the track on air to it.
-    A stream ending before `dropped_before` gets TransitionFailed with `no_end`.
-    With None or a complete file, any end counts as the end of the track."""
+    If the planner sees a decoded stream end before `dropped_before`, it replies
+    with TransitionFailed and `no_end`. An early failed download withholds the
+    audio from the planner until a save or cancellation. Complete files and
+    streams without a cutoff can hand over at any end."""
 
     load: LoadDeck
-    dropped_before: float | None
+    dropped_before: float | None = None
 
 
 @dataclass(frozen=True)

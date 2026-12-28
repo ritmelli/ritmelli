@@ -1,5 +1,4 @@
 import threading
-from collections.abc import Callable
 
 from ritmelli.audio import run
 from ritmelli.audio.core.mixer_test import Parts
@@ -12,7 +11,6 @@ from ritmelli.audio.effects import (
     DeckStarted,
     LoadDeck,
     PauseDeck,
-    Plan,
     PrepareTransition,
     RepeatDeck,
     ResumeDeck,
@@ -34,7 +32,7 @@ from ritmelli.audio.messages import (
 from ritmelli.audio.run_deck_test import ofs
 from ritmelli.audio.run_test import Recorded
 from ritmelli.audio.run_test import detached as detached
-from ritmelli.audio.sound import Sound
+from ritmelli.audio.sound import PlanReply, Sound
 from ritmelli.audio.sound_test import Realtime, drawer
 from ritmelli.audio.transition.planner import VOLUME, Planned
 from ritmelli.kernel import Event
@@ -75,8 +73,8 @@ class HandsOverAtOnce(Sound):
         self,
         feed: Feed,
         lufs: tuple[float | None, float | None],
-        done: Callable[[Planned | Plan], None],
-        before: float | None,
+        done: PlanReply,
+        before: float | None = None,
     ) -> None:
         done(Planned(900, 850, 700, 7.0, 3.0, VOLUME, 60.0))
 
@@ -182,7 +180,7 @@ def test_repeat_on_and_off_reach_the_feeder_and_the_mixer() -> None:
     )
     run.attach(sound, post, lambda _stream, _done: lambda: None)
     following = LoadDeck("c.webm", 0.0, False, -14.0)
-    run.prepare_transition(PrepareTransition(following, None), post)
+    run.prepare_transition(PrepareTransition(following), post)
     run.arm_transition(ArmTransition("q1"), post)
     run.load_deck(LoadDeck("a.webm", 0.0, False, None), post)
     run.repeat_deck(RepeatDeck(True), post)

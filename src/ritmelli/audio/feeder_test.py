@@ -138,8 +138,9 @@ def test_a_decoder_with_no_audio_fails_its_generation_and_says_why() -> None:
         assert empty.closed.wait(1)
         first = deck.failed
         deck.switch(2, 0.0)
-        feeder.ask(Feed(2, "a.webm", 0.0, False, False))
+        feeder.ask(Feed(2, "https://a", 0.0, False, False))
         assert broken.closed.wait(1)
+        assert deck.decoded == (2, None)
     assert deck.clear_end()
     assert [first, deck.failed] == ["the decoder gave no audio", "exit code 1"]
 

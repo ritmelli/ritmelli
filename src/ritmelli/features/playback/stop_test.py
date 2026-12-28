@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.state import LibraryState, Record
@@ -44,6 +46,6 @@ def test_the_stop_takes_the_lanes_of_a_quick_sound_and_a_next_try_before_it() ->
     *_, again = waiting.effects
     lanes = {effect.lane for effect in run(waiting.state, Stop()).effects}
     assert {find.lane, again.lane} <= lanes - {None}
-    queue = QueueState(items=(SAVED,), retrying=RETRYING.retrying, retries=1)
+    queue = replace(RETRYING, items=(SAVED,))
     left = run(State().put(LOADING).put(queue), Stop()).state[QueueState]
     assert (left.items, left.retrying, left.retries) == ((SAVED,), None, 0)

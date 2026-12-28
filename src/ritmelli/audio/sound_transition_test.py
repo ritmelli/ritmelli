@@ -72,14 +72,14 @@ def test_a_load_of_the_outgoing_deck_in_the_overlap_lets_b_go_and_frees_its_deck
         told.sound = sound
         stalled = Stalled(sound)
         sound.use(stalled, 0)
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         [planned] = told.wait(Planned)
         sound.arm(started(planned, 2))
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.HandedOver)
         stalled.go.set()
         assert b.closed.wait(1) and len(told.wait(messages.Released, 2)) == 2
-        sound.prepare(next_track(4, "d.webm"), (None, None), told, None)
+        sound.prepare(next_track(4, "d.webm"), (None, None), told)
         assert len(told.wait(Planned, 2)) == 2
 
 
@@ -107,9 +107,9 @@ def test_a_plan_that_raises_answers_failed_and_the_planner_answers_the_next(
     a = Tape(music(*[0.25] * 400), None)
     b, c = (Tape(music(*[0.25] * 100), None) for _ in range(2))
     with rigged(text, told, opener(a, b, c)) as (sound, _):
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         assert told.wait(Plan)
-        sound.prepare(next_track(3, "c.webm"), (None, None), told, None)
+        sound.prepare(next_track(3, "c.webm"), (None, None), told)
         assert told.wait(Planned)
     assert told.of(Plan) == [replace(VOLUME, reason="failed")]
     assert "ArithmeticError: the plan fell" in capsys.readouterr().err
@@ -121,14 +121,14 @@ def test_a_volume_plan_1_s_past_its_handover_crosses_at_the_first_block_it_still
     told, a = Told(), Tape(music(*[0.25] * 100, *[0.0625] * 170), None)
     b, c = (Tape(music(*[0.25] * 500), None) for _ in range(2))
     with rigged(text, told, opener(a, b, c)) as (sound, _):
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         [in_time] = told.wait(Planned)
         sound.drop()
         stalled = StalledFrom(sound, in_time.plan.at + 1.0)
         sound.use(stalled, 0)
         sound.send(messages.Continue(6, 0))
         assert stalled.there.wait(1)
-        sound.prepare(next_track(3, "c.webm"), (None, None), told, None)
+        sound.prepare(next_track(3, "c.webm"), (None, None), told)
         [_, late] = told.wait(Planned, 2)
         sound.arm(started(late, 3))
         stalled.go.set()
@@ -166,7 +166,7 @@ def bend_from(
     bending(monkeypatch, first, lambda: None)
     a, b = Tape(music(*[0.25] * 400), None), Tape(music(*[0.25] * 100), None)
     with rigged(text, told, opener(a, b)) as (sound, device):
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         [planned] = told.wait(Planned)
         sound.arm(started(planned, 2))
         sound.send(messages.Continue(6, 0))
@@ -193,12 +193,12 @@ def test_a_drop_and_a_prepare_in_a_pause_let_b_go_and_a_plays_the_new_bend(
     b, c = (Tape(music(*[0.25] * 100), None) for _ in range(2))
     with rigged(text, told, opener(a, b, c)) as (sound, device):
         bending(monkeypatch, 100, lambda: None, 0.75)
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         assert told.wait(Planned)
         sound.drop()
         assert b.closed.wait(1)
         bending(monkeypatch, 100, lambda: None)
-        sound.prepare(next_track(3, "c.webm"), (None, None), told, None)
+        sound.prepare(next_track(3, "c.webm"), (None, None), told)
         [_, planned] = told.wait(Planned, 2)
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.Ended)
@@ -215,7 +215,7 @@ def test_the_bend_of_a_plan_dropped_while_it_plans_leaves_a_as_it_was(
     a, b = Tape(music(*[0.25] * 400), None), Tape(music(*[0.25] * 100), None)
     with rigged(text, told, opener(a, b)) as (sound, device):
         bending(monkeypatch, 300, sound.drop)
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         assert b.closed.wait(1)
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.Ended)

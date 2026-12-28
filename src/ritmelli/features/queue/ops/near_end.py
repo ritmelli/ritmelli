@@ -1,3 +1,4 @@
+from ritmelli.audio.effects import reached_cutoff
 from ritmelli.kernel import Constant
 
 STREAM_DROPPED = Constant(
@@ -12,4 +13,4 @@ def cutoff(duration: float, /) -> float:
 
 
 def near_end(seconds: float, duration: float | None, /) -> bool:
-    return bool(duration) and seconds >= cutoff(duration)
+    return bool(duration) and reached_cutoff(seconds, cutoff(duration))

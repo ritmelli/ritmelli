@@ -173,7 +173,11 @@ class Deck:
     @property
     def seconds(self) -> float:
         generation, end = self.decoded
-        if generation == self.generation and end is not None and self.ended:
+        if (
+            generation == self.generation
+            and end is not None
+            and self._tail == self._head
+        ):
             return end
         frames = self._end_frames()
         played = self._played if frames is None else min(self._played, frames)

@@ -65,7 +65,7 @@ def test_the_planner_makes_the_lap_planning_until_it_is_back_for_the_next(
         sound.feed(0, Feed(1, "a.webm", 60.0, False, False))
         sound.send(messages.Load(1, 0, 1, 60.0))
         assert told.wait(messages.Starved)
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         with told.changed:
             assert told.changed.wait_for(lambda: "planning" in laps(told), 1)
         sound.send(messages.Hold(2, 0))
@@ -94,7 +94,7 @@ def test_the_planner_plans_with_the_downbeat_model_given_to_the_sound(
     a, b = Tape(music(*[0.25] * 400), None), Tape(music(*[0.25] * 100), None)
     with rigged(text, told, opener(a, b)) as (sound, _):
         sound.downbeat = model
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         assert told.wait(Planned)
     assert heard == [model]
 

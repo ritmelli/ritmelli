@@ -28,10 +28,11 @@ def test_only_an_isolated_stream_fragment_after_a_missed_read_stays_silent(
     feeder = Feeder(deck, opener(tape), 2, 1, {})
     feeder.keep(1)
     with feeding(feeder):
-        feeder.ask(Feed(1, stream, 32.2, False, False))
+        feeder.ask(Feed(1, stream, 32.2, False, False, retry_before=40.0))
         assert tape.blocked.wait(1)
         heard = [value(deck), value(deck)]
         assert tape.allow(blocks + 2) and tape.closed.wait(1)
+        assert feeder.kept() is not None
     assert heard == ([1.0, None] if miss_after else [None, None])
     assert [value(deck) for _ in played] == played and deck.ended
     assert deck.seconds == 32.2 + (blocks * BLOCK + (168 if played else 0)) / RATE

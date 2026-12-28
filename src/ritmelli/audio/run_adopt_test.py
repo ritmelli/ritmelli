@@ -72,14 +72,14 @@ def test_the_measure_of_a_file_after_the_whole_one_of_its_stream_is_posted() -> 
 def test_a_plan_asked_before_the_adopt_takes_the_measure_of_the_deck_on_air() -> None:
     sound, posted = attached()
     run.load_deck(A, posted.append)
-    run.prepare_transition(PrepareTransition(B, None), posted.append)
+    run.prepare_transition(PrepareTransition(B), posted.append)
     sound.asked[0][1](-20.0)
     sound.asked[1][1](-14.0)
     sound.dones[0](Planned(900, 850, 700, 7.0, 3.0, VOLUME, 60.0))
     run.arm_transition(ArmTransition("q1"), posted.append)
     run.on_event(HandedOver(token=2, frame=48000, seconds=7.0, out_seconds=58.5))
     following = LoadDeck("c.webm", 0.0, False, -12.0)
-    run.prepare_transition(PrepareTransition(following, None), posted.append)
+    run.prepare_transition(PrepareTransition(following), posted.append)
     planned = (Feed(3, "c.webm", 0.0, False, False), (-14.0, -12.0))
     assert sound.calls[-1] == planned
 
@@ -93,14 +93,14 @@ def test_a_record_back_before_its_killed_measure_answers_is_measured_again() -> 
     for load in (a, b, c, a):
         run.load_deck(load, posted.append)
     dict(sound.asked)["a.webm"](None)
-    run.prepare_transition(PrepareTransition(loud, None), posted.append)
+    run.prepare_transition(PrepareTransition(loud), posted.append)
     dict(sound.asked)["c.webm"](None)
-    run.prepare_transition(PrepareTransition(b, None), posted.append)
+    run.prepare_transition(PrepareTransition(b), posted.append)
     for load, lufs in ((a, None), (b, None), (b, -20.0)):
         dict(sound.asked)[load.stream](lufs)
     for load in (c, a, loud):
         run.load_deck(load, posted.append)
-    run.prepare_transition(PrepareTransition(a, None), posted.append)
+    run.prepare_transition(PrepareTransition(a), posted.append)
     dict(sound.asked)["c.webm"](None)
     run.load_deck(a, posted.append)
     for lufs in (None, -14.0):

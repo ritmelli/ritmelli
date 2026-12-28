@@ -22,7 +22,7 @@ from ritmelli.audio.core.mixer import Loaded, Mixer, Out, Slots
 from ritmelli.audio.core.splice import Splice
 from ritmelli.audio.device import Device
 from ritmelli.audio.dried import PLAYING, Dried, late_blocks
-from ritmelli.audio.effects import Plan
+from ritmelli.audio.effects import Plan, reached_cutoff
 from ritmelli.audio.feeder import (
     Claims,
     Decoder,
@@ -32,7 +32,7 @@ from ritmelli.audio.feeder import (
     OpenDecoder,
     QuickSoundBank,
 )
-from ritmelli.audio.growing import Growing, streaming
+from ritmelli.audio.growing import complete, streaming
 from ritmelli.audio.live_input import OpenLive
 from ritmelli.audio.loudness.meter import gain_db
 from ritmelli.audio.messages import (
@@ -86,12 +86,8 @@ from ritmelli.audio.waveform import Done, NoWaveform, Waveforms, columns
 
 BLOCKS_AN_HOUR = 3600 * RATE // BLOCK
 
-type Prepare = tuple[
-    Feed,
-    tuple[float | None, float | None],
-    Callable[[Planned | Plan], None],
-    float | None,
-]
+type PlanReply = Callable[[Planned | Plan], None]
+type Prepare = tuple[Feed, tuple[float | None, float | None], PlanReply, float | None]
 
 
 def _ready(into: Kept | None) -> dict[str, float]:
@@ -322,8 +318,8 @@ class Sound:
         self,
         feed: Feed,
         lufs: tuple[float | None, float | None],
-        done: Callable[[Planned | Plan], None],
-        before: float | None,
+        done: PlanReply,
+        before: float | None = None,
     ) -> None:
         with self._planning:
             self._preparing = (feed, lufs, done, before)
@@ -366,9 +362,7 @@ class Sound:
                 if feed is None or not feed.keep_waveform or feed.tag != key:
                     continue
                 stream = feed.stream
-                if not streaming(stream) or (
-                    isinstance(stream, Growing) and stream.finished
-                ):
+                if complete(stream):
                     break
             else:
                 return None
@@ -546,7 +540,7 @@ class Sound:
         self, prepare: Prepare, feeder: Feeder, out: Kept, into: Kept
     ) -> Planned | Plan:
         before, end = prepare[3], out.stream_end
-        if before is not None and end is not None and end < before:
+        if before is not None and end is not None and not reached_cutoff(end, before):
             return replace(VOLUME, reason="no_end")
         out_db, in_db = map(self._db, prepare[1], (out, into))
         splice, generation = self._mixer.splice, prepare[0].generation

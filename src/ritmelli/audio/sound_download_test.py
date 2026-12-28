@@ -14,16 +14,27 @@ from ritmelli.audio.transition.tuning import HARD_OVERLAP_S
 
 UNSAVED = [(145, 1999, ""), (145, 2000, ""), (134, 3100, ""), (70, 2000, "")]
 SAVED = [(59, 2000, "closed"), (59, 3100, "read"), (59.75, 3025, "drain")]
+FULL = [*UNSAVED, *SAVED, (59, 3100, "short")]
 
 
-@mark.parametrize("at,n,save", [*UNSAVED, *SAVED, (59, 3100, "short")])
+@mark.parametrize(
+    "at,n,save,tail", [(*case, messages.BLOCK) for case in FULL] + [(163, 200, "", 168)]
+)
 def test_a_failed_download_hands_over_at_the_cutoff_or_after_save(
-    text: str, monkeypatch: MonkeyPatch, recorded: Records, at: float, n: int, save: str
+    text: str,
+    monkeypatch: MonkeyPatch,
+    recorded: Records,
+    at: float,
+    n: int,
+    save: str,
+    tail: int,
 ) -> None:
     advance, switch = a_to_b_test.manual_playback(monkeypatch), Deck.switch
     monkeypatch.setattr("ritmelli.audio.sound.STREAM_AHEAD", tuning.STREAM_AHEAD)
-    end, ready = at + n / 100, 50 if save == "short" else int(tuning.NEXT_AHEAD)
-    polls, a = Polls(monkeypatch, told := Told()), Gate(music(*[0.25] * n), 0)
+    frames = (n - 1) * messages.BLOCK + tail
+    end = at + frames / messages.RATE
+    ready = 50 if save == "short" else int(tuning.NEXT_AHEAD)
+    polls, a = Polls(monkeypatch, told := Told()), Gate(music(*[0.25] * n)[:frames], 0)
     monkeypatch.setattr(a, "_error", OSError())
     b, old = Gate(music(*[0.25] * ready), 0), Tape(music(0.25, 0.25), None)
     tapes = {"a.webm": Tape(music(0.25), None), "old": old, "a": a, "b": b}

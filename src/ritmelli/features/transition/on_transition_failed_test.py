@@ -34,7 +34,7 @@ LINK_AGAIN = replace(AGAIN, lane=f"transition.again:mock:one q20 {LINK}")
 def test_only_a_stream_that_gave_too_little_audio_to_plan_with_is_tried_again(
     stream: str, reason: str, first: Entry, effects: tuple[Wait, ...]
 ) -> None:
-    prepared = PrepareTransition(LoadDeck(stream, 0.0, False, None, CHOSEN.ref), None)
+    prepared = PrepareTransition(LoadDeck(stream, 0.0, False, None, CHOSEN.ref))
     queued = ON_AIR.put(QueueState(items=(first, AFTER)))
     state = queued.put(TransitionState(stage="planning", qid="q20"))
     assert transition_failed(state, TransitionFailed(prepared, reason)) == Outcome(

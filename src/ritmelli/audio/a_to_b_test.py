@@ -221,7 +221,7 @@ def test_the_handover_comes_at_its_block_and_the_meter_runs_on_into_b(
     polls, a = Polls(monkeypatch, told), Gate(music(*[0.25] * 400), 0)
     with rigged(text, told, opener(a, b), messages.DeckGain(0, 6.0)) as (s, device):
         assert a.allow(100)
-        s.prepare(next_track(2, "https://b"), (-17.0, None), told, None)
+        s.prepare(next_track(2, "https://b"), (-17.0, None), told)
         assert b.allow(351) and polls.quiet() and a.allow(300) and polls.quiet()
         assert a.allow(401)
         [planned] = told.wait(Planned)
@@ -281,7 +281,7 @@ def test_b_is_kept_to_75_s_or_to_1000_blocks_with_a_ended_under_20_s_ahead(
     with rigged(
         text, told, tracks(a, b, gone), *commands, advance=advance, engine=Observed
     ) as (sound, _):
-        sound.prepare(next_track(2, "b.webm"), (-17.0, -17.0), told, None)
+        sound.prepare(next_track(2, "b.webm"), (-17.0, -17.0), told)
         assert a.allow(2)
         if not auto_off:
             sound.send(messages.Continue(6, 0))
@@ -292,7 +292,7 @@ def test_b_is_kept_to_75_s_or_to_1000_blocks_with_a_ended_under_20_s_ahead(
         assert b.allow(2)
         [planned] = told.plans()
         assert planned_blocks == [enough]
-        sound.prepare(next_track(3, "c.webm"), (None, None), told, None)
+        sound.prepare(next_track(3, "c.webm"), (None, None), told)
         assert polls.quiet()
     in_db, reason = (0.0, "unsteady_end") if auto_off else (6.0, "short_start")
     assert planned == Planned(
@@ -324,17 +324,17 @@ def test_a_drop_lets_b_go_and_a_drop_in_the_middle_of_a_plan_leaves_it_unanswere
             if gen == 3:
                 sound.drop()
             if gen == 4:
-                sound.prepare(next_track(5, "e"), (None, None), told, None)
+                sound.prepare(next_track(5, "e"), (None, None), told)
             return plan(out, out_db, into, in_db, splice, gen, now, bend, downbeat)
 
         monkeypatch.setattr("ritmelli.audio.sound.plan", meanwhile)
-        sound.prepare(next_track(2, "b"), (None, None), told, None)
+        sound.prepare(next_track(2, "b"), (None, None), told)
         assert b.allow(10) and polls.quiet()
         sound.drop()
         assert b.closed.wait(1)
-        sound.prepare(next_track(3, "c"), (None, None), told, None)
+        sound.prepare(next_track(3, "c"), (None, None), told)
         assert told.wait(messages.Released, 2)[1:]
-        sound.prepare(next_track(4, "d"), (None, None), told, None)
+        sound.prepare(next_track(4, "d"), (None, None), told)
         [planned] = told.wait(Planned)
         sound.drop()
         assert e.closed.wait(1) and told.wait(messages.Released, 4)[3:]
@@ -347,13 +347,13 @@ def test_a_late_arm_lets_b_go_and_a_prepare_that_waited_plans(text: str) -> None
     told, b = Told(), Tape(music(*[0.25] * 100), None)
     a, c = Tape(music(*[0.25] * 400), None), Tape(music(0.0, *[0.25] * 99), None)
     with rigged(text, told, opener(a, b, c)) as (sound, _):
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         [planned] = told.wait(Planned)
         sound.send(messages.NotifyAt(5, 0, 63.6))
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.ReachedMark)
         sound.arm(started(planned, 2))
-        sound.prepare(next_track(3, "c.webm"), (None, None), told, None)
+        sound.prepare(next_track(3, "c.webm"), (None, None), told)
         [_, following] = told.wait(Planned, 2)
     assert told.index(messages.TransitionLate(3)) < told.index(following)
     assert told.of(messages.Released) == [messages.Released("b.webm")]
@@ -365,12 +365,12 @@ def test_after_a_dropped_transition_ends_the_planner_takes_the_next_prepare(
     told, a = Told(), Tape(music(*[0.25] * 400), None)
     polls, b = Polls(monkeypatch, told), Tape(music(*[0.25] * 100), None)
     with rigged(text, told, opener(a, b, Gate(music(0.25), 0))) as (sound, _):
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
         [planned] = told.wait(Planned)
         sound.arm(started(planned, 2))
         assert b.closed.wait(1)
         sound.drop()
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.SpliceDone) and polls.rested(3)
-        sound.prepare(next_track(3, "c.webm"), (None, None), told, None)
+        sound.prepare(next_track(3, "c.webm"), (None, None), told)
         assert polls.quiet()

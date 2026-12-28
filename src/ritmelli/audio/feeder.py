@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 from ritmelli import diagnostics
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.mixer import Decoded
+from ritmelli.audio.effects import reached_cutoff
 from ritmelli.audio.growing import Growing, complete, streaming
 from ritmelli.audio.loudness.meter import Loudness, gain_db
 from ritmelli.audio.messages import BLOCK, CHANNELS, RATE, Released
@@ -221,10 +222,19 @@ class Reading:
         self.shift = 0
         self.bent: tuple[int, Sequence[float]] | None = None
 
-    def failed_download(self, deck: Deck) -> None:
-        if self.feed.seconds + self.count * BLOCK / RATE < self.feed.retry_before:
-            deck.cut_generation = self.feed.generation
+    def finish(self, deck: Deck, frames: int, failed_download: bool) -> bool:
+        feed = self.feed
+        if complete(feed.stream):
+            failed_download = False
+        elif frames:
+            self.end = feed.seconds + (frames - self.skipped) / RATE
+        if failed_download and not reached_cutoff(
+            self.end or feed.seconds, feed.retry_before
+        ):
+            deck.cut_generation = feed.generation
             self.kept = None
+        self.ended = True
+        return bool(frames) and not failed_download
 
     def second(self) -> float:
         bent, block = self.bent, self.count - len(self.waiting)
@@ -289,7 +299,7 @@ class Feeder:
         first, blocks = kept
         feed, lufs = reading.feed, reading.measuring.lufs
         seconds, bent = feed.seconds + reading.shift / RATE, reading.bent
-        end = reading.end
+        end = None if self._saved == feed.generation else reading.end
         return Kept(feed.generation, seconds, first, [*blocks], ended, lufs, bent, end)
 
     def forget(self) -> None:
@@ -382,21 +392,21 @@ class Feeder:
             decoder = Swappable(self._open(feed.stream, feed.seconds))
         except Exception as error:
             self._failed(feed, error, "feeder.open")
-            self._publish(reading, 0, str(error))
+            self._publish(reading, False, str(error))
             return None
         self._decoder = decoder
         try:
-            frames, reason = self._read(reading, decoder)
-            if frames and self._wanted == (feed.generation, True):
+            ok, reason = self._read(reading, decoder)
+            if ok and self._wanted == (feed.generation, True):
                 return reading.feed
-            self._publish(reading, frames, reason)
+            self._publish(reading, ok, reason)
         finally:
             self._decoder = None
             decoder.close()
         rewound = reading.sent and self._until(feed, partial(self._rewound, reading))
         return reading.feed if rewound else None
 
-    def _read(self, reading: Reading, decoder: Swappable) -> tuple[int, str]:
+    def _read(self, reading: Reading, decoder: Swappable) -> tuple[bool, str]:
         feed = reading.feed
         live = streaming(feed.stream)
         key = feed.tag or feed.stream
@@ -404,6 +414,7 @@ class Feeder:
         accumulator = None
         frames = 0
         reason = "the decoder gave no audio"
+        failed_download = False
         whole = feed.seconds == 0
         try:
             while (
@@ -425,9 +436,7 @@ class Feeder:
             self._failed(feed, error, "feeder.read")
             reason = str(error)
             whole = False
-            if isinstance(reading.feed.stream, Growing):
-                frames = 0
-                reading.failed_download(self._deck)
+            failed_download = isinstance(reading.feed.stream, Growing)
         finally:
             if accumulator is not None:
                 accumulator.flush()
@@ -435,11 +444,9 @@ class Feeder:
             if whole and reading.feed.keep_waveform and frames and not live:
                 self._waves.finish(key)
             reading.measuring.stop(whole)
-        end = feed.seconds + (frames - reading.skipped) / RATE
-        reading.end = end if frames and not complete(reading.feed.stream) else None
-        reading.ended = True
+        ok = reading.finish(self._deck, frames, failed_download)
         self._until(feed, partial(self._drained, reading))
-        return frames, reason
+        return ok, reason
 
     def _next(
         self, reading: Reading, decoder: Swappable, frames: int
@@ -531,12 +538,12 @@ class Feeder:
         at = reading.second()
         return kept < limit and self._deck.put(reading.feed.generation, block, at)
 
-    def _publish(self, reading: Reading, frames: int, reason: str) -> None:
+    def _publish(self, reading: Reading, ok: bool, reason: str) -> None:
         feed = reading.feed
         if not self._until(feed, lambda: self._deck.generation == feed.generation):
             return
-        if frames:
-            self._deck.decoded = feed.generation, reading.end
+        self._deck.decoded = feed.generation, reading.end
+        if ok:
             self._deck.end(feed.generation, reading.sent)
         else:
             self._deck.fail(feed.generation, reason)

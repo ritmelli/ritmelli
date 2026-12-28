@@ -100,3 +100,16 @@ def test_a_failed_transfer_keeps_the_audio_already_buffered_without_looping() ->
         assert deck.polls.get(timeout=1) and not deck.polls.get(timeout=1)
     assert [value(deck), value(deck)] == [1.0, None]
     assert deck.failed == "exit code 1" and not deck.ended
+
+
+def test_a_finished_download_with_a_decoder_error_keeps_its_partial_end() -> None:
+    stream = Growing("finished.webm")
+    stream.notify(True)
+    deck, tape = Deck(2), Tape(music(1.0)[:168], OSError())
+    deck.switch(1, 60.0)
+    feeder = Feeder(deck, opener(tape), 2, 2, {})
+    feeder.keep(1)
+    with feeding(feeder):
+        feeder.ask(Feed(1, stream, 60.0, False, False, retry_before=62.0))
+        assert tape.closed.wait(1) and feeder.kept() is not None
+    assert value(deck) == 1.0 and deck.seconds == 60.0035

@@ -67,7 +67,7 @@ def test_a_stream_measured_whole_is_swapped_with_no_measure_and_planned_at_it() 
     run.load_deck(STREAM, posted.append)
     run.on_event(Measured(1, -14.0, True))
     run.swap_stream(SwapStream("a.webm", None), posted.append)
-    run.prepare_transition(PrepareTransition(NEXT, None), posted.append)
+    run.prepare_transition(PrepareTransition(NEXT), posted.append)
     planned = (Feed(2, "b.wav", 0.0, False, False), (-14.0, -12.0))
     assert (sound.asked, sound.calls[-1]) == ([], planned)
 
@@ -76,7 +76,7 @@ def test_the_table_keeps_the_measure_of_a_file_by_its_video_even_off_air() -> No
     sound, posted = attached()
     run.load_deck(B, posted.append)
     next_file = LoadDeck("n.webm", 0.0, False, None, "youtube:n")
-    run.prepare_transition(PrepareTransition(next_file, None), posted.append)
+    run.prepare_transition(PrepareTransition(next_file), posted.append)
     (_, on_air), (_, coming) = sound.asked
     on_air(-14.0)
     coming(-9.0)
