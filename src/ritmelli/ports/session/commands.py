@@ -1,5 +1,6 @@
 import asyncio
 import re
+from collections import deque
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from typing import Any
 
@@ -16,7 +17,6 @@ valid_id = re.compile(r"[A-Za-z0-9_-]{1,64}").fullmatch
 type Reply = dict[str, object]
 type Post = Callable[[str, Mapping[str, object], str], Awaitable[Mapping[str, object]]]
 type Say = Callable[[Mapping[str, object]], Coroutine[Any, Any, None]]
-type Rev = Callable[[], int]
 type Allows = Callable[[str], bool]
 
 
@@ -43,11 +43,11 @@ def _keep(replies: dict[str, Reply], id_: str, reply: Reply, /) -> Reply:
 
 
 class Commands:
-    def __init__(self, post: Post, say: Say, rev: Rev, allows: Allows) -> None:
+    def __init__(self, post: Post, say: Say, rev: Callable[[], int], allows: Allows):
         self._post, self._say, self._rev, self._allows = post, say, rev, allows
         self._offered, self._running = frozenset[str](), dict[str, str]()
         self._ran, self._refusals = dict[str, Reply](), dict[str, Reply]()
-        self._protected: dict[str, tuple[float, Reply]] = {}
+        self._protected = deque[float](maxlen=int(REPLIES_KEPT))
         self._replays: dict[str, tuple[float, Reply]] = {}
         self._tasks, self._closed = set[asyncio.Task[None]](), False
 
@@ -65,18 +65,16 @@ class Commands:
         if id_ in self._running:
             return
         reply = self._ran.get(id_, self._refusals.get(id_))
-        loop, due = asyncio.get_running_loop(), self._protected
-        for saved in (self._replays, due):
-            while (old := next(iter(saved), "")) and saved[old][0] < loop.time():
-                del saved[old]
-            reply = saved[id_][1] if id_ in saved else reply
-        if reply is None and len(due) >= REPLIES_KEPT:
-            first = next(iter(due))
-            due[first] = loop.time() + LOST_S, due[first][1]
+        loop, due, saved = asyncio.get_running_loop(), self._protected, self._replays
+        while (old := next(iter(saved), "")) and saved[old][0] < loop.time():
+            del saved[old]
+        reply = saved[id_][1] if id_ in saved else reply
+        if reply is None and len(due) == due.maxlen and due[0] >= loop.time():
+            due[0] = loop.time() + LOST_S
             reply = _keep({}, id_, _refused("session.too_many", self._rev(), {}))
         if reply is None and (key := self._refusal(name)) is not None:
             reply = _keep(self._refusals, id_, _refused(key, self._rev(), {}))
-            due[id_] = loop.time() + LOST_S, reply
+            due.append(loop.time() + LOST_S)
         work = self._ask(id_, name, args) if reply is None else self._say(reply)
         self._tasks.add(task := asyncio.Task(work, loop=loop, eager_start=True))
         task.add_done_callback(self._tasks.discard)
