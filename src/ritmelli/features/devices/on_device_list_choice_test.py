@@ -36,7 +36,12 @@ def _opens(effects: tuple[Effect, ...]) -> list[Effect]:
 @pytest.mark.parametrize(
     ("asked", "listed", "opened", "again"),
     [
-        (replace(HEADPHONES, headphones=None), MOVED, ("Mic", None), []),
+        (
+            replace(HEADPHONES, headphones=None),
+            MOVED,
+            ("Mic", None),
+            [OpenDevices("default", None)],
+        ),
         (
             replace(HEADPHONES, headphones="Phones"),
             MOVED,
