@@ -20,11 +20,10 @@ SAVED = [(59, 2000, "closed"), (59, 3100, "read"), (59.75, 3025, "drain")]
 def test_a_failed_download_hands_over_at_the_cutoff_or_after_save(
     text: str, monkeypatch: MonkeyPatch, recorded: Records, at: float, n: int, save: str
 ) -> None:
-    advance = a_to_b_test.manual_playback(monkeypatch)
+    advance, switch = a_to_b_test.manual_playback(monkeypatch), Deck.switch
     monkeypatch.setattr("ritmelli.audio.sound.STREAM_AHEAD", tuning.STREAM_AHEAD)
     end, ready = at + n / 100, 50 if save == "short" else int(tuning.NEXT_AHEAD)
-    told, switch = Told(), Deck.switch
-    polls, a = Polls(monkeypatch, told), Gate(music(*[0.25] * n), 0)
+    polls, a = Polls(monkeypatch, told := Told()), Gate(music(*[0.25] * n), 0)
     monkeypatch.setattr(a, "_error", OSError())
     b, old = Gate(music(*[0.25] * ready), 0), Tape(music(0.25, 0.25), None)
     tapes = {"a.webm": Tape(music(0.25), None), "old": old, "a": a, "b": b}
@@ -67,8 +66,9 @@ def test_a_failed_download_hands_over_at_the_cutoff_or_after_save(
         out, handover = sound.fail_download(), end == 165 or (at, n, save) in SAVED
         assert b.allow(ready) and (handover or polls.quiet())
         if handover:
-            [planned] = told.wait(Planned)
-            assert planned.file_end == end
+            [planned], kept = told.wait(Planned), out.kept()
+            assert planned.file_end == end and kept
+            assert save != "drain" or (kept.first, len(kept.blocks)) == (1, n - 1)
             sound.arm(a_to_b_test.started(planned, 4))
         advance(n - 150)
         assert a.closed.wait(1) and recorded[0]["where"] == "feeder.read"
