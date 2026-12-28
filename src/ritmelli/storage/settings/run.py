@@ -28,10 +28,11 @@ class Opened(NamedTuple):
     values: dict[str, Json]
     unknown: dict[str, Json]
     theirs: Settings
-    written: Settings
     legacy: list[Mapping[str, Json]]
     blocked: str | None
+    sources: tuple[Settings, ...] = ()
     known: disk.Snapshot | None = None
+    retry_size: int = 0
 
 
 memory: list[Opened] = []
@@ -65,22 +66,22 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
-def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
+def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> tuple[Settings, int]:
     seen, theirs = now.known, now.theirs
     for held in looks:
         if isinstance(held, os.stat_result):
-            if not seen or theirs is not now.theirs:
+            matches = held.st_size == (len(seen[0]) if seen else now.retry_size)
+            if theirs is not now.theirs or (matches and not seen):
                 continue
-            held = disk.stamp(seen[0], held) if held.st_size == len(seen[0]) else None
+            held = disk.stamp(seen[0], held) if seen and matches else None
         if held is None:
             seen, theirs = None, (dict[str, Json](), dict[str, Json]())
         elif isinstance(held, tuple) and held != seen:
-            seen = held
             with suppress(ValueError):
                 doc = disk.versioned(loads(held[0].decode()), VERSION, {"values": dict})
                 if isinstance(doc, dict):
-                    theirs = cast(dict[str, Json], doc.pop("values")), doc
-    return theirs
+                    seen, theirs = held, (cast(dict[str, Json], doc.pop("values")), doc)
+    return theirs, len(seen[0]) if seen else 0
 
 
 def opened(
@@ -130,26 +131,24 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    log = Saves(path, values.copy())
-    old: list[Mapping[str, Json]] = [old_pedal, choices]
-    memory[:] = [Opened(log, fields, values, unknown, ({}, {}), ({}, {}), old, blocked)]
+    log, old = Saves(path, {**values}), list[Mapping[str, Json]]((old_pedal, choices))
+    memory[:] = [Opened(log, fields, values, unknown, ({}, {}), old, blocked)]
     return state, tuple(notes)
 
 
 def _unsaved(now: Opened) -> bool:
-    folder = now.saves.path.parent.parent
+    folder, local = now.saves.path.parent.parent, now.values
     for index, data in enumerate((_old_pedal(folder), _choices(folder))):
         if isinstance(data, dict):
             now.legacy[index] = data
 
-    def effective(values: dict[str, Json], name: str) -> object:
+    def value(values: dict[str, Json], name: str) -> object:
         kind, at = now.fields[name]
         fit = decode(kind, {at: values[name]}) if name in values else kind()
         return getattr(kind() if isinstance(fit, Rejected) else fit, at)
 
     saved = {**now.legacy[0], **now.legacy[1], **cast(dict[str, Json], now.saves.kept)}
-    names = (name for name in now.values if name in now.fields)
-    return any(effective(saved, n) != effective(now.values, n) for n in names)
+    return any(value(saved, n) != value(local, n) for n in local if n in now.fields)
 
 
 @runs(SaveSettings, rail="storage")
@@ -171,24 +170,23 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    path, read = now.saves.path, disk.contents
-    held, sent = [read(path)], list[disk.Snapshot]()
-    theirs = _theirs(now, held)
+    held, sent = [disk.contents(to := now.saves.path)], list[disk.Snapshot]()
+    theirs, _ = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data: Json = {**unknown, "version": VERSION, "values": values}
     try:
-        disk.write(path, data, lambda s: (sent.append(s), held.append(read(path))))
+        disk.write(to, data, lambda s: (sent.append(s), held.append(disk.contents(to))))
     except OSError:
-        seen = _theirs(now, [h for h in held if not isinstance(h, os.stat_result)])
-        if seen is not now.theirs:
-            now.saves.kept, sources = seen[0], (now.theirs, now.written)
+        new, size = _theirs(now, [h for h in held if not isinstance(h, os.stat_result)])
+        if new is not now.theirs:
+            now.saves.kept, sources = new[0], now.sources
             kept, extra = (
                 dict(p for p in d.items() if any(p in s[i].items() for s in sources))
-                for i, d in enumerate(seen)
+                for i, d in enumerate(new)
             )
-            memory[0] = now._replace(known=None, theirs=(kept, extra))
+            memory[0] = now._replace(known=None, retry_size=size, theirs=(kept, extra))
         now.saves.turn(_unsaved(now), emit)
         raise
-    now.saves.kept = values
-    memory[0] = now._replace(known=sent[-1], written=theirs, theirs=_theirs(now, held))
+    now.saves.kept, (pending, _) = values, _theirs(now, held)
+    memory[0] = now._replace(known=sent[-1], sources=(theirs, pending), theirs=pending)
     now.saves.turn(False, emit)

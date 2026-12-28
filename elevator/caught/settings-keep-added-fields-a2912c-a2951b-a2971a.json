@@ -30,5 +30,5 @@
     {"file": "src/ritmelli/storage/saves_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T11:59:23+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/storage/settings/run_joined_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T13:44:06+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "f7b4803b55b94cee29a4af704977490d5787859ae583d88b6bd9e6fa618ceb70"
+  "fingerprint": "c28bc031e5a459ca0b1756e8c1137b3baedd8850335a3c38ff6678a8c7e63185"
 }
