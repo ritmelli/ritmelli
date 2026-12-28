@@ -7,7 +7,7 @@ from ritmelli.features.playback.state import PlaybackState, QuickSound, Track
 from ritmelli.features.playback.stop import Stop
 from ritmelli.features.queue.ops.stream_failed import stream_failed
 from ritmelli.features.queue.state import QueueState
-from ritmelli.features.transition.ops.cancel_preparation_test import ARMED
+from ritmelli.features.transition.ops import cancel_preparation_test as mix
 from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.testing import run
@@ -24,7 +24,7 @@ def test_the_record_read_goes_to_the_history_and_the_quick_sound_stops() -> None
         effects=(ReadPosition("save:mock:one"), *STOP),
         events=MOVED,
     )
-    held = TransitionState(stage="due", armed=ARMED.armed)
+    held = TransitionState(stage="due", armed=mix.ARMED.armed)
     stopped = run(State().put(deck).put(held), Stop())
     assert stopped.state[TransitionState] == TransitionState()
 
@@ -47,3 +47,4 @@ def test_the_stop_takes_the_lanes_of_a_quick_sound_and_a_next_try_before_it() ->
     *_, again = waiting.effects
     lanes = {effect.lane for effect in run(waiting.state, Stop()).effects}
     assert {find.lane, again.lane} <= lanes - {None}
+    assert run(mix.PENDING.state, Stop()).effects[0] == mix.CANCEL

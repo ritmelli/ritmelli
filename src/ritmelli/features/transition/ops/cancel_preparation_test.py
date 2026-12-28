@@ -16,6 +16,9 @@ from ritmelli.kernel import Outcome, Result
 from ritmelli.sources.effects import Resolved
 from ritmelli.testing import Filled, run
 
+PENDING = mark.deck_marked(retry.QUEUED.put(mark.WAITING), mark.MARKED)
+CANCEL = DropTransition(lane=PENDING.effects[0].lane)
+
 
 def only_after_mark[R: Result](command: Filled[R], seek: SeekDeck) -> None:
     loading = PlaybackState(retry.ONE, "loading", starting=True, load_sent=True)
@@ -24,6 +27,7 @@ def only_after_mark[R: Result](command: Filled[R], seek: SeekDeck) -> None:
     assert run(retry.ON_AIR.put(ARMED), command).effects == (DropTransition(), seek)
     jump = run(retry.PLAYING, command)
     assert jump.effects == (seek,)
+    assert run(PENDING.state, command) == replace(jump, effects=(CANCEL, seek))
     assert jump.state == retry.PLAYING.put(TransitionState())
     moved = cued(jump.state, DeckMoved(seek, 9, seek.seconds))
     for at in (jump.state, moved.state):
@@ -40,8 +44,9 @@ def test_only_a_live_deck_keeps_the_arm_for_a_late_handover() -> None:
     seek = SeekDeck(0.0)
     for state in (retry.ON_AIR, retry.PLAYING.put(OVERLAP)):
         assert cancel_preparation(state, seek) == (state, (seek,))
-    for state in (retry.FINDING, retry.PLAYING.put(mark.WAITING)):
-        idle = state.put(TransitionState())
+    idle = retry.QUEUED.put(TransitionState())
+    assert cancel_preparation(PENDING.state, seek) == (idle, (CANCEL, seek))
+    for state in (retry.PLAYING, retry.PLAYING.put(mark.WAITING)):
         assert cancel_preparation(state, seek) == (idle, (seek,))
     held = retry.PLAYING.put(TransitionState(armed=ARMED.armed, done=plan.PLAN))
     for mix in (ARMED, replace(ARMED, stage="planning")):

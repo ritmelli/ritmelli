@@ -5,13 +5,13 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
+from ritmelli.features.transition.on_resolve_failed_again_test import ON_AIR
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
-from ritmelli.kernel import Outcome, State
+from ritmelli.kernel import Outcome
 from ritmelli.sources.effects import Resolve
 
 TWO = Entry("q2", "mock:two", "Two")
-PLAYING = State().put(PlaybackState(ONE, "playing"))
-NOW_FIRST = PLAYING.put(QueueState(items=(Entry("q3", "mock:three", "Three"), TWO)))
+NOW_FIRST = ON_AIR.put(QueueState(items=(Entry("q3", "mock:three", "Three"), TWO)))
 LOOKUP = Resolve("mock:three", lane="transition.next")
 FINDING = TransitionState(stage="finding", qid="q3")
 
@@ -39,7 +39,7 @@ def test_a_transition_being_planned_is_dropped_only_for_another_first_entry() ->
 
 def test_an_emptied_queue_drops_the_plan_coming_and_keeps_what_was_armed() -> None:
     armed = Armed(TWO, PLAN)
-    state = PLAYING.put(
+    state = ON_AIR.put(
         TransitionState(coming=PLAN, stage="armed", qid="q2", armed=armed)
     )
     assert next_changed(state, NextChanged()) == Outcome(
@@ -56,7 +56,7 @@ def test_a_change_during_the_overlap_waits_for_the_end_of_the_splice() -> None:
 
 def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
     head = Entry("q1", "youtube:abcdefghijk", "One", similar=True)
-    start = PLAYING.put(QueueState(items=(head,))).put(TransitionState(stage="due"))
+    start = ON_AIR.put(QueueState(items=(head,))).put(TransitionState(stage="due"))
     now = Track("youtube:aaaaaaaaaaa", "Now", similar=True)
     found = next_changed(start.put(PlaybackState(now, "playing")), NextChanged())
     lookup = Resolve(head.ref, lane="transition.next", similar=True, on_air=now.ref)

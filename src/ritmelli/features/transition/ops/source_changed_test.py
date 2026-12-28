@@ -5,13 +5,12 @@ from ritmelli.features.queue.ops.next_changed import next_changed as front_chang
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ARMED, PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
+from ritmelli.features.transition.on_next_changed_test import TWO
+from ritmelli.features.transition.on_resolve_failed_test import MISSING
 from ritmelli.features.transition.on_resolved_test import FINDING, PLANNING
 from ritmelli.features.transition.ops.source_changed import source_changed
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, State
-from ritmelli.storage.effects import AudioMissing, FindAudio
-
-MISSING = AudioMissing(FindAudio("r2", lane="transition.next"))
 
 
 def preparing(video: Entry) -> tuple[TransitionState, ...]:
@@ -20,9 +19,8 @@ def preparing(video: Entry) -> tuple[TransitionState, ...]:
 
 def test_a_change_to_another_entry_or_the_same_source_keeps_the_lookup() -> None:
     active = State().put(FINDING)
-    clip = Entry("q2", "mock:two", "Two")
-    assert source_changed(active, clip, clip.ref) == active
-    assert source_changed(active, replace(clip, qid="q3"), "shelf:r2") == active
+    assert source_changed(active, TWO, TWO.ref) == active
+    assert source_changed(active, replace(TWO, qid="q3"), "shelf:r2") == active
 
 
 def reversed_queue(state: State) -> State:

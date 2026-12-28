@@ -16,4 +16,6 @@ def cancel_preparation(
     armed = mix.armed if positioned(state) is not None else None
     idle = replace(mix, stage="idle", qid=None, coming=None, armed=armed)
     drop = (DropTransition(),) if prepared(state) else ()
+    if mix.stage == "finding":
+        drop = (DropTransition(lane="transition.next"),)
     return state.put(idle), (*drop, *effects)
