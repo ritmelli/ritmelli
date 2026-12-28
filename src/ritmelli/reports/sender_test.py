@@ -268,36 +268,28 @@ def test_a_no_counts_from_the_next_report_on(
         run, codes = chosen(folder, when, *said, refusing=bool(n % 2))
         left = "ac" if when in whens[4:] and YES in said else "cc"
         assert run.posted == [*zip((0, sender.RETRIES[0]), left, strict=True)]
-        assert run.tries == 2 + (when in whens[1:3])
-        assert len(recorded) == n + 1
+        assert (run.tries, len(recorded)) == (2 + (when in whens[1:3]), n + 1)
         assert run.rests[0] == (0, None)
         assert when != "sleeps" or run.rests[3] == (0, None)
         after = Installation(folder)
         assert len(codes) == 2 and codes.isdisjoint((run.rests[3][1], after.id))
         assert (after.id is None) == (said == (NO,))
-    single = (("a", (OLDER,)), ("c", (NO, YES)), ("d", (OLDER,)))
-    for each, said in (*single, ("b", (ONE, OLDER)), ("e", (ONE,))):
+    single = (("a", (OLDER,)), ("b", (ONE, OLDER)), ("c", (NO, YES)))
+    for each, said in (*single, ("d", (OLDER,)), ("e", (ONE,))):
         when = "answers" if each == "a" else "connects"
-        run, _ = chosen(tmp_path / each, when, *said, only=each)
-        assert (run.tries, run.posted) == ((1, []) if each == "a" else (2, [(0, each)]))
-        assert not run.spool.waiting()
-    run, _ = chosen(tmp_path / "asks", "asks", ONE, OLDER, only="b")
-    assert (run.tries, run.posted) == (1, [(0, "b")])
-    assert not run.spool.waiting()
+        for at in ("asks", when) if each in ("b", "c") else (when,):
+            run, _ = chosen(tmp_path / at / each, at, *said, only=each)
+            assert run.tries == (2 if at == "connects" else 1)
+            assert (run.posted, names(run.spool)) == ([(0, each)] * (each != "a"), [])
     for last, when in product((NO, OLDER), ("clear", "truncate", "unlink")):
         withdrawn(tmp_path / f"{when}-{last.choice}", when, last)
     withdrawn(tmp_path / "again", "truncate", NO, YES)
 
 
 def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
-    def closes() -> None:
-        now.undo()
-        assert (run.code.id is None) == (run.choice == YES)
-        run.sender.stop()
-
     def held(*paths: Path) -> None:
         asked.set()
-        let_go.wait(2 if tries == 1 else 0.1)
+        let_go.wait(None if tries == 1 else 0.1)
         swap(*paths)
         swapped.set()
 
@@ -312,16 +304,6 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
             swapped.wait(0.1)
 
     disk, swap, before = sender.disk, os.replace, set(threading.enumerate())
-    calls = ((os, "truncate"), (Path, "unlink"), (disk, "write"))
-    for said, refused in (((NO, YES), calls), ((OLDER,), ())):
-        Installation(folder).draw(lambda: True)
-        with patch.context() as now:
-            run = Run(now, folder)
-            for owner, name in refused:
-                now.setattr(owner, name, spool_test.failed)
-            run.meanwhile = [partial(run.choose, *said), closes]
-            run.sender.start(YES)
-        assert Installation(folder).id is None
     cases = product((Gap, threading.Lock), (NO, YES), (disk.TRIES,))
     for lock, last, tries in ((threading.Lock, NO, 1), *cases):
         asked, let_go, swapped = (threading.Event() for _ in range(3))
@@ -330,18 +312,23 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
             now.setattr(os, "replace", held)
             now.setattr(sender, "Lock", lock)
             app = Sender(Spool(folder), http, Installation(folder), "3", lambda _: True)
+            caller = threading.Thread(target=app.stop)
             app.start(YES)
             try:
                 assert asked.wait(1)
                 app.follow(last)
-                app.stop()
+                caller.start()
+                caller.join(1)
+                assert not caller.is_alive()
                 assert swapped.is_set() == (lock is not Gap and tries > 1)
             finally:
                 let_go.set()
+                if caller.ident is None:
+                    caller.start()
+                caller.join()
                 for thread in set(threading.enumerate()) - before:
-                    thread.join(1)
                     assert (thread.name, thread.daemon) == (sender.NAME, True)
-                    assert not thread.is_alive()
+                    thread.join()
         assert swapped.is_set() == (lock is not Gap)
         assert bool(Installation(folder).id) == (last == YES and lock is not Gap)
 
@@ -356,10 +343,25 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     Sender(Spool(tmp_path), server, Installation(tmp_path), "3", lambda _: True).stop()
     assert Installation(tmp_path).id == run.code.id
 
+    def closes() -> None:
+        now.undo()
+        assert (run.code.id is None) == (run.choice == YES)
+        run.sender.stop()
+
     def clear() -> None:
         assert Installation(tmp_path).id is None
         Spool.clear(run.spool)
 
+    calls = ((os, "truncate"), (Path, "unlink"), (sender.disk, "write"))
+    for said, refused in (((NO, YES), calls), ((OLDER,), ())):
+        Installation(tmp_path).draw(lambda: True)
+        with monkeypatch.context() as now:
+            run = Run(now, tmp_path)
+            for owner, name in refused:
+                now.setattr(owner, name, spool_test.failed)
+            run.meanwhile = [partial(run.choose, *said), closes]
+            run.sender.start(YES)
+        assert Installation(tmp_path).id is None
     closed(monkeypatch, tmp_path, server)
     run = Run(monkeypatch, tmp_path)
     run.put("a", installation=run.code.id)
@@ -373,7 +375,7 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
 def held_post(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, http: Server, *said: TelemetryState
 ) -> Run:
-    opened, *changes = said
+    opened, *new = said
     asked, let_go = threading.Event(), threading.Event()
 
     def hung(*_: object) -> Answer:
@@ -390,21 +392,20 @@ def held_post(
     assert (thread.name, thread.daemon) == (sender.NAME, True)
     assert asked.wait(1)
     code = Installation(tmp_path).id
-    for each in changes:
+    for each in new:
         stuck.follow(each)
     assert code is not None and Installation(tmp_path).id == code
     began = monotonic()
     stuck.stop()
     assert monotonic() - began < 1
-    assert Installation(tmp_path).id == (None if changes else code)
+    assert Installation(tmp_path).id == (None if new else code)
     let_go.set()
     thread.join(1)
     assert not thread.is_alive()
     run = Run(monkeypatch, tmp_path, TAKEN)
     run.sender.start(YES)
-    assert run.code.id is not None and (run.code.id == code) == (not changes)
-    assert [each for _, each in run.posted] == [REPORT["id"]] * (not changes)
-    assert names(Spool(tmp_path)) == []
+    assert run.code.id is not None and (run.code.id == code) == (not new)
+    assert (run.posted, names(Spool(tmp_path))) == ([(0, REPORT["id"])] * (not new), [])
     return run
 
 
