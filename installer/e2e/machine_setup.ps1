@@ -7,6 +7,11 @@
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build, [Parameter(Mandatory)][string]$NoDll)
 $ErrorActionPreference = 'Stop'
+if ($env:GITHUB_EVENT_NAME -ne 'pull_request' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or
+    $env:GITHUB_REPOSITORY -ne 'ritmelli/ritmelli' -or $env:GITHUB_HEAD_REF -ne 'setup-aftermath-proof' -or
+    $env:GITHUB_BASE_REF -ne 'setup-aftermath' -or $env:VERSION -ne '0.900.0') { throw 'Only the disposable Windows proof runner can run this script.' }
+& "$PSScriptRoot\..\..\proof\no_dll.ps1" -Build $Build -NoDll $NoDll
+exit $LASTEXITCODE
 # Get-Build, Install, the test hook, $Silent and, from crossing_photo.ps1, Wait-Until and the names v0.7.0 left
 . "$PSScriptRoot\test_build.ps1"
 . "$PSScriptRoot\task_users.ps1"

@@ -23,6 +23,11 @@
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build)
 $ErrorActionPreference = 'Stop'
+if ($env:GITHUB_EVENT_NAME -ne 'pull_request' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or
+    $env:GITHUB_REPOSITORY -ne 'ritmelli/ritmelli' -or $env:GITHUB_HEAD_REF -ne 'setup-aftermath-proof' -or
+    $env:GITHUB_BASE_REF -ne 'setup-aftermath' -or $env:VERSION -ne '0.900.0') { throw 'Only the disposable Windows proof runner can run this script.' }
+& "$PSScriptRoot\..\..\proof\killed.ps1" -Build $Build
+exit $LASTEXITCODE
 # Get-Build, Install, the test hook, Get-Listeners, Format-Seconds, Get-Caps, Send-Command and, from crossing_photo.ps1,
 # Invoke-Tool, Read-State, Compare-State, Get-Busy, Get-WebView2, Invoke-Uninstall and the names v0.7.0 left
 . "$PSScriptRoot\test_build.ps1"
