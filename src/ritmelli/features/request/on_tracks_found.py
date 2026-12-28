@@ -19,6 +19,7 @@ from ritmelli.features.queue.ops.too_long import too_long
 from ritmelli.features.queue.ops.track_video import track_video
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
+from ritmelli.features.transition.ops.forget_swapped import forget_swapped
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Constant, Outcome, Rejected, Result, State, on
 from ritmelli.sources.effects import Hit, SongsFound, TracksFound
@@ -120,10 +121,11 @@ def _added(
     ordered = order_by_tempo(placed)
     said = Requested("queued", track.title, at + 1)
     was_first = state[QueueState].items[:1] == (old,)
-    swapped = (NextChanged(swapped=True),) if was_first else ()
+    swapped = (NextChanged(),) if was_first else ()
     events = (*swapped, *next_changed(state, ordered.state), TempoAsked())
     events = (*events, *ask_album_tracks(ordered))
-    return Outcome(ordered.state, events=events, result=said)
+    left = forget_swapped(state, ordered.state)
+    return Outcome(left.state, left.effects, events, said)
 
 
 def _queued(state: State, track: Track, now: bool, /) -> Outcome[Requested]:
