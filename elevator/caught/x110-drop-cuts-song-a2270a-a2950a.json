@@ -17,7 +17,10 @@
     {"file": "src/ritmelli/audio/sound_dropped_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T08:08:45+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/audio/growing_test.py", "rule": "uv run pytest", "time": "2026-12-28T08:12:17+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/audio/sound_download_test.py", "rule": "PLR0915", "time": "2026-12-28T08:30:48+00:00", "tool": "ruff check"},
-    {"file": "src/ritmelli/audio/run_deck_cases_test.py", "rule": "reportIncompatibleMethodOverride", "time": "2026-12-28T08:32:03+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/audio/run_deck_cases_test.py", "rule": "reportIncompatibleMethodOverride", "time": "2026-12-28T08:32:03+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/audio/sound_download_test.py", "rule": "C901", "time": "2026-12-28T11:07:14+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/audio/sound_download_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T11:08:21+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/audio/sound_download_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T11:08:21+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "48da0894a13147518bee09041757318612c5c7e609662a5776259cf4b0cd0b7b"
+  "fingerprint": "2ea13237a81cc5a42efd3577f676be32a0f43667ee2c0ca8bfc860376d5beb6b"
 }

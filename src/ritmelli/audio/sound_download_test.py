@@ -24,8 +24,7 @@ def test_a_failed_download_hands_over_at_the_cutoff_or_after_save(
 ) -> None:
     advance, switch = a_to_b_test.manual_playback(monkeypatch), Deck.switch
     monkeypatch.setattr("ritmelli.audio.sound.STREAM_AHEAD", tuning.STREAM_AHEAD)
-    tail = 168 if (at, n, save) == PARTIAL else BLOCK
-    frames = (n - 1) * BLOCK + tail
+    frames = (n - 1) * BLOCK + (168 if (at, n, save) == PARTIAL else BLOCK)
     end, ready = at + frames / RATE, 50 if save == "short" else int(tuning.NEXT_AHEAD)
     polls, a = Polls(monkeypatch, told := Told()), Gate(music(*[0.25] * n)[:frames], 0)
     monkeypatch.setattr(a, "_error", OSError())
