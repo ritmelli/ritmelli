@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.ops.take_tempos import take_tempos
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.ops.download import take_transfer
 from ritmelli.features.library.ops.let_go import pending
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.ops.positioned import positioned
@@ -19,12 +20,19 @@ from ritmelli.storage.effects import AudioFile, DeleteAudio, SaveShelf
 
 @on(Downloaded)
 def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
+    state, restored = take_transfer(state, event.of.job)
     hit, library = event.hit, state[LibraryState]
+    if restored:
+        key = restored.id
+        copy = AudioFile(key, event.file)
+        if any(e.id == key for e in library.shelf):
+            return Outcome(state, effects=(SaveShelf(library.shelf, (copy,)),))
+        rows = pending(library)
+        rows[key] = replace(rows[key], copy=copy)
+        return Outcome(state.put(replace(library, removed=tuple(rows.values()))))
     source, _, video = hit.ref.partition(":")
     youtube_id = video if source == "youtube" else None
     files = (AudioFile(video, event.file),)
-    if event.of.lane and not any(e.id == event.of.job for e in library.downloads):
-        return Outcome(state, effects=(SaveShelf(library.shelf, files),))
     new = Record(
         video,
         hit.title,

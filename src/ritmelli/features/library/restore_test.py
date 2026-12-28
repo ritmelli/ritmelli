@@ -1,20 +1,22 @@
 from dataclasses import replace
-from datetime import timedelta
 
 from ritmelli.features.library import on_download_failed_test as failed
 from ritmelli.features.library import on_file_released_test as audio
 from ritmelli.features.library.delete import Delete
-from ritmelli.features.library.delete_test import LIBRARY, ONE, THREE, TWO, WAIT
+from ritmelli.features.library.delete_test import LIBRARY, ONE, THREE, TWO
 from ritmelli.features.library.ops.let_go import Located
 from ritmelli.features.library.restore import Restore
-from ritmelli.features.library.state import LibraryState, Removed
-from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.library.state import LibraryState, Record, Removed
+from ritmelli.features.library.tuning import KEPT_AFTER_DELETE
+from ritmelli.features.playback.ops.load import load
+from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.spread_tempo_test import EMPTY, VIDEO
-from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.kernel import Outcome, Rejected
-from ritmelli.ports.clock.effects import Wait
+from ritmelli.features.queue.ops.stream_failed import stream_failed
+from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
+from ritmelli.kernel import Outcome, Rejected, State
+from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import DownloadAudio
-from ritmelli.storage.effects import AudioFile, SaveShelf
+from ritmelli.storage.effects import AudioFile, FindAudio, SaveShelf
 from ritmelli.testing import run
 
 
@@ -43,26 +45,70 @@ def test_undo_replaces_a_new_copy_and_ends_the_video_retry_even_mid_download() -
     assert done.state[LibraryState] == after
     assert done.state[PlaybackState].track == Track("shelf:r2", "Mine")
     assert done.state[QueueState].items == (Entry("q1", "shelf:r2", "Mine"),)
-    video = replace(mine, id="bbbbbbbbbbb")
+    video = replace(mine, id="bbbbbbbbbbb", duration=180.0)
     deleted = run(LibraryState((video,), (failed.THREE,)), Delete(video.id))
     saving, effects = audio.download(deleted.state, failed.TWO, "New")
     job = effects[-1]
     assert isinstance(job, DownloadAudio) and job.lane == f"library.save:{failed.TWO}"
-    back = run(saving, Restore(video.id)).state
+    track = Track(job.ref, "New", similar=True, seed_title="Mix")
+    deck = PlaybackState(
+        track, "paused", repeat=True, anchor=Anchor(0, 42.0), starting=True
+    )
+    undo = Restore(video.id)
+    assert not run(saving.put(deck), undo).events
+    refused = stream_failed(saving.put(deck), "HTTP Error 403", None).state
+    assert not run(refused.put(PlaybackState()), undo).events
+    assert not run(refused.put(replace(deck, starting=False)), undo).events
+    other = replace(deck, track=Track(VIDEO, "Other"))
+    assert not run(refused.put(other), undo).events
+    restored = run(refused, undo)
+    assert restored.effects == (
+        SaveShelf((video,), ended=(job.ref,)),
+        Wait(0.0, lane=f"library.removed:{video.id}"),
+    )
+    saved_track = replace(
+        track,
+        ref=f"shelf:{video.id}",
+        title="Mine",
+        duration=video.duration,
+        video=video.id,
+    )
+    ask = DeckAsked(saved_track, 42.0, True, paused=True)
+    assert restored.events == (ask,)
+    loading, find = load(restored.state, ask.track, ask.start, ask.repeat)
+    assert find == FindAudio(video.id, lane="deck.load")
+    _late_replies(loading, video, job)
+
+
+def _late_replies(back: State, video: Record, job: DownloadAudio) -> None:
     assert back[LibraryState].downloads == (failed.THREE,)
-    assert failed.download_failed(back, replace(failed.FAILED, of=job)) == Outcome(back)
+    kept = Located(video, (), phase="waiting", looking=1)
+    clear = back.put(replace(back[LibraryState], removed=(kept,)))
+    failure = replace(failed.FAILED, of=job)
+    assert failed.download_failed(back, failure) == Outcome(clear)
     hit = replace(audio.TWO.hit, ref=job.ref)
     late = replace(audio.TWO, of=job, hit=hit, file="new.m4a")
     copy = SaveShelf((video,), (AudioFile(video.id, late.file),))
-    assert audio.downloaded(back, late) == Outcome(back, (copy,))
+    assert audio.downloaded(back, late) == Outcome(clear, (copy,))
+    gone = run(back, Delete(video.id))
+    held = audio.downloaded(gone.state, late)
+    undo = run(held.state, Restore(video.id))
+    assert undo.effects == (
+        SaveShelf((video,), ended=(job.ref,)),
+        copy,
+        Wait(0.0, lane=f"library.removed:{video.id}"),
+    )
+    assert undo.state[LibraryState].removed == (replace(kept, looking=2),)
 
 
 def test_late_undo_leaves_the_new_copy_for_the_next_delete_and_undo() -> None:
-    assert timedelta(seconds=WAIT.seconds) == timedelta(minutes=1)
-    found = audio.audio_found(audio.LEFT, audio.FOUND).state
-    busy = replace(found[LibraryState], downloads=(failed.RUNNING,))
-    late = audio.waited(found.put(busy), audio.DUE)
-    assert late.effects == (audio.DUE.of,)
+    library = LibraryState((audio.RECORD,), (failed.RUNNING,), removed=(audio.FIRST,))
+    deleted = run(library, Delete("two"))
+    timer = deleted.effects[-1]
+    assert isinstance(timer, Wait) and timer.seconds == KEPT_AFTER_DELETE
+    found = audio.audio_found(deleted.state, audio.FOUND).state
+    late = audio.waited(found, Waited(timer, "now"))
+    assert late.effects == (timer,)
     edited = replace(audio.RECORD, title="Edit")
     start = EMPTY.put(replace(late.state[LibraryState], shelf=(edited,)))
     assert run(start, Restore("two")) == Outcome(start)

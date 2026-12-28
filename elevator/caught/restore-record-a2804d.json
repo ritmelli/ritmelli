@@ -1,7 +1,23 @@
 {
   "caught": [
     {"file": "src/ritmelli/features/library/restore_test.py", "rule": "command-cases-packed", "time": "2026-12-28T03:47:52+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-28T03:49:35+00:00", "tool": "pytest"}
+    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-28T03:49:35+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/library/restore.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-28T07:25:50+00:00", "tool": "pyright"},
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-28T07:25:51+00:00", "tool": "lint-imports"},
+    {"file": "lock-base/values_test.py", "rule": "F401", "time": "2026-12-28T08:43:50+00:00", "tool": "ruff check"},
+    {"file": "lock-head/values_test.py", "rule": "F401", "time": "2026-12-28T08:43:50+00:00", "tool": "ruff check"},
+    {"file": "lock-base/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T08:43:50+00:00", "tool": "ruff format"},
+    {"file": "lock-head/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T08:43:50+00:00", "tool": "ruff format"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "1f07c96254752219f87ec101f8e7c97da7644b6e8f95cb5425d77e6ed537fb0c"
+  "fingerprint": "a85d780fec64c6a72dbc2fdec687ce738d84b744a732adb5d5314255ecca361e"
 }

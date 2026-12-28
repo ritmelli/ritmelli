@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import LoadDeck, PrepareTransition
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.ops.let_go import opened
 from ritmelli.features.library.ops.lufs_of import lufs_of
 from ritmelli.features.library.ops.ref_by_id import ref_by_id
 from ritmelli.features.library.state import LibraryState
@@ -41,4 +42,6 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
     )
     stop = (StopAnalysis(),) if busy else ()
     told = state.put(planning).put(kept)
+    if isinstance(found, AudioFound):
+        told = opened(told, found)
     return Outcome(told, effects=(*stop, preparing), events=wanted)

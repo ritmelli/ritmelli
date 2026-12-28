@@ -82,14 +82,17 @@ class Delete(Command):
         record = next(each for each in library.shelf if each.id == self.id)
         counted = _deck_video_played(state, ref)
         others = pending(library)
-        old = others.pop(self.id, Located(record, ()))
         before = (e.id for e in library.shelf[: library.shelf.index(record)])
-        earlier = (key for key, e in others.items() if self.id not in e.before)
         off_shelf = forget(counted.put(replace(library, shelf=shelf)), ref)
         kept = _forget_video(off_shelf, video_of(state, ref), state)
-        releases = () if in_use(kept, ref) else old.releases
-        last = Located(
-            record, (*before, *earlier), old.streams, "undo", old.looking + 1, releases
+        old = others.pop(self.id, Located(record, (), reading=in_use(kept, ref)))
+        earlier = (key for key, e in others.items() if self.id not in e.before)
+        last = replace(
+            old,
+            record=record,
+            before=(*before, *earlier),
+            phase="undo",
+            looking=old.looking + 1,
         )
         kept = kept.put(replace(kept[LibraryState], removed=(*others.values(), last)))
         handed = _tempo_to_video(kept, record)

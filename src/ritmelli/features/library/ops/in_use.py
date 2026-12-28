@@ -15,6 +15,7 @@ def _on_next_deck(state: State, ref: str, /) -> bool:
 
 def in_use(state: State, ref: str, /) -> bool:
     deck = state[PlaybackState]
-    on_deck = deck.track is not None and deck.track.ref == ref
+    loaded = deck.load_sent or not deck.starting
+    on_deck = loaded and deck.track is not None and deck.track.ref == ref
     on_top = any(sound.ref == ref for sound in deck.on_top)
     return on_deck or on_top or _on_next_deck(state, ref)

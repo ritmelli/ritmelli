@@ -2,7 +2,12 @@ from dataclasses import replace
 
 from ritmelli.features.library.ops.left_to_file import left_to_file
 from ritmelli.features.library.ops.let_go import pending, release
-from ritmelli.features.library.state import Download, DownloadAsked, LibraryState
+from ritmelli.features.library.state import (
+    Download,
+    DownloadAsked,
+    LibraryState,
+    Record,
+)
 from ritmelli.features.library.tuning import KEPT_AFTER_DELETE
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.kernel import Effect, State
@@ -19,6 +24,17 @@ def running(state: State, ref: str, label: str, /) -> State:
     return state.put(replace(library, downloads=(*others, asked)))
 
 
+def take_transfer(state: State, ref: str, /) -> tuple[State, Record | None]:
+    library = state[LibraryState]
+    rows = pending(library)
+    for key, each in rows.items():
+        if each.transfer == ref:
+            rows[key] = replace(each, transfer=None)
+            left = replace(library, removed=tuple(rows.values()))
+            return state.put(left), each.record
+    return state, None
+
+
 def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect, ...]]:
     """One that runs already goes on, and its starts count again."""
     if shelved(state, ref.removeprefix("youtube:")):
@@ -29,6 +45,9 @@ def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect
     saved = SaveShelf(library.shelf, asked=(asked,))
     if ref in runs:
         return state, (saved,)
+    state, transfer = take_transfer(state, ref)
+    if transfer:
+        return running(state, ref, label), (saved,)
     removed = pending(library)
     waits: list[Wait] = []
     for key, each in removed.items():
