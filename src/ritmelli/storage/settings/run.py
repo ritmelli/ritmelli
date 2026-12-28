@@ -32,7 +32,7 @@ class Opened(NamedTuple):
     blocked: str | None
     sources: tuple[Settings, ...] = ()
     known: disk.Snapshot | None = None
-    retry_size: int = 0
+    retry_size: int | None = None
 
 
 memory: list[Opened] = []
@@ -66,14 +66,14 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
-def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> tuple[Settings, int]:
+def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> tuple[Settings, int | None]:
     seen, theirs = now.known, now.theirs
     for held in looks:
         if isinstance(held, os.stat_result):
-            matches = held.st_size == (len(seen[0]) if seen else now.retry_size)
-            if theirs is not now.theirs or (matches and not seen):
+            size = held.st_size
+            if theirs is not now.theirs or (not seen and size == now.retry_size):
                 continue
-            held = disk.stamp(seen[0], held) if seen and matches else None
+            held = disk.stamp(seen[0], held) if seen and size == len(seen[0]) else None
         if held is None:
             seen, theirs = None, (dict[str, Json](), dict[str, Json]())
         elif isinstance(held, tuple) and held != seen:
@@ -81,7 +81,7 @@ def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> tuple[Settings, int]:
                 doc = disk.versioned(loads(held[0].decode()), VERSION, {"values": dict})
                 if isinstance(doc, dict):
                     seen, theirs = held, (cast(dict[str, Json], doc.pop("values")), doc)
-    return theirs, len(seen[0]) if seen else 0
+    return theirs, len(seen[0]) if seen else None
 
 
 def opened(

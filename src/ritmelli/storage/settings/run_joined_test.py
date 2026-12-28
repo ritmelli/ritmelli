@@ -35,9 +35,8 @@ def io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Disk:
 
 
 def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> None:
-    path, values = io.path, {**CHOSEN, "voice.used": "deep"}
-    path.write_bytes(whole({"mix.volume": 0.9, **OFF}, later=8, more=1))
-    choose("voice.used", values["voice.used"])
+    (path := io.path).write_bytes(whole({"mix.volume": 0.9, **OFF}, later=8, more=1))
+    choose("voice.used", (values := {**CHOSEN, "voice.used": "deep"})["voice.used"])
     assert disk.read(path) == {**HEADER, "values": values | OFF, "more": 1}
     path.write_bytes(whole(ON, other=2))
     choose("mix.volume", 0.2)
@@ -49,11 +48,10 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> 
 
 
 def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> None:
-    path, old = io.path, io.path.with_name("config.json")
-    path.write_bytes(whole({**OFF, "mix.auto_level": "bad"}))
+    (path := io.path).write_bytes(whole({**OFF, "mix.auto_level": "bad"}))
     choose("mix.volume", 0.4)
-    pedal, io.fsync.side_effect = path.with_name("pedal_voz.json"), FULL
-    pedal.write_text("{")
+    old, io.fsync.side_effect = path.with_name("config.json"), FULL
+    (pedal := path.with_name("pedal_voz.json")).write_text("{")
     for name, saved in (("autoplay.on", False), ("mix.auto_level", True)):
         for value, turns in ((saved, ()), (not saved, (True,)), (saved, (False,))):
             choose(name, value, *turns, fail=FULL)
@@ -116,6 +114,8 @@ def test_failed_saves_after_an_edit(io: Disk) -> None:
 
 def test_edits_while_waiting(io: Disk) -> None:
     path, vol, old, io.held = io.path, CHOSEN, io.path.with_suffix(".old"), True
+    with patch.object(disk, "contents", return_value=disk.Unreadable("refused")):
+        choose("mix.volume", 0.2, fail=REFUSED)
     path.write_bytes(whole(vol | OFF))
     choose("mix.volume", 0.25, True, fail=REFUSED)
     assert run.memory[0].theirs == ({}, {})
