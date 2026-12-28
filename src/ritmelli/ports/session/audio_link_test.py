@@ -198,7 +198,7 @@ def test_refusal_during_a_write_and_other_drops() -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
         async def held(ws: Writer, data: bytes, opcode: int, compress: int = 0) -> None:
             await send(ws, data, opcode, compress)
-            if data == PART and not ready:
+            if data == PART and pending_ping:
                 ws.protocol.data_received(ping)
             control = opcode in (WSMsgType.PONG, WSMsgType.CLOSE)
             if ws.use_mask and control and (ready or isinstance(sound, bytes)):
@@ -212,17 +212,18 @@ def test_refusal_during_a_write_and_other_drops() -> None:
                 await asyncio.Event().wait()
 
         send, ping = Writer.send_frame, b"\x89\4ping"
-        for sound, last, after, ready in (
-            (TimeoutError(), REFUSAL, "never", None),
-            (TimeoutError(), b"\x8a\0" + REFUSAL, "never", SOUND),
-            (stamp(0), REFUSAL, "never", TimeoutError()),
-            (stamp(0), REFUSAL, "never", SOUND),
-            (stamp(0), ping, "never", SOUND),
-            (stamp(0), ping + REFUSAL, "never", SOUND),
-            (stamp(0), REFUSAL, "never", None),
-            (stamp(0), b"\x82\x7e\4\1" + bytes(1025), "again", None),
-            (stamp(0), b"", "again", None),
-            (bytes(9_000_000), REFUSAL, "never", None),
+        for sound, last, after, ready, pending_ping in (
+            (TimeoutError(), REFUSAL, "never", None, True),
+            (TimeoutError(), REFUSAL, "never", None, False),
+            (TimeoutError(), b"\x8a\0" + REFUSAL, "never", SOUND, False),
+            (stamp(0), REFUSAL, "never", TimeoutError(), False),
+            (stamp(0), REFUSAL, "never", SOUND, False),
+            (stamp(0), ping, "never", SOUND, False),
+            (stamp(0), ping + REFUSAL, "never", SOUND, False),
+            (stamp(0), REFUSAL, "never", None, False),
+            (stamp(0), b"\x82\x7e\4\1" + bytes(1025), "again", None, False),
+            (stamp(0), b"", "again", None, False),
+            (bytes(9_000_000), REFUSAL, "never", None, False),
         ):
             running = (voice := Voice(*[sound] * 9000)).start(link, relay.resume)
             socket, wire = await relay.taken.get()
@@ -235,7 +236,7 @@ def test_refusal_during_a_write_and_other_drops() -> None:
                     await socket.send_bytes(bytes(1024))
                     await asyncio.sleep(0.02)
                 wire.write(last) if last else wire.abort()
-                assert await running == after and voice.left
+                assert await running == after and voice.left, f"{pending_ping=}"
             if ready and isinstance(sound, bytes):
                 assert voice.left == [ready]
                 wire.resume_reading()
@@ -268,9 +269,8 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
             assert len(done) == over
             if over or not blocked:
                 release.set()
-        assert (ending.cancelled(), opening.result()) == (True, "again")
-        assert failing.exception() is wrong
-        assert lost.result() == "again" and not running_tasks()
+        assert failing.exception() is wrong and ending.cancelled()
+        assert lost.result() == opening.result() == "again" and not running_tasks()
         for _, wire in [await relay.taken.get() for _ in voices]:
             wire.resume_reading()
             while not wire.is_closing():
