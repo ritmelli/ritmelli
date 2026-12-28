@@ -30,7 +30,7 @@ def test_a_record_deleted_in_use_goes_at_the_release_of_its_own_stream_once(
     run.save_shelf(SaveShelf((NEW,), (BARE,)), events.append)
     audio.write_text("fixture0001.webm")
     run.find_audio(find, events.append)
-    run.save_shelf(SaveShelf((), waiting=("fixture0001",)), events.append)
+    run.save_shelf(SaveShelf(()), events.append)
     run.delete_audio(DeleteAudio("fixture0001", in_use=True), events.append)
     held = audio.exists()
     run.audio_released(AudioReleased(str(audio.with_name("b.webm"))), events.append)
@@ -52,7 +52,7 @@ def test_a_record_back_on_the_shelf_before_the_release_keeps_its_file(
     run.opened(tmp_path, State())
     run.save_shelf(SaveShelf((NEW,), (BARE,)), events.append)
     audio.write_text("fixture0001.webm")
-    run.save_shelf(SaveShelf((), waiting=("fixture0001",)), events.append)
+    run.save_shelf(SaveShelf(()), events.append)
     run.delete_audio(DeleteAudio("fixture0001", in_use=True), events.append)
     run.save_shelf(SaveShelf((NEW,)), events.append)
     run.audio_released(AudioReleased(str(audio)), events.append)
@@ -68,7 +68,7 @@ def test_a_song_saved_again_under_another_name_plays_whenever_the_old_file_goes(
     emit = list[Event]().append
     run.opened(tmp_path, State())
     download(tmp_path, "1.webm")
-    run.save_shelf(SaveShelf((), waiting=(SONG.id,)), emit)
+    run.save_shelf(SaveShelf(()), emit)
     run.delete_audio(DeleteAudio(SONG.id, in_use=True), emit)
     if not released_first:
         download(tmp_path, "2.webm")

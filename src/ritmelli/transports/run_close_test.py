@@ -9,7 +9,6 @@ from ritmelli.kernel.effect import Executor
 from ritmelli.sources import children
 from ritmelli.sources.effects import SearchTracks
 from ritmelli.storage.legacy import folder
-from ritmelli.storage.shelf import run as shelf
 from ritmelli.transports import run
 from ritmelli.transports.run_data_test import sent
 from ritmelli.transports.run_test import cold, quiet
@@ -42,22 +41,3 @@ def test_closing_cuts_a_search_that_still_waits(
     assert time.monotonic() - began < 1
     with pytest.raises(ConnectionError):
         waiting.getresponse()
-
-
-def test_closing_deletes_the_files_that_wait_once_the_sound_let_go_of_them(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    happened: list[object] = []
-
-    def delete_waiting() -> tuple[str, ...]:
-        happened.append("deleted")
-        return ("one waits",)
-
-    monkeypatch.setattr(folder, "base", lambda: tmp_path)
-    monkeypatch.setattr(children, "warm", cold)
-    quiet(monkeypatch, happened)
-    running = run.served(0)
-    monkeypatch.setattr(shelf, "delete_waiting", delete_waiting)
-    running.close()
-    assert happened == ["sound started", "sound stopped", "deleted"]
-    assert capsys.readouterr().err == "one waits\n"

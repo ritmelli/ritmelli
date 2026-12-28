@@ -6,14 +6,18 @@ import pytest
 
 from ritmelli.features.library.state import DownloadAsked
 from ritmelli.kernel import Event, State
-from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import run
 from ritmelli.storage.shelf.downloaded_again_test import SONG, plays
 from ritmelli.storage.shelf.file import STARTS
-from ritmelli.storage.shelf.waiting_test import deleted, unheard
+from ritmelli.storage.shelf.waiting_test import deleted, refused, unheard
 
+VIDEO = DownloadAsked(f"youtube:{SONG.id}", "T")
+LINK = DownloadAsked(f"youtube:https://www.youtube.com/live/{SONG.id}", "T")
+WEBM = AudioFile(SONG.id, f"{SONG.id}.webm")
+BACK = SaveShelf((SONG,), (WEBM,), ended=(VIDEO.ref,))
+IN_USE = DeleteAudio(SONG.id, in_use=True)
 ASKED = (DownloadAsked("b", "B"), DownloadAsked("c", "C"), DownloadAsked("a", "A"))
 
 
@@ -68,32 +72,47 @@ def test_a_row_of_another_shape_is_left_out_and_the_shelf_opens(tmp_path: Path) 
 def test_only_the_original_copy_goes_when_a_download_ends(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replaced: bool
 ) -> None:
-    old = deleted(tmp_path, SONG.id) / f"{SONG.id}.webm"
-    video = DownloadAsked(f"youtube:{SONG.id}", "T")
-    link = DownloadAsked(f"youtube:https://www.youtube.com/live/{SONG.id}", "T")
-    run.delete_audio(DeleteAudio(SONG.id, in_use=True), unheard)
-    save(video, link)
+    old = deleted(tmp_path, SONG.id) / WEBM.name
+    run.delete_audio(IN_USE, unheard)
+    save(VIDEO, LINK)
     run.audio_released(AudioReleased(str(old)), unheard)
     other = old.with_suffix(".m4a")
     other.write_bytes(b"audio")
-    saved = SaveShelf((SONG,), (AudioFile(SONG.id, other.name),), ended=(link.ref,))
+    saved = SaveShelf((SONG,), (AudioFile(SONG.id, other.name),), ended=(LINK.ref,))
     run.save_shelf(saved, unheard)
     assert old.read_text("utf-8") == SONG.id
-
     write = disk.write
 
-    def swap(path: Path, data: Json) -> None:
+    def swap(path: Path, data: Any) -> None:
         write(path, data)
         if replaced:
-            new = tmp_path / "replacement"
-            new.write_bytes(b"replacement")
-            new.replace(old)
+            old.write_bytes(b"replacement")
 
     monkeypatch.setattr(disk, "write", swap)
-    copy = SaveShelf((SONG,), (AudioFile(SONG.id, old.name),), ended=(video.ref,))
-    run.save_shelf(copy, unheard)
+    run.save_shelf(BACK, unheard)
     assert (old.exists(), plays()) == (replaced, "audio")
-    assert opened(tmp_path) == ()
-    assert (old.exists(), plays()) == (replaced, "audio")
+    assert (opened(tmp_path), old.exists(), plays()) == ((), replaced, "audio")
     if replaced:
         assert old.read_bytes() == b"replacement"
+
+
+@pytest.mark.parametrize("refuse", [False, True])
+def test_a_second_delete_keeps_a_replacement(tmp_path: Path, refuse: bool) -> None:
+    opened(tmp_path)
+    save(VIDEO, LINK)
+    old = tmp_path / "library" / WEBM.name
+    old.write_bytes(b"original")
+    run.save_shelf(SaveShelf((SONG,), (WEBM,), ended=(LINK.ref,)), unheard)
+    save()
+    run.delete_audio(IN_USE, unheard)
+    copy = tmp_path / "new"
+    copy.write_bytes(b"replacement")
+    copy.replace(old)
+    if refuse:
+        refused(BACK)
+    else:
+        run.save_shelf(BACK, unheard)
+    save()
+    run.delete_audio(IN_USE, unheard)
+    assert (run.delete_waiting(), opened(tmp_path)) == ((), ())
+    assert old.read_bytes() == b"replacement"

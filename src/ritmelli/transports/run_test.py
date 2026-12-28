@@ -33,6 +33,7 @@ from ritmelli.ports.voice_changer.voice_manifest import VoiceManifest
 from ritmelli.ports.window import run as window
 from ritmelli.sources import children
 from ritmelli.storage.legacy import folder
+from ritmelli.storage.shelf import run as shelf
 from ritmelli.transports import run, run_log
 from ritmelli.transports.run_log_test import undated
 
@@ -115,7 +116,7 @@ def first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[object]:
 
 
 def test_the_assembly_on_port_0_serves_127_0_0_1_only_and_ends_its_streams_and_threads(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def randbits(bits: int, /) -> int:
         return 2**bits - 1
@@ -123,9 +124,11 @@ def test_the_assembly_on_port_0_serves_127_0_0_1_only_and_ends_its_streams_and_t
     monkeypatch.setattr(secrets, "randbits", randbits)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
-    quiet(monkeypatch, [])
+    happened: list[object] = []
+    quiet(monkeypatch, happened)
     before = set(threading.enumerate())
     running = run.served(0)
+    monkeypatch.setattr(shelf, "delete_waiting", lambda: tuple(happened))
     started = set(threading.enumerate()) - before
     ours = {each for each in started if not isinstance(each, threading.Timer)}
     try:
@@ -136,6 +139,7 @@ def test_the_assembly_on_port_0_serves_127_0_0_1_only_and_ends_its_streams_and_t
         listening = running.runner.addresses
     finally:
         running.close()
+    assert capsys.readouterr().err == "sound started\nsound stopped\n"
     assert (contract.status, listening) == (200, [("127.0.0.1", running.port)])
     assert running.hosts == {address, f"localhost:{running.port}"}
     assert (caps["role"], now["state"]["queue"]["seed"]) == ("pc", 2**63 - 1)

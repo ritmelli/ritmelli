@@ -1,11 +1,10 @@
+import json
 import os
 import shutil
 import sys
-from dataclasses import asdict
 from errno import EACCES, ENOSPC
 from os import utime
 from pathlib import Path
-from time import time_ns
 from unittest.mock import DEFAULT, Mock, patch
 
 import pytest
@@ -16,7 +15,6 @@ from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk, effects
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import file, run
-from ritmelli.storage.shelf.file import WaitingFile
 
 ONE = "fixture0001"
 TWO = "fixture0002"
@@ -38,7 +36,7 @@ def saved(folder: Path, *names: str) -> tuple[Record, ...]:
 
 def deleted(folder: Path, *names: str) -> Path:
     saved(folder, *names)
-    run.save_shelf(SaveShelf((), waiting=names), unheard)
+    run.save_shelf(SaveShelf(()), unheard)
     return folder / "library"
 
 
@@ -59,15 +57,12 @@ def test_a_start_deletes_only_the_files_that_a_delete_left_and_nothing_needs(
 ) -> None:
     names = ("gone", "named", "in_v070", "aside", "longer", "newer", "asked", "missing")
     library = deleted(tmp_path, *names)
-    shelf, loose = disk.read(library / "shelf.json"), tmp_path / "loose.webm"
-    loose.write_text("loose", "utf-8")
-    os.utime(loose, ns=(1, 1))
-    outside: Json = asdict(WaitingFile("../loose.webm", 5, 1, loose.stat().st_ino))
-    assert isinstance(shelf, dict)
-    listed = shelf["waiting"]
-    assert isinstance(listed, list)
-    shelf["waiting"] = [*listed, "gone.webm", {"file": "gone.webm"}, outside]
-    row: Json = {"id": "n", "title": "N", "added": "2000", "file": "Named.webm"}
+    shelf = json.loads((library / "shelf.json").read_bytes())
+    loose = tmp_path / "loose.webm"
+    loose.hardlink_to(library / "gone.webm")
+    outside = {**shelf["waiting"][0], "file": "../loose.webm"}
+    shelf["waiting"].extend(["gone.webm", {"file": "gone.webm"}, outside])
+    row = {"id": "n", "title": "N", "added": "2000", "file": "Named.webm"}
     shelf["records"] = [row, "row", {"id": 7, "file": "aside.webm"}]
     shelf["downloads"] = [{"ref": "youtube:Asked", "label": "A", "starts": 0}]
     disk.write(library / "shelf.json", shelf)
@@ -84,14 +79,14 @@ def test_a_start_deletes_only_the_files_that_a_delete_left_and_nothing_needs(
     assert (there(library), loose.exists()) == ({*names} - {"gone", "missing"}, True)
     assert disk.read(library / "shelf.json") == shelf
     run.save_shelf(SaveShelf(()), unheard)
-    assert (library / "shelf.json").read_text("utf-8").count('"modified"') == 1
+    assert (library / "shelf.json").read_text("utf-8").count('"modified"') == 2
 
 
 @patch("time.time_ns", lambda: 2_000_000_099)
 def test_a_file_waits_for_a_possible_download(tmp_path: Path) -> None:
-    def replace_after_date(path: Path, *, ns: tuple[int, int] | None = None) -> None:
-        utime(path, ns=ns or (0, time_ns()))
-        assert ns is None or path.stat().st_mtime == 2
+    def replace_after_date(path: Path, *, ns: tuple[int, int]) -> None:
+        utime(path, ns=ns)
+        assert path.stat().st_mtime == 2
         if path.stem == TWO:
             path.write_bytes(b"replacement")
             utime(path, (3, 3))
@@ -139,13 +134,13 @@ def test_only_a_full_disk_allows_deletion_before_the_save(tmp_path: Path) -> Non
     library = tmp_path / "library"
     for code in (EACCES, ENOSPC):
         saved(tmp_path, ONE)
-        refused(SaveShelf((), waiting=(ONE,)), code)
+        refused(SaveShelf(()), code)
         assert (run.delete_waiting(), there(library)) == ((), {ONE})
         run.delete_audio(DeleteAudio(ONE, in_use=False), unheard)
         assert there(library) == ({ONE} if code == EACCES else set())
     saved(tmp_path, ONE)
     with patch.object(Path, "is_file", side_effect=PermissionError):
-        run.save_shelf(SaveShelf((), waiting=(ONE,)), unheard)
+        run.save_shelf(SaveShelf(()), unheard)
     assert run.opened(tmp_path, State())[0][LibraryState].shelf == ()
     assert there(library) == {ONE}
 
@@ -154,9 +149,8 @@ def test_a_refused_save_keeps_replacements_and_new_requests(tmp_path: Path) -> N
     names = ("held", ONE, TWO, "third", "replaced")
     shelf, library = saved(tmp_path, *names), tmp_path / "library"
     copy = shutil.copy2(library / "replaced.webm", tmp_path)
-    run.save_shelf(SaveShelf((), waiting=names), unheard)
+    run.save_shelf(SaveShelf(()), unheard)
     os.replace(copy, library / "replaced.webm")
-    run.save_shelf(SaveShelf((), waiting=("replaced",)), unheard)
     run.delete_audio(DeleteAudio("replaced", in_use=False), unheard)
     asked = (DownloadAsked(f"youtube:{TWO}", "T"),)
     wanted = SaveShelf((*shelf[:2], shelf[4]), asked=asked)

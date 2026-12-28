@@ -5,7 +5,6 @@ from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from dataclasses import asdict, dataclass, fields, replace
 from errno import ENOSPC
-from functools import cached_property
 from pathlib import Path, PureWindowsPath
 
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
@@ -41,7 +40,7 @@ class Opened:
     cited: set[str]
     undeletable: str | None
     pending: dict[str, Path]
-    on_disk: tuple[WaitingFile, ...]
+    waiting: dict[str, WaitingFile]
     refused: int | None = None
 
 
@@ -154,8 +153,10 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
     saves = Saves(here / NAME, None)
+    cited |= _names(row for row in shelf.aside if isinstance(row, dict))
+    waiting = {ntpath.normcase(e.file): e for e in shelf.waiting}
     blocked = shelf.blocked or note
-    memory[:] = [Opened(here, saves, shelf, files, cited, blocked, {}, shelf.waiting)]
+    memory[:] = [Opened(here, saves, shelf, files, cited, blocked, {}, waiting)]
     saves.kept = tuple(records), {**files}, left(file.STARTS)
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), (*notes, *delete_waiting())
@@ -179,98 +180,66 @@ def _seen(path: Path, /) -> WaitingFile | None:
     return at and WaitingFile(path.name, at.st_size, at.st_mtime_ns, at.st_ino)
 
 
-def _named(now: Opened, /) -> set[str]:
-    aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
-    return now.cited | _names(now.shelf.records) | aside
+def _protected(now: Opened, rows: Iterable[Mapping[str, Json]], /) -> set[str]:
+    named = now.cited | _names(now.shelf.records)
+    videos = {ntpath.normcase(str(row["ref"]).partition(":")[2]) for row in rows}
+    if any("\\" in video for video in videos):
+        return named.union(now.waiting)
+    return named | {name for name in now.waiting if name.rpartition(".")[0] in videos}
 
 
-@dataclass
-class _Downloads:
-    rows: Iterable[Mapping[str, Json]]
-
-    @cached_property
-    def videos(self) -> set[str] | None:
-        """None means a link that names no video may be of any song."""
-        videos: set[str] = set()
-        for row in self.rows:
-            ref = str(row["ref"])
-            if "/" in ref:
-                return None
-            videos.add(ntpath.normcase(ref.partition(":")[2]))
-        return videos
-
-    def may_need(self, each: WaitingFile, /) -> bool:
-        videos = self.videos
-        return videos is None or ntpath.normcase(each.file).rpartition(".")[0] in videos
-
-
-def _let_go(
-    now: Opened, named: set[str], downloads: _Downloads, each: WaitingFile, /
-) -> None:
-    if downloads.may_need(each):
-        return
+def _let_go(now: Opened, name: str, /) -> None:
+    each = now.waiting[name]
     path = now.here / each.file
-    if ntpath.normcase(each.file) not in named and _seen(path) == each:
+    if _seen(path) == each:
         path.unlink()
-    others = tuple(other for other in now.shelf.waiting if other != each)
-    now.shelf = replace(now.shelf, waiting=others)
+    del now.waiting[name]
 
 
 def delete_waiting() -> tuple[str, ...]:
     """As the app opens, and as it closes once the sound let go of each file."""
     now = _opened()
-    named = _named(now)
-    downloads = _Downloads(now.shelf.downloads)
+    if now.undeletable or now.refused:
+        return ()
     notes: list[str] = []
-    for each in () if now.undeletable or now.refused else now.shelf.waiting:
+    for name in now.waiting.keys() - _protected(now, now.shelf.downloads):
         try:
-            _let_go(now, named, downloads, each)
+            _let_go(now, name)
         except OSError as error:
-            notes.append(f"{LIBRARY}/{each.file} waits for the next start. {error}")
+            audio = now.waiting[name].file
+            notes.append(f"{LIBRARY}/{audio} waits for the next start. {error}")
     return tuple(notes)
 
 
 def _delete(now: Opened, path: Path, /) -> None:
     """Only a full disk needs the space before the shelf can be saved."""
-    if now.refused in (None, ENOSPC):
-        downloads = _Downloads(now.shelf.downloads)
-        for each in now.shelf.waiting:
-            if each.file == path.name:
-                _let_go(now, _named(now), downloads, each)
+    name = ntpath.normcase(path.name)
+    if now.refused in (None, ENOSPC) and name in now.waiting:
+        if name not in _protected(now, now.shelf.downloads):
+            _let_go(now, name)
 
 
-def _keep_unsaid(now: Opened, named: set[str], asked: _Downloads, /) -> None:
+def _keep_unsaid(now: Opened, wanted: set[str], /) -> None:
     """Change the date in NTFS ticks so a stale entry cannot delete a wanted file."""
-    for each in now.on_disk:
-        path = now.here / each.file
-        if ntpath.normcase(each.file) in named or asked.may_need(each):
-            with suppress(OSError):
-                if _seen(path) == each:
-                    stamp = time.time_ns() // 100 * 100
-                    os.utime(path, ns=(stamp, stamp))
-                    dated = replace(each, modified=stamp)
-                    rows = [dated if e == each else e for e in now.shelf.waiting]
-                    now.shelf = replace(now.shelf, waiting=tuple(rows))
+    for each in now.shelf.waiting:
+        path, name = now.here / each.file, ntpath.normcase(each.file)
+        with suppress(OSError):
+            if name in wanted and _seen(path) == each:
+                stamp = time.time_ns() // 100 * 100
+                os.utime(path, ns=(stamp, stamp))
+                now.waiting[name] = replace(each, modified=stamp)
 
 
-def _delete_copy(
-    now: Opened,
-    copy: Path,
-    named: set[str],
-    downloads: _Downloads,
-    waiting: dict[str, WaitingFile],
-    /,
-) -> None:
+def _delete_copy(now: Opened, copy: Path, protected: set[str], /) -> None:
     """A copy that the disk refuses to delete stays, and nothing fails."""
     waits = ntpath.normcase(copy) in now.pending
     name = ntpath.normcase(copy.name)
-    if now.undeletable or waits or name in named:
-        return
-    with suppress(OSError):
-        if entry := waiting.get(name):
-            _let_go(now, named, downloads, entry)
-        else:
-            copy.unlink()
+    if not (now.undeletable or waits or name in protected):
+        with suppress(OSError):
+            if name in now.waiting:
+                _let_go(now, name)
+            else:
+                copy.unlink()
 
 
 def _found(now: Opened, record: str, /) -> Path | None:
@@ -294,30 +263,29 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     new = {e.record: {"file": e.name} for e in effect.files if e not in copies}
     rows = [asdict(record) | new.get(record.id, {}) for record in effect.shelf]
     asked = [asdict(each) for each in effect.asked]
+    before = _files(now.shelf.records)
     now.shelf, data = file.written(now.shelf, rows, now.files, asked, effect.ended)
-    now.files |= _files(now.shelf.records)
-    waiting = {ntpath.normcase(each.file): each for each in now.shelf.waiting}
-    for record in effect.waiting:
-        path = _audio(now.here, now.files.get(record))
+    files = _files(now.shelf.records)
+    now.files |= files
+    for record in (key for key in before if key not in files):
+        path = _audio(now.here, before[record])
         with suppress(OSError):
             if path and (seen := _seen(path)):
-                waiting.setdefault(ntpath.normcase(path.name), seen)
-    named = _named(now)
-    kept = tuple(e for name, e in waiting.items() if name not in named)
-    now.shelf = replace(now.shelf, waiting=kept)
+                now.waiting.setdefault(ntpath.normcase(path.name), seen)
+    kept = tuple(e for name, e in now.waiting.items() if name not in now.cited)
     if kept:
         data["waiting"] = [asdict(each) for each in kept]
-    gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
+    gets = effect.shelf, files, left(file.STARTS)
     try:
         now.saves.write(data, gets, emit)
     except OSError as error:
         now.refused = error.errno
-        _keep_unsaid(now, named, _Downloads(asked))
+        _keep_unsaid(now, _protected(now, asked))
         raise
-    now.refused, now.on_disk = None, kept
-    downloads = _Downloads(now.shelf.downloads)
+    now.refused, now.shelf = None, replace(now.shelf, waiting=kept)
+    protected = _protected(now, now.shelf.downloads)
     for each in copies:
-        _delete_copy(now, now.here / each.name, named, downloads, waiting)
+        _delete_copy(now, now.here / each.name, protected)
 
 
 @runs(FindAudio, rail="storage")

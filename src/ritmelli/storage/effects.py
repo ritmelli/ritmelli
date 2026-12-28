@@ -24,14 +24,13 @@ class AudioFile:
 @dataclass(frozen=True)
 class SaveShelf(Effect):
     """A limited number of the next starts ask again for each download asked, until it
-    is ended. The write that puts its record on the shelf ends it. waiting has the ids
-    of the records deleted, whose files go once nothing uses them."""
+    is ended. The write that puts its record on the shelf ends it. A record leaving
+    the shelf lists its file for deletion once nothing uses it."""
 
     shelf: tuple[Record, ...]
     files: tuple[AudioFile, ...] = ()
     asked: tuple[DownloadAsked, ...] = ()
     ended: tuple[str, ...] = ()
-    waiting: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -80,7 +80,7 @@ class Delete(Command):
         handed = _tempo_to_video(kept, record)
         ordered = order_by_tempo(handed.state)
         left = ordered.state
-        saved = (SaveShelf(shelf, waiting=(self.id,)), *handed.effects)
+        saved = (SaveShelf(shelf), *handed.effects)
         deleted = DeleteAudio(self.id, in_use(state, ref))
         effects = saved if library.analyzing == self.id else (*saved, deleted)
         if record.lufs is not None and record.youtube_id is not None:
