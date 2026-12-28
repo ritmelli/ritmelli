@@ -278,13 +278,13 @@ def test_a_no_counts_from_the_next_report_on(
     run.sender.start()
     assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["g"])
     assert (asked.count("a"), asked.count("f"), recorded) == (2, 5, [])
-
     whens = ("asks", "connects", "answers", "draws", "posts", "sleeps", "sleeps")
     seq, off = ((NO, YES), (OLDER, YES), (NO,)) * 2, Choice("off", "3")
     scan = (("reads", (NO, YES)), ("reads", (off, YES)), ("reads", (off,)))
     for n, (when, said) in enumerate((*scan, *zip(whens, (*seq, (off,)), strict=True))):
         run, codes = chosen(tmp_path / str(n), when, *said, fail=when in whens[1::2])
-        assert run.posted == [(0, "a" if when == "posts" else "c"), (60, "c")]
+        first = "a" if when == "posts" else "c"
+        assert run.posted == [(0, first), (sender.RETRIES[0], "c")]
         assert (run.tries, len(recorded)) == (2 + (when in whens[1:3]), n + 1)
         assert run.rests[0] == (0, None) and len(codes) == 2
         assert when != "sleeps" or run.rests[3] == (0, None)
