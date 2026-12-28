@@ -2,4 +2,4 @@
 file = "src/ritmelli/ports/sound_device/start.py"
 function = "ReaderRing"
 change = "counting: tuple[Sound, int] | None = None -> pass"
-why = "Each lap calls target before the first count. That sets counting and the regular count clears it before a tone can read it. Strict type checking requires the initial declaration."
+why = "Strict typing requires this declaration. Each mapped lap sets counting in target before any count. A pending tone can read first and leaves counting for the regular count to clear."

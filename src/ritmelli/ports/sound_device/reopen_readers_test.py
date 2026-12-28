@@ -47,13 +47,23 @@ def test_only_readers_active_after_opening_start_recovery(game: Game) -> None:
     assert game.told(8) == [BACK] and game.told(0) == [LOST]
 
     def release() -> list[int]:
-        live = [0] if game.owners[0] else []
-        game.owners[0] = 0
-        return live
+        owner, game.owners[0] = game.owners[0], 0
+        return [0] if owner else []
 
     with patch.object(Ring, "_alive", on_call(release)):
         assert game.lap(9) == 1
     assert game.told() == [BACK] and game.told(0) == [LOST]
+    send_test_tone(tone, game.posted.append)
+    with patch.object(Ring, "readers", side_effect=OSError()):
+        game.lap()
+    game.owners[0] = 2
+    with patch.object(Ring, "_alive", on_call(release)):
+        assert game.sounds[0].retry_tone() == 0
+    assert game.told(0) == [fx.ToneSent(tone, 1)]
+    for target in (123, 0):
+        assert game.told(7) == [BACK] and game.lap(0) == 0
+        game.sounds[0].switch_during_loss(game, target)
+        assert game.told(0) == [] and game.record["alvo"][0] == target
 
 
 def test_a_tone_counts_its_block_without_changing_recovery(game: Game) -> None:
@@ -76,21 +86,15 @@ def test_a_tone_counts_its_block_without_changing_recovery(game: Game) -> None:
 
     def handover(slots: Iterable[object]) -> Iterator[tuple[int, object]]:
         for index, slot in enumerate(slots):
-            if index == 1:
+            if index == 1 and game.slots["lido"][0] < game.record["escrito"][0]:
                 game.owners[0] = 0
                 game.slots["batida"][2] = NOW
             yield index, slot
 
-    readers = Ring.readers
-
-    def count(ring: Ring) -> tuple[int, ...]:
-        with patch("ritmelli.audio.ring.enumerate", handover, create=True):
-            return readers(ring)
-
     game.slots["lido"][:] = game.record["escrito"][0]
     game.slots["batida"][2] = NOW - game.layout.constants["MICFX_BATIDA_MS"] - 1
     send_test_tone(tone, game.posted.append)
-    with patch.object(Ring, "readers", count):
+    with patch("ritmelli.audio.ring.enumerate", handover, create=True):
         assert game.lap(1, 0, 2) == 1
     assert game.told() == [BACK, fx.ToneSent(tone, 1)]
     assert game.owners[0] == 0 and game.lap() == 1

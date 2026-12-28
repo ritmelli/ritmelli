@@ -55,21 +55,23 @@ class Sound(BaseSound):
     def muted(self) -> bool:
         return self._lap.sharing.muted
 
+    def answering_tone(self) -> bool:
+        return bool(self._mixer.tones_taken)
+
     def use(self, device: Device, target: int) -> None:
         if not isinstance(device, Nothing):
-            self.opening, self.last_target = target and next(self._openings), target
-            if self.opening:
-                with self.mapping:
-                    old = self.snapshot() if self.snapshot else None
-                    self.before = old.baseline() if old else set()
-            else:
+            with self.mapping:
+                self.opening, self.last_target = target and next(self._openings), target
                 self.before = None
+                if self.opening:
+                    self.before = self.snapshot().baseline() if self.snapshot else set()
         super().use(device, self.opening)
 
     def relay(self, msg: messages.AudioEvent, post: Emit) -> None:
         if isinstance(msg, _Reader):
-            if msg.opening == self.opening:
-                post(msg.event)
+            with self.mapping:
+                if msg.opening == self.opening:
+                    post(msg.event)
         elif not isinstance(msg, messages.ReadersChanged):
             on_event(msg)
 
@@ -160,10 +162,21 @@ class ReaderRing(ring.Ring):
         return self, close
 
     def readers(self) -> tuple[int, ...]:
-        if self.counting is None:
+        if self.counting is None or self.counting[0].answering_tone():
             return ring.Ring.readers(copy(self).freeze())
         (sound, opening), self.counting = self.counting, None
         return copy(self).freeze().active(sound, opening)
+
+    def active(self, sound: Sound, opening: int) -> tuple[int, ...]:
+        rows = self._slots[self._alive()]
+        seen = tuple(map(int, rows["dono"]))
+        if (before := sound.before) is None or opening != sound.opening:
+            return seen
+        if before and before.issuperset(rows.tolist()):
+            return seen
+        before.clear()
+        sound.reading(opening, bool(seen))
+        return seen
 
     def freeze(self) -> "ReaderRing":
         self._slots = self._slots.copy()
@@ -171,18 +184,6 @@ class ReaderRing(ring.Ring):
 
     def baseline(self) -> set[object]:
         return set(self._slots.tolist())
-
-    def active(self, sound: Sound, at: int) -> tuple[int, ...]:
-        rows = self._slots[self._alive()]
-        seen = tuple(map(int, rows["dono"]))
-        before = sound.before
-        if before is None or at != sound.opening:
-            return seen
-        if before and before.issuperset(rows.tolist()):
-            return seen
-        before.clear()
-        sound.reading(at, bool(seen))
-        return seen
 
 
 def _ring(sound: Sound, layout: Layout) -> OpenedRing | None:

@@ -1,13 +1,13 @@
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from threading import Thread
 from unittest.mock import Mock, create_autospec, patch
 
 import pytest
 
 from ritmelli.audio import effects as fx
 from ritmelli.audio.messages import BLOCK, RingFailed
-from ritmelli.audio.ring import Ring
 from ritmelli.audio.ring_test import NOW
 from ritmelli.audio.run import meter, mute_voice
 from ritmelli.audio.tuning import RING_RETRY_S
@@ -34,6 +34,20 @@ class Steps(start.Sound):
         while self._outbox:
             assert not isinstance(self._outbox[0], RingFailed)
             self._on_event(self._outbox.popleft())
+
+    def switch_during_loss(self, game: "Game", target: int) -> None:
+        def enqueue(event: Event) -> None:
+            switch.start()
+            switch.join(0.05)
+            assert event == LOST and self.mapping.locked() and self.opening == old
+
+        old, switch = self.opening, Thread(target=game.reopen, args=(game.lap, target))
+        self.relay(self._outbox.popleft(), enqueue)
+        switch.join()
+
+    def retry_tone(self) -> int:
+        assert isinstance(self._outbox.popleft(), RingFailed)
+        return self.lap(RING_RETRY_S)
 
     def stop(self) -> None:
         self._lap.close()
@@ -102,22 +116,22 @@ def game(
             ring.setattr(start, "open_mapped", on_call(lambda: None))
         g = Game(monkeypatch, layout, opening != "ready")
     yield g
+    closed = g.closed
     g.stop()
-    assert g.sounds[0].snapshot is None and g.closed == 1
+    assert g.sounds[0].snapshot is None and g.closed == closed + 1
     assert g.record["alvo"][0] == g.record["sem_voz"][0] == 0
 
 
 def test_a_paused_reader_cannot_delay_mute_for_another_game(game: Game) -> None:
     def muted() -> None:
+        game.slots["batida"][0] += 1
         assert game.lap() == 2
+        assert game.record["batida_app"][0] == game.slots["batida"][0]
         assert (game.record["alvo"][0], game.record["sem_voz"][0]) == (123, 1)
 
-    advance = on_call(lambda: game.slots["batida"].put(0, NOW + 1))
     assert game.lap(1, 0, 2) == 2 and game.record["sem_voz"][0] == 0
     mute_voice(fx.MuteVoice(on=True), game.posted.append)
-    with patch.object(Ring, "session_voice", advance):
-        muted()
-    assert game.record["batida_app"][0] == NOW
+    muted()
     assert game.reopen(muted) == [
         effects.DevicesOpened(game.request, UMC, HEADSET_OUT),
         effects.MicChecked(UMC, True),
