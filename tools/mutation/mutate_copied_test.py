@@ -4,7 +4,6 @@ import subprocess
 import sys
 from ctypes import Array, c_uint32
 from pathlib import Path
-from subprocess import TimeoutExpired
 from typing import IO
 from unittest.mock import Mock, call
 
@@ -27,26 +26,27 @@ def test_pytest_supervision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(subprocess, "Popen", run := Mock(return_value=worker))
     system.ctypes.CDLL.return_value.prctl.side_effect = [0] * 17 + [-1]
     system.Path.return_value.read_bytes.side_effect = [b"12 34 "] + [b""] * 17
-    sig, term, usr, late = system.signal, -15, -10, TimeoutExpired("", 4)
+    sig, term, usr, late = system.signal, -15, -10, subprocess.TimeoutExpired("", 4)
     sig.SIGTERM, sig.Signals = -term, {"SIGUSR1": -usr}
-    worker.wait.side_effect = [usr, usr, 0, -9, term, late, TimeoutError, usr, usr, 1]
-    fail, exits = mutate.TEST_FAILED, [0] + [1] * 6 + [2, 2, None, term]
-    worker.poll.side_effect = [None] * 6 + exits + [None] * 24 + [fail, fail]
-    system.select.select.side_effect = [(0,)] + [(1,)] * 4 + [(0,), (1,)] * 8
+    worker.wait.side_effect = [usr, 0, -9, term, late, TimeoutError, usr, usr, 1]
+    fail, exits = mutate.TEST_FAILED, [None, 0] + [None, 1] * 3 + [None, 2, None, term]
+    worker.poll.side_effect = [None] * 2 + exits + [None] * 18 + [fail, fail]
+    system.select.select.side_effect = [(0,), (1,), (1,)] + [(0,), (1,)] * 14
     system.time.monotonic.side_effect = [5, 8.995] + [0] * 16
     args = ["mutate.py", "--pytest", "8", "python", "--junitxml", str(report)]
     assert mutate.run(args) == mutate.TEST_TIMEOUT
     system.print.assert_called_once_with(system.os.getpid(), flush=True)
     assert system.ctypes.CDLL.mock_calls == [call(None), call().prctl(36, 1, 0, 0, 0)]
     system.Path.assert_called_with("/proc/thread-self/children")
-    run.assert_called_with(args[3:], stdin=subprocess.DEVNULL, stdout=sys.stderr)
     sig.signal.assert_called_once_with(sig.SIGTERM, sig.default_int_handler)
-    assert system.select.select.call_args_list == [call([sys.stdin], [], [], 0.01)] * 2
+    polls = [call([sys.stdin], [], [], t) for t in (0, 0.01)]
+    assert system.select.select.call_args_list == polls
     worker.wait.assert_called_once_with(timeout=4)
     assert system.terminate.call_args_list == [call(12), call(34)]
     assert system.os.waitpid.call_args_list == [call(12, 1), call(34, 1)]
     system.time.sleep.assert_called_once_with(pytest.approx(0.005))
     assert mutate.run(args) == 1, "stop request already pending at launch"
+    run.assert_called_once_with(args[3:], stdin=subprocess.DEVNULL, stdout=sys.stderr)
     assert mutate.run(args) == 0
     for tag, result in (("passed", 1), ("error", fail), ("failure", fail)):
         report.write_bytes(f"<testcase><{tag}/></testcase>".encode())
@@ -58,22 +58,21 @@ def test_pytest_supervision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     args[1], worker.returncode = "--guard", None
     assert [mutate.run(args) for _ in range(3)] == [1, 1, fail]
     run.assert_called_with(args[3:], start_new_session=True)
-    assert worker.send_signal.call_args_list == [call(-usr)] * 8
+    assert worker.send_signal.call_args_list == [call(-usr)] * 7
     with pytest.raises(OSError, match="cannot adopt"):
         mutate.run(args)
 
 
 def test_the_limit_on_failed_pytest_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     process, limit = Mock(pid=123, returncode=-9), mutate.TESTS_TIMEOUT
-    monkeypatch.setattr(mutate, "windows_job", Mock(return_value=None))
     monkeypatch.setattr(mutate, "time", clock := Mock())
     monkeypatch.setattr(mutate, "terminate", kill := Mock())
     reap = Mock(side_effect=[(0, 0), ChildProcessError, (789, 0)])
     monkeypatch.setattr(os, "waitpid", reap)
     clock.monotonic.side_effect = [0] + [limit - 0.5] * 8
-    late, exchange = TimeoutExpired("", limit), process.communicate
+    late, exchange = subprocess.TimeoutExpired("", limit), process.communicate
     exchange.side_effect = [late] + [(b"456",)] * 5 + [(b"789",), (b"",)]
-    with pytest.raises(TimeoutExpired):
+    with pytest.raises(subprocess.TimeoutExpired):
         mutate.finish(process, None)
     assert exchange.call_args_list == [call(timeout=limit * 0.75), call(timeout=0.5)]
     kill.assert_called_once_with(-123)
@@ -94,10 +93,10 @@ def test_the_limit_on_failed_pytest_cleanup(monkeypatch: pytest.MonkeyPatch) -> 
     assert mutate.failure(Path(), test) is None
     process.returncode = mutate.TEST_TIMEOUT
     assert mutate.failure(Path(), test) == b"the tests ran past %d s\n" % limit
-    killed = (-9, RuntimeError)
-    for code, error in ((mutate.CLEANUP_TIMEOUT, TimeoutExpired), killed, killed):
+    dead = (-9, RuntimeError)
+    for code, err in ((mutate.CLEANUP_TIMEOUT, subprocess.TimeoutExpired), dead, dead):
         process.returncode = code
-        with pytest.raises(error, match="pytest"):
+        with pytest.raises(err, match="pytest"):
             mutate.finish(process, None)
     assert reap.call_args_list == [call(456, 1), call(456, 1), call(789, 1)]
 
@@ -154,7 +153,7 @@ def test_run():
 
 def test_the_windows_job_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     steps, process, left = Mock(), Mock(pid=321, returncode=1), iter([2, 1, 0, 0, 1, 0])
-    job, limit = steps.job.return_value, mutate.TESTS_TIMEOUT
+    job, limit, tests = steps.job.return_value, mutate.TESTS_TIMEOUT, [Path("test.py")]
 
     def opened(command: list[str], stdout: IO[bytes], **options: int) -> object:
         assert options["creationflags"] == mutate.CREATE_SUSPENDED
@@ -176,14 +175,14 @@ def test_the_windows_job_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     load = Mock(return_value=Mock(QueryInformationJobObject=query))
     monkeypatch.setattr(ctypes, "WinDLL", load, raising=False)
     clock.monotonic.side_effect = [0, 0, 1, limit - 0.003, limit]
-    assert mutate.failure(Path(), [Path("test.py")]) == b"failed"
+    assert mutate.failure(Path(), tests) == b"failed"
     assert process.wait.call_args_list == [call(timeout=limit)] * 2
     assert steps.mock_calls == [call.job(321), call.resume(321), call.job().end()]
     load.assert_called_once_with("kernel32")
     durations: list[float] = []
     clock.monotonic = lambda: sum(durations)
-    process.wait.side_effect = [TimeoutExpired("pytest", limit), 0]
-    assert mutate.failure(Path(), [Path("test.py")]) == b"the tests ran past 120 s\n"
+    process.wait.side_effect = [subprocess.TimeoutExpired("pytest", limit), 0]
+    assert mutate.failure(Path(), tests) == b"the tests ran past %d s\n" % limit
     process.wait.side_effect = lambda timeout=0.0: durations.append(timeout)
     for elapsed in (0.25, limit + 1):
         job.end.side_effect = lambda cost=elapsed: durations.append(cost)
@@ -197,7 +196,7 @@ def test_the_windows_job_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
         mutate.finish(process, job)
     steps.job.return_value = None
     with pytest.raises(OSError, match="Windows refused the job for pytest"):
-        mutate.failure(Path(), [Path("test.py")])
+        mutate.failure(Path(), tests)
     assert process.mock_calls[-2:] == [call.kill(), call.wait(timeout=limit)]
 
 

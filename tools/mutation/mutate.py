@@ -242,23 +242,21 @@ def mutant(source: bytes, node: Node, new: str) -> bytes:
 
 
 def supervise(argv: list[str], limit: float, guard: bool) -> int:
-    if ctypes.CDLL(None).prctl(SET_CHILD_SUBREAPER, 1, 0, 0, 0):
-        raise OSError("cannot adopt programs started by pytest")
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         if guard:
             worker = subprocess.Popen(argv, start_new_session=True)
         else:
             print(os.getpid(), flush=True)
+            if select.select([sys.stdin], [], [], 0)[0]:
+                return 1
             worker = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=sys.stderr)
-        ran_before_stop = False
         while worker.poll() is None and not select.select([sys.stdin], [], [], 0.01)[0]:
-            ran_before_stop = not guard
+            pass
         if (code := worker.poll()) is None:
             timeout_signal = signal.Signals["SIGUSR1"]
             if not guard:
                 worker.send_signal(timeout_signal)
-            requested = ran_before_stop and worker.returncode is None
+            requested = not guard and worker.returncode is None
             code = worker.wait(timeout=limit / 2)
             if requested and code == -timeout_signal:
                 return TEST_TIMEOUT
@@ -436,6 +434,9 @@ def main(root: Path, base: str) -> int:
 
 def run(args: list[str]) -> int:
     if args[1] in ("--guard", "--pytest"):
+        if ctypes.CDLL(None).prctl(SET_CHILD_SUBREAPER, 1, 0, 0, 0):
+            raise OSError("cannot adopt programs started by pytest")
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
             return supervise(args[3:], float(args[2]), args[1] == "--guard")
         except (subprocess.TimeoutExpired, TimeoutError):
