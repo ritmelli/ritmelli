@@ -179,8 +179,8 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
         if seen is not now.theirs:
             now.saves.kept = seen[0]
             kept, extra = (
-                {k: new[k] for k, v in old.items() if k in new and new[k] == v}
-                for old, new in zip(now.theirs, seen, strict=True)
+                {k: d[k] for k, v in now.theirs[i].items() if k in d and d[k] == v}
+                for i, d in enumerate(seen)
             )
             memory[0] = now._replace(known=None, theirs=(kept, extra))
         now.saves.turn(_unsaved(now), emit)
