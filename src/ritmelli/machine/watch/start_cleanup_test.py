@@ -29,10 +29,11 @@ def test_an_alarm_inside_set_reaches_the_caller_after_the_event_is_set(
 ) -> None:
     request, worker, signals = Mock(), Mock(), Mock()
     timeout = Mock(side_effect=InterruptedError)
+    frame = object()
     handlers = {signals.SIGALRM: timeout}
 
     def deliver(number: int) -> None:
-        handlers[number]()
+        handlers[number](number, frame)
 
     signals.getsignal.side_effect = handlers.get
     signals.signal.side_effect = handlers.__setitem__
@@ -55,7 +56,7 @@ def test_an_alarm_inside_set_reaches_the_caller_after_the_event_is_set(
             stopped.set()
     assert event.is_set()
     assert handlers[signals.SIGALRM] is timeout
-    timeout.assert_called_once()
+    timeout.assert_called_once_with(signals.SIGALRM, frame)
     [finish] = request.addfinalizer.call_args.args
     finish()
     assert stopped.is_set() and freed.is_set()
@@ -98,8 +99,9 @@ def test_cleanup_waits_for_a_worker_still_listed_after_the_second_join(
     clock.monotonic.return_value = limit / 2
 
     def wait(seconds: float) -> None:
-        assert 0 < seconds <= limit - clock.monotonic()
-        clock.monotonic.return_value = limit - 0.005
+        now = clock.monotonic()
+        assert 0 < seconds <= limit - now
+        clock.monotonic.return_value = max(now + seconds, limit - 0.005)
 
     clock.sleep.side_effect = wait
     listed = Mock(side_effect=[[worker], [worker], []])
