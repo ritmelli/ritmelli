@@ -63,12 +63,17 @@ def reply(id_: str, rev: int, part: dict[str, Any]) -> dict[str, Any]:
     return {"type": "reply", "id": id_, "ok": "data" in part, "rev": rev, **part}
 
 
-async def taken(post: Mock, say: AsyncMock, *commands: tuple[str, str]) -> Commands:
-    child = Commands(post, say, lambda: say.call_count, lambda _: True)
-    child.allow({name for _, name in commands if name != "stop"})
-    for id_, name in commands:
-        child.take({"id": id_, "name": name, "args": {"text": FOLDER}})
-    return child
+async def taken(post: Mock, say: AsyncMock, *steps: tuple[str, str] | int) -> int:
+    child = Commands(post, say, lambda: say.call_count, rate := Mock(return_value=True))
+    child.allow("request volume skip pause duck".split())
+    with patch("time.monotonic", return_value=0) as now:
+        for step in steps:
+            if isinstance(step, int):
+                now.return_value = step
+                await asyncio.sleep(0)
+            else:
+                child.take({"id": step[0], "name": step[1], "args": {"text": FOLDER}})
+    return rate.call_count
 
 
 def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded(
@@ -101,30 +106,25 @@ def test_an_id_has_1_to_64_of_the_characters_allowed(recorded: Any, capfd: Any) 
     assert [c.args[0]["id"] for c in say.call_args_list] == ids
 
 
-@patch("time.monotonic", return_value=0)
-def test_a_refused_skip_stays_refused_after_a_burst(now: Mock) -> None:
-    names = ["request"] * 5 + ["volume"] * 8 + ["skip"] + ["volume"] * 569
-    post, say = Mock(side_effect=(asyncio.sleep(0, DONE) for _ in names)), AsyncMock()
-
-    async def burst() -> None:
-        child = await taken(post, say, *((str(i), n) for i, n in enumerate(names)))
-        await asyncio.sleep(0)
-        for now.return_value, id_ in ((13.5, "13"), (120, "x"), (240, "x"), (361, "y")):
-            name = "volume" if id_ == "y" else "skip"
-            child.take({"id": id_, "name": name, "args": {"text": FOLDER}})
-
-    asyncio.run(burst())
-    assert [c.args[0] for c in post.mock_calls] == ["request"] * 4 + ["volume"] * 9
-    assert say.mock_calls.count(call(reply("13", 1, error("session.too_many")))) == 2
-    say.assert_any_call(reply("x", len(names) + 2, error("session.too_many")))
+def test_a_refused_skip_stays_refused_after_a_burst() -> None:
+    names = ["volume"] * 8 + ["skip"] + ["request"] * 5 + ["volume"] * 505
+    burst = [(str(i), name) for i, name in enumerate(names)]
+    full = *burst[:9], 10, *burst[9:], 11, ("a", "skip"), ("last", "stop")
+    retry = 120, ("over", "stop"), 121, ("8", "skip"), 240, ("x", "skip")
+    ran = [*burst[:8], *burst[9:13], *burst[14:22], ("a", "skip"), ("y", "volume")]
+    for end in ((121,), (*retry, 360, ("x", "skip"), 481)):
+        post, say = Mock(side_effect=(asyncio.sleep(0, DONE) for _ in ran)), AsyncMock()
+        assert asyncio.run(taken(post, say, *full, *end, ("y", "volume"))) == len(ran)
+        assert [(c.args[2], c.args[0]) for c in post.mock_calls] == ran
+    assert say.mock_calls.count(call(reply("8", 0, error("session.too_many")))) == 2
+    say.assert_any_call(reply("x", len(names) + 4, error("session.too_many")))
 
 
-@patch("time.monotonic", iter(range(0, 10**9, 3600)).__next__)
 def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
-    done = AsyncMock(return_value=DONE)
-    post = Mock(side_effect=[asyncio.sleep(9), *(done() for _ in range(503))])
+    done, held = AsyncMock(return_value=DONE), asyncio.Event().wait()
+    post = Mock(side_effect=(done() if i else held for i in range(504)))
     ran = [("held", "skip"), *((f"ran{n}", "skip") for n in range(501))]
-    refused = [(f"no{n}", "stop") for n in range(501)]
+    refused = *((f"no{n}", "stop") for n in range(500)), 3600, ("no500", "stop")
     again = [(id_, "skip") for id_ in ("held", "ran1", "no1", "ran0", "no0")]
     asyncio.run(taken(post, AsyncMock(), *ran, *again[:2], *refused, *again))
     assert [c.args[2] for c in post.call_args_list[502:]] == ["ran0", "no0"]

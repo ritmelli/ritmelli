@@ -6,5 +6,5 @@
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T00:19:52+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T00:20:56+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "9626823308972cc1f590a69189fe5022b04d5709ca20772614485326a94f5fd0"
+  "fingerprint": "c7fe02de2f3f54d5b809f9e35f19fb87a24454a59545870ebbd9c668bf6ecadf"
 }
