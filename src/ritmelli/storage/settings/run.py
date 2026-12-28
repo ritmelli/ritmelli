@@ -68,10 +68,10 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
 
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> tuple[Settings, int | None]:
     seen, theirs = now.known, now.theirs
-    for held in looks:
-        if isinstance(held, os.stat_result):
+    for look in looks:
+        if isinstance(held := look, os.stat_result):
             size = held.st_size
-            if theirs is not now.theirs or (not seen and size == now.retry_size):
+            if seen is not now.known or size == now.retry_size:
                 continue
             held = disk.stamp(seen[0], held) if seen and size == len(seen[0]) else None
         if held is None:
@@ -80,7 +80,8 @@ def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> tuple[Settings, int |
             with suppress(ValueError):
                 doc = disk.versioned(loads(held[0].decode()), VERSION, {"values": dict})
                 if isinstance(doc, dict):
-                    seen, theirs = held, (cast(dict[str, Json], doc.pop("values")), doc)
+                    theirs = cast(dict[str, Json], doc.pop("values")), doc
+                    seen = seen if isinstance(look, os.stat_result) else held
     return theirs, len(seen[0]) if seen else None
 
 
@@ -187,6 +188,7 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             memory[0] = now._replace(known=None, retry_size=size, theirs=(kept, extra))
         now.saves.turn(_unsaved(now), emit)
         raise
-    now.saves.kept, (pending, _) = values, _theirs(now, held)
-    memory[0] = now._replace(known=sent[-1], sources=(theirs, pending), theirs=pending)
+    now.saves.kept, (due, _) = values, _theirs(now, held)
+    both = theirs, due
+    memory[0] = now._replace(known=sent[-1], retry_size=None, sources=both, theirs=due)
     now.saves.turn(False, emit)
