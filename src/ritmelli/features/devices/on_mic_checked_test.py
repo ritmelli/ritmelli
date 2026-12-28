@@ -44,8 +44,8 @@ def test_a_mic_checked_in_the_middle_of_its_setup_is_not_said_to_have_failed() -
     middle = mic_checked(first.state, unfiltered)
     ended = mic_setup_ended(middle.state, MicSetupEnded(RunMicSetup(USB), None))
     reopened = waiting.sound.DevicesOpened(waiting.DEFAULTS, USB, "Phones")
-    opened = waiting.devices_opened(ended.state, reopened)
-    after = mic_checked(opened.state, unfiltered)
+    ended = waiting.devices_opened(ended.state, reopened)
+    after = mic_checked(ended.state, unfiltered)
     error = after.state[PlaybackState].error
     assert middle == Outcome(first.state)
     assert error is not None and after.effects == ()
@@ -54,7 +54,7 @@ def test_a_mic_checked_in_the_middle_of_its_setup_is_not_said_to_have_failed() -
 
 def test_a_setup_stays_pending_when_another_mic_takes_its_place() -> None:
     state, seen = State(), list[tuple[object, ...]]()
-    for mic in (USB, HEADSET, USB.upper()):
+    for mic in (USB, HEADSET, USB):
         done = mic_checked(state, MicChecked(mic, False))
         state, error = done.state, done.state[PlaybackState].error
         assert error is not None

@@ -36,6 +36,9 @@ def _lost_reader_waited(state: State, /) -> Outcome[Result]:
         devices.active_headphones, devices.outputs
     )
     reopen = () if headphones_play_with_no_mic else (asked,)
+    if reopen:
+        pending = (*devices.mics_waiting, f"{OPENING}{asked.lane}")
+        counted = replace(counted, mics_waiting=pending)
     if counted.reader_reopens >= READER_REOPENS:
         return Outcome(state.put(counted), effects=reopen)
     again = Wait(READER_AGAIN_S, lane="devices.reader")
