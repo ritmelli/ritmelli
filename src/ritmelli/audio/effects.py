@@ -24,7 +24,7 @@ class LoadDeck(Effect):
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
     them by it. `keep_waveform` also keeps the columns when a recommendation
     arrives as a complete file. With `paused`, the deck plays nothing until a
-    ResumeDeck."""
+    ResumeDeck. Only cuts before `retry_before` defer the handover for a retry."""
 
     stream: str
     start: float
@@ -33,6 +33,7 @@ class LoadDeck(Effect):
     tag: str | None = None
     keep_waveform: bool = False
     paused: bool = False
+    retry_before: float = 0.0
 
     @property
     def streaming(self) -> bool:
