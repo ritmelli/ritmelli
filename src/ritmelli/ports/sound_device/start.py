@@ -142,7 +142,7 @@ class _ReaderRing(Ring):
     def snapshot(self) -> set[object]:
         return set(self._slots.tolist())
 
-    def active(self, sound: Sound, opening: int) -> tuple[int, ...]:
+    def active(self, sound: Sound, opening: int | None) -> tuple[int, ...]:
         before = sound.before
         self._slots = self._slots.copy()
         rows = self._slots[self._alive()]
@@ -165,8 +165,7 @@ class _ReaderRing(Ring):
 
 def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | None:
     request: tuple[int, int, int]
-    opening: int
-    seen: tuple[int, ...] | None
+    opening: int | None
 
     class FilterRing(_ReaderRing):
         def preset(self, data: bytes) -> int:
@@ -187,15 +186,14 @@ def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | Non
             return done, error
 
         def target(self, value: int) -> None:
-            nonlocal opening, seen
-            opening, seen = value, None
+            nonlocal opening
+            opening = value
             super().target(sound.last_target if value else 0)
 
         def readers(self) -> tuple[int, ...]:
-            nonlocal seen
-            if seen is None:
-                seen = copy(self).active(sound, opening)
-            return seen
+            nonlocal opening
+            current, opening = opening, None
+            return copy(self).active(sound, current)
 
     mapped = open_mapped(
         layout.map, layout.size, lambda memory: FilterRing(memory, layout, tick_ms)

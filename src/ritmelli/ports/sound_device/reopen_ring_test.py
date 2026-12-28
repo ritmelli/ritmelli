@@ -164,24 +164,26 @@ def test_only_readers_active_after_opening_start_recovery(game: Game) -> None:
     assert game.reopen(game.lap, None) == refused and game.told() == []
 
 
-def test_a_block_after_opening_counts_once_even_with_a_tone(game: Game) -> None:
+def test_a_tone_counts_its_block_without_changing_recovery(game: Game) -> None:
     game.lap(2)
     game.reopen(game.lap, None)
     assert game.told() == [BACK, LOST]
     game.reopen(lambda: game.lap(1))
     game.slots["batida"][1:] += 1
     assert game.told(1) == []
-    tone, queued = fx.SendTestTone(), Ring.queued
+    tone, queued, changes = fx.SendTestTone(), Ring.queued, iter(((1, 2), (0, 0)))
 
-    def join(ring: Ring) -> int:
-        game.slots["lido"][:] = game.record["escrito"][0]
-        game.owners[2] = 2
-        return queued(ring)
+    def after_first_block(ring: Ring) -> int:
+        if (frames := queued(ring)) == BLOCK:
+            game.owners[0], game.owners[2] = next(changes)
+            send_test_tone(tone, game.posted.append)
+        return frames
 
-    game.slots["batida"][0] += 1
-    send_test_tone(tone, game.posted.append)
-    with patch.object(Ring, "queued", join):
-        assert game.told(1) == [BACK, fx.ToneSent(tone, 1)]
+    with patch.object(Ring, "queued", after_first_block):
+        for _ in range(2):
+            game.slots["lido"][:] = game.record["escrito"][0]
+            game.lap(1, 0, 0)
+    assert game.told(0) == [BACK, fx.ToneSent(tone, 2), fx.ToneSent(tone, 0), LOST]
 
 
 def test_a_move_tells_only_the_loss_on_the_new_mic(game: Game) -> None:
