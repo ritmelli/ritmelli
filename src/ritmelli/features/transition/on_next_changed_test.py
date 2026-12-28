@@ -65,3 +65,5 @@ def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
     )
     manual = NOW_FIRST.put(PlaybackState(now, "playing")).put(start[TransitionState])
     assert next_changed(manual, NextChanged()).effects == (LOOKUP,)
+    paused = manual.put(PlaybackState(now, "paused"))
+    assert next_changed(paused, NextChanged()).effects == (LOOKUP,)

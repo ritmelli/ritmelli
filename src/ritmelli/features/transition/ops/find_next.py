@@ -3,6 +3,7 @@ from dataclasses import replace
 from ritmelli.features.playback.ops.find_stream import find_stream
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.ops.try_again import try_again
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
 
@@ -11,6 +12,9 @@ def find_next(state: State, /) -> Outcome[Result]:
     transition, items = state[TransitionState], state[QueueState].items
     if not items:
         return Outcome(state.put(replace(transition, stage="due")))
+    if items[0].similar and state[PlaybackState].status in ("paused", "loading"):
+        held = replace(transition, stage="due", qid=items[0].qid)
+        return Outcome(state.put(held), effects=try_again(state))
     return find_as(state, items[0])
 
 

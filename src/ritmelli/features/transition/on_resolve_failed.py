@@ -21,12 +21,16 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
         return given_up(state, "finding")
     if transition.stage != "finding" or items[0].ref != event.of.ref:
         return Outcome(state)
-    if (reason := event.reason) == "no longer requested":
+    reason = event.reason
+    if event.of.similar:
         deck = state[PlaybackState]
         same = deck.track and deck.track.ref == event.of.on_air
-        if same and deck.status == "playing" and possible(state) is not None:
+        if not same or possible(state) is None:
+            return Outcome(state.put(replace(transition, stage="idle", qid=None)))
+        if reason == "no longer requested" or (
+            event.again and deck.status != "playing"
+        ):
             return find_next(state)
-        return Outcome(state.put(replace(transition, stage="idle", qid=None)))
     if retry := stream_again(state, event):
         return retry
     pipe = reason.startswith(("[Errno 32] ", "[Errno 22] "))
