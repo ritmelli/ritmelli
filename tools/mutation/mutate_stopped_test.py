@@ -1,3 +1,4 @@
+import socket
 import subprocess
 import sys
 import time
@@ -33,7 +34,7 @@ LISTENER = f"""import os, signal, subprocess, sys
 from pathlib import Path
 def test_listen():
     if Path("stall").exists():
-        os.kill(os.getppid(), signal.SIGSTOP)
+        os.kill(os.getpgrp(), signal.SIGSTOP)
     subprocess.check_call([sys.executable, "-c", {HOLDER!r}], start_new_session=True)
 """
 
@@ -81,13 +82,10 @@ def test_a_file_the_catalog_kind_covers_runs_the_catalog_tests_and_another_does_
 
 
 @pytest.mark.timeout(20)
-def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_timeout_frees_port(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     test = tmp_path / "values_test.py"
     test.write_text(LISTENER, "utf-8")
-    ready = tmp_path / "ready"
-    wait = subprocess.Popen[bytes].wait
+    ready, wait = tmp_path / "ready", subprocess.Popen[bytes].wait
 
     def timed_out(process: subprocess.Popen[bytes], timeout: float) -> None:
         monkeypatch.setattr(subprocess.Popen, "wait", wait)
@@ -107,6 +105,8 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
         with monkeypatch.context() as patch, pytest.raises(subprocess.TimeoutExpired):
             patch.setattr(mutate, "TESTS_TIMEOUT", 2)
             mutate.failure(tmp_path, [test])
+        port = int((tmp_path / "port").read_bytes())
+        socket.create_server(("127.0.0.1", port)).close()
         (tmp_path / "stall").unlink()
         assert mutate.failure(tmp_path, [test]) is None
 
