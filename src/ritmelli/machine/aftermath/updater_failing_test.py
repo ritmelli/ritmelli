@@ -159,16 +159,21 @@ def test_each_failed_setup_is_told_once_even_if_the_offer_changes(pc: Pc) -> Non
     def ready(day: int, left: dict[str, int]) -> list[int]:
         return pc.read(day, "setups_failed", estado="pronta", nova=NEWEST, falhas=left)
 
-    older, newer = ("1.10.0",), ("1.11.0",)
-    for total, offers in ((3, newer * 3 + older), (4, older * 3 + newer * 3)):
-        folder = pc.folder / str(total)
+    older, newer = ("1.10.0",), ("1.11.0",) * 3
+    cases = (3, newer + older), (4, older * 3 + newer), (4, newer + older * 3)
+    for index, (total, offers) in enumerate(cases):
+        folder = pc.folder / str(index)
         for offer in (*offers, VERSION):
             publish(offer)
             run(folder)
         assert pc.read(4, "setups_failed", **run_state.read(folder)) == [total]
         publish("1.11.0")
+        withdrawn, abandoned = pc.bookmark, run(folder)[0]
         pc.version = "1.10.0"
-        assert pc.read(5, "setups_failed", **run(folder)[0]) == [2]
+        assert pc.read(5, "setups_failed", **abandoned) == [2]
+        pc.version, pc.bookmark = "1.11.0", withdrawn
+        assert pc.read(5, **abandoned) == [] and not pc.recorded
+        assert pc.read(6, **abandoned, fault=CHECK) == [0]
         pc.version, pc.bookmark = "1.2.0", None
     first, both = {"1.2.0": 1, "1.10.0": 1}, {"1.2.0": 1, "1.10.0": 2, "1.11.0": 1}
     again, twice = {"1.2.0": 1, "1.11.0": 1}, {**both, "1.11.0": 2}
@@ -219,8 +224,7 @@ def test_setups_without_a_fault(pc: Pc, monkeypatch: pytest.MonkeyPatch) -> None
         pc.version, pc.bookmark = version if early else VERSION, withdrawn
         assert pc.read(5, **abandoned) == ([] if early else [0])
         pc.version = version
-        for day in (8, 9):
-            assert pc.read(day, **abandoned, fault=CHECK) == [day - 8]
+        assert [pc.read(d, **abandoned, fault=CHECK) for d in (8, 9)] == [[0], [1]]
     ready = {"nova": NEWER, "estado": "pronta", "falhas": {version: 1}}
     pc.version, pc.bookmark = "1.2.0", None
     assert pc.read(1, **ready) == [0]

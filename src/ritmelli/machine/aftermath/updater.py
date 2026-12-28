@@ -54,8 +54,8 @@ def _on_offer(fault: Any, /) -> bool:
     )
 
 
-def _offer_and_counts(state: dict[str, Any]) -> tuple[Number, dict[Number, int]]:
-    """After withdrawal, only a unique exhausted version identifies the offer."""
+def _failures(state: dict[str, Any], mine: Number) -> tuple[Number, dict[Number, int]]:
+    """After withdrawal, the offer is past if the app has reached every candidate."""
     raw = (state.get("falhas") or dict[str, int]()).items()
     counts = {_number(v): n for v, n in raw if type(n) is int}
     if new := state.get("nova"):
@@ -64,6 +64,8 @@ def _offer_and_counts(state: dict[str, Any]) -> tuple[Number, dict[Number, int]]
         exhausted = [v for v, n in counts.items() if n >= run_state.SETUP_TRIES]
         if len(exhausted) == 1:
             return exhausted[0], counts
+        if exhausted and (latest := max(exhausted)) <= mine:
+            return latest, counts
     return (), counts
 
 
@@ -78,18 +80,18 @@ def _rows(counts: dict[Number, int]) -> Json:
     return [[*v, n] for v, n in counts.items()]
 
 
-def _capped(file: BinaryIO, /) -> bytes:
+def read_state(opening: Opening, /) -> bytes:
     """Windows refuses the swap of a file open here, so it is measured by what is read,
     and decoded once it closes."""
+    with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
+        return _capped(file)
+
+
+def _capped(file: BinaryIO, /) -> bytes:
     state = file.read(MOST_BYTES + 1)
     if len(state) > MOST_BYTES:
         raise ValueError
     return state
-
-
-def read_state(opening: Opening, /) -> bytes:
-    with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
-        return _capped(file)
 
 
 def _remaining(bookmark: Json, mine: Number, /) -> dict[str, Json]:
@@ -120,7 +122,7 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     told = _counts(kept.get("setups"))
     observed = _counts(kept.get("observed")) or told
     state: dict[str, Any] = {} if same else json.loads(data)
-    offered, counts = ((), observed) if same else _offer_and_counts(state)
+    offered, counts = ((), observed) if same else _failures(state, mine)
     if not same and any(counts.get(v, 0) < n for v, n in observed.items()):
         kept, told = {}, {}
     ahead = {v: n for v, n in counts.items() if v > mine}

@@ -180,8 +180,8 @@ def test_only_the_days_leave_the_state_that_a_round_wrote(
     run_state.write(tmp_path, {"estado": "parado", "erro": secrets, **secrets})
     state = (tmp_path / run_state.NAME).read_bytes()
     told_in(tmp_path, recorded, turns(time.time() + 3.5 * DAY, 4), state)
-    silent = [each for each in recorded if each.get("code") == "updater.silent"]
-    [told] = [{**each, "at": "", "up": 0} for each in silent]
+    recorded = [each for each in recorded if each.get("code") == "updater.silent"]
+    [told] = [{**each, "at": "", "up": 0} for each in recorded]
     about = {"process": "app", "kind": "reason", "opens": False}
     days = {"code": "updater.silent", "numbers": {"days": 3}}
     assert json.dumps(told) == json.dumps({"at": "", "up": 0, **about, **days})
