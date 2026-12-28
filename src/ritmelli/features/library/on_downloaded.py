@@ -9,7 +9,7 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, T
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
-from ritmelli.features.queue.ops.video_of import ref_by_video
+from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import Downloaded
@@ -47,25 +47,24 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     saved = SaveShelf(shelf, (AudioFile(video, event.file),), ended=(event.of.ref,))
     track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
-    if deck is None or deck.ref != event.of.ref:
+    if deck and video_of(state, deck.ref, deck.video) not in (deck.ref, hit.ref):
         return Outcome(state, effects=(saved,))
-    current = ref_by_video(deck.ref, deck.video)
-    same = current in (deck.ref, hit.ref)
-    if same and not deck.similar:
+    if deck is not None and deck.ref == event.of.ref and not deck.similar:
         if autoplay.found_of == hit.ref:
             state = state.put(replace(autoplay, seed_title=record.title))
-        elif not VIDEO_KEY.fullmatch(current):
+        elif not VIDEO_KEY.fullmatch(video_of(state, deck.ref, deck.video)):
             state = follow(state, track)
     changed = next_changed(before, state)
-    if positioned(state) is not None:
+    on_air = positioned(state)
+    if on_air is not None and on_air.ref == event.of.ref:
         return Outcome(state, effects=(saved,), events=(SwapAsked(video), *changed))
     match state[PlaybackState]:
         case PlaybackState(
-            track=Track(similar=similar, seed_title=seed_title),
+            track=Track(ref, similar=similar, seed_title=seed_title),
             status="loading" | "paused" as status,
             repeat=repeat,
             anchor=Anchor(seconds=at),
-        ) if same:
+        ) if ref == event.of.ref:
             asked = DeckAsked(
                 replace(track, similar=similar, seed_title=seed_title),
                 at,

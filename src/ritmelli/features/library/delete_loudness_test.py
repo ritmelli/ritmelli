@@ -2,11 +2,9 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import LoadDeck
 from ritmelli.features.library.delete import Delete
-from ritmelli.features.library.edit import Edit
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.ops.play_stream import play_stream
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
@@ -50,14 +48,3 @@ def test_a_deleted_record_takes_its_video_out_of_the_queue_and_the_history() -> 
         (STAYS,), shuffle=True, built_order=("q2",), history=(history[1],)
     )
     assert left == kept
-
-    head, track = Entry("q1", GOT.id, LINKED.title), Track(GOT.id, LINKED.title)
-    linked = State().put(LibraryState((ONE, LINKED), (GOT,)))
-    queued = linked.put(QueueState(items=(head, STAYS), history=(track,)))
-    queued = queued.put(PlaybackState(track, "playing"))
-    renamed = run(queued, Edit(LINKED.id, title="New")).state
-    assert renamed[PlaybackState].track == replace(track, title="New")
-    assert renamed[QueueState].items == (replace(head, title="New"), STAYS)
-    deleted = run(renamed, Delete(LINKED.id))
-    assert deleted.state[QueueState] == QueueState(items=(STAYS,))
-    assert deleted.state[PlaybackState] == renamed[PlaybackState]

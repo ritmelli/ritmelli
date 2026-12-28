@@ -36,5 +36,5 @@
     {"file": "", "rule": "Windows", "time": "2026-12-28T10:25:16+00:00", "tool": "lint-imports"},
     {"file": "src/ritmelli/features/queue/on_audio_missing_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T10:26:05+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "9496cbaed9a45c8c46744abdf3105826ed890ce71b4210eebc9a9b64bf1f5661"
+  "fingerprint": "425f331beeca1f51862efbad458e0a23a77cd176f76ca2c1d93c47da6d182cf9"
 }

@@ -15,6 +15,7 @@ from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_audio_missing import audio_missing
+from ritmelli.features.transition.on_deck_changed import deck_changed
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
 from ritmelli.features.transition.on_deck_handed_over import deck_handed_over
 from ritmelli.features.transition.on_next_changed_test import TWO as OTHER
@@ -22,7 +23,7 @@ from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.on_transition_planned import transition_planned
 from ritmelli.features.transition.ops.find_next import find_next
-from ritmelli.features.transition.state import TransitionState
+from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.storage.effects import AudioMissing, FindAudio
@@ -107,6 +108,7 @@ def test_a_prepared_link_survives_a_failed_save_and_deletion_on_air() -> None:
     failed = replace(GOT, status="error", record_id=None)
     lost = armed.state.put(LibraryState((LINKED,), (failed,)))
     air = deck_handed_over(lost, hand).state
+    assert deck_changed(air, DeckChanged(moved=False)) == Outcome(air)
     stream = air[PlaybackState].track
     assert stream and (stream.ref, stream.video) == (GOT.id, LINKED.youtube_id)
     saved = retire(air)[0][QueueState].history[-1]

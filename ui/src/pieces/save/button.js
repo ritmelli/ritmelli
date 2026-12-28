@@ -56,7 +56,7 @@ export function downloadOf(state, video) {
 /**
  * The video of a track, also of a record of the shelf: for a shelf ref, the video of the download that brought it else
  * its youtube_id; for a YouTube ref with a resolved video, the one whose save state ranks higher (saved > downloading >
- * retry > save), ignoring a link saved for another recording and breaking ties toward the resolved video.
+ * retry > save), breaking ties toward the resolved video.
  * @param {State} state
  * @param {string} ref
  * @param {string | null} [video]
@@ -66,9 +66,7 @@ export function videoOn(state, ref, video) {
   const record = state.library?.shelf.find((each) => `shelf:${each.id}` === ref);
   const fromRef = videoOf(fetched ? fetched.id : ref) || (record?.youtube_id ?? "");
   if (!video || !videoOf(ref)) return fromRef;
-  const link = saveLook(state, fromRef);
-  if (link.kept && video !== fromRef && link.kept.youtube_id !== video) return video;
-  return LOOK_RANK[saveLook(state, video).look] >= LOOK_RANK[link.look] ? video : fromRef;
+  return LOOK_RANK[saveLook(state, video).look] >= LOOK_RANK[saveLook(state, fromRef).look] ? video : fromRef;
 }
 
 /**
@@ -81,17 +79,9 @@ export function saveButton(video, title) {
   return button;
 }
 
-/**
- * @param {HTMLButtonElement} button
- * @param {State} state
- */
-function saveArgs(button, state) {
+/** @param {HTMLButtonElement} button */
+function saveArgs(button) {
   const { video, title } = button.dataset;
-  const track = state.playback?.track;
-  if (video && video === track?.video && !/^[\w-]{11}$/.test(video)) {
-    const url = videoOf(track.ref);
-    if (url.includes("://")) return { url, title };
-  }
   return video?.includes("://") ? { url: video, title } : { youtube_id: video, title };
 }
 
@@ -145,7 +135,7 @@ export function paintTrackSave(button, state, t) {
  * @param {Tools} tools
  */
 export function pressSave(button, { send, mirror, t }) {
-  const args = saveArgs(button, mirror.state);
+  const args = saveArgs(button);
   const keep = () =>
     send("save", args).then((reply) => (reply.ok ? noticeDone(t("save.started")) : notice(reply.error)));
   const { look, kept } = saveLook(mirror.state, button.dataset.video);

@@ -17,7 +17,7 @@ def deck_changed(state: State, event: DeckChanged, /) -> Outcome[Result]:
     done = None if event.moved else transition.done
     match transition:
         case TransitionState(stage="overlap", armed=Armed(entry=entry)) if (
-            on_air is not None and on_air.ref == entry.ref
+            on_air is not None and on_air.ref in (entry.ref, entry.job)
         ):
             return Outcome(state.put(replace(transition, done=done)))
         case _:

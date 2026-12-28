@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.audio.effects import LoadDeck
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
@@ -73,9 +74,13 @@ def test_saving_a_different_recording_cannot_interrupt_a_pending_skip() -> None:
     deck = PlaybackState(
         Track(GOT.id, LINKED.title), "loading", anchor=Anchor(0, 0), starting=True
     )
-    state = State().put(LibraryState((LINKED,), (GOT,))).put(deck)
+    saved = replace(LINKED, lufs=-8.5)
+    state = State().put(LibraryState((saved,), (GOT,))).put(deck)
     found = Resolved(Resolve(GOT.id, lane="deck.load"), "a", LINKED.youtube_id)
+    other = play_stream(state, replace(found, id="1234567891")).reply_on
+    assert isinstance(other, LoadDeck) and other.lufs is None
     load = play_stream(state, found)
+    assert isinstance(load.reply_on, LoadDeck) and load.reply_on.lufs == saved.lufs
     save = Save(url=LINK).apply(load.state)
     job = save.effects[-1]
     assert isinstance(job, DownloadAudio)

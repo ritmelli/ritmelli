@@ -1,10 +1,9 @@
 from dataclasses import replace
 
 from ritmelli.features.library.ops.played import downloaded_id, played
-from ritmelli.features.library.state import Record
+from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
-from ritmelli.features.queue.ops.track_video import download_refs
 from ritmelli.features.queue.ops.video_id import LINK_PREFIXES, LINK_REFS
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry
@@ -22,17 +21,20 @@ def recording(state: State, ref: str, found: Resolved, /) -> Record | None:
     return record
 
 
-def stream_ref(
-    state: State, ref: str, video: str, retained: str | None = None, /
-) -> str | None:
+def stream_ref(state: State, ref: str, retained: str | None = None, /) -> str | None:
+    video = video_of(state, ref)
     if VIDEO_KEY.fullmatch(video):
         return video
-    targets = (*download_refs(state, ref), video, f"youtube:{retained}")
-    owners = (None, ref.removeprefix("shelf:"))
-    links = (target for target in targets if target.startswith(LINK_REFS))
-    return next((link for link in links if downloaded_id(state, link) in owners), None)
+    saved = ref.removeprefix("shelf:")
+    for job in state[LibraryState].downloads:
+        if job.record_id == saved and job.id.startswith(LINK_REFS):
+            return job.id
+    for link in (video, f"youtube:{retained}"):
+        if link.startswith(LINK_REFS) and downloaded_id(state, link) is None:
+            return link
+    return None
 
 
 def as_stream[T: (Entry, Track)](state: State, each: T, /) -> T | None:
-    ref = stream_ref(state, each.ref, video_of(state, each.ref), each.video)
+    ref = stream_ref(state, each.ref, each.video)
     return replace(each, ref=ref) if ref else None
