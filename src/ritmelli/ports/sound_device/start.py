@@ -48,24 +48,24 @@ class Sound(BaseSound):
     _openings = count()
     opening = last_target = next(_openings)
     mapping = threading.Lock()
-    snapshot: Callable[[], None] | None = None
+    snapshot: Callable[[], set[object]] | None = None
+    before: set[object] | None = None
+    present: tuple[int, ...] = ()
     _reading: int | None = None
     returned: int | None = None
 
     def use(self, device: Device, target: int) -> None:
         if not isinstance(device, Nothing):
-            self.opening = target and next(self._openings)
-            self.last_target = target
-            with self.mapping:
-                if target and self.snapshot is not None:
-                    self.snapshot()
+            self.opening, self.last_target = target and next(self._openings), target
+            self.capture()
         super().use(device, self.opening)
 
-    def reading(self, opening: int, active: bool, *, closed: bool = False) -> None:
-        if closed:
-            if active and not self._lap.readers:
-                self.returned = opening
-        elif active != (opening == self._reading):
+    def capture(self) -> None:
+        with self.mapping:
+            self.before = self.snapshot() if self.opening and self.snapshot else set()
+
+    def reading(self, opening: int, active: bool) -> None:
+        if active != (opening == self._reading):
             self._reading = opening if active else None
             event = FilterReaderBack() if active else FilterReaderLost()
             self._outbox.append(_Reader(opening, event))
@@ -139,21 +139,27 @@ def chain_of() -> Callable[[bytes], Chain | str]:
 
 
 class _ReaderRing(Ring):
-    _there: set[object] | None = None
-
-    def snapshot(self) -> None:
-        self._there = set(self._slots.tolist())
+    def snapshot(self) -> set[object]:
+        return set(self._slots.tolist())
 
     def active(self, sound: Sound, opening: int) -> tuple[int, ...]:
+        before = sound.before
         self._slots = self._slots.copy()
         rows = self._slots[self._alive()]
         seen = tuple(map(int, rows["dono"]))
-        if opening and opening == sound.opening:
-            if self._there:
-                if self._there.issuperset(rows.tolist()):
-                    return seen
-                self._there.clear()
-            sound.reading(opening, bool(seen), closed=_opened is None)
+        if not opening or before is None:
+            return seen
+        if (opening, id(before)) != (sound.opening, id(sound.before)):
+            return seen
+        if before and before.issuperset(rows.tolist()):
+            sound.present = sound.present if seen else ()
+            return seen
+        before.clear()
+        previous, sound.present = sound.present, seen
+        if _opened is not None:
+            sound.reading(opening, bool(seen))
+        elif seen and not previous:
+            sound.returned = opening
         return seen
 
 
@@ -286,6 +292,7 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     import sounddevice as sd
 
     rescan(sd)
+    _sound.before = None
     opened, target = _open(sd, mic, headphones)
     _opened = opened
     _sound.use(opened.device, target)

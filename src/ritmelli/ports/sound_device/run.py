@@ -34,6 +34,7 @@ def open_devices(effect: OpenDevices, emit: Emit, /) -> None:
     try:
         opened, target = reopen(effect.mic, effect.headphones)
     except Exception as error:
+        sound.capture()
         if effect.lane == "devices.reader_reopen":
             if sound.returned == sound.opening:
                 sound.reading(sound.opening, True)

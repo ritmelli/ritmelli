@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/diagnostics/box_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:13:17+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T22:31:42+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "50af91df8005389081be696a5fa21615a9449ebfef137430875d334d1ddd3c62"
+  "fingerprint": "cff534f9de8b2f22558c6098784f058fb9c7da0290e4eb5884e1bd77fba4213c"
 }
