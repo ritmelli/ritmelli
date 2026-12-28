@@ -40,17 +40,15 @@ def test_back_on_the_same_stream_while_another_tab_has_the_turn() -> None:
     script = """
 const other = hold();
 let ready = Infinity;
-async function read(_, { ref }) {
-  calls.push(ref);
-  return now < ready ? { ok: false } : bars();
-}
-for (const ref of [stream, second]) { await play(ref); await pass(0.65); }
+function read(_, { ref }) { calls.push(ref); return now < ready ? { ok: false } : bars(); }
+for (const ref of document.hidden ? [] : [stream, second]) { await play(ref); await pass(0.65); }
 await play(stream); await pass(0.3); say(calls.length);
-ready = now + 7000;
-gate.resolve(); await other; await pass(9);
+ready = now + (document.hidden ? 0 : 7000);
+gate.resolve(); await other; await pass(document.hidden ? 2.5 : 9);
 say(calls, tabs[0].waveOf(stream)?.count);
 """
     assert ran(PAGE + DECK + script) == [[0], [["youtube:one"] * 5, 1]]
+    assert ran(PAGE + DECK + "show(false);" + script) == [[0], [["youtube:one"], 1]]
 
 
 def test_three_tabs_take_turns_and_one_that_leaves_loses_its_place() -> None:
@@ -173,9 +171,11 @@ say(calls, isKept(first), queued, waveOf(stream)?.count);
 def test_both_tabs_get_the_next_record_when_the_first_read_outlasts_its_reply() -> None:
     worker = """
 await pass(1);
-const storage = new Map();
+const markers = new Set();
+globalThis.caches = { open: k => markers.add(k), delete: k => markers.delete(k), keys: () => [...markers] };
 Object.defineProperty(globalThis, "localStorage", { value: {
-  getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k)
+  getItem(k) { return this[k]; }, setItem(k, v) { this[k] = v; },
+  removeItem(k) { if (how !== "together" || this[k] !== "waveform " + second) delete this[k]; }
 } });
 const close = how === "close", leave = () => request("waveform", { steal: true }, () => tabs.shift());
 const duration = { "shelf:long": 16000, [first]: ["sender", "waiter", "playing"].includes(how) ? 6000 : 16000 };

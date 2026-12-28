@@ -118,16 +118,6 @@ function giveUp(ref) {
   asked &&= ref !== onDeck;
 }
 
-/** @param {string} [record] Save a lock name or clear it with "". Returns the previous name. */
-function activeRecord(record) {
-  try {
-    const previous = localStorage.getItem("waveform");
-    if (record === "") localStorage.removeItem("waveform");
-    else if (record) localStorage.setItem("waveform", record);
-    return previous;
-  } catch { return null; }
-}
-
 /**
  * Queue a shared record lock right away. An exclusive request tells current holders to skip a duplicate read.
  * If the sender closes, the next turn announces the skip unless all holders have left.
@@ -145,31 +135,37 @@ async function inTurn(ref, send, before = asking) {
   const options = away ? { ifAvailable: true } : { signal };
   const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
   const left = new Promise((done) => signal.addEventListener("abort", () => done(false)));
-  const skip = (/** @type {string} */ name) => navigator.locks.request(name, () => {}).catch(noReply);
+  const skip = (name = record) => navigator.locks.request(name, () => {}).catch(noReply);
+  // A cache name marks an unfinished read. Its deletion completes across tabs before the next turn.
+  const marker = async (/** @type {"check" | "start" | "clear"} */ action = "clear") => {
+    try {
+      if (action === "start") await caches.open(record);
+      else if (action === "clear") await caches.delete(record);
+      else for (const name of await caches.keys()) {
+        if (name.startsWith("waveform shelf:") && await caches.delete(name)) skip(name);
+      }
+    } catch { return; }
+  };
   const take = () => navigator.locks.request("waveform", options, async (lock) => {
     if (!lock) return null;
     if (record) {
-      const unfinished = activeRecord("");
-      if (unfinished) skip(unfinished);
+      await marker("check");
       const skipped = navigator.locks.query().then(({ pending }) =>
         pending?.some(({ name, mode }) => name === record && mode === "exclusive"));
       if (await Promise.race([skipped, left])) return noReply();
     }
     if (signal.aborted) return null;
+    if (record) await marker("start");
+    const reply = signal.aborted ? null : send(true);
     leave();
-    if (record) activeRecord(record);
-    const got = await send(true);
-    if (record) {
-      if (!got.ok && got.error.key === TIMEOUT) skip(record);
-      activeRecord("");
-    }
+    const got = await reply;
+    if (record && got && !got.ok && got.error.key === TIMEOUT) skip();
+    if (record) await marker();
     return got;
   });
   try {
-    if (record && activeRecord() === record) {
-      const cleanup = navigator.locks.request(record, { ifAvailable: true }, (lock) => {
-        if (lock && activeRecord() === record) activeRecord("");
-      }).catch(noReply);
+    if (record) {
+      const cleanup = navigator.locks.request(record, { ifAvailable: true }, (lock) => lock && marker()).catch(noReply);
       if (away) await cleanup;
     }
     const next = () => Promise.race([before, left]).then(() => signal.aborted ? null : take());
@@ -243,8 +239,12 @@ function waveform(tools, ref) {
  */
 function follow(tools, ref) {
   const atStart = visit;
+  asked = true;
+  if (ref.startsWith("shelf:") && waves.has(ref)) return;
   waveform(tools, ref).then((wave) => {
-    if (atStart !== visit || ref !== onDeck || !asked || ref.startsWith("shelf:")) return;
+    if (atStart !== visit || ref !== onDeck || ref.startsWith("shelf:")) return;
+    // A hidden PC page can miss a free turn without getting another state before the download replaces the stream.
+    if (!asked && (!document.hidden || tools.mirror.away)) return;
     if (wave) retries = 0;
     else if (++retries > RETRIES) return;
     again = setTimeout(follow, AGAIN_MS, tools, ref);
@@ -267,8 +267,8 @@ export function ask(tools, ...refs) {
     [onDeck, asked, retries] = [ref, false, 0];
   }
   if (ref && !asked && !deck?.starting) {
-    asked = true;
-    if (!ref.startsWith("shelf:") || !waves.has(ref)) follow(tools, ref);
+    clearTimeout(again);
+    follow(tools, ref);
   }
   const before = named;
   named = new Set(refs.filter(Boolean));
