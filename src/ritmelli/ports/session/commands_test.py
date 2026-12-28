@@ -24,7 +24,7 @@ def error(key: str, **params: str) -> dict[str, Any]:
 
 
 DONE: dict[str, Any] = {"ok": True, "rev": 10**6, "data": {"title": "One"}, "later": 1}
-FOLDER = "C:\\Users\\someone\\Music"
+FOLDER = r"C:\Collections\PrivatePlaylist"
 FAILED: Any = (OSError(FOLDER), ServerDisconnectedError(FOLDER), Exception(FOLDER), {})
 CUT = (RuntimeError("answered"), ValueError(), 0, TimeoutError(), ClientPayloadError())
 TEXTS = ("", "now", " tre\u0302s É 歌🎵 \t<\"&'%41?/>1 ", "https://três É\n" * 400)
@@ -100,15 +100,13 @@ async def taken(post: Mock, say: AsyncMock, *steps: tuple[str, str] | int) -> in
     return rate.call_count
 
 
-def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded(
-    heard: list[Any], recorded: list[dict[str, Any]], capfd: Any, caplog: Any
-) -> None:
+def test_errors(heard: list[Any], recorded: list[Any], capfd: Any, caplog: Any) -> None:
     caplog.set_level(0)
     post = AsyncMock(side_effect=[answer for answer, _ in heard])
     say = AsyncMock(side_effect=ConnectionResetError)
     names = ("duck pause volume request skip".split() * 5)[: len(heard)]
     asyncio.run(taken(post, say, *((f"a{n}", name) for n, name in enumerate(names))))
-    assert capfd.readouterr() == ("", "") and FOLDER not in caplog.text
+    assert capfd.readouterr() == ("", "") and "PrivatePlaylist" not in caplog.text
     for n, ((answer, part), got) in enumerate(zip(heard, say.mock_calls, strict=True)):
         assert got == call(reply(f"a{n}", n if part == AWAY else answer["rev"], part))
     assert [each["where"] for each in recorded if each["fault"]["frames"]] == names[-9:]
@@ -130,23 +128,25 @@ def test_an_id_has_1_to_64_of_the_characters_allowed(recorded: Any, capfd: Any) 
 
 def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
     v, req = [(str(i), "volume") for i in range(524)], [(i, "request") for i in "bcdef"]
-    s0, s1, x, a = [(i, "skip") for i in ("s0", "s1", "x", "a")]
-    start = *v[:8], s0, 10, *v[8:16]
-    fill = *req, *v[16:513], 11, a, ("last", "stop"), a, 12, a, 120, ("over", "stop")
-    wait = (*fill, 121, s0, 240, x, 360, x, 400, a, 481), [*req[:4], a], ("s0", 0)
-    batch = req[0], s1, *v[16:514], req[0], 121, *v[514:], 121, x, 122, s1, 242
+    s0, s1, a, s, z = [(i, "skip") for i in ("s0", "s1", "a", "s", "z")]
+    start, x = (*v[:8], s0, 10, *v[8:16]), ("x", "volume")
+    fill = *req, *v[16:513], 11, a, s, ("last", "stop"), a, x, 12, x, a
+    wait = *fill, 120, ("over", "stop"), 121, s0, 240, z, 360, z, 400, a, 481
+    batch = req[0], s1, *v[16:514], req[0], 121, *v[514:], 121, z, 122, s1, 242
     reuse = batch, [req[0], *v[514:522]], ("s1", 9)
-    for end, extra, saved in (reuse, wait):
-        ran = [*v[:16], *extra, ("y", "volume")]
-        post, say = Mock(side_effect=(asyncio.sleep(0, DONE) for _ in ran)), AsyncMock()
-        assert asyncio.run(taken(post, say, *start, *end, ("y", "volume"))) == len(ran)
-        assert [(c.args[2], c.args[0]) for c in post.mock_calls] == ran
-        assert say.mock_calls.count(call(reply(*saved, error("session.too_many")))) == 2
+    err, many = reply("s", 3, error("queue.empty")), error("session.too_many")
+    for end, extra, saved in (reuse, (wait, [*req[:4], a, s], ("s0", 0))):
+        ran, say = [*v[:16], *extra, ("y", "volume")], AsyncMock()
+        ask = Mock(side_effect=(asyncio.sleep(0, err if c == s else DONE) for c in ran))
+        assert asyncio.run(taken(ask, say, *start, *end, ("y", "volume"))) == len(ran)
+        assert [(c.args[2], c.args[0]) for c in ask.mock_calls] == ran
+        assert say.mock_calls.count(call(reply(*saved, many))) == 2
         assert [r["ok"] for (r,), _ in say.call_args_list if r["id"] == "b"] == [True]
-    said = [c.args[0] for c in say.mock_calls if c.args[0]["id"] == "a"]
-    assert said == [reply("a", DONE["rev"], {"data": {"title": "One"}})] * 3
-    replies = [c.args[0] for c in say.mock_calls if c.args[0]["id"] == "x"]
-    assert replies == [reply("x", rev, error("session.too_many")) for rev in (524, 525)]
+    ok = reply("a", DONE["rev"], {"data": {"title": "One"}})
+    first, retry = [reply("x", r, many) for r in (520, 523)]
+    later, last = [reply("z", r, many) for r in (527, 528)]
+    seen = [r for (r,), _ in say.call_args_list if r["id"] in ("x", "a", "s", "z")]
+    assert seen == [first, ok, err, retry, ok, later, last, ok]
 
 
 def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
@@ -161,13 +161,13 @@ def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
     assert [c.args[2] for c in post.call_args_list[503:]] == ["ran0", "no0"]
 
 
-class Session:
+class Session(Commands):
     def __init__(self, seed: int, kept: int, answers: list[Any]) -> None:
-        self.draw, self.kept, self.answers = random.Random(seed), kept, answers
+        self.seed, self.kept, self.answers = seed, kept, answers
         self.now = now = {kind: values[0] for kind, values in CHANGES.items()}
         self.got = got = Mock(allows=Mock(side_effect=iter(lambda: now["fits"], None)))
-        self.commands = Commands(self.post, self.say, lambda: now["rev"], got.allows)
-        self.newest = self.waiting = 0
+        super().__init__(self.post, self.say, lambda: now["rev"], got.allows)
+        self.draw, self.newest, self.waiting = random.Random(seed), 0, 0
         self.running, self.ending = dict[str, str](), dict[str, Any]()
         self.ran, self.refused = list[dict[str, Any]](), list[dict[str, Any]]()
         self.expected, self.ended = list[Any](), WeakSet[Any]()
@@ -209,7 +209,7 @@ class Session:
             return kind, (id_, self.ending[id_])
         if kind in CHANGES:
             now[kind] = draw.choice(CHANGES[kind])
-            self.commands.allow(iter(now["offered"]))
+            self.allow(iter(now["offered"]))
             return kind, now[kind]
         torn = kind == "torn"
         self.newest += draw.random() < 0.6
@@ -243,43 +243,43 @@ class Session:
             self.refused.append(calls[-1].args[0])
         given = deepcopy(message)
         try:
-            self.commands.take(given)
+            self.take(given)
         except Exception as raised:
             self.got.raised(type(raised), raised.args, isinstance(raised, ValueError))
         assert str(given) == str(message)
         return rule, message
 
-
-async def sequence(seed: int, kept: int, answers: list[Any]) -> list[str]:
-    loop, idle = asyncio.get_running_loop(), (seed % 2 == 0, seed % 4 < 2)
-    broke = {"ConnectionResetError()"}
-    loop.set_exception_handler(lambda _, told: broke.add(repr(told.get("exception"))))
-    case, steps = Session(seed, kept, answers), list[tuple[str, object]]()
-    while seed and (len(steps) < 150 or (not case.running, not case.waiting) != idle):
-        steps.append(case.step())
-        await case.until(lambda: True)
-        where = f"seed {seed}, step {len(steps)}, after {steps[:-6:-1]}"[:3000]
-        assert str([*case.got.mock_calls]) == str(case.expected), where
-        assert len(asyncio.all_tasks()) == 1 + len(case.running) + case.waiting
-        assert len(case.ended) < 60, where
-        case.got.reset_mock()
-        case.expected.clear()
-    case.ending |= dict.fromkeys(case.running, answers[0])
-    closing = asyncio.Task(case.commands.close(), loop=loop, eager_start=True)
-    case.commands.take({"id": "late", "name": "skip", "args": {}})
-    await asyncio.wait_for(asyncio.gather(closing, asyncio.sleep(0)), 10**7)
-    any(map(case.commands.take, [{}, *case.ran, *case.refused]))
-    left = [*case.got.mock_calls, *case.ended, *asyncio.all_tasks()]
-    assert (left, len(broke)) == ([asyncio.current_task()], 1), f"seed {seed}, {broke}"
-    await case.commands.close()
-    return [kind for kind, _ in steps]
+    async def sequence(self) -> list[str]:
+        loop, seed = asyncio.get_running_loop(), self.seed
+        broke = {"ConnectionResetError()"}
+        loop.set_exception_handler(lambda _, e: broke.add(repr(e.get("exception"))))
+        idle, log = (seed % 2 == 0, seed % 4 < 2), list[tuple[str, object]]()
+        while seed and (len(log) < 150 or (not self.running, not self.waiting) != idle):
+            log.append(self.step())
+            await self.until(lambda: True)
+            where = f"seed {seed}, step {len(log)}, after {log[:-6:-1]}"[:3000]
+            assert str([*self.got.mock_calls]) == str(self.expected), where
+            assert len(asyncio.all_tasks()) == 1 + len(self.running) + self.waiting
+            assert len(self.ended) < 60, where
+            self.got.reset_mock()
+            self.expected.clear()
+        self.ending |= dict.fromkeys(self.running, self.answers[0])
+        closing = asyncio.Task(self.close(), loop=loop, eager_start=True)
+        self.take({"id": "late", "name": "skip", "args": {}})
+        await asyncio.wait_for(asyncio.gather(closing, asyncio.sleep(0)), 10**7)
+        assert not self._running
+        any(map(self.take, [{}, *self.ran, *self.refused]))
+        left = [*self.got.mock_calls, *self.ended, *asyncio.all_tasks()]
+        assert (left, len(broke)) == ([asyncio.current_task()], 1), (seed, broke)
+        await self.close()
+        return [kind for kind, _ in log]
 
 
 @patch.multiple("time", monotonic=HOURS, time=HOURS, perf_counter=HOURS)
 @patch.multiple("ritmelli.ports.session.commands", REQUESTS_AT_ONCE=2, OTHERS_AT_ONCE=3)
 def test_commands_in_any_order_bring_what_the_rules_say(heard: list[Any]) -> None:
-    decided = Counter(asyncio.run(sequence(0, 1, heard)))
+    decided = Counter(asyncio.run(Session(0, 1, heard).sequence()))
     for seed, kept in zip(range(4821, 4861), [1, 5, 5, 5, 5] * 8, strict=True):
         with patch("ritmelli.ports.session.commands.REPLIES_KEPT", kept):
-            decided.update(asyncio.run(sequence(seed, kept, heard)))
+            decided.update(asyncio.run(Session(seed, kept, heard).sequence()))
     assert [n > 50 for n in decided.values()] == [True] * 12, decided
