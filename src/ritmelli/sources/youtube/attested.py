@@ -83,12 +83,14 @@ def edge() -> Path | None:
 
 
 def _refusal() -> tuple[float, str]:
-    local = refused_here if refused_here[0] <= clock() else NEVER
+    global refused_here
     match disk.read(refusal_place):
         case {"visitor": str() as refused, "at": float() as at} if at <= clock():
-            return max(local, (at, refused))
+            shared = at, refused
         case _:
-            return local
+            shared = NEVER
+    refused_here = max(refused_here, shared) if refused_here[0] <= clock() else shared
+    return refused_here
 
 
 def visitor(refusal: tuple[float, str] | None = None) -> str | None:
@@ -168,10 +170,8 @@ def _tell_once(code: LiteralString) -> None:
 
 
 def refresh() -> tuple[float, str]:
-    global refused_here
-    refused_here = _refusal()
-    _refresh(refused_here)
-    return refused_here
+    _refresh(refusal := _refusal())
+    return refusal
 
 
 def _refresh(refusal: tuple[float, str]) -> None:

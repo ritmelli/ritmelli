@@ -1,3 +1,5 @@
+from unittest.mock import DEFAULT, patch
+
 import pytest
 
 from ritmelli.sources.children import LIFE
@@ -13,31 +15,29 @@ from ritmelli.sources.youtube.fakes_test import plant_music
 
 
 @pytest.mark.parametrize("err", [FORBIDDEN, edge.NOT_A_BOT])
-def test_a_song_that_the_usual_stream_fails_plays_at_once_through_the_fast_one(
+def test_a_song_keeps_its_stream_order_but_skips_a_newly_refused_visitor(
     err: Exception, monkeypatch: pytest.MonkeyPatch, slept: list[float], recorded: Told
 ) -> None:
-    asked = youtube(monkeypatch, "visitor-1", usual=lambda: err)
-    attested.forget("visitor-0")
-    assert streams(2) == {edge.FAST["url"]}
-    assert (asked, slept) == (["usual", "visitor-1"] * 2, [])
-    assert reasons(recorded)[-1] == (GIVEN, FAST | {"tries": 2, "fast_off": False})
-    plant_music(monkeypatch)
-    asked = youtube(monkeypatch, "visitor-2", other=FORBIDDEN, usual=lambda: err)
-    assert streams(1) == {edge.FAST["url"]}
-    assert asked == ["usual", "visitor-1", "usual", "visitor-2"]
-    assert (slept, attested.refused_here) == ([address.PAUSE], (START, "visitor-0"))
+    def usual() -> Exception:
+        if asked.count("usual") == 1:
+            edge.plant(new, at)
+            attested.disk.write(shared, {"visitor": new, "at": at})
+        return err
 
-
-def test_a_song_checks_refusal_only_at_start(monkeypatch: pytest.MonkeyPatch) -> None:
-    def refused_meanwhile() -> object:
-        attested.forget("visitor-0")
-        attested.refused_here = attested.NEVER
-        return FORBIDDEN
-
-    plant_music(monkeypatch)
-    asked = youtube(monkeypatch, "visitor-2", other=FORBIDDEN, usual=refused_meanwhile)
-    assert streams(2) == {edge.FAST["url"]}
-    assert asked == ["visitor-1", "usual", "visitor-2", "usual", "visitor-2"]
+    shared = attested.refusal_place
+    for at, new, order in (
+        (START - 1, "attested-1", ["visitor-1", "usual", "visitor-2"]),
+        (START, "attested-2", ["usual", "visitor-1", "usual", "visitor-2"]),
+    ):
+        plant_music(monkeypatch)
+        asked = youtube(monkeypatch, "visitor-2", other=FORBIDDEN, usual=usual)
+        with patch.object(attested, "refusal_place", wraps=shared) as held:
+            held.read_text.side_effect = [DEFAULT, DEFAULT, PermissionError]
+            assert streams(1) == {edge.FAST["url"]}
+        assert (attested.refused_here, streams(2)) == ((at, new), {edge.FAST["url"]})
+        assert asked == order + ["usual", "visitor-2"] * 2
+        assert reasons(recorded)[-1] == (GIVEN, FAST | {"tries": 2, "fast_off": False})
+    assert slept == [address.PAUSE] * 2
 
 
 def test_a_song_refused_on_the_fast_stream_asks_it_once_also_when_a_new_visitor_comes(
