@@ -14,6 +14,7 @@ from ritmelli.storage.saves import Saves
 
 NAME = "settings.json"
 VERSION = 1
+SHAPE = {"values": dict}
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
 type Fields = Mapping[str, tuple[type[Any], str]]
@@ -70,7 +71,7 @@ def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
         if held is None:
             theirs = {}, {}
         elif held != seen and isinstance(data := disk.parsed(held), dict):
-            extra = disk.versioned(data, VERSION, {"values": dict})
+            extra = disk.versioned(data, VERSION, SHAPE)
             if isinstance(extra, dict):
                 theirs = cast(dict[str, Json], extra.pop("values")), extra
     return theirs
@@ -103,7 +104,7 @@ def opened(
     path = folder / LIBRARY / NAME
     data = disk.read(path)
     if not isinstance(data, disk.Unreadable | None):
-        data = disk.versioned(data, VERSION, {"values": dict})
+        data = disk.versioned(data, VERSION, SHAPE)
     match data:
         case disk.Unreadable(reason):
             notes.append(

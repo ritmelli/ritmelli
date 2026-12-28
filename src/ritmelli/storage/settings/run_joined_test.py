@@ -14,17 +14,14 @@ from ritmelli.features.voice.state import VoiceState
 from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
-from ritmelli.storage.disk_before_test import REFUSED, Disk
 from ritmelli.storage.effects import SaveTurned
-from ritmelli.storage.saves_test import SETTINGS, save
+from ritmelli.storage.saves_test import FULL, REFUSED, SETTINGS, Disk, save
 from ritmelli.storage.settings import run
 
 SLICES = (AutoplayState, DevicesState, MixState, VoiceState)
 CHOSEN: dict[str, Json] = {"mix.volume": 0.2, "devices.chosen_mic": "Usb mic"}
 ON: dict[str, Json] = {"autoplay.on": True}
 OFF: dict[str, Json] = {"autoplay.on": False}
-EMPTY: dict[str, Json] = {}
-FULL = OSError(28, "No space left on device")
 
 
 def whole(values: dict[str, Json], /, **other: Json) -> bytes:
@@ -58,7 +55,7 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> 
     choose("mix.volume", 0.3)
     values["mix.volume"] = 0.3
     assert disk.read(path) == json.loads(whole(values | ON, later=7, other=2))
-    for data in (whole({}), b"{\n", b'{"version":1,"extra":1}'):
+    for data in (whole({}), b"{\n", b'{"version":1,"extra":1}', whole(OFF, version=2)):
         path.write_bytes(data)
         choose("mix.volume", 0.3)
         assert disk.read(path) == json.loads(whole(values, later=7))
@@ -77,16 +74,16 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
     path.write_bytes(whole({**OFF, "mix.auto_level": "bad", "x": 1}))
     choose("mix.volume", 0.4)
     io.fsync.side_effect = FULL
-    path.with_name("pedal_voz.json").write_text("{")
+    old, pedal = path.with_name("config.json"), path.with_name("pedal_voz.json")
+    pedal.write_text("{")
     for name, saved in (("autoplay.on", False), ("mix.auto_level", True)):
         choose(name, saved, fail=FULL)
         choose(name, not saved, True, fail=FULL)
         choose(name, saved, False, fail=FULL)
-    old = path.with_name("config.json")
-    old.write_text('{"auto":false}')
     path.write_bytes(whole({"mix.volume": 0.4}))
-    for first in (old, None, path):
+    for first in (None, old, path):
         run.opened(tmp_path, SLICES, State())
+        old.write_text('{"auto":false}')
         io.denied = first
         choose("autoplay.on", True, True, fail=FULL)
         io.denied = old
@@ -96,17 +93,22 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
     old.unlink()
     choose("autoplay.on", True, False, fail=FULL)
     old.write_text('{"auto":false}')
+    pedal.write_text('{"voz":"high"}')
     run.opened(tmp_path, SLICES, State())
+    io.denied = pedal
+    choose("voice.pedal_voice", "deep", True, fail=FULL)
+    choose("voice.pedal_voice", "high", False, fail=FULL)
     path.write_bytes(whole({"mix.volume": 0.4, **OFF}))
     old.unlink()
     choose("mix.volume", 0.25, True, fail=FULL)
     io.denied = path
     choose("mix.volume", 0.4, False, fail=FULL)
+    choose("autoplay.on", False, fail=FULL)
 
 
 def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
     path = io.path
-    for current in (ON, EMPTY, None):
+    for current in (ON, {}, None):
         path.write_bytes(whole({"mix.volume": 0.4}))
         run.opened(tmp_path, SLICES, State())
         path.write_bytes(whole({"mix.volume": 0.4, **OFF}, other=2, more=1))
@@ -149,14 +151,13 @@ def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
 
 def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None:
     path, off = io.path, whole(OFF)
-    rows = (
+    for last, refused, next_refused, after in (
         (off, False, False, OFF),
         (off, False, True, OFF),
         (None, False, False, OFF),
         (off, True, False, ON),
-        (whole(CHOSEN), False, False, EMPTY),
-    )
-    for last, refused, next_refused, after in rows:
+        (whole(CHOSEN), False, False, {}),
+    ):
         io.fsync.side_effect = partial(io.write, last or path.read_bytes(), refused, 0)
         path.write_bytes(whole(ON))
         for theirs in (ON, after, after):

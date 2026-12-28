@@ -1,7 +1,8 @@
 {
   "caught": [
     {"file": "src/ritmelli/storage/settings/run_joined_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-27T02:26:03+00:00", "tool": "pyright"},
-    {"file": "src/ritmelli/storage/saves.py", "rule": "reportDeprecated", "time": "2026-12-27T18:53:06+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/storage/saves.py", "rule": "reportDeprecated", "time": "2026-12-27T18:53:06+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/storage/saves_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T00:24:04+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "d2f275cbaeb04a0c7f94aa58967abf09a8ebcf698a12b3c6d6ffe5d2c542a33b"
+  "fingerprint": "2472b564d584a40cdf326a530a21b9ab23b4b26d994d744b89d24ad4d8584217"
 }

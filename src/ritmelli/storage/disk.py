@@ -24,6 +24,7 @@ class Unreadable:
 
 
 type Held = bytes | Unreadable | None
+type Before = Callable[[], object]
 
 
 def read(path: Path, /) -> Json | Unreadable | None:
@@ -75,9 +76,7 @@ def write(path: Path, data: Json, /) -> None:
     write_bytes(path, encoded(data))
 
 
-def write_bytes(
-    path: Path, data: bytes, /, before: Callable[[], object] = lambda: None
-) -> None:
+def write_bytes(path: Path, data: bytes, /, before: Before = lambda: None) -> None:
     """Call before on every try so the caller can see what the swap replaces."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(

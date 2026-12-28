@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -10,6 +11,7 @@ from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.effects import SaveSettings, SaveTurned
+from ritmelli.storage.saves_test import FULL
 from ritmelli.storage.settings import run
 
 SLICES = (AutoplayState, MixState, VoiceState)
@@ -95,14 +97,7 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "Ritmelli"
-    written: list[int] = []
-
-    def full_once(descriptor: int, /) -> None:
-        written.append(descriptor)
-        if len(written) == 1:
-            raise OSError(28, "No space left on device")
-
-    monkeypatch.setattr("os.fsync", full_once)
+    monkeypatch.setattr("os.fsync", Mock(side_effect=[FULL, None]))
 
     _, notes = run.opened(folder, SLICES, State())
     created = folder.exists()

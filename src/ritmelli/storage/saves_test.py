@@ -1,9 +1,11 @@
+import os
 import random
 from collections.abc import Sequence
 from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -21,6 +23,9 @@ from ritmelli.storage.start import load
 
 SHELF = "library/shelf.json"
 SETTINGS = "library/settings.json"
+FULL = OSError(28, "No space left on device")
+REFUSED = PermissionError(13, "Permission denied")
+WAITS = int(disk.TRIES) - 1
 FILES = {LibraryState: SHELF, MixState: SETTINGS, VoiceState: SETTINGS}
 ONE = Record("r1", "One", None, None, None, None, "2000")
 CHANGES: dict[str, tuple[type[Any], tuple[Any, ...]]] = {
@@ -54,7 +59,7 @@ def test_each_failed_write_raises_and_a_file_is_unsaved_while_a_start_would_diff
     full: Sequence[str] = ()
     write_bytes = disk.write_bytes
 
-    def written(path: Path, data: bytes, /, *before: Any) -> None:
+    def written(path: Path, data: bytes, /, *before: disk.Before) -> None:
         if path.relative_to(tmp_path).as_posix() in full:
             raise OSError(draw.choice((5, 13, 28)), "The write failed")
         write_bytes(path, data, *before)
@@ -93,7 +98,7 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def full(*_: object) -> None:
-        raise OSError(28, "No space left on device")
+        raise FULL
 
     disk.write(tmp_path / SETTINGS, {"version": 1, "values": {"mix.volume": False}})
     row: Json = {"id": "r1", "title": "One", "added": "2000"}
@@ -119,3 +124,55 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
             save(name, value, turned)
         assert turned[-1] == SaveTurned(*told)
     assert len(turned) == 7
+
+
+class Disk:
+    def __init__(self, path: Path, monkeypatch: pytest.MonkeyPatch, /) -> None:
+        self.path, read, replace_file = path, Path.read_bytes, os.replace
+        self.swaps, self.waits, self.fsync = False, 0, Mock()
+        self.denied: Path | None = None
+        self.now = self.until = self.slow = 0.0
+        self.at: dict[int, disk.Before] = {}
+
+        def contents(each: Path) -> bytes:
+            self.now += self.slow if each == path else 0
+            if each == self.denied:
+                raise REFUSED
+            return read(each)
+
+        def swap(source: Path, target: Path) -> None:
+            if target == path and (self.swaps or self.now < self.until):
+                raise REFUSED
+            replace_file(source, target)
+
+        def sleep(seconds: float) -> None:
+            self.now, self.waits = self.now + seconds, self.waits + 1
+            self.at.get(self.waits, int)()
+
+        monkeypatch.setattr(Path, "read_bytes", contents)
+        monkeypatch.setattr(os, "replace", swap)
+        monkeypatch.setattr(os, "fsync", self.fsync)
+        monkeypatch.setattr(disk.time, "sleep", sleep)
+        monkeypatch.setattr(disk.time, "monotonic", lambda: self.now)
+
+    def write(self, data: bytes, refused: bool, delay: float, _: int) -> None:
+        self.now, self.denied = self.now + delay, self.path if refused else None
+        self.path.write_bytes(data)
+
+    def holds(self, on: bool, *_: object) -> None:
+        self.swaps, self.denied = on, self.path if on else None
+
+
+def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    io = Disk(tmp_path / "settings.json", monkeypatch)
+    io.until = float(disk.STEP)
+    look = Mock(side_effect=[None, *[REFUSED] * (WAITS - 1), None])
+    disk.write_bytes(io.path, b"last", look)
+    assert (look.call_count, io.waits) == (WAITS + 1, WAITS)
+    with pytest.raises(OSError, match=FULL.strerror):
+        disk.write_bytes(io.path, b"no", Mock(side_effect=FULL))
+    assert (io.path.read_bytes(), io.waits) == (b"last", WAITS)
+    assert list(tmp_path.iterdir()) == [io.path]
+    with patch.object(Path, "read_bytes", side_effect=REFUSED) as read:
+        assert disk.read(io.path) == disk.Unreadable(str(REFUSED))
+        read.assert_called_once_with()
