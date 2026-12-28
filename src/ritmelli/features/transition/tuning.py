@@ -11,6 +11,4 @@ TRY_AGAIN_AFTER = Constant(
     why="With 60, a drop of a few seconds in the last minute leaves no time to prepare"
     " the next song. Much less asks again and again while the drop lasts.",
 )
-BURST_S = Constant(
-    1.0, "s", why="Longer waits leave too little time for a mix near the end of a song."
-)
+BURST_S = Constant(1.0, "s", why="A longer wait can miss a mix near the end of a song.")

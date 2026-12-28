@@ -15,5 +15,5 @@
     {"file": "src/ritmelli/features/transition/on_deck_handed_over_stale_test.py", "rule": "uv run pytest", "time": "2026-12-28T04:11:30+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/features/transition/on_next_changed_swap_test.py", "rule": "uv run pytest", "time": "2026-12-28T04:11:30+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "ae317ffb7ffdb7c28e6cd2a09459223d3464cd66cd375481b0241ae7d21e7bc0"
+  "fingerprint": "7a5ecc273290ba59c7bd42cf39d4cb58d186dd0e938dadc033eb85cd558cb820"
 }
