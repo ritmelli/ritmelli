@@ -30,12 +30,6 @@ SONG = replace(DROPPED, duration=210.0)
 TRIAL = Resolve(SIMILAR.ref, similar=True, lane="deck.load")
 
 
-def _queue(count: int) -> QueueState:
-    played = tuple(f"youtube:{n:011d}" for n in range(count))
-    history = tuple(Track(ref, ref) for ref in played[-50:])
-    return QueueState((SIMILAR, NEAR), history, played=played, next_qid=6)
-
-
 def trial(queue: QueueState) -> State:
     playing = State().put(queue).put(PlaybackState(SONG, "playing"))
     dropped = deck_ended(playing, effects.DeckEnded(DROPPED_LOAD, 1, 32.0))
@@ -75,11 +69,11 @@ def _previous(state: State, history: tuple[Track, ...]) -> None:
 
 
 def full_history(count: int = 2000) -> tuple[QueueState, State, State]:
-    before = _queue(count)
+    played = tuple(f"youtube:{n:011d}" for n in range(count))
+    history = tuple(Track(ref, ref) for ref in played[-50:])
+    before = QueueState((SIMILAR, NEAR), history, played=played, next_qid=6)
     tried = trial(before)
-    back = recover(tried)
-    assert back[QueueState].items == before.items
-    return before, tried, back
+    return before, tried, recover(tried)
 
 
 @pytest.mark.parametrize("count", (49, 50))
@@ -87,21 +81,18 @@ def test_a_failed_trial_keeps_every_track_and_video_after_recovery(count: int) -
     before, tried, back = full_history(count)
     pending = tried[QueueState]
     assert type(pending.history) is tuple and type(pending.played) is tuple
-    after = back[QueueState]
-    assert after.played == before.played
-    assert after.history == before.history
+    assert back[QueueState] == replace(before, retrying=SONG.ref)
 
 
 def test_previous_reaches_the_oldest_of_50_tracks_again_after_recovery() -> None:
     before, tried, back = full_history()
     _previous(tried, (*before.history[1:], SONG))
-    assert back[QueueState].played == before.played
+    assert back[QueueState] == replace(before, retrying=SONG.ref)
     _previous(back, before.history)
     same = replace(SIMILAR, ref=SONG.ref)
     queued = replace(before, items=(same, MINE), played=(*before.played[1:], SONG.ref))
     resumed = recover(trial(queued), replace(TRIAL, ref=SONG.ref))
-    assert resumed[QueueState].items == queued.items
-    assert resumed[QueueState].played == queued.played
+    assert resumed[QueueState] == replace(queued, retrying=SONG.ref)
     _previous(resumed, queued.history)
 
 
@@ -127,8 +118,7 @@ def test_a_video_already_last_stays_there_when_the_trial_fails_or_plays() -> Non
 
 
 def test_a_recommendation_that_plays_trims_both_lists() -> None:
-    before = _queue(2000)
-    tried = trial(before)
+    before, tried, _ = full_history()
     pending = replace(
         tried[QueueState],
         history=(*before.history[1:], SONG),
@@ -150,5 +140,4 @@ def test_a_recommendation_that_plays_trims_both_lists() -> None:
     *earlier, last = before.history[1:]
     check_history(forget(tried, last.ref), (*earlier, SONG))
     edited = change_copies(tried, lambda item: NEW if item.ref == last.ref else {})
-    renamed = replace(last, title=NEW["title"])
-    check_history(edited, (*earlier, renamed, SONG))
+    check_history(edited, (*earlier, replace(last, title=NEW["title"]), SONG))

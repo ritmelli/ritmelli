@@ -22,14 +22,25 @@ def _next(state: State, expected: Entry) -> None:
     assert track and track.ref == expected.ref
 
 
-def test_shuffle_off_during_or_after_a_trial_uses_the_built_order() -> None:
-    queue = QueueState((SIMILAR, MINE), shuffle=True, built_order=("q2", "q1"))
+def _pin_first(*choices: Entry) -> QueueState:
+    shuffled = run(QueueState((*choices, SIMILAR), next_qid=6), Shuffle(True))
+    return run(shuffled.state, Move(SIMILAR.qid, 0)).state[QueueState]
+
+
+@pytest.mark.parametrize("during", (True, False))
+def test_shuffle_off_keeps_the_built_order_across_a_trial(during: bool) -> None:
+    queue = _pin_first(MINE, Entry("q3", "youtube:queued00003", "Third"), OTHER)
     tried = trial(queue)
     back = recover(tried)
     assert back[QueueState].items == queue.items
     assert back[QueueState].built_order == queue.built_order
-    _next(run(back, Shuffle(False)).state, MINE)
-    _next(recover(run(tried, Shuffle(False)).state), MINE)
+    off = run(tried if during else back, Shuffle(False)).state
+    _next(recover(off) if during else off, MINE)
+    moved = run(off, Move("q2", 1)).state
+    left = run(moved, Remove("q3")).state
+    final = recover(left) if during else left
+    assert final[QueueState].items == (MINE, OTHER, queue.items[0])
+    _next(final, MINE)
 
 
 def test_a_recommendation_moved_to_the_top_during_a_trial_plays_next() -> None:
@@ -49,14 +60,13 @@ def test_recovery_keeps_new_choices_and_excludes_removed_entries(first: bool) ->
 
 
 def test_play_next_takes_priority_over_a_pinned_trial() -> None:
-    pinned = replace(SIMILAR, pinned=True)
-    queue = QueueState((pinned, MINE), (), True, ("q1", "q2"), next_qid=6)
-    tried = trial(queue)
+    tried = trial(_pin_first(MINE))
     video = OTHER.ref.removeprefix("youtube:")
     added = run(tried, Enqueue(youtube_id=video, next=True))
     assert added.result and added.result.position == 1
+    assert recover(added.state)[QueueState].built_order == ("q6", "q2", "q1")
     back = recover(forget(added.state, MINE.ref))
     _next(back, added.state[QueueState].items[0])
     assert back[QueueState].built_order == ("q6", "q1")
     last = run(tried, Enqueue(youtube_id=video)).state
-    _next(recover(forget(last, MINE.ref)), pinned)
+    _next(recover(forget(last, MINE.ref)), replace(SIMILAR, pinned=True))

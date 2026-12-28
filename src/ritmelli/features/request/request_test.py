@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 from ritmelli.features.queue.ops.keep_trying_history_test import full_history
 from ritmelli.features.request.on_songs_found import songs_found
 from ritmelli.features.request.on_tracks_found import Requested
@@ -57,6 +55,6 @@ def test_another_searches_eight_and_skips_the_played_videos_after_recovery() -> 
     assert run(State(), Request(MOBILE, exact_title=True)) == waits(titled)
     assert run(State(), Request(MUSIC)) == waits(SearchTracks(MUSIC, 1, 0, tag="now"))
     before, tried, back = full_history()
-    oldest = replace(NEW, ref=before.played[0], title="Oldest")
+    oldest = Hit(before.played[0], "Oldest", None, None, None)
     assert queued_another(tried, oldest) == Requested("queued", oldest.title, 2)
     assert queued_another(back, oldest, NEW) == Requested("queued", NEW.title, 1)

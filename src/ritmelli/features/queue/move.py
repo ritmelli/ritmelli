@@ -37,7 +37,7 @@ class Move(Command):
         held = queue.waiting
         if isinstance(held, TryingSimilar):
             ahead = held.ahead - {self.qid}
-            if items[0] == entry:
+            if items.index(entry) <= sum(item.qid in ahead for item in items):
                 ahead |= {self.qid}
             queue = replace(queue, waiting=held.ordered(ahead, held.built))
         moved = order_by_tempo(state.put(replace(queue, items=tuple(items))))
