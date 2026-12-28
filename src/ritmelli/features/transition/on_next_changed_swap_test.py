@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import DropTransition
+from ritmelli.audio.effects import ArmTransition, DropTransition, TransitionMissed
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition import on_resolve_failed_again_test as retry
 from ritmelli.features.transition.on_deck_changed_test import PLAN
@@ -8,10 +8,11 @@ from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_resolve_failed_again_test import CHOSEN
 from ritmelli.features.transition.on_resolved import resolved
+from ritmelli.features.transition.on_transition_missed import transition_missed
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.on_waited_test import ENDED, PLAYING
 from ritmelli.features.transition.ops.finding_entry import after_replacement
-from ritmelli.features.transition.state import NextChanged, TransitionState
+from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 
@@ -20,12 +21,14 @@ SWAPPED = State().put(QueueState(items=(Entry("q3", ALBUM, "Song"),)))
 CLIP_LOOKUP = Resolve("youtube:clip0000001", lane="transition.next")
 LOOKUP = Resolve(ALBUM, lane="transition.next")
 FINDING = TransitionState(stage="finding", qid="q3")
+CLIP = Entry("q3", CLIP_LOOKUP.ref, "Clip")
+BEFORE = State().put(QueueState(items=(CLIP,)))
 
 
 def test_the_album_track_is_looked_up_and_the_clip_stream_prepares_nothing() -> None:
     state = SWAPPED.put(FINDING)
     assert resolved(state, Resolved(CLIP_LOOKUP, "memory:clip")) == Outcome(state)
-    cleared = SWAPPED.put(TransitionState(stage="finding"))
+    cleared = after_replacement(BEFORE.put(FINDING), state)
     assert next_changed(cleared, NextChanged()) == Outcome(state, effects=(LOOKUP,))
     due = PLAYING.put(QueueState(items=(replace(CHOSEN, ref=ALBUM),)))
     due = after_replacement(PLAYING, due)
@@ -36,10 +39,14 @@ def test_the_album_track_is_looked_up_and_the_clip_stream_prepares_nothing() -> 
 
 
 def test_a_transition_armed_for_the_clip_is_dropped_for_the_album_track() -> None:
-    state = SWAPPED.put(TransitionState(coming=PLAN, stage="armed"))
+    arm = Armed(CLIP, PLAN)
+    armed = TransitionState(PLAN, stage="armed", qid="q3", armed=arm)
+    state = after_replacement(BEFORE.put(armed), SWAPPED.put(armed))
     assert next_changed(state, NextChanged()) == Outcome(
-        state.put(FINDING), effects=(DropTransition(), LOOKUP)
+        state.put(replace(FINDING, armed=arm)), effects=(DropTransition(), LOOKUP)
     )
+    missed = transition_missed(state, TransitionMissed(ArmTransition("q3")))
+    assert next_changed(missed.state, NextChanged()).effects == (LOOKUP,)
 
 
 def _lookup(state: State, want: Resolve) -> State:

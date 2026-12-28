@@ -12,7 +12,6 @@ def finding_entry(state: State, /, *, anywhere: bool = False) -> Entry | None:
 
 
 def after_replacement(before: State, after: State, /) -> State:
-    old = finding_entry(before, anywhere=True)
-    if old == finding_entry(after, anywhere=True):
+    if finding_entry(before, anywhere=True) == finding_entry(after, anywhere=True):
         return after
     return after.put(replace(after[TransitionState], qid=None, burst=None))

@@ -59,9 +59,8 @@ def test_a_failed_try_with_another_left_asks_it_and_the_transition_keeps_finding
     assert resolve_failed(state, tried) == Outcome(state, reply_on=again)
 
 
-def test_a_failure_before_the_queue_change_releases_the_displaced_lookup() -> None:
+def test_a_failure_before_the_queue_change_leaves_the_lookup_active() -> None:
     for items in ((), (TWO,), (replace(ORIGINAL, qid="q3"),)):
         queue = State().put(QueueState(items=items))
         state = queue.put(TransitionState(stage="finding", qid="q2"))
-        left = state if items == (TWO,) else queue.put(TransitionState(stage="due"))
-        assert resolve_failed(state, REFUSED) == Outcome(left)
+        assert resolve_failed(state, REFUSED) == Outcome(state)

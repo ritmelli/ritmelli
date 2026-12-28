@@ -15,4 +15,5 @@ def transition_missed(state: State, event: TransitionMissed, /) -> Outcome[Resul
             return Outcome(state)
     if transition.stage != "armed":
         return Outcome(state.put(left))
-    return Outcome(state.put(replace(left, coming=None, stage="idle", qid=None)))
+    stage = "idle" if transition.qid else "due"
+    return Outcome(state.put(replace(left, coming=None, stage=stage, qid=None)))

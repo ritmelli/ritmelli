@@ -32,12 +32,10 @@ def test_stopped_empties_the_deck_but_its_next_play_uncounts_the_track_and_silen
     start = State().put(full).put(counted)
     assert stopped(start) == (left, STOP)
     idle = left.put(TransitionState())
-    for stage in ("waiting", "due", "finding"):
+    for stage in ("waiting", "due", "finding", "planning", "armed"):
         pending = TransitionState(stage=stage, qid="q1")
-        assert stopped(start.put(pending)) == (idle, STOP)
-    for stage in ("planning", "armed"):
-        ready = TransitionState(stage=stage, qid="q1")
-        assert stopped(start.put(ready)) == (idle, (*STOP, DropTransition()))
+        drop = DropTransition(lane="transition.next")
+        assert stopped(start.put(pending)) == (idle, (*STOP, drop))
     tried = Entry("q1", "youtube:similar0001", "Similar", similar=True)
     waits = QueueState(waiting=Waiting(Track("mock:zero", "Zero"), 30.0, entry=tried))
     skipped = left.put(AutoplayState(settled=True, last_similar=tried.ref))

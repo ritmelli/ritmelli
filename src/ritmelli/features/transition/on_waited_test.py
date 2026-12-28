@@ -52,8 +52,8 @@ def test_another_song_on_air_or_first_entry_or_a_stopped_deck_asks_nothing() -> 
         assert waited(state, ENDED) == Outcome(state)
     played = went_ahead(FINDING, qid=AFTER.qid)
     assert played is not None
-    due = played.state.put(TransitionState(stage="due"))
-    assert resolve_failed(played.state, OFFLINE) == Outcome(due)
+    idle = played.state.put(TransitionState())
+    assert resolve_failed(played.state, OFFLINE) == Outcome(idle)
 
 
 def test_a_wait_that_ends_in_another_stage_asks_nothing() -> None:
