@@ -3,12 +3,14 @@ import os
 import threading
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import datetime
 from functools import partial
 from itertools import accumulate, product, starmap
 from pathlib import Path
 from time import monotonic
+from timeit import timeit
 from typing import Any, override
 from unittest.mock import Mock
 
@@ -185,25 +187,21 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 def chosen(
     root: Path, at: str, *said: Choice, fail: bool = False, only: str = "", v: str = "3"
 ) -> tuple[Run, set[str | None]]:
-    real, asks, unsaid = sender.disk.write, iter(("reads", "asks")), iter(said)
-
-    def say(now: str) -> None:
-        if now == at:
-            run.choose(*unsaid)
+    real, asks = sender.disk.write, iter(("reads", "asks"))
 
     def write(path: Path, data: Json) -> None:
         real(path, data)
-        say("draws")
+        pop("draws", nothing)()
 
     def may(report: Report) -> bool:
         leaves = run.code.may_leave(report, run.choice, v)
         if run.tries or report.id == (only or "a"):
-            say("answers" if run.tries else next(asks, ""))
+            pop("answers" if run.tries else next(asks, ""), nothing)()
         return leaves
 
     def fill() -> None:
         codes.add(run.code.id)
-        for each in only or ("cad" if said == (NO,) else "adc"):
+        for each in only or ("cad" if at == "sleeps" or said == (NO,) else "adc"):
             code = None if each == "c" else run.code.id
             run.put(each, installation=code, by_person=each != "a", text=v)
         run.sender.wake()
@@ -214,7 +212,9 @@ def chosen(
         run = Run(patch, root, TAKEN if only else OFFLINE, TAKEN)
         run.code.draw(lambda: True)
         codes, run.sender = {run.code.id}, run.open(v, may)
-        run.on_connect, run.on_post = partial(say, "connects"), partial(say, "posts")
+        pop = {at: partial(run.choose, *said)}.pop
+        run.on_connect = lambda: pop("connects", nothing)()
+        run.on_post = lambda: pop("posts", nothing)()
         patch.setattr(sender.disk, "write", write)
         if ONE in said or v == "4":
             run.choice = OLDER if ONE in said else Choice("on", v)
@@ -222,9 +222,8 @@ def chosen(
             fill()
         else:
             run.put("left", installation=run.code.id)
-            agree, waiting = partial(run.choose, YES), partial(say, "sleeps")
-            run.meanwhile = [agree, fill, waiting, nothing]
-            run.choice = NO if at == "asks" else Choice()
+            wait, run.choice = pop("sleeps", nothing), NO if at == "asks" else Choice()
+            run.meanwhile = [partial(run.choose, YES), fill, wait, nothing]
         run.sender.start()
     return run, codes
 
@@ -249,9 +248,8 @@ def withdrawn(folder: Path, when: str, *said: Choice) -> None:
         once.setattr(run.spool, "clear", clear)
         run.may = lambda report: run.code.may_leave(report, run.choice, "3")
         run.choice, run.meanwhile = NO, [partial(run.choose, YES), ask, nothing]
-        draw, write = Mock(wraps=uuid.uuid4), Mock(wraps=sender.disk.write)
-        during.setattr(uuid, "uuid4", draw)
-        during.setattr(sender.disk, "write", write)
+        during.setattr(uuid, "uuid4", draw := Mock(wraps=uuid.uuid4))
+        during.setattr(sender.disk, "write", write := Mock(wraps=sender.disk.write))
         run.sender.start(NO)
     assert draw.call_count == write.call_count == int(YES in said)
     assert run.posted == [(0, "c"), *product(sender.RETRIES[:1], "cd")]
@@ -283,18 +281,17 @@ def test_a_no_counts_from_the_next_report_on(
     assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["g"])
     assert (asked.count("a"), asked.count("f"), recorded) == (2, 5, [])
 
-    whens = ("asks", "connects", "answers", "draws", "posts", "sleeps")
-    orders, off = ((NO, YES), (OLDER, YES), (NO,)) * 2, Choice("off", "3")
-    reads = (("reads", (NO, YES)), ("reads", (off, YES)), ("reads", (off,)))
-    for n, (when, said) in enumerate((*zip(whens, orders, strict=True), *reads)):
+    whens = ("asks", "connects", "answers", "draws", "posts", "sleeps", "sleeps")
+    seq, off = ((NO, YES), (OLDER, YES), (NO,)) * 2, Choice("off", "3")
+    scan = (("reads", (NO, YES)), ("reads", (off, YES)), ("reads", (off,)))
+    for n, (when, said) in enumerate((*scan, *zip(whens, (*seq, (off,)), strict=True))):
         run, codes = chosen(tmp_path / str(n), when, *said, fail=when in whens[1::2])
         left = "ac" if when == "posts" else "cc"
         assert run.posted == [*zip((0, sender.RETRIES[0]), left, strict=True)]
         assert (run.tries, len(recorded)) == (2 + (when in whens[1:3]), n + 1)
-        assert run.rests[0] == (0, None)
+        assert run.rests[0] == (0, None) and len(codes) == 2
         assert when != "sleeps" or run.rests[3] == (0, None)
-        after = Installation(run.root).id
-        assert len(codes) == 2 and codes.isdisjoint((run.rests[3][1], after))
+        assert codes.isdisjoint((run.rests[3][1], after := Installation(run.root).id))
         assert run.code.id == after and (after is None) == (said[-1].choice == "off")
     single = (("a", (OLDER,)), ("b", (ONE, OLDER)), ("c", (NO, YES)))
     for each, said in (*single, ("d", (OLDER,)), ("e", (ONE,))):
@@ -311,55 +308,66 @@ def test_a_no_counts_from_the_next_report_on(
 def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
     def held(*paths: Path) -> None:
         asked.set()
-        let_go.wait(None if tries == 1 else 0.1)
+        let_go.wait()
         swap(*paths)
         swapped.set()
 
     class Gap:
         def __enter__(self) -> None:
-            if not asked.is_set():
+            if early and not asked.is_set():
                 asked.set()
                 let_go.wait()
+            if lock.locked() and tries > 1:
+                let_go.set()
+            lock.acquire()
 
         def __exit__(self, *_: object) -> None:
+            lock.release()
             (left if let_go.is_set() else let_go).set()
             left.wait()
 
-    disk, swap, before = sender.disk, os.replace, set(threading.enumerate())
-    cases = product((Gap, threading.Lock), (NO, YES), (disk.TRIES,))
-    for lock, last, tries in ((threading.Lock, NO, 1), *cases):
+    lock, swap, before = threading.Lock(), os.replace, set(threading.enumerate())
+    cases = product((True, False), (NO, YES), (sender.disk.TRIES,))
+    for early, last, tries in ((False, NO, 1), *cases):
         asked, let_go, swapped, left = (threading.Event() for _ in range(4))
-        with patch.context() as now:
-            now.setattr(disk, "TRIES", tries)
+        with patch.context() as now, ThreadPoolExecutor(1) as caller:
+            now.setattr(sender.disk, "TRIES", tries)
             now.setattr(os, "replace", held)
-            now.setattr(sender, "Lock", lock)
+            now.setattr(sender, "Lock", Gap)
             app = Sender(Spool(folder), http, Installation(folder), "3", lambda _: True)
-            caller = threading.Thread(target=app.stop)
             app.start(YES)
             try:
-                assert asked.wait(1)
-                app.follow(last)
-                caller.start()
-                caller.join(1)
-                assert not caller.is_alive() and (lock is not Gap or left.is_set())
-                assert swapped.is_set() == (lock is not Gap and tries > 1)
+                try:
+                    assert asked.wait(5)
+                    app.follow(last)
+                finally:
+                    elapsed = caller.submit(timeit, app.stop, number=1)
+                assert elapsed.result(3) < 1 and (not early or left.is_set())
+                assert swapped.is_set() == (not early and tries > 1)
             finally:
                 let_go.set()
-                if caller.ident is None:
-                    caller.start()
-                caller.join()
+                caller.shutdown()
                 for thread in set(threading.enumerate()) - before:
                     assert (thread.name, thread.daemon) == (sender.NAME, True)
                     thread.join()
-        assert swapped.is_set() == (lock is not Gap)
-        assert bool(Installation(folder).id) == (last == YES and lock is not Gap)
+        assert swapped.is_set() != early
+        assert bool(Installation(folder).id) == (last == YES and not early)
 
 
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server = Server("https://key@example.com/1")
-    for choices in ((YES,), (OLDER,), (YES, NO, YES), (OLDER, YES)):
+    with monkeypatch.context() as start:
+        for saved, asked in product((NO, Choice("off", "3")), (False, True)):
+            run = Run(start, tmp_path / "early")
+            run.code.draw(lambda: True)
+            run.put("a", installation=run.code.id, by_person=asked)
+            start.setattr(run.sender, "_run", run.sender.stop)
+            run.sender.start(saved)
+            run.join.assert_called_once_with(sender.disk.TRIES * sender.disk.STEP)
+            assert Installation(run.root).id is None and not names(Spool(run.root))
+    for choices in ((YES,), (OLDER,), (Choice("on"),), (YES, NO, YES), (OLDER, YES)):
         with ExitStack() as cleanup:
             run = held_post(tmp_path, cleanup, server, *choices)
     Sender(Spool(tmp_path), server, Installation(tmp_path), "3", lambda _: True).stop()
@@ -388,14 +396,6 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
         assert Installation(tmp_path).id is None
     assert (len(run.rests), run.posted, names(Spool(tmp_path))) == (1, [], ["c"])
     closed(monkeypatch, tmp_path / "write", server)
-    for saved, asked in product((NO, Choice("off", "3")), (False, True)):
-        run = Run(monkeypatch, tmp_path / "early")
-        run.code.draw(lambda: True)
-        run.put("a", installation=run.code.id, by_person=asked)
-        monkeypatch.setattr(run.sender, "_run", run.sender.stop)
-        run.sender.start(saved)
-        run.join.assert_called_once_with(sender.disk.TRIES * sender.disk.STEP)
-        assert Installation(run.root).id is None and not names(Spool(run.root))
 
 
 def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -> Run:
