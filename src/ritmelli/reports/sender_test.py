@@ -33,7 +33,6 @@ from ritmelli.reports.spool_test import names, refuse
 NOW = 1_750_000_000.0
 NO = Choice("off")
 OLDER = Choice("on", "2")
-ONE = Choice("on", "1")
 TAKEN = Answer(200, 0.0)
 OFFLINE = Answer(None, 0.0)
 
@@ -110,8 +109,9 @@ def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
 ) -> None:
     failed = [OFFLINE, Answer(500, 0.0), Answer(302, 0.0), OFFLINE, Answer(503, 0.0)]
     run = Run(monkeypatch, tmp_path, *failed, Answer(202, 0.0), OFFLINE, TAKEN)
-    same, newer = partial(run.choose, OLDER), partial(run.choose, YES)
-    run.meanwhile = [same, *[nothing] * 4, partial(run.arrive, "b"), nothing, newer]
+    run.meanwhile = [*[nothing] * 5, partial(run.arrive, "b"), nothing]
+    run.meanwhile[0] = partial(run.choose, OLDER)
+    run.meanwhile.append(partial(run.choose, YES))
     run.code.draw(lambda: True)
     code, run.choice = run.code.id, OLDER
     run.put("a")
@@ -135,16 +135,14 @@ def test_the_wait_the_server_asks_for_holds_up_to_a_limit_whatever_wakes_the_sen
         run, saved = Run(monkeypatch, tmp_path), Choice("on", text)
         run.sender = run.open(shown, run.may)
         run.sender.start(saved)
-        reopened = Installation(tmp_path)
-        assert reopened.id is None and run.code.id is None
+        assert (reopened := Installation(tmp_path)).id is None and run.code.id is None
         assert saved == OLDER or started(saved, None, text, reopened.since) == Choice()
     lookup = partial(chosen, tmp_path / "4", "connects", YES, only="d", v="4")
     run, (old,) = lookup()
     assert (run.tries, run.posted, run.rests) == (2, [(0, "d")], [(0, old)])
     run, (old,) = lookup(Choice("on", "4"))
     assert run.tries == 1 and not run.posted and run.code.id not in (None, old)
-    run = Run(monkeypatch, tmp_path)
-    run.code.draw(lambda: True)
+    (run := Run(monkeypatch, tmp_path)).code.draw(lambda: True)
     old, run.sender = run.code.id, run.open("2", run.may)
     run.meanwhile = [partial(run.choose, OLDER), partial(run.choose, YES)]
     run.sender.start()
@@ -216,9 +214,9 @@ def chosen(
         run.on_connect = lambda: pop("connects", nothing)()
         run.on_post = lambda: pop("posts", nothing)()
         patch.setattr(sender.disk, "write", write)
-        if ONE in said or v == "4":
-            run.choice = OLDER if ONE in said else Choice("on", v)
-            run.on_close = partial(run.choose, OLDER) if ONE in said else nothing
+        if (earlier := Choice("on", "1") in said) or v == "4":
+            run.choice = OLDER if earlier else Choice("on", v)
+            run.on_close = partial(run.choose, OLDER) if earlier else nothing
             fill()
         else:
             run.put("left", installation=run.code.id)
@@ -286,15 +284,14 @@ def test_a_no_counts_from_the_next_report_on(
     scan = (("reads", (NO, YES)), ("reads", (off, YES)), ("reads", (off,)))
     for n, (when, said) in enumerate((*scan, *zip(whens, (*seq, (off,)), strict=True))):
         run, codes = chosen(tmp_path / str(n), when, *said, fail=when in whens[1::2])
-        left = "ac" if when == "posts" else "cc"
-        assert run.posted == [*zip((0, sender.RETRIES[0]), left, strict=True)]
+        assert run.posted == [(0, "a" if when == "posts" else "c"), (60, "c")]
         assert (run.tries, len(recorded)) == (2 + (when in whens[1:3]), n + 1)
         assert run.rests[0] == (0, None) and len(codes) == 2
         assert when != "sleeps" or run.rests[3] == (0, None)
         assert codes.isdisjoint((run.rests[3][1], after := Installation(run.root).id))
         assert run.code.id == after and (after is None) == (said[-1].choice == "off")
-    single = (("a", (OLDER,)), ("b", (ONE, OLDER)), ("c", (NO, YES)))
-    for each, said in (*single, ("d", (OLDER,)), ("e", (ONE,))):
+    single = (("a", (OLDER,)), ("b", (Choice("on", "1"), OLDER)), ("c", (NO, YES)))
+    for each, said in (*single, ("d", (OLDER,)), ("e", (Choice("on", "1"),))):
         when = "answers" if each == "a" else "connects"
         for at in ("asks", when) if each in ("b", "c") else (when,):
             run, _ = chosen(tmp_path / at / each, at, *said, only=each)
@@ -360,16 +357,15 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     server = Server("https://key@example.com/1")
     with monkeypatch.context() as start:
         for saved, asked in product((NO, Choice("off", "3")), (False, True)):
-            run = Run(start, tmp_path / "early")
-            run.code.draw(lambda: True)
+            (run := Run(start, tmp_path / "early")).code.draw(lambda: True)
             run.put("a", installation=run.code.id, by_person=asked)
             start.setattr(run.sender, "_run", run.sender.stop)
             run.sender.start(saved)
             run.join.assert_called_once_with(sender.disk.TRIES * sender.disk.STEP)
             assert Installation(run.root).id is None and not names(Spool(run.root))
-    for choices in ((YES,), (OLDER,), (Choice("on"),), (YES, NO, YES), (OLDER, YES)):
+    for said in ((), (YES,), (OLDER,), (Choice("on"),), (YES, NO, YES), (OLDER, YES)):
         with ExitStack() as cleanup:
-            run = held_post(tmp_path, cleanup, server, *choices)
+            run = held_post(tmp_path, cleanup, server, *said)
     Sender(Spool(tmp_path), server, Installation(tmp_path), "3", lambda _: True).stop()
     assert Installation(tmp_path).id == run.code.id
 
@@ -400,7 +396,7 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
 
 def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -> Run:
     monkeypatch = cleanup.enter_context(pytest.MonkeyPatch.context())
-    joining, (opened, *new) = cleanup.enter_context(ExitStack()), said
+    joining, (opened, *new) = cleanup.enter_context(ExitStack()), said or (YES,)
     asked, let_go = threading.Event(), threading.Event()
 
     class Worker(threading.Thread):
@@ -415,19 +411,11 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
 
     monkeypatch.setattr(sender, "Thread", Worker)
     monkeypatch.setattr(Server, "post", hung)
-    installation = Installation(tmp_path)
-    if installation.id is None:
-        installation.draw(lambda: True)
-    code, spool, before = installation.id, Spool(tmp_path), set(threading.enumerate())
-    assert code is not None
-    assert spool.put(REPORT | {"installation": code, "by_person": True, "opened": None})
-    stuck = Sender(
-        spool,
-        http,
-        installation,
-        "3",
-        lambda report: installation.may_leave(report, opened, "3"),
-    )
+    spool, before = Spool(tmp_path), set(threading.enumerate())
+    old = (saved := Installation(tmp_path)).id
+    assert said or old is None
+    assert spool.put(REPORT | {"installation": old, "by_person": True, "opened": None})
+    stuck = Sender(spool, http, saved, "3", lambda r: saved.may_leave(r, opened, "3"))
     stuck.start(opened)
     cleanup.callback(let_go.set)
     stopping = cleanup.enter_context(ExitStack())
@@ -437,7 +425,7 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     assert asked.wait(1)
     for each in new:
         stuck.follow(each)
-    assert code is not None and Installation(tmp_path).id == code
+    assert (code := old or saved.id) is not None and Installation(tmp_path).id == code
     began = monotonic()
     stopping.pop_all()
     stuck.stop()
@@ -447,11 +435,12 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     thread.join(1)
     assert not thread.is_alive()
     run = Run(monkeypatch, tmp_path, TAKEN)
-    saved = new[-1] if new else opened
-    run.may = lambda report: run.code.may_leave(report, saved, "3")
-    run.sender.start(saved)
+    run.choice = new[-1] if new else opened
+    run.may = lambda report: run.code.may_leave(report, run.choice, "3")
+    run.sender.start()
     assert run.code.id is not None and (run.code.id == code) == (not new)
-    assert (run.posted, names(Spool(tmp_path))) == ([(0, REPORT["id"])] * (not new), [])
+    sent = [(0, REPORT["id"])] if not new or old is None else []
+    assert (run.posted, names(Spool(tmp_path))) == (sent, [])
     return run
 
 
