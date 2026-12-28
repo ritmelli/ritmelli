@@ -58,7 +58,16 @@
     {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T12:32:10+00:00", "tool": "pyright"},
     {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T12:32:10+00:00", "tool": "pyright"},
     {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T12:32:10+00:00", "tool": "pyright"},
-    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T12:32:10+00:00", "tool": "pyright"}
+    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T12:32:10+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/features/autoplay/on_album_track_found.py", "rule": "reportCallIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/features/autoplay/on_album_track_found_order_test.py", "rule": "reportCallIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/features/autoplay/on_album_track_found_test.py", "rule": "reportCallIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/features/request/on_tracks_found.py", "rule": "reportCallIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/features/request/on_tracks_found_next_test.py", "rule": "reportCallIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/features/transition/on_deck_handed_over_stale_test.py", "rule": "reportCallIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/features/transition/on_next_changed.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/features/transition/on_next_changed.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/features/transition/on_next_changed_swap_test.py", "rule": "reportCallIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "f29393025db9eee87edecbfbc4cad5a1df51dc3e4b9a0e12278c5c14705ae093"
+  "fingerprint": "5143eda34a6f94ce9d214500309f6aeb2a70b52cf63a6bd6a57660e5ffd7a950"
 }

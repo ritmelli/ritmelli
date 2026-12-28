@@ -26,30 +26,27 @@ def test_the_album_track_is_looked_up_and_the_clip_stream_prepares_nothing() -> 
     state = SWAPPED.put(FINDING)
     assert resolved(state, Resolved(CLIP_LOOKUP, "memory:clip")) == Outcome(state)
     cleared = SWAPPED.put(TransitionState(stage="finding"))
-    assert next_changed(cleared, NextChanged(swapped=True)) == Outcome(
-        state, effects=(LOOKUP,)
-    )
+    assert next_changed(cleared, NextChanged()) == Outcome(state, effects=(LOOKUP,))
     due = PLAYING.put(QueueState(items=(replace(CHOSEN, ref=ALBUM),)))
     due = after_replacement(PLAYING, due)
     assert due[TransitionState] == TransitionState(stage="due")
     ended = waited(due, ENDED)
-    changed = next_changed(ended.state, NextChanged(swapped=True))
+    changed = next_changed(ended.state, NextChanged())
     assert (*ended.effects, *changed.effects) == (LOOKUP,)
 
 
 def test_a_transition_armed_for_the_clip_is_dropped_for_the_album_track() -> None:
     state = SWAPPED.put(TransitionState(coming=PLAN, stage="armed"))
-    assert next_changed(state, NextChanged(swapped=True)) == Outcome(
+    assert next_changed(state, NextChanged()) == Outcome(
         state.put(FINDING), effects=(DropTransition(), LOOKUP)
     )
 
 
-def _lookup(state: State, events: tuple[NextChanged, ...], want: Resolve) -> State:
+def _lookup(state: State, want: Resolve) -> State:
     assert waited(state, ENDED) == Outcome(state)
-    asked = next_changed(state, events[0])
+    asked = next_changed(state, NextChanged())
     assert asked.effects == (want,)
-    for event in events[1:]:
-        assert next_changed(asked.state, event) == Outcome(asked.state)
+    assert next_changed(asked.state, NextChanged()) == Outcome(asked.state)
     assert waited(asked.state, ENDED) == Outcome(asked.state)
     return asked.state
 
@@ -59,10 +56,9 @@ def test_a_replacement_between_moves_starts_one_lookup_despite_the_old_wait() ->
     lost = PLAYING.put(QueueState(items=(clip, retry.AFTER)))
     moved = lost.put(QueueState(items=(retry.AFTER, retry.PINNED)))
     denied = moved.put(replace(retry.RETRY, burst="changed"))
-    swap, moves = NextChanged(swapped=True), (NextChanged(), NextChanged())
-    for before, events in ((lost, (swap,)), (denied, moves)):
+    for before in (lost, denied):
         picked = before.put(PLAYING[QueueState])
-        state = _lookup(after_replacement(before, picked), events, retry.LOOKUP)
+        state = _lookup(after_replacement(before, picked), retry.LOOKUP)
         refused = resolve_failed(state, retry.REFUSED)
         assert waited(refused.state, ENDED) == refused
     album = replace(clip, ref=ALBUM)
@@ -72,7 +68,7 @@ def test_a_replacement_between_moves_starts_one_lookup_despite_the_old_wait() ->
     assert after_replacement(ahead, unrelated) == unrelated
     swapped = ahead.put(QueueState(items=(other, album)))
     back = after_replacement(ahead, swapped).put(QueueState(items=(album, other)))
-    _lookup(back, moves, lookup)
+    _lookup(back, lookup)
     front = next_changed(ahead, NextChanged()).state.put(retry.BACK_PINNED)
     current = front.put(QueueState(items=(replace(album, pinned=True), other)))
-    _lookup(after_replacement(front, current), (NextChanged(), swap), lookup)
+    _lookup(after_replacement(front, current), lookup)

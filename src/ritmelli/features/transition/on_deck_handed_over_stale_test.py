@@ -27,7 +27,7 @@ def test_a_handover_of_another_arm_changes_nothing() -> None:
 def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None:
     queue = QueueState(items=(TWO, THREE))
     armed = replace(ARMED, qid=None, armed=Armed(replace(TWO, similar=True), PLAN))
-    dropped = next_changed(PLAYING.put(queue).put(armed), NextChanged(swapped=True))
+    dropped = next_changed(PLAYING.put(queue).put(armed), NextChanged())
     assert dropped.effects[0] == DropTransition()
     assert dropped.state[QueueState] == queue
     handed = deck_handed_over(dropped.state, HANDED).state

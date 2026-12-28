@@ -25,7 +25,7 @@ def swap_for_album_track(state: State, event: AlbumTrackFound, /) -> Outcome[Res
     trimmed = replace(ordered.state[AutoplayState], looked_up=looked_up)
     after = after_replacement(state, ordered.state).put(trimmed)
     head = state[QueueState].items[:1]
-    again = (NextChanged(swapped=True),) if after[QueueState].items[:1] != head else ()
+    again = (NextChanged(),) if after[QueueState].items[:1] != head else ()
     saved = SaveAlbumTracks(looked_up)
     looked = look_again(after)
     effects = (saved, *ordered.effects, *looked.effects)

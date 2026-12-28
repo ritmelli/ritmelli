@@ -121,7 +121,7 @@ def _added(
     ordered = order_by_tempo(placed)
     said = Requested("queued", track.title, at + 1)
     was_first = state[QueueState].items[:1] == (old,)
-    swapped = (NextChanged(swapped=True),) if was_first else ()
+    swapped = (NextChanged(),) if was_first else ()
     events = (*swapped, *next_changed(state, ordered.state), TempoAsked())
     events = (*events, *ask_album_tracks(ordered))
     after = after_replacement(state, ordered.state)

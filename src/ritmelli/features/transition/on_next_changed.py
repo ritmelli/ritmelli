@@ -16,7 +16,6 @@ def next_changed(state: State, _event: NextChanged, /) -> Outcome[Result]:
     same = finding_entry(state) is not None
     if same and (transition.stage != "due" or transition.burst is not None):
         return Outcome(state)
-    cleared = state.put(replace(transition, coming=None))
-    found = find_next(cleared, retry=same)
+    found = find_next(state.put(replace(transition, coming=None)), retry=same)
     drop = drop_if_prepared(state)
     return replace(found, effects=(*drop, *found.effects))

@@ -19,18 +19,19 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
         return Outcome(state)
     if event.again and deck.starting:
         return Outcome(state.put(TransitionState()))
-    reason, entry = event.reason, finding_entry(state)
+    reason = event.reason
     cancelled = reason == "no longer requested"
+    pending = cancelled or event.again is not None
+    entry = finding_entry(state, anywhere=not pending)
     if entry is None:
-        qid = transition.qid if cancelled else None
+        qid = transition.qid if pending else None
         return Outcome(state.put(replace(transition, stage="due", qid=qid)))
     if entry.ref != event.of.ref:
         return Outcome(state)
     if event.of.similar:
         same = deck.track and deck.track.ref == event.of.on_air
         if not same or possible(state) is None:
-            idle = replace(transition, stage="idle", qid=None)
-            return Outcome(state.put(idle))
+            return Outcome(state.put(replace(transition, stage="idle", qid=None)))
         if cancelled or (event.again and deck.status != "playing"):
             return find_next(state, retry=True)
     if retry := stream_again(state, event):

@@ -90,7 +90,7 @@ def test_the_first_album_track_tells_the_transition_and_is_measured() -> None:
             settled=True,
         )
     )
-    events = (NextChanged(swapped=True),)
+    events = (NextChanged(),)
     effects = (SaveAlbumTracks(looked_up), Resolve(ALBUM, lane="autoplay.tempo"))
     start = start.put(TransitionState(stage="due", qid=VIDEO.qid, burst="asked"))
     after = after.put(TransitionState(stage="due"))

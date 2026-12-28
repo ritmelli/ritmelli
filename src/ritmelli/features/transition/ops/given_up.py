@@ -12,7 +12,7 @@ def given_up(
     transition = state[TransitionState]
     if transition.stage != stage:
         return Outcome(state)
-    retry = (again or unmoved) and finding_entry(state)
+    retry = unmoved or (again and (stage == "finding" or finding_entry(state)))
     waits = try_again(state, unmoved) if retry else ()
     burst = "changed" if unmoved else "asked" if waits else None
     qid = transition.qid if burst else None
