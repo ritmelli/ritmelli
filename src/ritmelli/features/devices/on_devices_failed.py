@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.answer_waiting import answer_waiting
 from ritmelli.features.devices.ops.unopened import unopened
 from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.state import DevicesState
@@ -24,6 +25,6 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
             back = () if devices.choosing else (wanted(state),)
             return Outcome(closed.state, effects=back, rejected=refused)
         case _ if devices.list_reopens >= LIST_TRIES:
-            return Outcome(errored(closed.state, said))
+            return answer_waiting(Outcome(errored(closed.state, said)))
         case _:
             return Outcome(errored(closed.state, said), closed.effects)

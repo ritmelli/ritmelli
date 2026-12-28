@@ -1,3 +1,4 @@
+from ritmelli.features.devices.ops.answer_waiting import answer_waiting
 from ritmelli.features.devices.ops.mic_ready import mic_ready
 from ritmelli.features.devices.ops.mic_unfiltered import mic_unfiltered
 from ritmelli.features.devices.state import DevicesState
@@ -15,5 +16,5 @@ def mic_checked(state: State, event: MicChecked, /) -> Outcome[Result]:
         ready = errored(state, None) if warned else state
         checked = mic_ready(devices, event.mic)
         effects = () if devices.silent_checked else (CheckDevices(only_recorded=True),)
-        return Outcome(ready.put(checked), effects=effects)
-    return mic_unfiltered(state, event.mic)
+        return answer_waiting(Outcome(ready.put(checked), effects=effects))
+    return answer_waiting(mic_unfiltered(state, event.mic))

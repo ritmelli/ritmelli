@@ -49,9 +49,9 @@ def test_a_mic_checked_in_the_middle_of_its_setup_is_not_said_to_have_failed() -
     assert (error.key, error.params) == ("devices.mic_not_ready", {"name": USB})
 
 
-def test_a_mic_whose_text_left_the_deck_before_the_end_is_prepared_again() -> None:
+def test_a_setup_stays_pending_when_another_mic_takes_its_place() -> None:
     state, seen = State(), list[tuple[object, ...]]()
-    for mic in (USB, HEADSET, USB):
+    for mic in (USB, HEADSET, USB.upper()):
         done = mic_checked(state, MicChecked(mic, False))
         state, error = done.state, done.state[PlaybackState].error
         assert error is not None
@@ -59,5 +59,5 @@ def test_a_mic_whose_text_left_the_deck_before_the_end_is_prepared_again() -> No
     assert seen == [
         ((RunMicSetup(USB),), "devices.mic_setup_running", {"name": USB}),
         ((RunMicSetup(HEADSET),), "devices.mic_setup_running", {"name": HEADSET}),
-        ((RunMicSetup(USB),), "devices.mic_setup_running", {"name": USB}),
+        ((), "devices.mic_setup_running", {"name": HEADSET}),
     ]
