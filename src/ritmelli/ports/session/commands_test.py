@@ -139,7 +139,7 @@ def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
     fill = *req, *v[16:-11], 11, a, s, ("last", "stop"), a, x, 12, x, a
     wait = *fill, 120, ("over", "stop"), 121, s0, 240, z, 360, z, 400, a, 481
     batch = req[0], s1, *v[16:-10], req[0], 121, *v[-10:], 121, z, 122, s1, 242
-    reuse = batch, [req[0], *v[-10:-2]], ("s1", 9)
+    reuse, part = (batch, [req[0], *v[-10:-2]], ("s1", 9)), {"data": {"title": "One"}}
     err, cap = reply("s", 3, error("queue.empty")), error("session.too_many")
     for end, extra, saved in (reuse, (wait, [*req[:4], a, s], ("s0", 0))):
         ran, say = [*v[:16], *extra, y := ("y", "volume")], AsyncMock()
@@ -147,10 +147,10 @@ def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
         assert asyncio.run(taken(ask, say, *v[:8], s0, 10, *v[8:16], *end, y)) == ran
         assert say.mock_calls.count(call(reply(*saved, cap))) == 2
         assert [r["ok"] for (r,), _ in say.call_args_list if r["id"] == "b"] == [True]
-    ok = reply("a", DONE["rev"], {"data": {"title": "One"}})
-    x1, x2 = [reply("x", r, cap) for r in (520, 523)]
+    x1, x2 = [reply("x", kept + offset, cap) for offset in (20, 23)]
+    z1, z2 = [reply("z", kept + offset, cap) for offset in (27, 28)]
     seen = [r for (r,), _ in say.call_args_list if r["id"] in ("x", "a", "s", "z")]
-    assert seen == [x1, ok, err, x2, ok, reply("z", 527, cap), reply("z", 528, cap), ok]
+    assert seen == [x1, ok := reply("a", DONE["rev"], part), err, x2, ok, z1, z2, ok]
 
 
 @pytest.mark.parametrize("failure", [ConnectionResetError, ClientPayloadError])

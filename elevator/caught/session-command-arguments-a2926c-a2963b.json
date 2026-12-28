@@ -35,5 +35,5 @@
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "I001", "time": "2026-12-28T13:05:00+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportPossiblyUnboundVariable", "time": "2026-12-28T13:30:44+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "6c196949d5b22d22d5b1ccc7fa1148dcd3e99a68a3b382b91338610935550bd4"
+  "fingerprint": "5edd3278285b3df24803e59d0dbb2004fe136bdf09d3dcf5990f11eb672471ba"
 }
