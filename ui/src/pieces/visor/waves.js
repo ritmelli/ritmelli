@@ -9,9 +9,8 @@
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
  *   from its file, is asked once, and not at all when the page kept its waveform when it came on the deck. Any other
- *   track is asked again every 2 s for as long as it stays on the deck, whether its waveform grew or not: the deck
- *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
- *   to five times in a row, and then no more while it stays on the deck.
+ *   track is polled every AGAIN_MS while on the deck. A jump back fills what a jump ahead skipped in its stream.
+ *   After a failure the page tries up to RETRIES more times in a row.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
@@ -32,6 +31,7 @@ import { NO_REPLY, noReply } from "../../send.js";
 export const STEP_S = 1 / 30;
 const AGAIN_MS = 2000;
 const RETRIES = 5;
+const TIMEOUT = "kernel.timeout";
 const LOUD_SHARE = 0.05;
 const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** (byte / 85 - 3) : 0));
 
@@ -43,6 +43,8 @@ const waves = new Map();
 const waiting = new Map();
 /** @type {Set<string>} */
 const unanswered = new Set();
+/** @type {Set<string>} */
+const timedOut = new Set();
 /** @type {Set<() => void>} */
 const listeners = new Set();
 /** @type {Promise<unknown>} */
@@ -118,11 +120,7 @@ function giveUp(ref) {
   asked &&= ref !== onDeck;
 }
 
-/**
- * Return the shelf read in progress before this turn. Only a sender that disappears leaves its name behind.
- * @param {string} [record] Write the name, or clear it with an empty string.
- * @returns {string | null}
- */
+/** @param {string} [record] Save a lock name or clear it with "". Returns the previous name. */
 function activeRecord(record) {
   try {
     const previous = localStorage.getItem("waveform");
@@ -147,16 +145,8 @@ async function inTurn(ref, send, before = asking) {
   const away = document.hidden;
   const turn = new AbortController();
   const { signal } = turn;
-  let leftOn = connection;
-  const leave = () => {
-    leftOn = connection;
-    turn.abort();
-  };
-  if (!away) {
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) leave();
-    }, { signal });
-  }
+  const leave = () => turn.abort(connection);
+  document.addEventListener("visibilitychange", () => document.hidden && leave(), { signal });
   addEventListener("pagehide", leave, { signal });
   const options = away ? { ifAvailable: true } : { signal };
   const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
@@ -169,14 +159,17 @@ async function inTurn(ref, send, before = asking) {
       if (unfinished) skip(unfinished);
       const skipped = navigator.locks.query().then(({ pending }) =>
         pending?.some(({ name, mode }) => name === record && mode === "exclusive"));
-      if (await Promise.race([skipped, left])) return noReply();
+      if (await Promise.race([skipped, left])) {
+        if (wanted(ref)) timedOut.add(ref);
+        return noReply();
+      }
     }
     if (signal.aborted) return null;
-    turn.abort();
+    leave();
     if (record) activeRecord(record);
     const got = await send(true);
     if (record) {
-      if (!got.ok && got.error.key === "kernel.timeout") skip(record);
+      if (!got.ok && got.error.key === TIMEOUT) skip(record);
       activeRecord("");
     }
     return got;
@@ -197,9 +190,9 @@ async function inTurn(ref, send, before = asking) {
     await Promise.race([before, left]);
     if (!signal.aborted) return send(true);
   } finally {
-    turn.abort();
+    leave();
   }
-  const back = !document.hidden && (away || leftOn !== connection);
+  const back = !document.hidden && (away || signal.reason !== connection);
   return back && wanted(ref) ? inTurn(ref, send, before) : send(false);
 }
 
@@ -209,6 +202,7 @@ async function inTurn(ref, send, before = asking) {
  * @param {string} ref
  */
 function waveform(tools, ref) {
+  if (timedOut.has(ref)) return Promise.resolve(null);
   const pending = waiting.get(ref);
   if (pending) return pending;
   const { send, mirror } = tools;
@@ -227,7 +221,9 @@ function waveform(tools, ref) {
   const wave = reply.then((got) => {
     waiting.delete(ref);
     if (!got.ok) {
-      if (sentOn >= 0 && ref.startsWith("shelf:") && got.error.key === NO_REPLY && wanted(ref)) {
+      if (sentOn < 0 || !ref.startsWith("shelf:") || !wanted(ref)) return null;
+      if (got.error.key === TIMEOUT) timedOut.add(ref);
+      if (got.error.key === NO_REPLY) {
         if (sentOn === connection) unanswered.add(ref);
         else waveform(tools, ref);
       }
@@ -282,10 +278,12 @@ export function ask(tools, ...refs) {
   for (const each of named) if (!before.has(each) && !waves.has(each)) waveform(tools, each);
   for (const each of waves.keys()) if (!wanted(each)) waves.delete(each);
   for (const each of unanswered) if (!wanted(each)) unanswered.delete(each);
+  for (const each of timedOut) if (!wanted(each)) timedOut.delete(each);
 }
 
 export function hush() {
   clearTimeout(again);
   unanswered.clear();
+  timedOut.clear();
   [onDeck, ofStream, named] = ["", null, new Set()];
 }
