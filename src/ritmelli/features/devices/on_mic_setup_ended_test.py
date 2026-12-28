@@ -1,10 +1,8 @@
 from dataclasses import replace
 
-import pytest
-
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_devices_opened import devices_opened
-from ritmelli.features.devices.on_mic_checked_test import NOT_READY
+from ritmelli.features.devices.on_mic_checked_test import NOT_READY as WARN
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.ops.track_open import OPENING
 from ritmelli.features.devices.state import DevicesState
@@ -65,16 +63,12 @@ def test_a_mic_setup_that_ended_as_a_choice_opens_is_read_by_its_answer() -> Non
         assert answered.effects[2:] == (OpenDevices(asked, None),)
 
 
-@pytest.mark.parametrize(
-    ("prepared", "before", "after"),
-    [(("Desk",), RUNS, None), (("Headset",), RUNS, RUNS), ((), NOT_READY, NOT_READY)],
-)
-def test_a_failure_that_waits_takes_away_only_the_text_of_a_setup_that_ended(
-    prepared: tuple[str, ...], before: Message, after: Message | None
-) -> None:
-    empty = DevicesState(list_read=True, mic_setup_for=prepared)
+def test_a_failure_while_away_clears_only_the_notice_of_an_ended_setup() -> None:
     failed = MicSetupEnded(RunMicSetup(USB), "the task ran past 92 s")
-    waits = replace(empty, mic_setup_for=(*prepared, USB), mics_waiting=(USB,))
-    shown = State().put(PlaybackState(error=before)).put(empty)
-    left = State().put(PlaybackState(error=after)).put(waits)
-    assert mic_setup_ended(shown, failed) == Outcome(left)
+    cases = (("Desk",), RUNS, None), (("Headset",), RUNS, RUNS), ((), WARN, WARN)
+    for prepared, before, after in cases:
+        empty = DevicesState(list_read=True, mic_setup_for=prepared)
+        waits = replace(empty, mic_setup_for=(*prepared, USB), mics_waiting=(USB,))
+        shown = State().put(PlaybackState(error=before)).put(empty)
+        left = State().put(PlaybackState(error=after)).put(waits)
+        assert mic_setup_ended(shown, failed) == Outcome(left)

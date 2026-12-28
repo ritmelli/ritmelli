@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.is_listed import is_listed
+from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
 from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import READER_AGAIN_S, READER_REOPENS
@@ -19,7 +20,9 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
         return Outcome(state)
     tried = replace(devices, list_reopens=devices.list_reopens + 1)
     again = replace(wanted(state), lane="devices.retry")
-    return Outcome(state.put(tried), effects=(again,))
+    marker = f"{OPENING}{again.lane}"
+    pending = tuple(marker if n == CHECKING else n for n in devices.mics_waiting)
+    return Outcome(state.put(replace(tried, mics_waiting=pending)), effects=(again,))
 
 
 def _lost_reader_waited(state: State, /) -> Outcome[Result]:

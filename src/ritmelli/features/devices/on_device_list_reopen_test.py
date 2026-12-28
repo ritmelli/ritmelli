@@ -12,6 +12,7 @@ from ritmelli.ports.sound_device.effects import CheckDevices, DevicesFailed, Ope
 PHONES = replace(w.HEADPHONES, headphones="Phones")
 REOPEN = OpenDevices("default", "Phones")
 RECORDED = CheckDevices(only_recorded=True)
+DESK = replace(w.BACK, inputs=("Desk",), default_input="Desk")
 TIMEOUT = replace(w.FAILED, of=w.sound.RunMicSetup("Desk"))
 
 
@@ -24,8 +25,8 @@ def _away(chosen: str = "default", *, preparing_desk: bool = False) -> w.State:
     return w.devices_opened(away.state, replace(w.REOPENED, of=PHONES)).state
 
 
-def _opened(state: w.State, mic: str = "Usb") -> w.State:
-    done = w.devices_opened(state, w.sound.DevicesOpened(REOPEN, mic, "Phones"))
+def _opened(state: w.State, mic: str = "Usb", ask: OpenDevices = REOPEN) -> w.State:
+    done = w.devices_opened(state, w.sound.DevicesOpened(ask, mic, "Phones"))
     assert not done.effects
     return done.state
 
@@ -61,8 +62,7 @@ def test_a_missing_choice_and_a_missing_filter_ask_for_setup_once() -> None:
 
 def test_only_the_last_open_answers_the_waiting_mic() -> None:
     waits = w.mic_checked(_away(), w.UNFILTERED).state
-    desk = replace(w.BACK, inputs=("Desk",), default_input="Desk")
-    first = w.device_list_changed(waits, desk)
+    first = w.device_list_changed(waits, DESK)
     filtered = w.sound.MicChecked("Desk", True)
     last = w.mic_checked(_opened(first.state, "Desk"), filtered)
     assert last.effects == (RECORDED, w.FAILED.of)
@@ -79,18 +79,26 @@ def test_only_the_last_open_answers_the_waiting_mic() -> None:
 
 def test_a_return_that_runs_out_of_tries_still_prepares_the_mic() -> None:
     waits = w.mic_checked(_away(preparing_desk=True), w.UNFILTERED)
-    back = w.device_list_changed(waits.state, w.BACK)
-    end = devices_failed(back.state, DevicesFailed(REOPEN, "busy"))
-    for _ in range(1, int(LIST_TRIES)):
-        (wait,) = end.effects
-        assert isinstance(wait, Wait)
-        retry = waited(end.state, Waited(wait, ""))
-        (again,) = retry.effects
-        assert isinstance(again, OpenDevices)
-        timeout = w.mic_setup_ended(retry.state, TIMEOUT)
-        opened = w.devices_opened(timeout.state, replace(w.REOPENED, of=again))
-        assert timeout.effects == opened.effects == ()
-        assert "Usb" in opened.state[w.DevicesState].mics_waiting
-        assert w.mic_checked(opened.state, w.FILTERED).effects == (RECORDED,)
-        end = devices_failed(retry.state, DevicesFailed(again, "busy"))
+    first = w.device_list_changed(waits.state, DESK)
+    back = w.device_list_changed(first.state, w.BACK)
+    assert first.effects == back.effects == (REOPEN,)
+    state, again = back.state, replace(REOPEN, lane="devices.retry")
+    for attempt in range(1, int(LIST_TRIES)):
+        ask = REOPEN if attempt <= 2 else again
+        end = devices_failed(state, DevicesFailed(ask, "busy"))
+        (timer,) = end.effects
+        assert isinstance(timer, Wait)
+        retry = waited(end.state, Waited(timer, ""))
+        assert retry.effects == (again,)
+        state = retry.state
+        if attempt == 1:
+            assert not w.mic_checked(_opened(state), w.UNFILTERED).effects
+        if attempt == 2:
+            assert w.mic_checked(state, w.UNFILTERED) == w.Outcome(state)
+    timeout = w.mic_setup_ended(state, TIMEOUT)
+    opened = _opened(timeout.state, ask=again)
+    assert not timeout.effects and "Usb" in opened[w.DevicesState].mics_waiting
+    ready = w.mic_checked(opened, w.FILTERED)
+    assert ready.effects == (RECORDED,) and not ready.state[w.DevicesState].mics_waiting
+    end = devices_failed(state, DevicesFailed(again, "busy"))
     assert end.effects == (w.FAILED.of,) and not end.state[w.DevicesState].mics_waiting

@@ -18,7 +18,8 @@ def mic_setup_ended(state: State, event: MicSetupEnded, /) -> Outcome[Result]:
     mics = tuple(dict.fromkeys((*others, event.of.mic)))
     ended = replace(devices, mic_setup_for=mics)
     if event.error is None:
-        checked = mic_ready(ended, event.of.mic)
+        waiting = mic_ready(ended.mics_waiting, event.of.mic)
+        checked = replace(ended, silent_checked=True, mics_waiting=waiting)
         every = CheckDevices(only_recorded=False)
         if devices.choosing is not None:
             answer_opens_again = replace(checked, list_reopens=-1)

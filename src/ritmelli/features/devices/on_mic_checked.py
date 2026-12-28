@@ -13,7 +13,7 @@ from ritmelli.ports.sound_device.effects import CheckDevices, MicChecked
 @on(MicChecked)
 def mic_checked(state: State, event: MicChecked, /) -> Outcome[Result]:
     devices, error = state[DevicesState], state[PlaybackState].error
-    if devices.choosing and devices.active_mic != event.mic:
+    if (devices.choosing or devices.list_reopens) and devices.active_mic != event.mic:
         return Outcome(state)
     running = pending_setup(event.mic)
     current = running[event.filtered]
@@ -22,8 +22,11 @@ def mic_checked(state: State, event: MicChecked, /) -> Outcome[Result]:
     if event.filtered:
         warned = error is not None and error.key.startswith("devices.mic_")
         ready = errored(state, None) if warned else state
-        checked = mic_ready(devices, event.mic)
-        effects = () if devices.silent_checked else (CheckDevices(only_recorded=True),)
+        waiting = mic_ready(devices.mics_waiting, event.mic)
+        checked = replace(devices, silent_checked=True, mics_waiting=waiting)
         done = answer_waiting(ready.put(checked), finished=True)
-        return Outcome(done.state, effects=effects + done.effects)
+        if devices.silent_checked:
+            return done
+        check = CheckDevices(only_recorded=True)
+        return replace(done, effects=(check, *done.effects))
     return answer_waiting(state.put(devices), event.mic, finished=True)

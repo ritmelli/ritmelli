@@ -61,8 +61,7 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     elif asked.lane == "devices.choose_headphones":
         mic = devices.chosen_mic
     elif asked.lane != "devices.choose":
-        if asked.lane is None:
-            opened = track_open(opened, answered=True)
+        opened = track_open(opened, asked)
         return Outcome(warned(state.put(opened), event.mic, event.headphones))
     chosen = replace(opened, chosen_mic=mic, chosen_headphones=headphones)
     saved = (

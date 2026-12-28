@@ -17,8 +17,7 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     if event.of.lane == "devices.reader_reopen":
         return Outcome(errored(unopened(state).state, said))
     devices = replace(state[DevicesState], reader_lost=False, reader_reopens=0)
-    if event.of.lane is None:
-        devices = track_open(devices, answered=True)
+    devices = track_open(devices, event.of)
     if devices.choosing is not None and event.of.lane == devices.choosing:
         devices = replace(track_open(devices), choosing=None, list_reopens=0)
     closed = unopened(state.put(devices))

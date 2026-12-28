@@ -23,7 +23,7 @@ def answer_waiting(
         if error is not None and error.key == "devices.mic_setup_running":
             if error.params["name"] in setups:
                 state = errored(state, None)
-    pending_open = OPENING in waiting or CHECKING in waiting
+    pending_open = any(name.startswith(OPENING) for name in waiting)
     if pending_open or (devices.list_read and not devices.inputs):
         return Outcome(state.put(replace(devices, mics_waiting=waiting)))
     effects: list[RunMicSetup] = []
