@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from ritmelli.kernel import Constant
@@ -23,29 +24,29 @@ class Unreadable:
     reason: str
 
 
-type Held = bytes | Unreadable | None
-type Before = Callable[[], object]
+type Snapshot = tuple[bytes, int, int, int]
+type Held = Snapshot | Unreadable | None
+type Before = Callable[[Snapshot], object]
 
 
-def read(path: Path, /) -> Json | Unreadable | None:
-    return parsed(contents(path))
+def _stamp(data: bytes, info: os.stat_result) -> Snapshot:
+    return data, info.st_dev, info.st_ino, info.st_mtime_ns
 
 
 def contents(path: Path, /) -> Held:
     try:
-        return path.read_bytes()
+        with path.open("rb") as file:
+            return _stamp(file.read(), os.fstat(file.fileno()))
+    except OSError as error:
+        return None if isinstance(error, FileNotFoundError) else Unreadable(str(error))
+
+
+def read(path: Path, /) -> Json | Unreadable | None:
+    try:
+        data: Json = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
-    except OSError as error:
-        return Unreadable(str(error))
-
-
-def parsed(held: Held, /) -> Json | Unreadable | None:
-    if not isinstance(held, bytes):
-        return held
-    try:
-        data: Json = json.loads(held.decode().replace("\r\n", "\n"))
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         return Unreadable(str(error))
     return Unreadable("its JSON is null") if data is None else data
 
@@ -68,16 +69,12 @@ def versioned(
     return data
 
 
-def encoded(data: Json, /) -> bytes:
-    return json.dumps(data, indent=1).encode()
+def write(path: Path, data: Json, /, *before: Before) -> None:
+    write_bytes(path, json.dumps(data, indent=1).encode(), *before)
 
 
-def write(path: Path, data: Json, /) -> None:
-    write_bytes(path, encoded(data))
-
-
-def write_bytes(path: Path, data: bytes, /, before: Before = lambda: None) -> None:
-    """Call before on every try so the caller can see what the swap replaces."""
+def write_bytes(path: Path, data: bytes, /, see: Before | None = None) -> None:
+    """Before each swap attempt, give the caller the temporary file's snapshot."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
@@ -87,6 +84,7 @@ def write_bytes(path: Path, data: bytes, /, before: Before = lambda: None) -> No
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
+        before = partial(see, _stamp(data, os.stat(temporary))) if see else lambda: None
         for _ in range(int(TRIES) - 1):
             with suppress(PermissionError):
                 before()

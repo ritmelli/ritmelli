@@ -47,7 +47,6 @@ def choose(name: str, value: Json, *turns: bool, fail: OSError | None = None) ->
 def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> None:
     path = io.path
     path.write_bytes(whole({"mix.volume": 0.9, **OFF}, later=8, more=1))
-    choose("devices.chosen_mic", "Desk mic")
     choose("devices.chosen_mic", "Lamp mic")
     values = {**CHOSEN, "devices.chosen_mic": "Lamp mic"}
     assert disk.read(path) == json.loads(whole(values | OFF, later=7, more=1))
@@ -107,7 +106,7 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
 
 
 def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
-    path = io.path
+    path, vol = io.path, dict[str, Json]({"mix.volume": 0.35})
     for current in (ON, {}, None):
         path.write_bytes(whole({"mix.volume": 0.4}))
         run.opened(tmp_path, SLICES, State())
@@ -115,7 +114,7 @@ def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
         choose("mix.volume", 0.35)
         if current is None:
             break
-        path.write_bytes(whole({"mix.volume": 0.35, **current}, other=2))
+        path.write_bytes(whole(vol | current, other=2))
         io.fsync.side_effect = FULL
         choose("mix.volume", 0.25, True, fail=FULL)
         choose("mix.volume", 0.35, False, fail=FULL)
@@ -126,19 +125,19 @@ def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
         choose("mix.volume", 0.2)
         assert run.opened(tmp_path, SLICES, State())[0][AutoplayState].on
         assert disk.read(path) == json.loads(whole({"mix.volume": 0.2}, other=2))
-    copied, io.swaps = path.read_bytes(), True
+    old, io.swaps = path.with_suffix(".old"), True
     choose("mix.volume", 0.25, True, fail=REFUSED)
-    io.at[io.waits + 1] = partial(path.write_bytes, whole({"mix.volume": 0.35}))
+    io.at[io.waits + 1] = lambda: (path.replace(old), path.write_bytes(whole(vol)))
     choose("mix.volume", 0.35, False, fail=REFUSED)
-    path.write_bytes(copied)
-    io.at[io.waits + 1] = partial(path.write_bytes, whole({"mix.volume": 0.35, **ON}))
+    io.replace(old, path)
+    io.at[io.waits + 1] = lambda: (path.replace(old), path.write_bytes(whole(vol | ON)))
     choose("autoplay.on", False, True, fail=REFUSED)
     io.fsync.side_effect = FULL
     choose("autoplay.on", False, fail=FULL)
-    path.write_bytes(copied)
+    io.replace(old, path)
     choose("autoplay.on", False, False, fail=FULL)
     path.with_name("config.json").write_text('{"auto":false,"volume_auto":false}')
-    path.write_bytes(whole({"mix.volume": 0.35}))
+    path.write_bytes(whole(vol))
     choose("autoplay.on", False, fail=FULL)
     choose("autoplay.on", True, True, fail=FULL)
     path.unlink()
@@ -151,23 +150,25 @@ def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
 
 def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None:
     path, off = io.path, whole(OFF)
-    for last, refused, next_refused, after in (
-        (off, False, False, OFF),
-        (off, False, True, OFF),
-        (None, False, False, OFF),
-        (off, True, False, ON),
-        (whole(CHOSEN), False, False, {}),
+    for last, refused, between, after in (
+        (off, False, None, OFF),
+        (off, False, "replace", ON),
+        (off, False, "deny", OFF),
+        (None, False, None, OFF),
+        (off, True, None, ON),
+        (off.decode().encode("utf-16"), False, None, ON),
+        (whole(CHOSEN), False, None, {}),
     ):
-        io.fsync.side_effect = partial(io.write, last or path.read_bytes(), refused, 0)
+        edit = last or path.replace(path.with_suffix(".old"))
+        io.fsync.side_effect = partial(io.write, edit, refused, 0)
         path.write_bytes(whole(ON))
-        for theirs in (ON, after, after):
+        for n, theirs in enumerate((ON, after, after)):
             choose("mix.volume", 0.2)
-            io.denied = None
+            io.denied = io.fsync.side_effect = None
             assert disk.read(path) == json.loads(whole(CHOSEN | theirs, later=7))
-            io.fsync.side_effect = partial(io.write, path.read_bytes(), False, 0)
-            io.denied = path if next_refused else None
-        io.denied = None
-
+            if n == 0 and between == "replace":
+                disk.write_bytes(path, path.read_bytes())
+            io.denied = path if n == 0 and between == "deny" else None
     io.swaps, io.at[1] = True, partial(path.write_bytes, off)
     io.at[2] = lambda: (path.write_bytes(b"{"), io.holds(False))
     io.at[3] = partial(io.holds, False)

@@ -1,11 +1,11 @@
 import os
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import pytest
 
@@ -128,51 +128,54 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
 
 class Disk:
     def __init__(self, path: Path, monkeypatch: pytest.MonkeyPatch, /) -> None:
-        self.path, read, replace_file = path, Path.read_bytes, os.replace
+        self.path, read, self.replace = path, Path.open, os.replace
         self.swaps, self.waits, self.fsync = False, 0, Mock()
         self.denied: Path | None = None
         self.now = self.until = self.slow = 0.0
-        self.at: dict[int, disk.Before] = {}
+        self.at: dict[int, Callable[[], object]] = {}
 
-        def contents(each: Path) -> bytes:
-            self.now += self.slow if each == path else 0
-            if each == self.denied:
+        def opened(each: Path, mode: str = "r", **kw: Any) -> Any:
+            self.now += self.slow if each == path and "r" in mode else 0
+            if each == self.denied and "r" in mode:
                 raise REFUSED
-            return read(each)
+            return read(each, mode, **kw)
 
         def swap(source: Path, target: Path) -> None:
             if target == path and (self.swaps or self.now < self.until):
                 raise REFUSED
-            replace_file(source, target)
+            self.replace(source, target)
 
         def sleep(seconds: float) -> None:
             self.now, self.waits = self.now + seconds, self.waits + 1
             self.at.get(self.waits, int)()
 
-        monkeypatch.setattr(Path, "read_bytes", contents)
+        monkeypatch.setattr(Path, "open", opened)
         monkeypatch.setattr(os, "replace", swap)
         monkeypatch.setattr(os, "fsync", self.fsync)
         monkeypatch.setattr(disk.time, "sleep", sleep)
-        monkeypatch.setattr(disk.time, "monotonic", lambda: self.now)
 
-    def write(self, data: bytes, refused: bool, delay: float, _: int) -> None:
+    def write(self, data: bytes | Path, refused: bool, delay: float, _: int) -> None:
         self.now, self.denied = self.now + delay, self.path if refused else None
-        self.path.write_bytes(data)
+        if isinstance(data, Path):
+            data.replace(self.path)
+        else:
+            self.path.write_bytes(data)
 
     def holds(self, on: bool, *_: object) -> None:
         self.swaps, self.denied = on, self.path if on else None
 
 
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    io = Disk(tmp_path / "settings.json", monkeypatch)
-    io.until = float(disk.STEP)
-    look = Mock(side_effect=[None, *[REFUSED] * (WAITS - 1), None])
-    disk.write_bytes(io.path, b"last", look)
-    assert (look.call_count, io.waits) == (WAITS + 1, WAITS)
+    io = Disk(tmp_path / SETTINGS, monkeypatch)
+    assert disk.contents(io.path) is None
+    see = Mock(side_effect=[REFUSED] * WAITS + [None])
+    disk.write_bytes(io.path, b"last", see)
     with pytest.raises(OSError, match=FULL.strerror):
         disk.write_bytes(io.path, b"no", Mock(side_effect=FULL))
-    assert (io.path.read_bytes(), io.waits) == (b"last", WAITS)
-    assert list(tmp_path.iterdir()) == [io.path]
-    with patch.object(Path, "read_bytes", side_effect=REFUSED) as read:
-        assert disk.read(io.path) == disk.Unreadable(str(REFUSED))
-        read.assert_called_once_with()
+    info = io.path.stat()
+    new = b"last", info.st_dev, info.st_ino, info.st_mtime_ns
+    see.assert_called_with(new)
+    assert (see.call_count, io.waits, disk.contents(io.path)) == (WAITS + 1, WAITS, new)
+    assert list(io.path.parent.iterdir()) == [io.path]
+    io.denied = io.path
+    assert disk.contents(io.path) == disk.Unreadable(str(REFUSED))

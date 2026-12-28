@@ -1,4 +1,6 @@
+import json
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
@@ -26,7 +28,7 @@ class Opened(NamedTuple):
     fields: Fields
     values: dict[str, Json]
     unknown: dict[str, Json]
-    known: bytes | None
+    known: disk.Snapshot | None
     theirs: Settings
     legacy: list[Mapping[str, Json]]
     blocked: str | None
@@ -70,10 +72,11 @@ def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
     for seen, held in pairwise((now.known, *read)):
         if held is None:
             theirs = {}, {}
-        elif held != seen and isinstance(data := disk.parsed(held), dict):
-            extra = disk.versioned(data, VERSION, SHAPE)
-            if isinstance(extra, dict):
-                theirs = cast(dict[str, Json], extra.pop("values")), extra
+        elif held != seen:
+            with suppress(ValueError):
+                extra = disk.versioned(json.loads(held[0].decode()), VERSION, SHAPE)
+                if isinstance(extra, dict):
+                    theirs = cast(dict[str, Json], extra.pop("values")), extra
     return theirs
 
 
@@ -169,13 +172,13 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    path = now.saves.path
-    held = [disk.contents(path)]
+    path, read = now.saves.path, disk.contents
+    held, sent = [read(path)], list[disk.Snapshot]()
     theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
-    data = disk.encoded({**unknown, "version": VERSION, "values": values})
+    data: Json = {**unknown, "version": VERSION, "values": values}
     try:
-        disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
+        disk.write(path, data, lambda s: (sent.append(s), held.append(read(path))))
     except OSError:
         seen = _theirs(now, held)
         if seen is not now.theirs:
@@ -185,5 +188,5 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
         now.saves.turn(_unsaved(now), emit)
         raise
     now.saves.kept = values
-    memory[0] = now._replace(known=data, theirs=_theirs(now, held))
+    memory[0] = now._replace(known=sent[-1], theirs=_theirs(now, held))
     now.saves.turn(False, emit)

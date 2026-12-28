@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
@@ -97,7 +96,16 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "Ritmelli"
-    monkeypatch.setattr("os.fsync", Mock(side_effect=[FULL, None]))
+    written: list[Json] = []
+    write = disk.write
+
+    def full_once(path: Path, data: Json, /, *before: disk.Before) -> None:
+        written.append(data)
+        if len(written) == 1:
+            raise FULL
+        write(path, data, *before)
+
+    monkeypatch.setattr(disk, "write", full_once)
 
     _, notes = run.opened(folder, SLICES, State())
     created = folder.exists()
@@ -107,6 +115,7 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     run.save_settings(SaveSettings("autoplay.on", False), events.append)
     state, again = run.opened(folder, SLICES, State())
 
+    assert written[0] == {"version": 1, "values": {"mix.volume": 0.3}}
     assert (notes, created, again) == ((), False, ())
     assert events == [SaveTurned("library/settings.json", e) for e in (True, False)]
     assert (state[MixState].volume, state[AutoplayState].on) == (0.3, False)
