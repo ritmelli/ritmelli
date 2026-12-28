@@ -49,17 +49,19 @@ def _on_offer(fault: Any, /) -> bool:
     frames = fault["fault"]["frames"]
     if any(each["file"] == STATE_WRITER for each in frames):
         return False
-    steps = {each["function"] for each in frames}
-    return fault["where"] == "download" or "_install" in steps
+    return fault["where"] == "download" or any(
+        each["function"] == "_install" for each in frames
+    )
 
 
-def _offer(state: dict[str, Any], failures: dict[str, int]) -> Number:
-    """Giving up after a withdrawal leaves only the last setup to identify the offer."""
+def _offer(state: dict[str, Any], counts: dict[Number, int]) -> Number:
+    """After withdrawal, only a unique exhausted version identifies the offer."""
     if new := state.get("nova"):
         return _number(new.get("versao"))
     if state.get("erro") and not state.get("fault"):
-        if list(failures) == [state.get("versao")]:
-            return _number(state["versao"])
+        exhausted = [v for v, n in counts.items() if n >= run_state.SETUP_TRIES]
+        if len(exhausted) == 1:
+            return exhausted[0]
     return ()
 
 
@@ -91,7 +93,8 @@ def read_state(opening: Opening, /) -> bytes:
 def _remaining(bookmark: Json, mine: Number, /) -> dict[str, Json]:
     match bookmark:
         case {"offer": [int(a), int(b), int(c)], **rest} if (a, b, c) <= mine:
-            return {k: v for k, v in rest.items() if k != "since"}
+            rest.pop("since", None)
+            return rest
         case _:
             return bookmark if isinstance(bookmark, dict) else {}
 
@@ -109,20 +112,20 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     digest = hashlib.sha256(data).hexdigest()
     mine = _number(built.version) if (built := build()) else ()
     kept = _remaining(bookmark, mine)
-    if kept.get("seen") == digest:
+    same = kept.get("seen") == digest
+    if same and kept is bookmark:
         return kept
-    state: dict[str, Any] = json.loads(data)
-    failures: dict[str, int] = state.get("falhas") or {}
-    offered, found = _offer(state, failures), state.get("fault")
-    counts = {_number(v): n for v, n in failures.items() if type(n) is int}
     told = _counts(kept.get("setups"))
     observed = _counts(kept.get("observed")) or told
+    state: dict[str, Any] = {} if same else json.loads(data)
+    raw = (state.get("falhas") or dict[str, int]()).items()
+    counts = observed if same else {_number(v): n for v, n in raw if type(n) is int}
+    offered, found = _offer(state, counts), state.get("fault")
     if any(counts.get(v, 0) < n for v, n in observed.items()):
         kept, told = {}, {}
     ahead = {v: n for v, n in counts.items() if v > mine}
     reached = () < offered <= mine
-    ended = state.get("erro") or reached
-    under_way = not ended and state.get("estado") in UNDER_WAY
+    under_way = not (state.get("erro") or reached) and state.get("estado") in UNDER_WAY
     broke = (found is not None and not _on_offer(found)) or (
         bool(state.get("erro")) and not reached
     )

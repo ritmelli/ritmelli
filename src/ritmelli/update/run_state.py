@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 NAME = "estado.json"
+SETUP_TRIES = 2
 TRIES = 20
 
 

@@ -20,10 +20,10 @@ from ritmelli.update.manifest import (
     check,
     parse_version,
 )
+from ritmelli.update.run_state import SETUP_TRIES
 from ritmelli.update.verify import Refused
 
 CLOSE_WAIT_S = 20.0
-SETUP_TRIES = 2
 SETUP_ARGS = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
 DOWNLOADING = ".baixando"
 PROGRESS_EVERY_S = 2.0
