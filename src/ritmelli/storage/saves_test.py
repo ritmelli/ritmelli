@@ -169,7 +169,7 @@ class Disk:
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     io = Disk(tmp_path / SETTINGS, monkeypatch)
     assert disk.contents(io.path) is None
-    see = Mock(side_effect=[REFUSED, REFUSED, None])
+    see = Mock(side_effect=iter(lambda: REFUSED if io.now < 0.985 else None, ...))
     disk.write_bytes(io.path, b"last", see)
     with pytest.raises(OSError, match=FULL.strerror):
         disk.write_bytes(io.path, b"no", Mock(side_effect=FULL))
