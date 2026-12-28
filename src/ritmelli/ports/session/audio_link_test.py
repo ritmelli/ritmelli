@@ -104,10 +104,9 @@ def test_each_message_leaves_whole_on_its_turn(waited: list[object]) -> None:
 
         send = Writer.send_frame
         relay.reads.set()
-        loud = [block(2400 * i, 2400) for i in range(13)] + [block(31_200, 1442)]
-        whole, still = b"".join(loud), [stamp(32_882)] * 100
+        whole = b"".join(block(2400 * i, 2400) for i in range(13)) + block(31_200, 1442)
         assert len(whole) == LIMITS["audio_message_bytes"]
-        sent = [b"", stamp(0), whole, PART + block(32_642, 240), *still]
+        sent = [b"", stamp(0), whole, PART + block(32_642, 240)] + [stamp(32_882)] * 100
         with patch.object(Writer, "send_frame", seen):
             running = (voice := Voice(*sent)).start(link, relay.resume)
             voice.steps = waited
@@ -251,7 +250,8 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
         await send(ws, data, opcode, compress)
         if ws.use_mask and (data == PART or opcode == WSMsgType.CLOSE):
             await release.wait()
-            if data == PART and ws.protocol.data_received(b"\x89\x04ping") is None:
+            if data == PART:
+                ws.protocol.data_received(b"\x89\x04ping")
                 raise BrokenPipeError
 
     @patch.object(Writer, "send_frame", delayed)
