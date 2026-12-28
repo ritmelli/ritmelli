@@ -2,17 +2,13 @@ from dataclasses import replace
 
 import pytest
 
-from ritmelli.audio.effects import LoadDeck, PlayQuickSound, SwapStream
-from ritmelli.features.library.ops.let_go import Located
+from ritmelli.audio.effects import LoadDeck
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
-from ritmelli.features.playback.on_audio_found import audio_found
 from ritmelli.features.playback.ops.play_stream import play_stream
-from ritmelli.features.playback.play import Play
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 from ritmelli.storage.effects import AudioFound, FindAudio
-from ritmelli.testing import run
 
 RESOLVED = Resolved(Resolve("mock:one", lane="deck.load"), "memory:mock:one")
 ONE = Record(
@@ -21,25 +17,6 @@ ONE = Record(
 KEPT = (VideoLoudness("youtube:zyxwvutsrqp", -7.1),)
 FILE = AudioFound(FindAudio("r1"), "library/one.webm")
 STREAM = Resolved(Resolve("youtube:zyxwvutsrqp", lane="deck.load"), "https://e.com/2")
-
-
-def on_top(
-    library: LibraryState | State, found: AudioFound
-) -> tuple[State, PlayQuickSound]:
-    play = run(library, Play(found.of.record, on_top=True))
-    find = play.effects[0]
-    assert isinstance(find, FindAudio)
-    playing = audio_found(play.state, AudioFound(find, found.stream))
-    sound = playing.effects[0]
-    assert isinstance(sound, PlayQuickSound)
-    return playing.state, sound
-
-
-def swapped(state: State, found: AudioFound) -> State:
-    find = replace(found.of, lane="playback.swap")
-    playing = audio_found(state, replace(found, of=find))
-    assert isinstance(playing.effects[0], SwapStream)
-    return playing.state
 
 
 def test_play_stream_loads_from_the_anchor_with_repeat_in_the_deck_lane() -> None:
@@ -92,13 +69,9 @@ def test_the_deck_loads_with_the_loudness_of_its_record_or_of_its_video(
     lufs: float | None,
     tag: str | None,
 ) -> None:
-    deleted = Located(ONE, (), phase="waiting")
-    library = LibraryState(shelf=(ONE,), loudness=KEPT, removed=(deleted,))
+    library = LibraryState(shelf=(ONE,), loudness=KEPT)
     loading = PlaybackState(track, "loading")
     state = State().put(library).put(loading)
     told = state.put(replace(loading, load_sent=track is not None))
-    if found == FILE:
-        held = replace(deleted, readers=(FILE.stream,))
-        told = told.put(replace(library, removed=(held,)))
     load_deck = LoadDeck(found.stream, 0.0, False, lufs, tag, lane="deck.load")
     assert play_stream(state, found) == Outcome(told, reply_on=load_deck)

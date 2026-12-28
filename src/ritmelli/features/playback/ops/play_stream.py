@@ -2,7 +2,6 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import LoadDeck
 from ritmelli.features.autoplay.state import AutoplayState
-from ritmelli.features.library.ops.let_go import opened
 from ritmelli.features.library.ops.lufs_of import lufs_of
 from ritmelli.features.library.ops.ref_by_id import ref_by_id
 from ritmelli.features.playback.ops.clamped import clamped
@@ -40,8 +39,6 @@ def play_stream(state: State, found: Resolved | AudioFound, /) -> Outcome[NowPla
     )
     if track is None:
         return Outcome(state, reply_on=load_deck)
-    if isinstance(found, AudioFound):
-        state = opened(state, found)
     anchor = None if deck.anchor is None else replace(deck.anchor, seconds=start)
     wanted = (ChannelWanted(),) if wants_channel(track) else ()
     told = state.put(replace(deck, track=track, anchor=anchor, load_sent=True))

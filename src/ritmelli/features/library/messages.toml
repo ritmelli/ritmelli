@@ -26,10 +26,6 @@ pt = "A prateleira não pode mudar: o arquivo dela não abriu, e o Ritmelli o ma
 en = "Ritmelli is closing. Open it again to delete the record."
 pt = "O Ritmelli está fechando. Abra de novo para apagar o disco."
 
-["restore.too_late"]
-en = "It's too late to undo: the app no longer has that record. Save the song again."
-pt = "Não dá mais para desfazer: o app não tem mais este disco. Salve a música de novo."
-
 ["library.bad_icon"]
 en = "That icon name can't be used: it takes up to 24 lower-case letters and hyphens, starting with a letter."
 pt = "Esse nome de ícone não serve: ele leva até 24 letras minúsculas e hífens, começando por uma letra."

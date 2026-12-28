@@ -2,7 +2,6 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import DrawWaveform, PlayQuickSound, SwapStream
 from ritmelli.features.library.ops.heard_as import heard_as
-from ritmelli.features.library.ops.let_go import opened
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.playback.ops.record_track import record_track
@@ -43,7 +42,7 @@ def audio_found(state: State, event: AudioFound, /) -> Outcome[Result]:
     on_top = (*deck.on_top, QuickSound(ref, record.title, play))[-int(MOST) :]
     deck = replace(deck, on_top=on_top, next_play=play + 1)
     sound = PlayQuickSound(event.stream, seconds, ref)
-    return Outcome(opened(state.put(deck), event), effects=(sound,))
+    return Outcome(state.put(deck), effects=(sound,))
 
 
 def _swapped(state: State, event: AudioFound, /) -> Outcome[Result]:
@@ -65,7 +64,5 @@ def _swapped(state: State, event: AudioFound, /) -> Outcome[Result]:
     swap = SwapStream(event.stream, record.duration)
     changed = DeckChanged(moved=False)
     return Outcome(
-        heard_as(opened(state.put(deck), event), on_air.ref, ref),
-        effects=(swap,),
-        events=(changed,),
+        heard_as(state.put(deck), on_air.ref, ref), effects=(swap,), events=(changed,)
     )

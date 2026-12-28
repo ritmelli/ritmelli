@@ -6,8 +6,8 @@ analysis first. The record and the entries of its video leave the queue and the
 history; the record stays out of both when it leaves the deck, unless it plays from
 its stream: then its video goes to the history. A record off the shelf refuses, and
 so does a delete while the shelf file did not open. As the DELETE /api/library/{iid}
-in `server.py:2090-2099` of `v0.7.0`. Restore can put it back until the timer
-fires. Closing refuses deletes and frees files unless downloading or analyzing."""
+in `server.py:2090-2099` of `v0.7.0`. Closing refuses deletes and frees
+files unless downloading or analyzing."""
 
 from dataclasses import dataclass, replace
 
@@ -87,12 +87,9 @@ class Delete(Command):
         kept = _forget_video(off_shelf, video_of(state, ref), state)
         old = others.pop(self.id, Located(record, (), reading=in_use(kept, ref)))
         earlier = (key for key, e in others.items() if self.id not in e.before)
+        place = (*before, *earlier)
         last = replace(
-            old,
-            record=record,
-            before=(*before, *earlier),
-            phase="undo",
-            looking=old.looking + 1,
+            old, record=record, before=place, phase="undo", looking=old.looking + 1
         )
         kept = kept.put(replace(kept[LibraryState], removed=(*others.values(), last)))
         handed = _tempo_to_video(kept, record)

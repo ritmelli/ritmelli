@@ -7,12 +7,10 @@ from ritmelli.features.library.on_audio_found import audio_found
 from ritmelli.features.library.on_file_released import file_released
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.ops.let_go import Located, let_go
-from ritmelli.features.library.restore import Restore
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.library.tuning import KEPT_AFTER_DELETE
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.ops.play_stream import play_stream
-from ritmelli.features.playback.ops.play_stream_test import on_top
 from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import PlaybackState, QuickSound, Track
 from ritmelli.features.queue.state import Entry, QueueState
@@ -84,39 +82,31 @@ def test_a_record_on_top_waits_for_the_sound_and_each_keeps_its_place() -> None:
     left = replace(
         QUEUE, items=(SECOND,), built_order=("q2",), history=(Track("shelf:r1", "One"),)
     )
-    long = replace(TWO, duration=120.0, quick=True)
-    start = LibraryState((ONE, long, THREE))
     found = AudioFound(FindAudio("r2"), "library/r2.webm")
-    playing, sound = on_top(start, found)
-    assert sound.seconds > WAIT.seconds
-    removed = run(playing, Delete("r2"))
+    long = replace(TWO, duration=120.0, quick=True)
+    removed = run(START.put(LibraryState((ONE, long, THREE))), Delete("r2"))
     gone = audio_found(removed.state, found).state
     pending = Located(long, ("r1",), (found.stream,), readers=(found.stream,))
     assert gone[LibraryState].removed == (pending,)
     timer = removed.effects[-1]
-    assert isinstance(timer, Wait)
+    assert isinstance(timer, Wait) and long.duration and long.duration > timer.seconds
     assert timer == replace(WAIT, lane="library.removed:r2")
     retry = waited(gone, Waited(timer, "now"))
     assert retry.effects == (timer,)
+    assert retry.state[LibraryState].removed == (replace(pending, phase="waiting"),)
     ended, _ = stopped(retry.state)
     quiet = file_released(ended, FileReleased(found.stream))
     deleted = DeleteAudio("r2", False, lane=timer.lane)
     assert waited(quiet.state, Waited(timer, "later")).effects[0] == deleted
-    stopped_first, _ = stopped(gone)
-    free = file_released(stopped_first, FileReleased(found.stream))
-    restored = run(free.state, Restore(long.id))
-    again, _ = on_top(restored.state, found)
-    second = run(again, Delete(long.id))
-    closing, _ = stopped(second.state)
-    known = audio_found(closing, found).state
-    busy = waited(known, Waited(timer, "now"))
-    assert busy.effects == (timer,)
-    released = file_released(busy.state, FileReleased(found.stream))
-    assert waited(released.state, Waited(timer, "later")).effects[0] == deleted
+    other = run(removed.state, Delete("r1")).state[LibraryState]
+    assert other.removed[-1] == Located(ONE, (), looking=1, reading=True)
     third = replace(WAIT, lane="library.removed:r3")
-    last = Located(THREE, ("r1", "r2"), looking=1)
-    off_both = LibraryState((ONE, TWO), removed=(last,))
-    assert run(START, Delete("r3")) == Outcome(
+    earlier = Located(replace(ONE, id="r0"), ())
+    prior = Located(replace(THREE, title="Old"), (), phase="queued")
+    again = START.put(replace(LIBRARY, removed=(earlier, prior)))
+    last = Located(THREE, ("r1", "r2", "r0"), looking=1)
+    off_both = LibraryState((ONE, TWO), removed=(earlier, last))
+    assert run(again, Delete("r3")) == Outcome(
         START.put(off_both).put(left),
         effects=(FindAudio("r3"), SaveShelf((ONE, TWO)), third),
         events=(NextChanged(), TempoAsked()),

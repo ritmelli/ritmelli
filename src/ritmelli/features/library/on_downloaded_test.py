@@ -7,7 +7,7 @@ from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.state import Download, LibraryState, Record, Tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, Track
-from ritmelli.features.queue.state import RecordReady
+from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
 from ritmelli.storage.effects import AudioFile, SaveShelf
@@ -18,7 +18,7 @@ VIDEO = f"youtube:{ID}"
 LINK = "https://example.com/two"
 AT = Anchor(0, 30.0)
 OTHERS = (
-    PlaybackState(Track("mock:one", "One"), "loading", anchor=AT, starting=True),
+    PlaybackState(Track("mock:one", "One"), "loading", anchor=AT),
     PlaybackState(Track("mock:one", "One"), "playing", anchor=AT),
 )
 HIT = Hit("mock:two", "Two", 180.0, "Mock", None)
@@ -70,10 +70,13 @@ def test_the_record_goes_on_the_shelf_and_the_deck_loading_its_link_keeps_it(
     record = replace(record, source_title="Two")
     done = replace(running, status="done", progress=1.0, record_id=ID, label="Two")
     files = (AudioFile(ID, f"{ID}.webm"),)
+    track = Track(
+        f"shelf:{ID}", "Two", 180.0, "Channel", "thumb", tempo, LINK, similar, seed
+    )
     assert downloaded(start, event) == Outcome(
         start.put(LibraryState(shelf=(RECORD, record), downloads=(done, other))),
         effects=(SaveShelf((RECORD, record), files, ended=(fetched,)),),
-        events=(RecordReady(fetched, record, None),),
+        events=(DeckAsked(track, 30.0, True),),
     )
 
 
