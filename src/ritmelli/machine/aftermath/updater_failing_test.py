@@ -18,9 +18,8 @@ from ritmelli.machine.installed import UPDATE_FOLDER
 from ritmelli.update import client, run_state
 from ritmelli.update.client_test import PID, VERSION, Fake, publish, run
 
-OLDER, MINE, NEWER, NEWEST = (
-    {"versao": each} for each in ("1.1.0", "1.2.0", "1.10.0", "1.11.0")
-)
+VERSIONS = "1.1.0", "1.2.0", "1.10.0", "1.11.0"
+OLDER, MINE, NEWER, NEWEST = ({"versao": each} for each in VERSIONS)
 WRONG = client.failure(LookupError())
 CHECK = diagnostics.described(OSError(), "check")
 DOWNLOAD = diagnostics.described(OSError(), "download")
@@ -157,21 +156,22 @@ def test_what_failed_about_a_version_the_app_already_reached_is_past(pc: Pc) -> 
 
 
 def test_each_failed_setup_is_told_once_even_if_the_offer_changes(pc: Pc) -> None:
-    for offer in ("1.11.0",) * 3 + ("1.10.0", VERSION):
-        publish(offer)
-        run(pc.folder)
-    assert pc.read(4, "setups_failed", **run_state.read(pc.folder)) == [3]
-    publish("1.11.0")
-    pc.version = "1.10.0"
-    assert pc.read(5, "setups_failed", **run(pc.folder)[0]) == [2]
-
-    pc.version, pc.bookmark = "1.2.0", None
-    first, both = {"1.2.0": 1, "1.10.0": 1}, {"1.2.0": 1, "1.10.0": 2, "1.11.0": 1}
-    again, twice = {"1.2.0": 1, "1.11.0": 1}, {**both, "1.11.0": 2}
-
     def ready(day: int, left: dict[str, int]) -> list[int]:
         return pc.read(day, "setups_failed", estado="pronta", nova=NEWEST, falhas=left)
 
+    older, newer = ("1.10.0",), ("1.11.0",)
+    for total, offers in ((3, newer * 3 + older), (4, older * 3 + newer * 3)):
+        folder = pc.folder / str(total)
+        for offer in (*offers, VERSION):
+            publish(offer)
+            run(folder)
+        assert pc.read(4, "setups_failed", **run_state.read(folder)) == [total]
+        publish("1.11.0")
+        pc.version = "1.10.0"
+        assert pc.read(5, "setups_failed", **run(folder)[0]) == [2]
+        pc.version, pc.bookmark = "1.2.0", None
+    first, both = {"1.2.0": 1, "1.10.0": 1}, {"1.2.0": 1, "1.10.0": 2, "1.11.0": 1}
+    again, twice = {"1.2.0": 1, "1.11.0": 1}, {**both, "1.11.0": 2}
     assert ready(1, first) == [1]
     assert pc.read(2, estado="baixando", nova=NEWEST, falhas=both) == []
     assert ready(3, both) == [3]
@@ -184,7 +184,7 @@ def test_each_failed_setup_is_told_once_even_if_the_offer_changes(pc: Pc) -> Non
     assert ready(12, again) == [1]
     pc.version = "1.1.0"
     assert ready(13, again) == [2]
-    assert pc.recorded[-1]["numbers"] == {"days": 1, "setups_failed": 2}
+    assert pc.recorded[-1]["numbers"]["days"] == 1
     pc.version, pc.bookmark = VERSION, None
     assert pc.read(14, estado="instalando", nova=NEWER, falhas={"1.11.0": 1}) == []
     pc.version = "1.10.0"

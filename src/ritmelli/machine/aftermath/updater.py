@@ -54,15 +54,17 @@ def _on_offer(fault: Any, /) -> bool:
     )
 
 
-def _offer(state: dict[str, Any], counts: dict[Number, int]) -> Number:
+def _offer_and_counts(state: dict[str, Any]) -> tuple[Number, dict[Number, int]]:
     """After withdrawal, only a unique exhausted version identifies the offer."""
+    raw = (state.get("falhas") or dict[str, int]()).items()
+    counts = {_number(v): n for v, n in raw if type(n) is int}
     if new := state.get("nova"):
-        return _number(new.get("versao"))
+        return _number(new.get("versao")), counts
     if state.get("erro") and not state.get("fault"):
         exhausted = [v for v, n in counts.items() if n >= run_state.SETUP_TRIES]
         if len(exhausted) == 1:
-            return exhausted[0]
-    return ()
+            return exhausted[0], counts
+    return (), counts
 
 
 def _counts(setups: Any, /) -> dict[Number, int]:
@@ -118,13 +120,11 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     told = _counts(kept.get("setups"))
     observed = _counts(kept.get("observed")) or told
     state: dict[str, Any] = {} if same else json.loads(data)
-    raw = (state.get("falhas") or dict[str, int]()).items()
-    counts = observed if same else {_number(v): n for v, n in raw if type(n) is int}
-    offered, found = _offer(state, counts), state.get("fault")
-    if any(counts.get(v, 0) < n for v, n in observed.items()):
+    offered, counts = ((), observed) if same else _offer_and_counts(state)
+    if not same and any(counts.get(v, 0) < n for v, n in observed.items()):
         kept, told = {}, {}
     ahead = {v: n for v, n in counts.items() if v > mine}
-    reached = () < offered <= mine
+    reached, found = () < offered <= mine, state.get("fault")
     under_way = not (state.get("erro") or reached) and state.get("estado") in UNDER_WAY
     broke = (found is not None and not _on_offer(found)) or (
         bool(state.get("erro")) and not reached
