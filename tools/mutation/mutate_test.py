@@ -244,10 +244,12 @@ def test_each_change_on_a_changed_line_is_shown_unless_listed(
         try:
             runpy.run_path(str(TOOL), run_name="__main__")
         finally:
-            assert signal.signal(signal.SIGTERM, before) is signal.default_int_handler
-    assert [*tmp_path.iterdir()] == []
+            handler = signal.signal(signal.SIGTERM, before)
+            assert handler is signal.default_int_handler
+    assert not list(tmp_path.iterdir())
+    code = done.value.code
     failing = "bad/calls.py: the tests the check runs for it fail with no change\n"
-    assert (written.getvalue().decode(), done.value.code) == (failing + SHOWN, 1)
+    assert (written.getvalue().decode(), code) == (failing + SHOWN, 1)
     out, err = capfd.readouterr()
     assert (out, "FAILED bad/calls_measure.py::test_run" in err) == ("", True)
     assert (planted[0] / "src/pkg/mod.py").read_bytes() == AFTER.encode()
@@ -284,7 +286,9 @@ def test_the_tests_of_the_folder_above_run_and_those_of_a_sibling_folder_do_not(
 
 
 @pytest.mark.timeout(10)
-def test_a_test_slower_than_pytest_ini_passes(tmp_path: Path) -> None:
+def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     files = {
         "pytest.ini": "[pytest]\npython_files = *_test.py\ntimeout = 0.1\n",
         "kinds.toml": KINDS.read_text("utf-8"),
@@ -294,6 +298,16 @@ def test_a_test_slower_than_pytest_ini_passes(tmp_path: Path) -> None:
     for path, text in files.items():
         (tmp_path / path).write_text(text, "utf-8")
     assert mutate.survivors(tmp_path, "slow.py", set(), set()) == []
+
+    def stalled(process: subprocess.Popen[bytes], timeout: float) -> None:
+        monkeypatch.setattr(subprocess.Popen, "wait", wait)
+        command = process.args
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    wait = subprocess.Popen[bytes].wait
+    monkeypatch.setattr(subprocess.Popen, "wait", stalled)
+    caught = mutate.failure(tmp_path, [tmp_path / "slow_test.py"])
+    assert caught == b"the tests ran past 120 s\n"
 
 
 @pytest.mark.timeout(10)

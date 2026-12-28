@@ -49,6 +49,7 @@ SET_CHILD_SUBREAPER = 36
 GET_CHILD_SUBREAPER = 37
 WNOHANG = 1
 TEST_FAILED = 255
+SUPERVISOR = ["/bin/sh", "-c", f'"$@" || exit {TEST_FAILED}', "pytest"]
 
 
 def collected(root: Path) -> list[str]:
@@ -268,23 +269,14 @@ def defer_interrupt() -> Generator[Callable[[], AbstractContextManager[None]]]:
         raise KeyboardInterrupt
 
 
-def run(args: list[str]) -> int:
-    if args[0] == "--pytest":
-        return TEST_FAILED if subprocess.Popen(args[1:]).wait() else 0
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
-    return main(Path.cwd(), args[0])
-
-
 def children() -> set[int]:
-    return set(map(int, Path("/proc/thread-self/children").read_text("utf-8").split()))
+    return set(map(int, Path("/proc/thread-self/children").read_bytes().split()))
 
 
 @contextmanager
 def adopt() -> Generator[set[int]]:
-    prctl = ctypes.CDLL(None).prctl
-
     def configure(option: int, value: object) -> None:
-        if prctl(option, value, 0, 0, 0):
+        if ctypes.CDLL(None).prctl(option, value, 0, 0, 0):
             raise OSError("cannot configure child adoption for pytest")
 
     before = ctypes.c_int()
@@ -315,27 +307,22 @@ def pause(remaining: float) -> None:
     time.sleep(min(0.01, remaining))
 
 
-def wait_until(process: subprocess.Popen[bytes], deadline: float) -> int:
-    return process.wait(timeout=max(0.0, deadline - time.monotonic()))
-
-
-def stop_supervisor(process: subprocess.Popen[bytes], deadline: float) -> None:
-    process.terminate()
-    try:
-        code = wait_until(process, deadline - TESTS_TIMEOUT / 2)
-    except subprocess.TimeoutExpired:
-        terminate(-process.pid)
-        wait_until(process, deadline)
-        raise
-    if code not in (0, TEST_FAILED, -signal.SIGTERM):
-        raise RuntimeError("pytest supervision failed")
-
-
 def finish(process: subprocess.Popen[bytes], target: WindowsJob | set[int]) -> None:
     deadline = time.monotonic() + TESTS_TIMEOUT
+
+    def wait(until: float) -> int:
+        return process.wait(timeout=max(0.0, until - time.monotonic()))
+
     if isinstance(target, set):
+        process.terminate()
         try:
-            stop_supervisor(process, deadline)
+            code = wait(deadline - TESTS_TIMEOUT / 2)
+            if code not in (0, TEST_FAILED, -signal.SIGTERM):
+                raise RuntimeError("pytest supervision failed")
+        except subprocess.TimeoutExpired:
+            terminate(-process.pid)
+            wait(deadline)
+            raise
         finally:
             left = children() - target
             while left:
@@ -346,7 +333,7 @@ def finish(process: subprocess.Popen[bytes], target: WindowsJob | set[int]) -> N
                     pause(deadline - time.monotonic())
         return
     target.end()
-    wait_until(process, deadline)
+    wait(deadline)
     counts = (ctypes.c_uint32 * 12)()
     query = ctypes.WinDLL("kernel32").QueryInformationJobObject
     while query(target.handle, JOB_ACCOUNTING, counts, ctypes.sizeof(counts), None):
@@ -362,14 +349,13 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
         return None
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
     windows = sys.platform == "win32"
-    supervisor = [] if windows else [sys.executable, "-B", __file__, "--pytest"]
     with (
         defer_interrupt() as allow,
         tempfile.TemporaryFile() as output,
         nullcontext() if windows else adopt() as prior,
     ):
         process = subprocess.Popen(
-            [*supervisor, *pytest],
+            pytest if windows else [*SUPERVISOR, *pytest],
             cwd=root,
             stdout=output,
             stderr=subprocess.STDOUT,
@@ -471,4 +457,5 @@ def main(root: Path, base: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(run(sys.argv[1:]))
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    sys.exit(main(Path.cwd(), sys.argv[1]))

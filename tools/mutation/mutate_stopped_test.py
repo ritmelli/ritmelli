@@ -1,10 +1,11 @@
+import os
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
-from unittest import mock
+from unittest.mock import Mock, call
 
 import mutate
 import pytest
@@ -22,29 +23,18 @@ PATHS = (
     "src/ritmelli/audio/device.py",
 )
 SAME = "def same(a, b):\n    for equal in [a == b]:\n        return int(equal)\n"
-HOLDER = """import socket, sys, time
-with socket.socket() as sock:
-    sock.bind(("127.0.0.1", int(sys.argv[1])))
-    sock.listen()
-    print(sock.getsockname()[1], flush=True)
+HOLDER = """import socket, time
+from pathlib import Path
+port = Path("port")
+sock = socket.create_server(("127.0.0.1", int(port.read_text()) if port.exists() else 0))
+port.write_text(str(sock.getsockname()[1]))
+if not Path("retry").exists():
+    Path("ready").touch()
     time.sleep(30)
 """
-READS = f"""import os, signal, subprocess, sys, values
-from pathlib import Path
-def test_reads():
-    held = Path("port")
-    port = held.read_text() if held.exists() else "0"
-    with subprocess.Popen([sys.executable, "-c", {HOLDER!r}, port], stdout=subprocess.PIPE, start_new_session=True) as helper:
-        try:
-            for _ in range(getattr(values, "READS", 1)):
-                reply = helper.stdout.readline().strip()
-                assert reply.isdigit()
-                held.write_bytes(reply)
-                if getattr(values, "STOP", False):
-                    os.kill(os.getppid(), signal.SIGSTOP)
-                Path("ready").touch()
-        finally:
-            helper.terminate()
+LISTENER = f"""import subprocess, sys
+def test_listen():
+    subprocess.check_call([sys.executable, "-c", {HOLDER!r}], start_new_session=True)
 """
 
 
@@ -95,31 +85,31 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     test = tmp_path / "values_test.py"
-    test.write_text(READS, "utf-8")
-    values = tmp_path / "values.py"
-    values.write_text("READS = 2\n", "utf-8")
+    test.write_text(LISTENER, "utf-8")
     ready = tmp_path / "ready"
     wait = subprocess.Popen[bytes].wait
+    forced_limit = 2
 
     def timed_out(process: subprocess.Popen[bytes], timeout: float) -> None:
         monkeypatch.setattr(subprocess.Popen, "wait", wait)
         assert timeout == mutate.TESTS_TIMEOUT
-        until = time.monotonic() + 10
-        while not ready.exists() and (remaining := until - time.monotonic()) > 0:
-            time.sleep(min(0.01, remaining))
-        assert ready.exists()
+        while not ready.exists():
+            assert process.poll() is None
+            time.sleep(0.01)
+        if sys.platform == "linux" and timeout == forced_limit:
+            os.kill(process.pid, signal.SIGSTOP)
+            assert os.WIFSTOPPED(os.waitpid(process.pid, os.WUNTRACED)[1])
         raise subprocess.TimeoutExpired(process.args, timeout)
 
     monkeypatch.setattr(subprocess.Popen, "wait", timed_out)
     assert mutate.failure(tmp_path, [test]) == b"the tests ran past 120 s\n"
     if sys.platform == "linux":
         ready.unlink()
-        values.write_text("READS = 2\nSTOP = True\n", "utf-8")
         monkeypatch.setattr(subprocess.Popen, "wait", timed_out)
-        with monkeypatch.context() as limit, pytest.raises(subprocess.TimeoutExpired):
-            limit.setattr(mutate, "TESTS_TIMEOUT", 2)
+        with monkeypatch.context() as patch, pytest.raises(subprocess.TimeoutExpired):
+            patch.setattr(mutate, "TESTS_TIMEOUT", forced_limit)
             mutate.failure(tmp_path, [test])
-    values.write_text("pass\n", "utf-8")
+    (tmp_path / "retry").touch()
     assert mutate.failure(tmp_path, [test]) is None
 
 
@@ -127,36 +117,28 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
 def test_a_stop_during_cleanup_waits_for_the_copy_and_restores_the_handlers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sent: signal.Signals
 ) -> None:
-    cleanup = tempfile.TemporaryDirectory[str].cleanup
     before = signal.getsignal(sent)
-    folders: list[Path] = []
+    copy = tempfile.TemporaryDirectory()
 
-    def during_run(*_: object) -> None:
-        with pytest.raises(KeyboardInterrupt):
-            signal.raise_signal(sent)
-
-    def interrupt(folder: tempfile.TemporaryDirectory[str]) -> None:
+    def interrupt(*copy_args: object) -> None:
         signal.raise_signal(sent)
-        cleanup(folder)
-        folders.append(Path(folder.name))
+        assert not copy_args
+        type(copy).cleanup(copy)
 
-    monkeypatch.setattr(mutate, "changed", mock.Mock(return_value={"file.py": {1}}))
-    monkeypatch.setattr(mutate, "copied", mock.Mock(return_value=tmp_path))
-    monkeypatch.setattr(mutate, "survivors", during_run)
-    monkeypatch.setattr(tempfile.TemporaryDirectory, "cleanup", interrupt)
-    made = mock.Mock(wraps=tempfile.TemporaryDirectory)
-    monkeypatch.setattr(tempfile, "TemporaryDirectory", made)
+    monkeypatch.setattr(mutate, "changed", Mock(return_value={"file.py": {1}}))
+    monkeypatch.setattr(mutate, "copied", interrupt)
+    monkeypatch.setattr(copy, "cleanup", interrupt)
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", make := Mock(return_value=copy))
     with pytest.raises(KeyboardInterrupt):
         mutate.main(tmp_path, "HEAD")
-    made.assert_called_once_with(ignore_cleanup_errors=True)
     assert signal.getsignal(sent) is before
-    assert len(folders) == 1 and not folders[0].exists()
+    make.assert_called_once_with(ignore_cleanup_errors=True)
+    assert not Path(copy.name).exists()
 
 
 def test_a_refused_job_stops_pytest(monkeypatch: pytest.MonkeyPatch) -> None:
-    process = mock.Mock()
-    monkeypatch.setattr(mutate, "windows_job", mock.Mock(return_value=None))
+    process = Mock()
+    monkeypatch.setattr(mutate, "windows_job", Mock(return_value=None))
     with pytest.raises(OSError, match="Windows refused the job for pytest"):
         mutate.isolate(process)
-    process.kill.assert_called_once_with()
-    process.wait.assert_called_once_with(timeout=mutate.TESTS_TIMEOUT)
+    assert process.mock_calls == [call.kill(), call.wait(timeout=mutate.TESTS_TIMEOUT)]
