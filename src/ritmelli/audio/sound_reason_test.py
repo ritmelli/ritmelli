@@ -198,6 +198,7 @@ def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
             )
         a.allow(51)
         assert told.wait(messages.Ended) and a.closed.wait(1)
+        sound.halt(0)
         polls.rested(1)
         sound.prepare(next_track(4, TITLE), (None, None), told)
         wait_for_kept(monkeypatch, lambda k: k.generation == 4 and k.ended)

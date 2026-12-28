@@ -61,6 +61,7 @@ class Gate(Tape):
     ) -> None:
         super().__init__(audio, error)
         self.until, self.given, self.moved = until, 0, threading.Condition()
+        self.at_end = threading.Event()
 
     def allow(self, blocks: int) -> bool:
         with self.moved:
@@ -71,6 +72,8 @@ class Gate(Tape):
     @override
     def read(self, frames: int) -> NDArray[np.float32] | None:
         with self.moved:
+            if not len(self._audio):
+                self.at_end.set()
             self.moved.wait_for(lambda: self.given < self.until or self.closed.is_set())
             self.given += 1
             self.moved.notify_all()

@@ -1,6 +1,6 @@
-"""A reader tells the journal what a process with no journal of its own left behind,
-such as the error in the state of the update task. It is a function in a file of this
-folder, and `start` finds it there."""
+"""A reader tells the journal what a process left behind that is not in it, such as the
+error in the state of the update task or the Windows event of a native crash. It is a
+function in a file of this folder, and `start` finds it there."""
 
 import contextlib
 import os
@@ -31,7 +31,14 @@ class Stopped(BaseException):
     it for an error of its own."""
 
 
-Reader = Callable[[Opening, Json], Json]
+class Retry(NamedTuple):
+    """Where to start again after an error, even if the app closes before then."""
+
+    bookmark: Json
+    error: OSError
+
+
+Reader = Callable[[Opening, Json], Json | Retry]
 
 readers: dict[str, Reader] = {}
 
