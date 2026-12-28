@@ -1,7 +1,6 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.answer_waiting import answer_waiting
-from ritmelli.features.devices.ops.mic_ready import mic_ready
 from ritmelli.features.devices.ops.pending_setup import pending_setup
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.ops.errored import errored
@@ -22,7 +21,8 @@ def mic_checked(state: State, event: MicChecked, /) -> Outcome[Result]:
     if event.filtered:
         warned = error is not None and error.key.startswith("devices.mic_")
         ready = errored(state, None) if warned else state
-        waiting = mic_ready(devices.mics_waiting, event.mic)
+        mic = event.mic.lower()
+        waiting = tuple(name for name in devices.mics_waiting if name.lower() != mic)
         checked = replace(devices, silent_checked=True, mics_waiting=waiting)
         done = answer_waiting(ready.put(checked), finished=True)
         if devices.silent_checked:

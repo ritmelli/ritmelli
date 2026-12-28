@@ -75,6 +75,7 @@ def test_a_mic_that_waited_is_prepared_also_with_a_choice_on_its_way() -> None:
         back = device_list_changed(first.state, both)
         assert (waits.effects, first.effects, said(first.state)) == ((), (), None)
         assert back.effects == (FAILED.of,)
+        assert back.state[DevicesState].list_reopens == (-1 if devices.choosing else 0)
         assert not back.state[DevicesState].mics_waiting
         assert said(back.state) == ("devices.mic_setup_running", {"name": "Usb"})
 
