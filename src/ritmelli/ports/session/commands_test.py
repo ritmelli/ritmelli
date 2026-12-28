@@ -107,17 +107,17 @@ def test_an_id_has_1_to_64_of_the_characters_allowed(recorded: Any, capfd: Any) 
 def test_a_refused_skip_stays_refused_after_a_burst() -> None:
     v, req = [(str(i), "volume") for i in range(524)], [(i, "request") for i in "bcdef"]
     s0, s1, x = ("s0", "skip"), ("s1", "skip"), ("x", "skip")
-    start = *v[:8], s0, 10, *v[8:16]
     fill = *req, *v[16:513], 11, ("a", "skip"), ("last", "stop"), 120, ("over", "stop")
     wait = (*fill, 121, s0, 240, x, 360, x, 481), [*req[:4], ("a", "skip")], ("s0", 0)
     reuse = (s1, *v[16:514], 121, *v[514:], 122, s1, 242), v[514:522], ("s1", 9)
     for end, extra, saved in (reuse, wait):
-        ran = [*v[:16], *extra, ("y", "volume")]
+        start, ran = (*v[:8], s0, 10, *v[8:16]), [*v[:16], *extra, ("y", "volume")]
         post, say = Mock(side_effect=(asyncio.sleep(0, DONE) for _ in ran)), AsyncMock()
         assert asyncio.run(taken(post, say, *start, *end, ("y", "volume"))) == len(ran)
         assert [(c.args[2], c.args[0]) for c in post.mock_calls] == ran
         assert say.mock_calls.count(call(reply(*saved, error("session.too_many")))) == 2
-    say.assert_any_call(reply("x", 523, error("session.too_many")))
+    replies = [c.args[0] for c in say.mock_calls if c.args[0]["id"] == "x"]
+    assert replies == [reply("x", rev, error("session.too_many")) for rev in (523, 524)]
 
 
 def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:

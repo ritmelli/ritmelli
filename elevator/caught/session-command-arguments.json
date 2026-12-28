@@ -7,5 +7,5 @@
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T00:20:56+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "packed-module-constants", "time": "2026-12-28T02:09:35+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "5667032cc502f882140e8674bcb77f0edbba1021bc7b50835d08cb25363d1cf1"
+  "fingerprint": "50761838ebdd4654a7fe3893b38fc561b0af0cfacd25b6d81ed34ae750fb43a6"
 }
