@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from ritmelli.features.library.save import Save
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.library.state import DownloadAsked as Asked
@@ -25,6 +27,26 @@ def test_an_id_or_a_link_downloads_once_and_a_video_on_the_shelf_does_not() -> N
     )
     assert run(saving, Save(url="https://youtu.be/bbbbbbbbbbb")) == Outcome(
         saving, effects=(saved,)
+    )
+    link = "https://www.youtube.com/live/bbbbbbbbbbb"
+    started = run(START, Save(url=link))
+    assert started.effects[-1] == DownloadAudio(f"youtube:{link}", f"youtube:{link}")
+    library = started.state[LibraryState]
+    (original,) = library.downloads
+    active = replace(original, progress=0.3, play=True)
+    live = started.state.put(replace(library, downloads=(active,)))
+    same = SaveShelf((ONE,), asked=(Asked(f"youtube:{link}", link),))
+    assert run(live, Save(url=link)) == Outcome(live, effects=(same,))
+    by_id = Save(youtube_id="bbbbbbbbbbb", title=link)
+    assert run(live, by_id) == Outcome(live, effects=(same,))
+    assert run(saving, Save(url=link)) == Outcome(saving, effects=(saved,))
+    (job,) = live[LibraryState].downloads
+    jobs = (replace(job, status="error"), replace(job, id="youtube:ccccccccccc"))
+    others = START.put(replace(START[LibraryState], downloads=jobs))
+    new = run(others, Save(youtube_id="bbbbbbbbbbb"))
+    assert new.effects[-1] == DownloadAudio(TWO, TWO)
+    assert run(others, Save(url=LINK)).effects[-1] == DownloadAudio(
+        f"youtube:{LINK}", f"youtube:{LINK}"
     )
     watch = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
     assert run(START, Save(url=watch)) == Outcome(START)

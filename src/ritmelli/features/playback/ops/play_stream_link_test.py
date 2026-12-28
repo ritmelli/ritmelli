@@ -79,9 +79,7 @@ def test_a_resolved_title_updates_only_a_matching_chosen_seed_title() -> None:
     seed = AutoplayState(found_of=ref, seed_title="Old")
     other = replace(seed, found_of="youtube:other000001")
     same, sim = Track(ref, "Three"), replace(raw, similar=True)
-    refill = replace(other, last_similar=other.found_of)
-    unrelated = replace(other, seed_title=raw.title)
-    cases = ((seed, raw), (seed, same), (seed, sim), (refill, raw), (unrelated, raw))
+    cases = ((seed, raw), (seed, same), (seed, sim), (other, raw))
     states = [State().put(a).put(PlaybackState(t, "loading")) for a, t in cases]
     got = [play_stream(s, found).state[AutoplayState].seed_title for s in states]
-    assert got == ["Three", "Old", "Old", "Old", raw.title]
+    assert got == ["Three", "Old", "Old", "Old"]

@@ -31,9 +31,6 @@ def test_a_pasted_link_takes_the_title_channel_length_and_cover_of_its_stream(
 def test_a_track_keeps_the_title_channel_length_and_cover_it_has() -> None:
     track = Track("youtube:abcdefghijk", "Two", 200.0, "Kept", "https://e.com/2.jpg")
     assert filled(track, stream(track, "Moons")) == track
-    armed = Entry("q2", track.ref, "Other", 210.0, "Channel", THUMB, similar=True)
-    chosen = replace(track, ref=f"youtube:{LIVE}", video="abcdefghijk")
-    assert filled(chosen, armed) == chosen
 
 
 def test_a_ref_that_names_no_video_takes_the_youtube_video_of_its_stream() -> None:

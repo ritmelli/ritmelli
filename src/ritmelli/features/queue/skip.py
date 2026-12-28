@@ -20,9 +20,17 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import QueueState
-from ritmelli.features.queue.tuning import SKIP_TIMEOUT
 from ritmelli.features.transition.state import DeckChanged
-from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
+from ritmelli.kernel import (
+    Command,
+    Constant,
+    Outcome,
+    Rejected,
+    Result,
+    Role,
+    State,
+    command,
+)
 
 
 @dataclass(frozen=True)
@@ -33,7 +41,7 @@ class Stopped(Result):
 @command(roles={Role.PC, Role.PHONE, Role.REMOTE}, example={})
 @dataclass(frozen=True)
 class Skip(Command):
-    TIMEOUT = SKIP_TIMEOUT
+    TIMEOUT = Constant(20.0, "s", why="Resolving a stream tries three times.")
 
     def apply(self, state: State, /) -> Outcome[NowPlaying | Stopped]:
         played = went_ahead(state)

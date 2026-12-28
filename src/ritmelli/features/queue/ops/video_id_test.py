@@ -20,6 +20,8 @@ ID = "dQw4w9_gX-Q"
             f"youtube.com?v={ID}",
             f"youtube.com/watch?rv=bbbbbbbbbbb&amp;v={ID}",
             f"youtube.com/#!v={ID}",
+            f"youtube.com/watch#t=60&v={ID}",
+            f"youtube.com/watch?feature=share#t=60&v={ID}",
             f"youtube.com/#v={ID}",
             f"youtube.com/live/{ID}#/watch?rv=bbbbbbbbbbb",
             f"youtube.com/live/aaaaaaaaaaa#/watch?rv=bbbbbbbbbbb&v={ID}",
@@ -55,6 +57,7 @@ def test_an_id_and_a_link_of_youtube_give_the_id(given: tuple[str, ...]) -> None
             "https://www.facebook.com/watch/?v=1234567890123456",
             f"nothttps://youtube.com/watch?v={ID}",
             f"https://youtube.com/watch?rv=https://youtu.be/{ID}",
+            f"https://youtube.com/watch#t=60&rv=https://youtube.com/watch?v={ID}",
             f"https://youtube.com/watch?rv=https://youtube.com/watch?v={ID}",
             f"https://notyoutube.com/watch?v={ID}",
             f"https://my-youtube.com/watch?v={ID}",
@@ -82,7 +85,7 @@ def test_a_link_of_another_site_or_a_text_with_no_id_gives_none(
 def test_a_direct_link_keeps_its_address_but_identifies_the_video() -> None:
     assert not LINK.search(f"watch?rv={ID}")
     assert video_target(f"https://youtu.be/{ID}") == (ID, None)
-    for prefix in ("remix ", "?", "&", ";"):
+    for prefix in ("remix ", "?", "&", ";", "#", "#!"):
         assert LINK.search(f"{prefix}v={ID}")
     for path in ("youtu.be", "shorts", "embed"):
         assert LINK.search(f"{path}/{ID}")
@@ -97,6 +100,10 @@ def test_a_direct_link_keeps_its_address_but_identifies_the_video() -> None:
         assert video_target(redirected) == (None, ID if path == "#/e" else None)
     api = "https://youtube.googleapis.com"
     assert video_target(f"{api}/embed/bbbbbbbbbbb#/watch?v={ID}") == (ID, None)
+    live = "https://youtube.com/live/aaaaaaaaaaa"
+    for route in ("watch/", "watch.php", "watch_popup"):
+        assert video_target(f"{live}#/{route}?v={ID}") == (ID, None)
+    assert video_target(f"{live}#/playlist?v={ID}") == (None, "aaaaaaaaaaa")
     for route in ("v", "embed", "shorts"):
         assert video_target(f"{api}/{route}/{ID}?version=3") == (None, ID)
     assert video_target(f"{api}/v/{ID}x") == (None, None)

@@ -5,7 +5,9 @@
     {"file": "tools/lint/command_scenarios_across_files_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:08:24+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/audio/voice_changer/converter_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:11:21+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/sources/mock_test.py", "rule": "uv run pytest", "time": "2026-12-27T23:47:32+00:00", "tool": "pytest"},
-    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T23:48:21+00:00", "tool": "python tools/proof/prove.py"}
+    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T23:48:21+00:00", "tool": "python tools/proof/prove.py"},
+    {"file": "src/ritmelli/features/queue/on_deck_asked_download_test.py", "rule": "I001", "time": "2026-12-28T10:04:54+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/queue/on_deck_asked_download_test.py", "rule": "PLR0915", "time": "2026-12-28T10:04:54+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "e8fdbabfc931adae2f654fd473fc4ec1a0c4e37983f5b5a9a6cd7aeeae840cd6"
+  "fingerprint": "d328d939ae4629a3091807585acc32e02a65c4821574f27df0f7214b9b5634ae"
 }

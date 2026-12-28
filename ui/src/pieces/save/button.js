@@ -81,17 +81,21 @@ export function saveButton(video, title) {
 
 /** @param {HTMLButtonElement} button */
 function saveArgs(button) {
-  const { video, title } = button.dataset;
+  const { video, title, link } = button.dataset;
+  if (link) return { url: link, title };
   return video?.includes("://") ? { url: video, title } : { youtube_id: video, title };
 }
 
 /**
  * @param {State} state
  * @param {string | undefined} video
+ * @param {string} [link] the original pasted address of the row
  * @returns {{look: keyof typeof ICONS, percent: number, kept: LibraryRecord | undefined}}
  */
-export function saveLook(state, video) {
-  const download = downloadOf(state, video);
+export function saveLook(state, video, link) {
+  const original = link ? downloadOf(state, link) : undefined;
+  const byId = downloadOf(state, video);
+  const download = original?.status === "running" ? original : byId ?? original;
   const kept = state.library?.shelf.find((record) => record.youtube_id === video || record.id === download?.record_id);
   const look = kept ? "saved" : download?.status === "running" ? "downloading" : download?.status === "error" ? "retry" : "save";
   return { look, percent: look === "downloading" ? Math.round((download?.progress ?? 0) * 100) : 0, kept };
@@ -138,7 +142,7 @@ export function pressSave(button, { send, mirror, t }) {
   const args = saveArgs(button);
   const keep = () =>
     send("save", args).then((reply) => (reply.ok ? noticeDone(t("save.started")) : notice(reply.error)));
-  const { look, kept } = saveLook(mirror.state, button.dataset.video);
+  const { look, kept } = saveLook(mirror.state, button.dataset.video, button.dataset.link);
   if (look === "downloading") {
     noticeDone(t("save.already_downloading"));
     return;
@@ -161,7 +165,7 @@ export function pressSave(button, { send, mirror, t }) {
  */
 export function paintSave(button, state, t, looks = "") {
   const { video, title = "", drawn = "" } = button.dataset;
-  const { look, percent } = saveLook(state, video);
+  const { look, percent } = saveLook(state, video, button.dataset.link);
   if (drawn === `${look} ${percent} ${title}`) return;
   if (!drawn.startsWith(`${look} `)) {
     button.className = `save ${look}`;

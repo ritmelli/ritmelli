@@ -463,7 +463,7 @@ export function mount(root, { send, mirror, t }) {
     const playing = track && songOf(track.ref, track.video);
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
       const { video = "", title = "" } = save.dataset;
-      const { look: saveState, percent } = saveLook(mirror.state, video);
+      const { look: saveState, percent } = saveLook(mirror.state, video, save.dataset.link);
       const named = lit && saveState === "save" ? () => t("search.result.download_label", { title }) : t;
       paintSave(save, mirror.state, named, looks);
       /** @type {HTMLElement} */ (save.querySelector(".percent")).textContent = `${percent}%`;
@@ -558,6 +558,7 @@ export function mount(root, { send, mirror, t }) {
     if (video) {
       li.dataset.from = from;
       const save = saveButton(video, title);
+      if (link) save.dataset.link = link;
       save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
       li.append(save);
     }

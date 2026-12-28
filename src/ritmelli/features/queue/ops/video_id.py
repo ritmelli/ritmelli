@@ -6,6 +6,7 @@ LINK = re.compile(
 )
 ROUTE = re.compile(rf'/(live|v|e|embed|shorts)/({VIDEO.pattern})/?(?:[?&;#"]|$)')
 QUERY = re.compile(rf"(?:^|[&;])v=({VIDEO.pattern})")
+WATCH = re.compile(r"/watch(?:/|\.php|_popup)?\?")
 GOOGLEAPIS = re.compile(r"(?i:https?://youtube\.googleapis\.com)/")
 ADDRESS = re.compile(
     r"(?:(?:[^/]*(?a:\b)(?i:https?):)?//)?(?:[^/?#]*(?a:[^\w/?#-]))?"
@@ -29,7 +30,7 @@ def video_target(given: str, /) -> tuple[str | None, str | None]:
             if short := VIDEO.match(path, 1):
                 return short[0], None
         else:
-            if fragment.startswith("/watch?"):
+            if WATCH.match(fragment):
                 if redirected := QUERY.search(fragment.partition("?")[2]):
                     return redirected[1], None
             if route := ROUTE.match(fragment) or ROUTE.match(path):
@@ -39,6 +40,8 @@ def video_target(given: str, /) -> tuple[str | None, str | None]:
                 return (
                     (None, route[2]) if direct and word == given else (route[2], None)
                 )
-        if watch := QUERY.search(path.partition("?")[2]) or LINK.match(f"#{fragment}"):
+        if watch := QUERY.search(path.partition("?")[2]) or QUERY.search(
+            fragment.removeprefix("!")
+        ):
             return watch[1], None
     return (given if VIDEO.fullmatch(given) else None), None

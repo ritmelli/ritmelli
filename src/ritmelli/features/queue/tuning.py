@@ -20,4 +20,3 @@ NEXT_TRY_AFTER = Constant(
     why="With 60, the music could come back a minute after the internet. Much less uses"
     " up more of the list while YouTube refuses each video.",
 )
-SKIP_TIMEOUT = Constant(20.0, "s", why="Resolving a stream tries three times.")

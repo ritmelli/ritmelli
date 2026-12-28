@@ -76,8 +76,10 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
     moved = listed.put(QueueState((pinned, other), next_qid=3))
     both = LibraryState(shelf=(replace(R0, youtube_id="abcdefghijk"), R1))
     link = "https://www.youtube.com/live/abcdefghijk#/v/dQw4w9WgXcQ"
-    saved = run(moved.put(both), Enqueue(url=link))
-    assert saved.state[QueueState].items == (pinned, replace(SHELVED, qid="q3"))
+    for route in ("v/", "watch?v=", "watch/?v=", "watch.php?v=", "watch_popup?v="):
+        redirect = f"https://www.youtube.com/live/abcdefghijk#/{route}{R1.youtube_id}"
+        saved = run(moved.put(both), Enqueue(url=redirect))
+        assert saved.state[QueueState].items == (pinned, replace(SHELVED, qid="q3"))
     first = went_ahead(run(moved.put(LibraryState()), Enqueue(url=link)).state)
     assert first and first.reply_on == Resolve(VIDEO, similar=True, lane="deck.load")
     second = went_ahead(first.state)
@@ -85,6 +87,8 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
     cases = [(heard, each) for each in asked]
     chosen: list[tuple[Entry, Entry]] = []
     for watch in (
+        "https://www.youtube.com/watch#t=60&v=abcdefghijk",
+        "https://www.youtube.com/watch?feature=share#t=60&v=abcdefghijk",
         "https://www.youtube.com/watch?rv=dQw4w9WgXcQ&v=abcdefghijk",
         "https://youtube.googleapis.com/watch?rv=dQw4w9WgXcQ&v=abcdefghijk",
         "https://www.youtube.com/watch?rv=https://youtu.be/dQw4w9WgXcQ&v=abcdefghijk",

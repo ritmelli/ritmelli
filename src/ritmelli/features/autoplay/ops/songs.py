@@ -7,7 +7,6 @@ from ritmelli.features.autoplay.ops.with_album_tracks import lookups, matches
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.ops.video_left import video_left
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.ops.drop_similar import drop_entries
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
@@ -46,18 +45,6 @@ def songs(item: Entry | Track, /) -> tuple[str, ...]:
         else (item.title,)
     )
     return tuple(key for key in map(song, titles) if key)
-
-
-def drop_same_song(state: State, track: Track | None, /) -> State:
-    if track is None:
-        return state
-    keys = set(songs(track))
-    gone = {
-        item.qid
-        for item in state[QueueState].items
-        if item.similar and not item.pinned and keys.intersection(songs(item))
-    }
-    return drop_entries(state, gone) if gone else state
 
 
 def song_keys(albums: Iterable[AlbumTrack], *items: Entry | Track) -> tuple[str, ...]:
