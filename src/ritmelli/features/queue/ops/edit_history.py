@@ -12,9 +12,7 @@ type Order = tuple[str, ...]
 class TryingSimilar(Waiting):
     """Queue IDs ahead of the trial in the visible and built orders can differ."""
 
-    def __init__(
-        self, held: Waiting, before: QueueState, ahead: Ahead, built: Ahead
-    ) -> None:
+    def __init__(self, held: Waiting, before: QueueState, ahead: Ahead, built: Ahead):
         super().__init__(held.track, held.seconds, entry=held.entry)
         self.before: Final = before
         self.ahead: Final = ahead

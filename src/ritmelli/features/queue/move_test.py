@@ -4,9 +4,7 @@ from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.queue.move import Move
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.keep_trying_history_test import recover, trial
-from ritmelli.features.queue.ops.keep_trying_test import MINE, NEAR, OTHER, SIMILAR
-from ritmelli.features.queue.ops.trial_test import check_next
-from ritmelli.features.queue.remove import Remove
+from ritmelli.features.queue.ops.keep_trying_test import NEAR, OTHER, SIMILAR
 from ritmelli.features.queue.shuffle import Shuffle
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
@@ -25,7 +23,7 @@ def test_the_example_moves_its_entry_to_the_top_and_the_built_order_stays() -> N
     start = replace(QUEUE, items=(Q2, Q1, S3))
     assert run(start, example) == Outcome(State().put(QUEUE), events=CHANGED)
     original = (SIMILAR, NEAR, OTHER)
-    tried = trial(QueueState(original, shuffle=True, built_order=("q1", "q5", "q4")))
+    tried = trial(QueueState(original, (), True, ("q1", "q5", "q4")))
     first = run(tried, Move(OTHER.qid, 0)).state
     assert recover(first)[QueueState].items == (OTHER, SIMILAR, NEAR)
     assert recover(run(first, Shuffle(False)).state)[QueueState].items == original
@@ -35,18 +33,7 @@ def test_the_example_moves_its_entry_to_the_top_and_the_built_order_stays() -> N
     assert run(again, Shuffle(False)).state[QueueState].items == original
     gone = forget(off, SIMILAR.ref)
     assert recover(run(gone, Shuffle(True)).state)[QueueState].items == (OTHER, NEAR)
-    on = run(trial(QueueState((SIMILAR, MINE, OTHER))), Shuffle(True)).state
-    check_next(recover(run(on, Shuffle(False)).state), MINE, OTHER, SIMILAR)
-    check_next(run(recover(on), Shuffle(False)).state, MINE, OTHER, SIMILAR)
-    on = run(trial(QueueState((SIMILAR, MINE, NEAR))), Shuffle(True)).state
-    left = run(on, Remove(NEAR.qid)).state
-    check_next(recover(run(left, Shuffle(False)).state), MINE, SIMILAR)
-    check_next(run(recover(left), Shuffle(False)).state, MINE, SIMILAR)
-    pinned = trial(QueueState((replace(SIMILAR, pinned=True), MINE)))
-    saved = recover(run(pinned, Shuffle(True)).state)[QueueState]
-    assert saved.built_order == ("q1", "q2")
-    last = run(first, Move(OTHER.qid, 1)).state
-    assert recover(last)[QueueState].items == original
+    assert recover(run(first, Move(OTHER.qid, 1)).state)[QueueState].items == original
 
 
 def test_a_place_past_either_end_is_that_end_and_a_similar_entry_gets_pinned() -> None:

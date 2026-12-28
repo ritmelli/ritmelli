@@ -1,10 +1,9 @@
 from ritmelli.features.queue.ops.keep_trying_history_test import full_history, recover
-from ritmelli.features.request.on_songs_found import songs_found
+from ritmelli.features.request.on_songs_found_test import SONG, sung
 from ritmelli.features.request.on_tracks_found import Requested
-from ritmelli.features.request.on_tracks_found_test import NEW
 from ritmelli.features.request.request import HITS, Request
 from ritmelli.kernel import Outcome, Rejected, State
-from ritmelli.sources.effects import FindSongs, Hit, SearchTracks, SongsFound
+from ritmelli.sources.effects import FindSongs, Hit, SearchTracks
 from ritmelli.testing import run
 
 SHORT = "https://youtu.be/abcdefghijk"
@@ -38,11 +37,6 @@ def test_a_text_of_only_spaces_is_refused() -> None:
 
 
 def test_another_searches_eight_over_exact_title_five_and_a_link_only_one() -> None:
-    def queued_another(state: State, *hits: Hit) -> Requested | None:
-        search = run(state, Request("one", "queue", another=True)).reply_on
-        assert isinstance(search, FindSongs)
-        return songs_found(state, SongsFound(search, hits)).result
-
     both = Request("one", another=True, exact_title=True)
     assert run(State(), both) == waits(FindSongs("one", 8, tag="now another"))
     only_exact = Request("one", "queue", exact_title=True)
@@ -54,7 +48,9 @@ def test_another_searches_eight_over_exact_title_five_and_a_link_only_one() -> N
     assert run(State(), Request(MOBILE, exact_title=True)) == waits(titled)
     assert run(State(), Request(MUSIC)) == waits(SearchTracks(MUSIC, 1, 0, tag="now"))
     before, tried = full_history()
-    oldest = Hit(before.played[0], "Oldest", None, None, None)
-    assert queued_another(tried, oldest) == Requested("queued", oldest.title, 2)
-    back = recover(tried)
-    assert queued_another(back, oldest, NEW) == Requested("queued", NEW.title, 1)
+    old = Hit(before.played[0], "Oldest", None, None, None)
+    search = run(tried, Request("wave", "queue", another=True)).reply_on
+    assert isinstance(search, FindSongs)
+    assert sung(tried, (old,), search.tag).result == Requested("queued", old.title, 2)
+    back = sung(recover(tried), (old, SONG), search.tag)
+    assert back.result == Requested("queued", SONG.title, 1)

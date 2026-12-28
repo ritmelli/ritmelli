@@ -27,6 +27,10 @@ def check_next(state: State, *expected: Entry) -> None:
 
 @pytest.mark.parametrize("during", (True, False))
 def test_shuffle_off_keeps_the_built_order_across_a_trial(during: bool) -> None:
+    def unshuffle(state: State) -> State:
+        off = run(state if during else recover(state), Shuffle(False)).state
+        return recover(off) if during else off
+
     third = Entry("q3", "youtube:queued00003", "Third")
     queue = QueueState((PINNED, third, OTHER, MINE), (), True, ("q2", "q3", "q4", "q1"))
     tried = trial(queue)
@@ -34,57 +38,55 @@ def test_shuffle_off_keeps_the_built_order_across_a_trial(during: bool) -> None:
     assert back[QueueState] == replace(queue, retrying=SONG.ref)
     off = run(tried if during else back, Shuffle(False)).state
     check_next(recover(off) if during else off, MINE, third, OTHER, PINNED)
-    moved = run(off, Move("q2", 1)).state
-    left = run(moved, Remove("q3")).state
+    left = run(run(off, Move(MINE.qid, 1)).state, Remove(third.qid)).state
     check_next(recover(left) if during else left, MINE, OTHER, PINNED)
-    free = replace(NEAR, qid="q0", ref="youtube:similar0000", pinned=False)
+    free = similar("q0")
     tried = trial(QueueState((PINNED, free, NEAR), (), True, ("q0", "q1", "q5")))
     moved = run(tried if during else recover(tried), Move(NEAR.qid, 0)).state
     back = recover(moved) if during else moved
     assert back[QueueState].built_order == ("q1", "q5", "q0")
     check_next(run(back, Shuffle(False)).state, PINNED, NEAR, free)
     tried = trial(QueueState((PINNED, free, MINE), (), True, ("q2", "q0", "q1")))
-    left = run(tried, Remove(MINE.qid)).state
-    off = run(left if during else recover(left), Shuffle(False)).state
-    check_next(recover(off) if during else off, PINNED, free)
+    check_next(unshuffle(run(tried, Remove(MINE.qid)).state), PINNED, free)
+    on = run(trial(QueueState((SIMILAR, MINE, OTHER))), Shuffle(True)).state
+    check_next(unshuffle(on), MINE, OTHER, SIMILAR)
+    on = run(trial(QueueState((SIMILAR, MINE, NEAR))), Shuffle(True)).state
+    check_next(unshuffle(run(on, Remove(NEAR.qid)).state), MINE, SIMILAR)
+    on = run(trial(QueueState((PINNED, MINE))), Shuffle(True)).state
+    assert recover(on)[QueueState].built_order == ("q1", "q2")
     a = replace(similar("A", "Beta"), pinned=True)
     g, e = similar("G", "Beta"), similar("E", "Alpha")
-    c = replace(PINNED, title="C", channel="Alpha")
-    shuffled = QueueState((c, g, a, e), (), True, (a.qid, g.qid, c.qid, e.qid))
-    tried = trial(shuffled)
-    off = run(tried if during else recover(tried), Shuffle(False)).state
-    back = recover(off) if during else off
+    c = replace(similar("C", "Alpha"), pinned=True)
+    shuffled = QueueState((c, g, a, e), (), True, ("A", "G", "C", "E"))
+    back = unshuffle(trial(shuffled))
     assert back[QueueState].items == (a, g, c, e)
     check_next(run(back, Remove(a.qid)).state, g, c, e)
-    unpinned = replace(c, pinned=False)
-    tried = trial(QueueState((unpinned, g, e), (), True, (e.qid, c.qid, g.qid)))
+    tried = trial(QueueState((similar("C", "Alpha"), g, e), (), True, ("E", "C", "G")))
     assert run(tried, Shuffle(False)).state[QueueState].items == (g, e)
 
 
-def test_moving_to_the_top_counts_even_with_only_one_entry_visible() -> None:
+def test_moving_to_the_top_changes_recovery_even_with_one_visible_entry() -> None:
     alone = trial(QueueState((SIMILAR, MINE)))
     first = run(alone, Move(MINE.qid, 0)).state
     assert first[QueueState].waiting != alone[QueueState].waiting
     assert run(first, Move(MINE.qid, 0)).state == first
     check_next(recover(first), MINE, SIMILAR)
     tried = trial(QueueState((SIMILAR, MINE, replace(NEAR, pinned=False))))
-    moved = run(tried, Move(NEAR.qid, 0)).state
-    check_next(recover(moved), NEAR, SIMILAR, MINE)
+    check_next(recover(run(tried, Move(NEAR.qid, 0)).state), NEAR, SIMILAR, MINE)
 
 
 @pytest.mark.parametrize("first", (True, False))
 def test_recovery_keeps_new_choices_and_excludes_removed_entries(first: bool) -> None:
-    queue = QueueState((SIMILAR, MINE, OTHER), next_qid=6)
-    removed = run(trial(queue), Remove(MINE.qid)).state
-    video = MINE.ref.removeprefix("youtube:")
-    added = run(removed, Enqueue(youtube_id=video, next=first)).state
+    tried = trial(QueueState((SIMILAR, MINE, OTHER), next_qid=6))
+    removed = run(tried, Remove(MINE.qid)).state
+    enqueue = Enqueue(youtube_id=MINE.ref.removeprefix("youtube:"), next=first)
+    added = run(removed, enqueue).state
     new = added[QueueState].items[0 if first else -1]
     assert new.qid == "q6"
-    empty = run(removed, Remove(OTHER.qid)).state
-    queued = run(empty, Enqueue(youtube_id=video, next=first))
-    assert queued.result
-    gone = run(queued.state, Remove(queued.result.qid)).state
-    assert gone[QueueState].waiting == empty[QueueState].waiting
+    empty = trial(QueueState((SIMILAR,), next_qid=6))
+    queued = run(empty, enqueue).state
+    gone = run(queued, Remove(queued[QueueState].items[0].qid)).state
+    assert gone[QueueState] == replace(empty[QueueState], next_qid=7)
     back = recover(added)
     check_next(back, *((new, SIMILAR, OTHER) if first else (SIMILAR, OTHER, new)))
     remove = Remove(OTHER.qid)
