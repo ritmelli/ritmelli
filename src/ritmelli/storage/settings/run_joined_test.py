@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 from contextlib import nullcontext
 from functools import partial
@@ -45,10 +46,9 @@ def choose(name: str, value: Json, *turns: bool, fail: OSError | None = None) ->
 
 
 def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> None:
-    path = io.path
+    path, values = io.path, {**CHOSEN, "devices.chosen_mic": "Lamp mic"}
     path.write_bytes(whole({"mix.volume": 0.9, **OFF}, later=8, more=1))
-    choose("devices.chosen_mic", "Lamp mic")
-    values = {**CHOSEN, "devices.chosen_mic": "Lamp mic"}
+    choose("devices.chosen_mic", values["devices.chosen_mic"])
     assert disk.read(path) == json.loads(whole(values | OFF, later=7, more=1))
     path.write_bytes(whole(ON, other=2))
     choose("mix.volume", 0.3)
@@ -65,12 +65,11 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
     path.write_bytes(whole(OFF))
     choose("mix.volume", 0.4, True, fail=REFUSED)
     assert run.memory[0].theirs == ({}, {})
-    io.swaps = False
+    io.swaps, after = False, {"mix.volume": 0.4, "devices.chosen_mic": "Desk mic", **ON}
     path.write_bytes(whole(ON))
-    choose("devices.chosen_mic", "Desk mic", False)
-    values = {"mix.volume": 0.4, "devices.chosen_mic": "Desk mic", **ON}
-    assert disk.read(path) == json.loads(whole(values, later=7))
-    path.write_bytes(whole({**OFF, "mix.auto_level": "bad", "x": 1}))
+    choose("devices.chosen_mic", after["devices.chosen_mic"], False)
+    assert disk.read(path) == json.loads(whole(after, later=7))
+    path.write_bytes(whole({**OFF, "mix.auto_level": "bad"}))
     choose("mix.volume", 0.4)
     io.fsync.side_effect = FULL
     old, pedal = path.with_name("config.json"), path.with_name("pedal_voz.json")
@@ -106,8 +105,9 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
 
 
 def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
-    path, vol = io.path, dict[str, Json]({"mix.volume": 0.35})
-    for current in (ON, {}, None):
+    path = io.path
+    vol: dict[str, Json] = {"mix.volume": 0.35}
+    for current, kept in ((ON, {}), ({}, {}), (OFF, OFF), (None, {})):
         path.write_bytes(whole({"mix.volume": 0.4}))
         run.opened(tmp_path, SLICES, State())
         path.write_bytes(whole({"mix.volume": 0.4, **OFF}, other=2, more=1))
@@ -123,8 +123,8 @@ def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
         choose("mix.volume", 0.25, False)
         io.denied = None
         choose("mix.volume", 0.2)
-        assert run.opened(tmp_path, SLICES, State())[0][AutoplayState].on
-        assert disk.read(path) == json.loads(whole({"mix.volume": 0.2}, other=2))
+        assert run.opened(tmp_path, SLICES, State())[0][AutoplayState].on == (not kept)
+        assert disk.read(path) == json.loads(whole({"mix.volume": 0.2} | kept, other=2))
     old, io.swaps = path.with_suffix(".old"), True
     choose("mix.volume", 0.25, True, fail=REFUSED)
     io.at[io.waits + 1] = lambda: (path.replace(old), path.write_bytes(whole(vol)))
@@ -153,6 +153,8 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
     for last, refused, between, after in (
         (off, False, None, OFF),
         (off, False, "replace", ON),
+        (off, False, "mtime", ON),
+        (whole(ON), False, "bytes", OFF),
         (off, False, "deny", OFF),
         (None, False, None, OFF),
         (off, True, None, ON),
@@ -166,16 +168,20 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
             choose("mix.volume", 0.2)
             io.denied = io.fsync.side_effect = None
             assert disk.read(path) == json.loads(whole(CHOSEN | theirs, later=7))
-            if n == 0 and between == "replace":
-                disk.write_bytes(path, path.read_bytes())
+            if n == 0 and between in ("replace", "mtime", "bytes"):
+                info = path.stat()
+                write = disk.write_bytes if between == "replace" else Path.write_bytes
+                write(path, off if between == "bytes" else path.read_bytes())
+                assert (path.stat().st_ino != info.st_ino) == (between == "replace")
+                stamp = info.st_mtime_ns + (2_000_000_000 if between == "mtime" else 0)
+                os.utime(path, ns=(stamp, stamp))
             io.denied = path if n == 0 and between == "deny" else None
     io.swaps, io.at[1] = True, partial(path.write_bytes, off)
     io.at[2] = lambda: (path.write_bytes(b"{"), io.holds(False))
-    io.at[3] = partial(io.holds, False)
     choose("mix.volume", 0.2)
     io.fsync.side_effect = FULL
     choose("mix.volume", 0.3, True, fail=FULL)
-    io.fsync.side_effect = partial(io.holds, True)
+    io.fsync.side_effect, io.at[3] = partial(io.holds, True), partial(io.holds, False)
     choose("mix.volume", 0.2, False)
     io.fsync.side_effect = None
     choose("mix.volume", 0.2)

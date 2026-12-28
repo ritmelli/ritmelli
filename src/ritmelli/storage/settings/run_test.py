@@ -10,7 +10,6 @@ from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.effects import SaveSettings, SaveTurned
-from ritmelli.storage.saves_test import FULL
 from ritmelli.storage.settings import run
 
 SLICES = (AutoplayState, MixState, VoiceState)
@@ -102,7 +101,7 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     def full_once(path: Path, data: Json, /, *before: disk.Before) -> None:
         written.append(data)
         if len(written) == 1:
-            raise FULL
+            raise OSError(28, "No space left on device")
         write(path, data, *before)
 
     monkeypatch.setattr(disk, "write", full_once)

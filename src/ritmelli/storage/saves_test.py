@@ -25,7 +25,6 @@ SHELF = "library/shelf.json"
 SETTINGS = "library/settings.json"
 FULL = OSError(28, "No space left on device")
 REFUSED = PermissionError(13, "Permission denied")
-WAITS = int(disk.TRIES) - 1
 FILES = {LibraryState: SHELF, MixState: SETTINGS, VoiceState: SETTINGS}
 ONE = Record("r1", "One", None, None, None, None, "2000")
 CHANGES: dict[str, tuple[type[Any], tuple[Any, ...]]] = {
@@ -98,7 +97,7 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def full(*_: object) -> None:
-        raise FULL
+        raise OSError(28, "No space left on device")
 
     disk.write(tmp_path / SETTINGS, {"version": 1, "values": {"mix.volume": False}})
     row: Json = {"id": "r1", "title": "One", "added": "2000"}
@@ -166,16 +165,16 @@ class Disk:
 
 
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    io = Disk(tmp_path / SETTINGS, monkeypatch)
+    io, waits = Disk(tmp_path / SETTINGS, monkeypatch), int(disk.TRIES) - 1
     assert disk.contents(io.path) is None
-    see = Mock(side_effect=[REFUSED] * WAITS + [None])
+    see = Mock(side_effect=[REFUSED] * waits + [None])
     disk.write_bytes(io.path, b"last", see)
     with pytest.raises(OSError, match=FULL.strerror):
         disk.write_bytes(io.path, b"no", Mock(side_effect=FULL))
     info = io.path.stat()
     new = b"last", info.st_dev, info.st_ino, info.st_mtime_ns
     see.assert_called_with(new)
-    assert (see.call_count, io.waits, disk.contents(io.path)) == (WAITS + 1, WAITS, new)
+    assert (see.call_count, io.waits, disk.contents(io.path)) == (waits + 1, waits, new)
     assert list(io.path.parent.iterdir()) == [io.path]
     io.denied = io.path
     assert disk.contents(io.path) == disk.Unreadable(str(REFUSED))
