@@ -57,6 +57,8 @@ def test_a_seek_or_a_restart_drops_the_mix_and_asks_none_before_the_new_position
     assert stopped[TransitionState] == TransitionState(armed=kept)
 
 
-def test_a_seek_in_the_overlap_leaves_the_handover_as_it_is() -> None:
+def test_a_seek_in_the_overlap_or_with_no_transition_leaves_the_state() -> None:
     overlap = PLAYING.put(TransitionState(done=PLAN, stage="overlap", armed=ARMED))
-    assert sought(overlap, SEEK) == Outcome(overlap, effects=(SEEK,))
+    missed = PLAYING.put(TransitionState(burst="asked"))
+    for start in (overlap, missed):
+        assert sought(start, SEEK) == Outcome(start, effects=(SEEK,))
