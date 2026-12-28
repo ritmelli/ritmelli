@@ -9,5 +9,5 @@
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "reportUnusedVariable", "time": "2026-12-28T04:15:37+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "7330d826a8e7196d62e0532bbd12fe3426bfeb6c45bbf8447b940ecfbe5e5185"
+  "fingerprint": "ec185c9f15fd3734c935aaef71fcd4b6f03f0964eb154a87859a692abf81bf13"
 }

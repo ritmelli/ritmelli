@@ -32,8 +32,6 @@ LONGEST_ASKED = Constant(
 
 
 class LastChoice(NamedTuple):
-    """Each change gets a new object, even when it keeps the current code."""
-
     made: TelemetryState
     ended: int = 0
 
@@ -65,7 +63,6 @@ class Sender:
         self._try_at = 0.0
 
     def start(self, telemetry: TelemetryState, /) -> None:
-        """With no saved yes, retire the old code and its reports on the first turn."""
         self._choice = LastChoice(telemetry, int(telemetry.choice != "on"))
         self._settled = self._drawn_for = LastChoice(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
@@ -90,7 +87,6 @@ class Sender:
         closing.join(disk.TRIES * disk.STEP)
 
     def _close(self) -> None:
-        """Let a write finish before judging its code. Retry any failed deletion."""
         with self._drawing:
             if self._drawn_for != self._choice or self._installation.id is None:
                 self._take_back()
@@ -112,6 +108,8 @@ class Sender:
         """Sends one report, if there is one and its time came, and gives the seconds to
         the next turn."""
         self._settle(self._choice)
+        if self._stopped:
+            return 0.0
         report = self._oldest()
         if report is None:
             return math.inf
@@ -122,7 +120,6 @@ class Sender:
         return 0.0
 
     def _settle(self, choice: LastChoice, /) -> None:
-        """Draw only if the yes still holds after clearing the queue and code file."""
         if choice.ended > self._settled.ended:
             self._take_back()
         if self._installation.id is None and agreed(choice.made, self._shown):

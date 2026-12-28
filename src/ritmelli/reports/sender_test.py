@@ -6,7 +6,7 @@ from collections.abc import Callable
 from contextlib import ExitStack
 from datetime import datetime
 from functools import partial
-from itertools import accumulate, count, product, starmap
+from itertools import accumulate, product, starmap
 from pathlib import Path
 from time import monotonic
 from typing import Any, override
@@ -29,7 +29,7 @@ from ritmelli.reports.spool import Spool
 from ritmelli.reports.spool_test import names, refuse
 
 NOW = 1_750_000_000.0
-NO = Choice("off", "3")
+NO = Choice("off")
 OLDER = Choice("on", "2")
 ONE = Choice("on", "1")
 TAKEN = Answer(200, 0.0)
@@ -185,7 +185,7 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 def chosen(
     root: Path, at: str, *said: Choice, fail: bool = False, only: str = "", v: str = "3"
 ) -> tuple[Run, set[str | None]]:
-    real, asks, unsaid = sender.disk.write, count(1), iter(said)
+    real, asks, unsaid = sender.disk.write, iter(("reads", "asks")), iter(said)
 
     def say(now: str) -> None:
         if now == at:
@@ -197,8 +197,8 @@ def chosen(
 
     def may(report: Report) -> bool:
         leaves = run.code.may_leave(report, run.choice, v)
-        if run.tries or (report.id == (only or "a") and next(asks) == 2):
-            say("answers" if run.tries else "asks")
+        if run.tries or report.id == (only or "a"):
+            say("answers" if run.tries else next(asks, ""))
         return leaves
 
     def fill() -> None:
@@ -283,12 +283,12 @@ def test_a_no_counts_from_the_next_report_on(
     assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["g"])
     assert (asked.count("a"), asked.count("f"), recorded) == (2, 5, [])
 
-    whens = ("asks", "connects", "answers", "draws", "posts", "sleeps")
-    orders = ((NO, YES), (OLDER, YES), (NO,)) * 2
+    whens = ("asks", "connects", "answers", "draws", "posts", "sleeps", "reads")
+    orders = ((NO, YES), (OLDER, YES), (NO,)) * 2 + ((NO, YES),)
     for n, (when, said) in enumerate(zip(whens, orders, strict=True)):
         folder = tmp_path / str(n)
         run, codes = chosen(folder, when, *said, fail=bool(n % 2))
-        left = "ac" if when in whens[4:] and YES in said else "cc"
+        left = "ac" if when == "posts" else "cc"
         assert run.posted == [*zip((0, sender.RETRIES[0]), left, strict=True)]
         assert (run.tries, len(recorded)) == (2 + (when in whens[1:3]), n + 1)
         assert run.rests[0] == (0, None)
@@ -319,7 +319,7 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
         def __enter__(self) -> None:
             if not asked.is_set():
                 asked.set()
-                let_go.wait(1)
+                let_go.wait()
 
         def __exit__(self, *_: object) -> None:
             let_go.set()
@@ -367,31 +367,34 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
 
     def closes() -> None:
         now.undo()
-        assert (run.code.id is None) == (run.choice == YES)
+        assert (run.code.id is None) == (run.choice != OLDER)
+        if run.choice == NO:
+            assert Installation(tmp_path).id is None
+            run.put("c", by_person=True, installation=None, opened=None)
+            run.sender.wake()
         run.sender.stop()
 
-    def clear() -> None:
-        assert Installation(tmp_path).id is None
-        Spool.clear(run.spool)
-
     calls = ((os, "truncate"), (Path, "unlink"), (sender.disk, "write"))
-    for said, refused in (((NO, YES), calls), ((OLDER,), ())):
+    for said, refused in (((NO, YES), calls), ((OLDER,), ()), ((NO,), ())):
         Installation(tmp_path).draw(lambda: True)
         with monkeypatch.context() as now:
-            run = Run(now, tmp_path)
+            run = Run(now, tmp_path, TAKEN)
             for owner, name in refused:
                 now.setattr(owner, name, spool_test.failed)
+            if said == (NO,):
+                now.setattr(run.spool, "clear", closes)
             run.meanwhile = [partial(run.choose, *said), closes]
             run.sender.start()
         assert Installation(tmp_path).id is None
-    closed(monkeypatch, tmp_path, server)
-    run = Run(monkeypatch, tmp_path)
+    assert (run.posted, names(Spool(tmp_path))) == ([], ["c"])
+    folder = tmp_path / "write"
+    closed(monkeypatch, folder, server)
+    run = Run(monkeypatch, folder)
     run.put("a", installation=run.code.id)
-    monkeypatch.setattr(run.spool, "clear", clear)
     monkeypatch.setattr(run.sender, "_run", run.sender.stop)
     run.sender.start(NO)
     run.join.assert_called_once_with(sender.disk.TRIES * sender.disk.STEP)
-    assert Installation(tmp_path).id is None and not names(Spool(tmp_path))
+    assert Installation(folder).id is None and not names(Spool(folder))
 
 
 def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -> Run:
