@@ -1,9 +1,11 @@
 from dataclasses import replace
 
+from ritmelli.features.library.ops.ref_by_id_test import LINK, SHELF
+from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.passed_over import passed_over
-from ritmelli.features.queue.ops.passed_over_test import NEXT, QUEUED, deleted, skipped
-from ritmelli.features.queue.ops.retire_test import ONE, SHELF, VIDEO
+from ritmelli.features.queue.ops.passed_over_test import NEXT, QUEUED, skipped
+from ritmelli.features.queue.ops.retire_test import ONE, VIDEO
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed import deck_changed
 from ritmelli.features.transition.on_deck_changed_test import MOVED, PLAN
@@ -15,9 +17,9 @@ from ritmelli.features.transition.state import Armed, PassedOver, TransitionStat
 from ritmelli.kernel import State
 
 STREAM = Track(VIDEO, "One", 180.0)
-TWO = Track("shelf:r2", "Two", 200.0, video="Bbbbbbbbbbb")
+TWO = Track("shelf:r2", "Two", 180.0)
 TWICE = PassedOver(VIDEO, 2)
-COUNTED = State().put(TransitionState(stage="due", passed=TWICE))
+COUNTED = skipped(skipped(QUEUED))
 
 
 def _after(state: State, deck: PlaybackState) -> State:
@@ -25,7 +27,7 @@ def _after(state: State, deck: PlaybackState) -> State:
 
 
 def test_the_third_refusal_stays_after_deletion_and_a_seek_or_replay() -> None:
-    gone = deleted(skipped(skipped(QUEUED)))
+    gone = COUNTED.put(LibraryState())
     sought = deck_changed(gone, MOVED).state
     for state in (sought, _after(gone, PlaybackState(STREAM, "playing"))):
         assert state[TransitionState].passed == TWICE
@@ -38,25 +40,29 @@ def test_a_link_and_a_deleted_record_keep_the_video_the_deck_knows() -> None:
     saved = replace(ONE, ref="shelf:abcdefghijk")
     for track in (live, saved, replace(ONE, video="abcdefghijk")):
         deck = PlaybackState(track, "playing")
-        left = skipped(deleted(QUEUED).put(deck))
+        left = skipped(QUEUED.put(LibraryState()).put(deck))
         assert left[TransitionState].passed == PassedOver(VIDEO, 1)
         assert _after(COUNTED, deck)[TransitionState].passed == TWICE
 
 
 def test_a_record_deleted_while_loading_clears_the_count_only_when_it_starts() -> None:
-    loading = _after(COUNTED, PlaybackState(TWO, "loading", starting=True))
-    assert loading[TransitionState].passed == TWICE
-    played = _after(loading, PlaybackState(TWO, "playing"))
+    local = COUNTED.put(LibraryState(shelf=SHELF[1:]))
+    opened = PlaybackState(TWO, "loading", starting=True, load_sent=True)
+    gone = _after(local, opened).put(LibraryState())
+    assert gone[TransitionState].passed == TWICE
+    played = _after(gone, PlaybackState(TWO, "playing"))
     assert played[TransitionState].passed is None
+    first = skipped(played)
+    assert first[QueueState].items == NEXT[1:]
+    sought = deck_changed(first, MOVED).state
+    assert sought[TransitionState].passed == PassedOver(TWO.ref, 1)
 
 
 def test_a_link_its_download_and_the_video_are_one_song() -> None:
-    link = "youtube:https://soundcloud.com/artist/track"
-    state = SHELF.put(TransitionState(passed=PassedOver(link, 2)))
+    state = QUEUED.put(TransitionState(passed=PassedOver(LINK, 2)))
     record = PlaybackState(ONE, "playing")
     swapped = deck_changed(state.put(record), replace(MOVED, moved=False)).state
-    sought = _after(swapped, record)
-    played = _after(sought, PlaybackState(STREAM, "playing"))
+    played = _after(swapped, PlaybackState(STREAM, "playing"))
     assert played[TransitionState].passed == TWICE
     assert _after(played, record)[TransitionState].passed == TWICE
 
@@ -64,7 +70,7 @@ def test_a_link_its_download_and_the_video_are_one_song() -> None:
 def test_a_handover_starts_the_count_over_but_for_the_same_song_again() -> None:
     for track, passed in ((ONE, None), (STREAM, TWICE)):
         armed = Armed(Entry("q2", track.ref, track.title), PLAN)
-        state = COUNTED.put(PlaybackState(STREAM, "playing"))
+        state = State().put(PlaybackState(STREAM, "playing"))
         state = state.put(TransitionState(stage="armed", armed=armed, passed=TWICE))
         overlap = deck_handed_over(state, HANDED).state
         assert overlap[TransitionState].passed == passed

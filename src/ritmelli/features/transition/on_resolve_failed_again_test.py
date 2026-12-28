@@ -20,6 +20,7 @@ SIMILAR = Entry("q20", "youtube:similar0002", "Two", similar=True)
 CHOSEN = replace(SIMILAR, similar=False)
 AFTER = Entry("q21", "youtube:similar0003", "Three", similar=True)
 LOOKUP = Resolve(SIMILAR.ref, lane="transition.next")
+RECOMMENDED = replace(LOOKUP, similar=True, on_air=ONE.ref)
 REFUSED = ResolveFailed(LOOKUP, "Video unavailable. This video is not available")
 OFFLINE = ResolveFailed(LOOKUP, "<urlopen error [Errno 11001] getaddrinfo failed>")
 CUT = ResolveFailed(LOOKUP, "('Connection aborted.', RemoteDisconnected())")
@@ -38,23 +39,24 @@ def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
     for failed in (OFFLINE, CUT):
         assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
     state = _finding(SIMILAR)
-    last = replace(LOOKUP, similar=True, attempt=3)
-    gone = ResolveFailed(last, "the youtube source quit without an answer")
+    last = replace(RECOMMENDED, attempt=3)
     due = state.put(TransitionState(stage="due"))
-    for failure in (OFFLINE, gone):
-        assert resolve_failed(state, failure) == Outcome(due, effects=(AGAIN,))
+    gone = "the youtube source quit without an answer"
+    writes = ("[Errno 32] Broken pipe", "[Errno 22] Invalid argument")
+    for reason in (OFFLINE.reason, gone, *writes):
+        failed = ResolveFailed(last, reason)
+        assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
 
 
 def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
     moved = replace(AFTER, pinned=True)
     ahead = _finding(SIMILAR).put(QueueState(items=(moved, SIMILAR)))
-    lookup = replace(LOOKUP, similar=True, on_air=ONE.ref)
-    cancelled = ResolveFailed(lookup, "no longer requested")
+    cancelled = ResolveFailed(RECOMMENDED, "no longer requested")
     back = QueueState(items=(SIMILAR, moved))
     state = ahead.put(back)
     restarted = resolve_failed(state, cancelled)
-    assert restarted == Outcome(state, effects=(lookup,))
-    for failure in (cancelled, ResolveFailed(lookup, "HTTP Error 403")):
+    assert restarted == Outcome(state, effects=(RECOMMENDED,))
+    for failure in (cancelled, replace(REFUSED, of=RECOMMENDED)):
         early = resolve_failed(ahead, failure)
         assert early == Outcome(ahead.put(TransitionState(stage="due")))
         assert next_changed(early.state.put(back), NextChanged()) == restarted
@@ -65,13 +67,14 @@ def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
 
 def test_a_refused_similar_entry_leaves_the_last_one_is_tried_again() -> None:
     with patch("ritmelli.features.transition.ops.try_again.Wait", wraps=Wait) as wait:
-        skipped = resolve_failed(_finding(SIMILAR), REFUSED)
+        failed = replace(REFUSED, of=RECOMMENDED)
+        skipped = resolve_failed(_finding(SIMILAR), failed)
     wait.assert_not_called()
     assert skipped.events == (SimilarAsked(), NextChanged())
     left = skipped.state
     assert left[QueueState].items == (AFTER,)
     found = next_changed(left, NextChanged())
-    lookup = replace(LOOKUP, ref=AFTER.ref, similar=True, on_air=ONE.ref)
+    lookup = replace(RECOMMENDED, ref=AFTER.ref)
     assert found.effects == (lookup,)
     refused = resolve_failed(found.state, replace(REFUSED, of=lookup))
     (again,) = refused.effects

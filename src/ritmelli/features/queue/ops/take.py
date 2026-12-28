@@ -11,10 +11,8 @@ def take(state: State, qid: str, /) -> tuple[State, Track] | None:
     picked = [item for item in queue.items if item.qid == qid]
     if not picked:
         return None
-    return state.put(without(queue, qid)), track_of(state, picked[0])
-
-
-def without(queue: QueueState, qid: str, /) -> QueueState:
+    entry = picked[0]
     items = tuple(item for item in queue.items if item.qid != qid)
     order = tuple(each for each in queue.built_order if each != qid)
-    return replace(queue, items=items, built_order=order)
+    left = replace(queue, items=items, built_order=order)
+    return state.put(left), track_of(state, entry)

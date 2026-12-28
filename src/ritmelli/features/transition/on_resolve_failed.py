@@ -18,11 +18,13 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
         return given_up(state, "finding")
     if state[TransitionState].stage != "finding" or items[0].ref != event.of.ref:
         return Outcome(state)
-    if event.reason == "no longer requested":
+    reason = event.reason
+    if reason == "no longer requested":
         return find_next(state)
     if retry := stream_again(state, event):
         return retry
-    if offline(event.reason) or event.reason.endswith(" source quit without an answer"):
+    pipe = reason.startswith(("[Errno 32] ", "[Errno 22] "))
+    if pipe or offline(reason) or reason.endswith(" source quit without an answer"):
         return given_up(state, "finding", again=True)
     due = given_up(state, "finding").state
     return passed_over(due) or Outcome(due, effects=try_again(due, refused=True))

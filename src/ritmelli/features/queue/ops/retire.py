@@ -14,6 +14,10 @@ PLAYED = Constant(2000, "videos", why="As many videos played as v0.7.0 keeps.")
 VIDEO_KEY = re.compile(r"youtube:[A-Za-z0-9_-]{11}")
 
 
+class BeforeStart(str):
+    """The last video before a song played, even if that song has no video."""
+
+
 def played_with(played: tuple[str, ...], video: str, /) -> tuple[str, ...]:
     if VIDEO_KEY.fullmatch(video) and played[-1:] != (video,):
         return (*played, video)[-int(PLAYED) :]
@@ -22,7 +26,13 @@ def played_with(played: tuple[str, ...], video: str, /) -> tuple[str, ...]:
 
 def retire(state: State, /) -> tuple[State, tuple[ReadPosition, ...]]:
     queue, track = state[QueueState], state[PlaybackState].track
-    if track is None or deleted(state, track.ref):
+    if track is None:
+        return state, ()
+    if not state[PlaybackState].starting and queue.played:
+        played = (*queue.played[:-1], BeforeStart(queue.played[-1]))
+        queue = replace(queue, played=played)
+        state = state.put(queue)
+    if deleted(state, track.ref):
         return state, ()
     history = (*queue.history, track)[-int(HISTORY) :]
     played = played_with(queue.played, video_of(state, track.ref, track.video))
