@@ -283,19 +283,19 @@ def test_a_no_counts_from_the_next_report_on(
     assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["g"])
     assert (asked.count("a"), asked.count("f"), recorded) == (2, 5, [])
 
-    whens = ("asks", "connects", "answers", "draws", "posts", "sleeps", "reads")
-    orders = ((NO, YES), (OLDER, YES), (NO,)) * 2 + ((NO, YES),)
-    for n, (when, said) in enumerate(zip(whens, orders, strict=True)):
-        folder = tmp_path / str(n)
-        run, codes = chosen(folder, when, *said, fail=bool(n % 2))
+    whens = ("asks", "connects", "answers", "draws", "posts", "sleeps")
+    orders = ((NO, YES), (OLDER, YES), (NO,)) * 2
+    reads = (("reads", (no, YES)) for no in (NO, Choice("off", "3")))
+    for n, (when, said) in enumerate((*zip(whens, orders, strict=True), *reads)):
+        run, codes = chosen(tmp_path / str(n), when, *said, fail=when in whens[1::2])
         left = "ac" if when == "posts" else "cc"
         assert run.posted == [*zip((0, sender.RETRIES[0]), left, strict=True)]
         assert (run.tries, len(recorded)) == (2 + (when in whens[1:3]), n + 1)
         assert run.rests[0] == (0, None)
         assert when != "sleeps" or run.rests[3] == (0, None)
-        after = Installation(folder)
+        after = Installation(run.root)
         assert len(codes) == 2 and codes.isdisjoint((run.rests[3][1], after.id))
-        assert (after.id is None) == (said == (NO,))
+        assert run.code.id == after.id and (after.id is None) == (said == (NO,))
     single = (("a", (OLDER,)), ("b", (ONE, OLDER)), ("c", (NO, YES)))
     for each, said in (*single, ("d", (OLDER,)), ("e", (ONE,))):
         when = "answers" if each == "a" else "connects"
@@ -322,13 +322,13 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
                 let_go.wait()
 
         def __exit__(self, *_: object) -> None:
-            let_go.set()
-            swapped.wait(0.1)
+            (left if let_go.is_set() else let_go).set()
+            left.wait()
 
     disk, swap, before = sender.disk, os.replace, set(threading.enumerate())
     cases = product((Gap, threading.Lock), (NO, YES), (disk.TRIES,))
     for lock, last, tries in ((threading.Lock, NO, 1), *cases):
-        asked, let_go, swapped = (threading.Event() for _ in range(3))
+        asked, let_go, swapped, left = (threading.Event() for _ in range(4))
         with patch.context() as now:
             now.setattr(disk, "TRIES", tries)
             now.setattr(os, "replace", held)
@@ -341,7 +341,7 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
                 app.follow(last)
                 caller.start()
                 caller.join(1)
-                assert not caller.is_alive()
+                assert not caller.is_alive() and (lock is not Gap or left.is_set())
                 assert swapped.is_set() == (lock is not Gap and tries > 1)
             finally:
                 let_go.set()
