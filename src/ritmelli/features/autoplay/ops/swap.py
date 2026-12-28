@@ -69,7 +69,7 @@ def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
         return drop({e for e, ref in similar if ref == video})
     if track.ref in out:
         return state
-    state = replaced(state, entry, track.ref)
+    state = replaced(state, entry, track.ref) if entry is not None else state
     items = tuple(
         swapped(state, each, track) if each is entry else each for each in queue.items
     )
