@@ -37,7 +37,12 @@ def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
     due = state.put(TransitionState(stage="due"))
     for failed in (OFFLINE, CUT):
         assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
-    assert resolve_failed(_finding(SIMILAR), OFFLINE).effects == (AGAIN,)
+    state = _finding(SIMILAR)
+    last = replace(LOOKUP, similar=True, attempt=3)
+    gone = ResolveFailed(last, "the youtube source quit without an answer")
+    due = state.put(TransitionState(stage="due"))
+    for failure in (OFFLINE, gone):
+        assert resolve_failed(state, failure) == Outcome(due, effects=(AGAIN,))
 
 
 def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
@@ -47,21 +52,15 @@ def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
     cancelled = ResolveFailed(lookup, "no longer requested")
     back = QueueState(items=(SIMILAR, moved))
     state = ahead.put(back)
-    early = resolve_failed(ahead, cancelled)
-    assert early == Outcome(ahead.put(TransitionState(stage="due")))
-    restarted = next_changed(early.state.put(back), NextChanged())
-    late = resolve_failed(state, cancelled)
-    assert restarted == late == Outcome(state, effects=(lookup,))
+    restarted = resolve_failed(state, cancelled)
+    assert restarted == Outcome(state, effects=(lookup,))
+    for failure in (cancelled, ResolveFailed(lookup, "HTTP Error 403")):
+        early = resolve_failed(ahead, failure)
+        assert early == Outcome(ahead.put(TransitionState(stage="due")))
+        assert next_changed(early.state.put(back), NextChanged()) == restarted
     assert next_changed(state, NextChanged()) == Outcome(state)
     planned = state.put(TransitionState(stage="planning", qid=SIMILAR.qid))
     assert resolve_failed(planned, cancelled) == Outcome(planned)
-
-
-def test_a_refused_entry_that_a_person_put_there_stays_until_its_turn() -> None:
-    for first in (CHOSEN, replace(SIMILAR, pinned=True)):
-        state = _finding(first)
-        due = state.put(TransitionState(stage="due"))
-        assert resolve_failed(state, REFUSED) == Outcome(due)
 
 
 def test_a_refused_similar_entry_leaves_the_last_one_is_tried_again() -> None:
@@ -82,7 +81,7 @@ def test_a_refused_similar_entry_leaves_the_last_one_is_tried_again() -> None:
     assert waited(refused.state, ended) == found
     moved = found.state.put(QueueState(items=(replace(AFTER, pinned=True), CHOSEN)))
     pinned = resolve_failed(moved, replace(REFUSED, of=lookup))
-    assert pinned.effects == ()
+    assert pinned == Outcome(moved.put(left[TransitionState]))
     assert waited(pinned.state, ended) == Outcome(pinned.state)
     retry = deck_marked(deck_changed(left, MOVED).state, MARKED)
     (offline,) = resolve_failed(retry.state, replace(OFFLINE, of=lookup)).effects
