@@ -18,8 +18,7 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
         return given_up(state, "finding")
     if state[TransitionState].stage != "finding" or items[0].ref != event.of.ref:
         return Outcome(state)
-    reason = event.reason
-    if reason == "no longer requested":
+    if (reason := event.reason) == "no longer requested":
         return find_next(state)
     if retry := stream_again(state, event):
         return retry

@@ -7,10 +7,8 @@ from ritmelli.kernel import State
 
 
 def song_on_air(state: State, track: Track, /) -> str:
-    ref = video_left(state, track.ref)
-    if track.video or VIDEO_KEY.fullmatch(ref):
-        return video_of(state, ref, track.video)
-    return video_of(state, track.ref)
+    video = video_of(state, video_left(state, track.ref), track.video)
+    return video if VIDEO_KEY.fullmatch(video) else track.ref
 
 
 def passed_during(state: State, now: Track | None, moved: bool, /) -> PassedOver | None:

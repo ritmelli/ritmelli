@@ -8,10 +8,8 @@ from ritmelli.ports.clock.effects import Waited
 
 @on(Waited)
 def waited(state: State, event: Waited, /) -> Outcome[Result]:
-    if state[TransitionState].stage != "due":
-        return Outcome(state)
-    refused = isinstance(event.of.lane, AfterRefusal)
-    if event.of not in try_again(state, refused):
+    guard = isinstance(event.of.lane, AfterRefusal)
+    if state[TransitionState].stage != "due" or event.of not in try_again(state, guard):
         return Outcome(state)
     if state[PlaybackState].status != "playing":
         return Outcome(state, effects=(event.of,))

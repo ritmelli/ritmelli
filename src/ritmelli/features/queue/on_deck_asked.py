@@ -21,8 +21,8 @@ def deck_asked(state: State, event: DeckAsked, /) -> Outcome[Result]:
     fetched = {f"shelf:{each.record_id}": each.id for each in downloads}
     same = {asked, video_of(state, asked), fetched.get(asked)}
     kept = leaving is not None and leaving.ref in same
-    retired, read = retire(state)
-    left = state if kept else follow(retired, event.track)
+    state, read = retire(state, kept=kept)
+    left = state if kept else follow(state, event.track)
     state, resolve = load(left, event.track, event.start, event.repeat)
     if event.paused:
         state = state.put(replace(state[PlaybackState], status="paused"))

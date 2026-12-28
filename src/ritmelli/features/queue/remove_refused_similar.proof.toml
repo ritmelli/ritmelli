@@ -1,6 +1,5 @@
 [seed]
-playback.track = {ref = "mock:one", title = "One", duration = 200.0}
-playback.status = "playing"
+playback = {track = {ref = "mock:one", title = "One", duration = 200.0}, status = "playing"}
 transition.stage = "due"
 queue.items = [
     {qid = "q1", ref = "mock:two", title = "Two"},

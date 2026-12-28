@@ -4,8 +4,7 @@ leave, unless it is the video that left the deck last, and the list empties unti
 radio of that video, a record of the shelf by its video, answers. Previous keeps them.
 An entry you moved or Previous put back stays put as similar, unless it is that same
 video, or the lookups so far give both the same album track.
-The room fills from the list while it has a track left to add. It takes no video
-you removed or the app skipped after a refusal,
+The room fills from the list. It takes no video you removed or Autoplay skipped,
 none that played, none on the deck or in the queue, and no video an album track replaced
 in this session. With none left, the radio of the last similar track that started
 becomes the list, unless the list is that radio already. One radio is asked at a time,

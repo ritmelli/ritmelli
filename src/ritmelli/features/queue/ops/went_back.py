@@ -29,9 +29,8 @@ def went_back(state: State, restart: bool, /) -> Outcome[WentBack]:
     state, track = last
     leaving = state[PlaybackState].track
     if leaving is not None and not deleted(state, leaving.ref):
-        put_back = replace(entry_of(leaving), pinned=leaving.similar)
-        state, entry = numbered(state, put_back)
-        state, _ = place(state, entry, True)
+        state, entry = numbered(state, entry_of(leaving))
+        state, _ = place(state, replace(entry, pinned=leaving.similar), True)
     state, resolve = load(state, track, 0.0, False)
     return Outcome(
         state,
