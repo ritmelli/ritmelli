@@ -29,16 +29,11 @@ from ritmelli.ports.sound_device.start import (
 
 @runs(OpenDevices, rail="devices")
 def open_devices(effect: OpenDevices, emit: Emit, /) -> None:
-    if (sound := started()) is None:
+    if not started():
         raise RuntimeError("the sound is not started")
     try:
         opened, target = reopen(effect.mic, effect.headphones)
     except Exception as error:
-        if effect.lane == "devices.reader_reopen":
-            if sound.returned == sound.opening:
-                sound.reading(sound.opening, True)
-                sound.returned = None
-            sound.reading(sound.opening, False)
         diagnostics.fault(error, "open_devices")
         emit(DevicesFailed(effect, str(error)))
     else:

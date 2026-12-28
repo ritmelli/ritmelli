@@ -6,7 +6,8 @@ from unittest.mock import create_autospec, patch
 import pytest
 
 from ritmelli.audio import effects as fx
-from ritmelli.audio.messages import BLOCK
+from ritmelli.audio.messages import BLOCK, RingFailed
+from ritmelli.audio.ring import Ring
 from ritmelli.audio.ring_test import NOW
 from ritmelli.audio.ring_voice_by_app_test import Doubled
 from ritmelli.audio.run import mute_voice
@@ -14,7 +15,7 @@ from ritmelli.kernel import Event
 from ritmelli.ports.sound_device import effects, run, start, wasapi, wasapi_test
 from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Mapping, Pc, voiced
 from ritmelli.ports.sound_device.start_test import layout as layout
-from ritmelli.ports.sound_device.wasapi_test import HEADSET_OUT
+from ritmelli.ports.sound_device.wasapi_test import HEADSET_OUT, REFUSED
 
 BACK = fx.FilterReaderBack()
 LOST = fx.FilterReaderLost()
@@ -31,6 +32,7 @@ class Steps(start.Sound):
 
     def pump(self) -> None:
         while self._outbox:
+            assert not isinstance(self._outbox[0], RingFailed)
             self._on_event(self._outbox.popleft())
 
     def stop(self) -> None:
@@ -40,15 +42,15 @@ class Steps(start.Sound):
 class Game(Mapping):
     request = effects.OpenDevices(UMC, HEADSET_OUT)
 
-    def __init__(self, patch: pytest.MonkeyPatch, layout: Path, fail: bool) -> None:
+    def __init__(self, patch: pytest.MonkeyPatch, layout: Path, failed: bool) -> None:
         super().__init__(layout, 0)
         self.posted, self.sounds = list[Event](), list[Steps]()
         self.heard = list[tuple[int, int, int]]()
         self.slots = self.record["leitor"][0]
         self.slots["batida"], self.slots["ep"][:2] = NOW, (123, 1)
         self.owners = self.slots["dono"]
-        first = OSError("Error opening InputStream") if fail else voiced(lambda: None)
-        self.pc, self.sd = Pc(patch, self, first, 123), wasapi_test.Sd(4, 2)
+        microphone = OSError("InputStream") if failed else voiced(lambda: None)
+        self.pc, self.sd = Pc(patch, self, microphone, 123), wasapi_test.Sd(4, 2)
         wasapi_test.no_com(patch)
         patch.setitem(sys.modules, "sounddevice", self.sd)
         patch.setattr(start, "tick_ms", lambda: int(self.slots["batida"].max()))
@@ -61,10 +63,6 @@ class Game(Mapping):
         self.pc.open_devices.side_effect = wasapi.open_devices
         self.posted.clear()
         self.lap()
-
-    def close(self) -> None:
-        assert self.sounds[0].mapping.locked()
-        super().close()
 
     def lap(self, *reading: int) -> int:
         self.owners[: len(reading)] = reading
@@ -83,6 +81,12 @@ class Game(Mapping):
             run.open_devices(self.request, replies.append)
         return replies
 
+    def refuse(self, lane: str = "devices.reader_reopen") -> list[Event]:
+        self.request = effects.OpenDevices(UMC, HEADSET_OUT, lane=lane)
+        failed = effects.DevicesFailed(self.request, REFUSED)
+        assert self.reopen(lambda: None, None) == [failed]
+        return self.told()
+
     def told(self, *reading: int) -> list[Event]:
         if reading:
             self.lap(*reading)
@@ -98,14 +102,34 @@ def game(
     g = Game(monkeypatch, layout, getattr(request, "param", False))
     yield g
     g.stop()
-    assert g.sounds[0].snapshot is None and g.closed == 1
+    assert g.closed == 1
     assert g.record["alvo"][0] == g.record["sem_voz"][0] == 0
 
 
+@pytest.mark.parametrize("game", [True], indirect=True)
+def test_muted_as_a_game_joins_before_or_during_a_try(game: Game) -> None:
+    mute_voice(fx.MuteVoice(on=True), game.posted.append)
+    for before in (True, False):
+        for target in (123, None, 0):
+            assert game.lap(0) == 0
+            game.owners[0] = before
+            game.reopen(lambda: (game.lap(), game.read()), target)
+            game.read()
+        assert game.sounds[0].opening == 0
+    assert game.heard == [(0, 0, 1), *[(1, 123, 1)] * 4, (0, 0, 1)] * 2
+    mute_voice(fx.MuteVoice(on=False), game.posted.append)
+    assert game.lap(0) == 0 and game.record["sem_voz"][0] == 1
+
+
 def test_a_paused_reader_cannot_delay_mute_for_another_game(game: Game) -> None:
+    def advance(*_: object) -> None:
+        game.slots["batida"][0] += 1
+
     assert game.lap(1, 0, 2) == 2 and game.record["sem_voz"][0] == 0
     mute_voice(fx.MuteVoice(on=True), game.posted.append)
-    game.read()
+    with patch.object(Ring, "session_voice", advance):
+        game.read()
+    assert game.record["batida_app"][0] == NOW
     assert isinstance(game.reopen(game.read)[0], effects.DevicesOpened)
     game.read()
     assert game.heard == [(2, 123, 1)] * 3

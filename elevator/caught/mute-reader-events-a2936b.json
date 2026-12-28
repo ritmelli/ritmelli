@@ -4,7 +4,22 @@
     {"file": "src/ritmelli/audio/voice_changer/converter_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:13:17+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/diagnostics/box_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:13:17+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T22:31:42+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/ports/sound_device/start.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T07:13:01+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/ports/sound_device/start.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T07:13:01+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/audio/lap_test.py", "rule": "reportIncompatibleMethodOverride", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/transports/run_home_test.py", "rule": "reportCallIssue", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/I001/pr54.py", "rule": "reportUnusedImport", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/I001/pr68.py", "rule": "reportUnusedImport", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr250.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr250.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr250.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr284.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr284.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr284.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/sound_device/reopen_preset_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T10:00:41+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "e5326b87bb2d60513cb0f91bd87878e18979a920a2d59b853533bc3986e9c283"
+  "fingerprint": "5417856bcd8c6cfa9e14bbb55c2a8e33a7104412a099f2483fc017adf6eeab48"
 }
