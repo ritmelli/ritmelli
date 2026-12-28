@@ -16,5 +16,5 @@
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T06:22:33+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T06:22:33+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "8e272f1177f64528aeeba11340b084cccdbdfbaa95ea64e7331c5350c34c371b"
+  "fingerprint": "ac912b0887b4463957a31767fae0dd769fd6f6f239e0fa2da47b08aea351fb8c"
 }

@@ -135,31 +135,31 @@ def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
     wait = *fill, 120, ("over", "stop"), 121, s0, 240, z, 360, z, 400, a, 481
     batch = req[0], s1, *v[16:514], req[0], 121, *v[514:], 121, z, 122, s1, 242
     reuse = batch, [req[0], *v[514:522]], ("s1", 9)
-    err, many = reply("s", 3, error("queue.empty")), error("session.too_many")
+    err, cap = reply("s", 3, error("queue.empty")), error("session.too_many")
     for end, extra, saved in (reuse, (wait, [*req[:4], a, s], ("s0", 0))):
         ran, say = [*v[:16], *extra, ("y", "volume")], AsyncMock()
         ask = Mock(side_effect=(asyncio.sleep(0, err if c == s else DONE) for c in ran))
         assert asyncio.run(taken(ask, say, *start, *end, ("y", "volume"))) == ran
-        assert say.mock_calls.count(call(reply(*saved, many))) == 2
+        assert say.mock_calls.count(call(reply(*saved, cap))) == 2
         assert [r["ok"] for (r,), _ in say.call_args_list if r["id"] == "b"] == [True]
     ok = reply("a", DONE["rev"], {"data": {"title": "One"}})
-    first, retry = [reply("x", r, many) for r in (520, 523)]
-    later, last = [reply("z", r, many) for r in (527, 528)]
+    x1, x2 = [reply("x", r, cap) for r in (520, 523)]
     seen = [r for (r,), _ in say.call_args_list if r["id"] in ("x", "a", "s", "z")]
-    assert seen == [first, ok, err, retry, ok, later, last, ok]
+    assert seen == [x1, ok, err, x2, ok, reply("z", 527, cap), reply("z", 528, cap), ok]
 
 
 def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
     empty, done = reply("s", 3, error("queue.empty")), AsyncMock(return_value=DONE)
-    first, say = [asyncio.sleep(0, empty), asyncio.Event().wait()], AsyncMock()
-    post = Mock(side_effect=(first.pop() if first else done() for _ in range(505)))
-    skip, no = ("s", "skip"), [(f"no{n}", "stop") for n in range(501)]
-    ran = ("held", "request"), skip, *((f"ran{n}", "volume") for n in range(500))
-    again = [(id_, "volume") for id_ in ("v", "held", "ran1", "no1", "ran0", "no0")]
+    first = [ConnectionResetError, asyncio.sleep(0, empty), asyncio.Event().wait()]
+    post = Mock(side_effect=(first.pop() if first else done() for _ in range(506)))
+    s, lost, no = ("s", "skip"), ("l", "skip"), [(f"no{n}", "stop") for n in range(501)]
+    ran = ("held", "request"), s, lost, *((f"r{n}", "volume") for n in range(500))
+    say, again = AsyncMock(), [(i, "volume") for i in "v held r1 no1 r0 no0".split()]
     full = *no[:499], 60, *ran[:2], no[499], 62, 121, *ran[2:]
-    end = 181, skip, 182, skip, *again[:3], 3600, no[500], *again
+    end = 181, lost, s, 182, s, *again[:3], 3600, no[500], *again
     assert asyncio.run(taken(post, say, *full, *end)) == [*ran, again[0], *again[-2:]]
     assert [r for (r,), _ in say.call_args_list if r["id"] == "s"] == [empty] * 3
+    assert say.mock_calls.count(call(reply("l", 501, AWAY))) == 2
 
 
 class Session(Commands):
