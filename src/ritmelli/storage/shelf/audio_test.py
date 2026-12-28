@@ -131,7 +131,12 @@ def test_nothing_is_deleted_when_the_old_file_or_the_shelf_file_did_not_open(
     run.save_shelf(SaveShelf(()), events.append)
     with pytest.raises(RuntimeError) as cut:
         run.delete_audio(DeleteAudio("fixture0001", in_use=False), events.append)
+    run.opened(tmp_path, State())
+    assert (here / "a.webm").read_text("utf-8") == "a.webm"
     (here / "library.json").write_bytes(b"[]")
+    run.opened(tmp_path, State())
+    assert not (here / "a.webm").exists()
+    (here / "a.webm").write_text("a.webm")
     disk.write(here / "shelf.json", {"version": 2, "records": [saved], "imported": []})
     run.opened(tmp_path, State())
     with pytest.raises(RuntimeError) as newer:

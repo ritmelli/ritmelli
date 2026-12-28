@@ -30,7 +30,7 @@ class Shelf:
     aside: tuple[Json, ...]
     blocked: str | None
     downloads: tuple[Mapping[str, Json], ...]
-    waiting: tuple[WaitingFile, ...] = ()
+    waiting: tuple[WaitingFile, ...]
 
 
 def _left(rows: Json, /) -> tuple[Mapping[str, Json], ...]:
@@ -45,12 +45,6 @@ def _left(rows: Json, /) -> tuple[Mapping[str, Json], ...]:
     return tuple(left)
 
 
-def _waiting(rows: Json, /) -> tuple[WaitingFile, ...]:
-    given = rows if isinstance(rows, list) else []
-    read = [decode(WaitingFile, row) for row in given if isinstance(row, dict)]
-    return tuple(each for each in read if isinstance(each, WaitingFile))
-
-
 def opened(
     new: Mapping[str, Json] | None, old: Sequence[Mapping[str, Json]] | None, /
 ) -> Shelf:
@@ -58,7 +52,10 @@ def opened(
         case {"records": list(rows), "imported": list(imported)}:
             unknown = {key: value for key, value in new.items() if key not in KNOWN}
             downloads = _left(new.get("downloads"))
-            waiting = _waiting(new.get("waiting"))
+            given = new.get("waiting")
+            items = given if isinstance(given, list) else ()
+            read = (decode(WaitingFile, e) for e in items if isinstance(e, dict))
+            waiting = tuple(e for e in read if isinstance(e, WaitingFile))
         case _:
             rows, imported, unknown, downloads, waiting = [], [], {}, (), ()
     records: list[Mapping[str, Json]] = []

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
@@ -17,6 +18,7 @@ VIDEO = DownloadAsked(f"youtube:{SONG.id}", "T")
 LINK = DownloadAsked(f"youtube:https://www.youtube.com/live/{SONG.id}", "T")
 WEBM = AudioFile(SONG.id, f"{SONG.id}.webm")
 BACK = SaveShelf((SONG,), (WEBM,), ended=(VIDEO.ref,))
+LIVE = SaveShelf((SONG,), (WEBM,), ended=(LINK.ref,))
 IN_USE = DeleteAudio(SONG.id, in_use=True)
 ASKED = (DownloadAsked("b", "B"), DownloadAsked("c", "C"), DownloadAsked("a", "A"))
 
@@ -70,7 +72,7 @@ def test_a_row_of_another_shape_is_left_out_and_the_shelf_opens(tmp_path: Path) 
 
 @pytest.mark.parametrize("replaced", [False, True])
 def test_only_the_original_copy_goes_when_a_download_ends(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replaced: bool
+    tmp_path: Path, replaced: bool
 ) -> None:
     old = deleted(tmp_path, SONG.id) / WEBM.name
     run.delete_audio(IN_USE, unheard)
@@ -88,10 +90,15 @@ def test_only_the_original_copy_goes_when_a_download_ends(
         if replaced:
             old.write_bytes(b"replacement")
 
-    monkeypatch.setattr(disk, "write", swap)
-    run.save_shelf(BACK, unheard)
+    with patch.object(disk, "write", swap):
+        run.save_shelf(BACK, unheard)
     assert (old.exists(), plays()) == (replaced, "audio")
-    assert (opened(tmp_path), old.exists(), plays()) == ((), replaced, "audio")
+    for _ in range(2):
+        run.save_shelf(SaveShelf((SONG,), asked=(LINK,)), unheard)
+        if not replaced:
+            old.write_bytes(b"extra")
+        run.save_shelf(LIVE, unheard)
+        assert (opened(tmp_path), old.exists(), plays()) == ((), replaced, "audio")
     if replaced:
         assert old.read_bytes() == b"replacement"
 
@@ -102,7 +109,7 @@ def test_a_second_delete_keeps_a_replacement(tmp_path: Path, refuse: bool) -> No
     save(VIDEO, LINK)
     old = tmp_path / "library" / WEBM.name
     old.write_bytes(b"original")
-    run.save_shelf(SaveShelf((SONG,), (WEBM,), ended=(LINK.ref,)), unheard)
+    run.save_shelf(LIVE, unheard)
     save()
     run.delete_audio(IN_USE, unheard)
     copy = tmp_path / "new"

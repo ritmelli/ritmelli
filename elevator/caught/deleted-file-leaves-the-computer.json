@@ -6,5 +6,5 @@
     {"file": "src/ritmelli/storage/shelf/downloaded_again_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T21:37:43+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/storage/shelf/waiting_test.py", "rule": "reportArgumentType", "time": "2026-12-27T23:21:40+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "d25e864d8a938767a73bc71687c9e3304aa1e663a53ad4f3176746c8afff5223"
+  "fingerprint": "83c654c15af497aaf155c7017789705a81226bf1c6210971c8d138a76b4375f1"
 }

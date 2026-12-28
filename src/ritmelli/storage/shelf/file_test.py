@@ -4,7 +4,7 @@ import pytest
 
 from ritmelli.kernel.codec import Json
 from ritmelli.storage.shelf import file
-from ritmelli.storage.shelf.file import Shelf, WaitingFile
+from ritmelli.storage.shelf.file import Shelf
 
 
 def test_the_first_open_takes_each_old_record_once_by_id_in_order() -> None:
@@ -15,7 +15,7 @@ def test_the_first_open_takes_each_old_record_once_by_id_in_order() -> None:
     shelf = file.opened(None, [second, first, again])
 
     ids = ("fixture0002", "fixture0001")
-    assert shelf == Shelf((second, first), ids, {}, (), None, ())
+    assert shelf == Shelf((second, first), ids, {}, (), None, (), ())
 
 
 def test_an_id_imported_or_saved_stays_out_and_a_new_old_one_comes_last() -> None:
@@ -35,7 +35,7 @@ def test_an_id_imported_or_saved_stays_out_and_a_new_old_one_comes_last() -> Non
     shelf = file.opened(new, old)
 
     assert shelf == Shelf(
-        (saved, added), ("fixture0001", "fixture0002", "fixture0003"), {}, (), None, ()
+        (saved, added), ("fixture0001", saved["id"], added["id"]), {}, (), None, (), ()
     )
 
 
@@ -51,7 +51,7 @@ def test_a_row_with_no_text_id_goes_aside_and_comes_back_as_it_was() -> None:
     shelf = file.opened(new, None)
     _, data = file.written(shelf, [{"id": "fixture0001", "title": "Kept"}], {}, (), ())
 
-    assert shelf == Shelf((record,), (), {}, (number, "fixture0002"), None, ())
+    assert shelf == Shelf((record,), (), {}, (number, "fixture0002"), None, (), ())
     assert data["records"] == [record, number, "fixture0002"]
 
 
@@ -105,6 +105,7 @@ def test_blocked_gives_the_shelf_of_the_old_file_alone_with_the_reason() -> None
         (),
         "library/shelf.json is version 2, newer than 1",
         (),
+        (),
     )
 
 
@@ -112,4 +113,4 @@ def test_a_shelf_is_frozen() -> None:
     with pytest.raises(FrozenInstanceError):
         delattr(file.opened(None, None), "records")
     with pytest.raises(FrozenInstanceError):
-        delattr(WaitingFile("a.webm", 1, 1, 1), "file")
+        delattr(file.WaitingFile("a.webm", 1, 1, 1), "file")

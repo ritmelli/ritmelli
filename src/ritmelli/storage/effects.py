@@ -24,8 +24,7 @@ class AudioFile:
 @dataclass(frozen=True)
 class SaveShelf(Effect):
     """A limited number of the next starts ask again for each download asked, until it
-    is ended. The write that puts its record on the shelf ends it. A record leaving
-    the shelf lists its file for deletion once nothing uses it."""
+    is ended. The write that puts its record on the shelf ends it."""
 
     shelf: tuple[Record, ...]
     files: tuple[AudioFile, ...] = ()
@@ -61,8 +60,8 @@ class AudioMissing(Event):
 
 @dataclass(frozen=True)
 class DeleteAudio(Effect):
-    """Only a file listed by SaveShelf can go. With in_use it waits for AudioReleased.
-    A record or a pending download can still keep the file."""
+    """With in_use, the file waits for the AudioReleased of its stream, and goes then
+    only if SaveShelf listed it and no record or pending download needs it."""
 
     record: str
     in_use: bool

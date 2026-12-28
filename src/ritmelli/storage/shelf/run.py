@@ -23,7 +23,7 @@ from ritmelli.storage.legacy import library
 from ritmelli.storage.legacy.folder import LIBRARY
 from ritmelli.storage.saves import Saves
 from ritmelli.storage.shelf import file
-from ritmelli.storage.shelf.file import Shelf, WaitingFile
+from ritmelli.storage.shelf.file import Shelf
 
 NAME = "shelf.json"
 OLD = "library.json"
@@ -40,7 +40,8 @@ class Opened:
     cited: set[str]
     undeletable: str | None
     pending: dict[str, Path]
-    waiting: dict[str, WaitingFile]
+    waiting: dict[str, file.WaitingFile]
+    on_disk: Shelf
     refused: int | None = None
 
 
@@ -156,7 +157,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     cited |= _names(row for row in shelf.aside if isinstance(row, dict))
     waiting = {ntpath.normcase(e.file): e for e in shelf.waiting}
     blocked = shelf.blocked or note
-    memory[:] = [Opened(here, saves, shelf, files, cited, blocked, {}, waiting)]
+    memory[:] = [Opened(here, saves, shelf, files, cited, blocked, {}, waiting, shelf)]
     saves.kept = tuple(records), {**files}, left(file.STARTS)
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), (*notes, *delete_waiting())
@@ -175,9 +176,9 @@ def left(but: float | None = None, /) -> tuple[DownloadAsked, ...]:
     return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
 
 
-def _seen(path: Path, /) -> WaitingFile | None:
+def _seen(path: Path, /) -> file.WaitingFile | None:
     at = path.stat() if path.is_file() else None
-    return at and WaitingFile(path.name, at.st_size, at.st_mtime_ns, at.st_ino)
+    return at and file.WaitingFile(path.name, at.st_size, at.st_mtime_ns, at.st_ino)
 
 
 def _protected(now: Opened, rows: Iterable[Mapping[str, Json]], /) -> set[str]:
@@ -190,8 +191,10 @@ def _protected(now: Opened, rows: Iterable[Mapping[str, Json]], /) -> set[str]:
 
 def _let_go(now: Opened, name: str, /) -> None:
     each = now.waiting[name]
-    path = now.here / each.file
-    if _seen(path) == each:
+    path = _audio(now.here, each.file)
+    if path and (seen := _seen(path)):
+        if seen != each:
+            return
         path.unlink()
     del now.waiting[name]
 
@@ -221,7 +224,7 @@ def _delete(now: Opened, path: Path, /) -> None:
 
 def _keep_unsaid(now: Opened, wanted: set[str], /) -> None:
     """Change the date in NTFS ticks so a stale entry cannot delete a wanted file."""
-    for each in now.shelf.waiting:
+    for each in now.on_disk.waiting:
         path, name = now.here / each.file, ntpath.normcase(each.file)
         with suppress(OSError):
             if name in wanted and _seen(path) == each:
@@ -280,9 +283,12 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
         now.saves.write(data, gets, emit)
     except OSError as error:
         now.refused = error.errno
-        _keep_unsaid(now, _protected(now, asked))
+        _keep_unsaid(now, _protected(now, asked) - _names(now.on_disk.records))
         raise
-    now.refused, now.shelf = None, replace(now.shelf, waiting=kept)
+    now.shelf = now.on_disk = replace(now.shelf, waiting=kept)
+    now.refused = None
+    if not copies:
+        return
     protected = _protected(now, now.shelf.downloads)
     for each in copies:
         _delete_copy(now, now.here / each.name, protected)
