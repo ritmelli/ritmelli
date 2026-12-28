@@ -106,6 +106,5 @@ class Commands:
         finally:
             del self._running[id_]
         kept = _keep(self._ran, id_, reply)
-        if name == "skip" or not kept["ok"]:
-            self._replays[id_] = asyncio.get_running_loop().time() + LOST_S, kept
+        self._replays[id_] = asyncio.get_running_loop().time() + LOST_S, kept
         await self._say(kept)
