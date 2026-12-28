@@ -20,6 +20,9 @@ ID = "dQw4w9_gX-Q"
             f"youtube.com?v={ID}",
             f"youtube.com/watch?rv=bbbbbbbbbbb&amp;v={ID}",
             f"youtube.com/#!v={ID}",
+            f"youtube.com/#v={ID}",
+            f"youtube.com/live/{ID}#/watch?rv=bbbbbbbbbbb",
+            f"youtube.com/live/aaaaaaaaaaa#/watch?rv=bbbbbbbbbbb&v={ID}",
             f"youtube.com/watch?v=bbbbbbbbbbb#/embed/{ID}",
             f"youtube.com/live/bbbbbbbbbbb#/watch?v={ID}",
             f"youtube.com/live/bbbbbbbbbbb#/v/{ID}",
@@ -33,6 +36,9 @@ ID = "dQw4w9_gX-Q"
             f"Look: https://youtu.be/{ID}",
             f"Watch https://youtube.com/shorts/{ID} now",
             f"見てyoutu.be/{ID}",
+            f"見てhttps://youtu.be/{ID}",
+            f"https://youtube.com/watch?v={ID} https://example.com/#/watch?v=bbbbbbbbbbb",
+            f"Look https://youtube.com/live/{ID}",
             f'<iframe src="https://www.youtube.com/embed/{ID}"></iframe>',
             f"https://www.youtube.com/@channel https://youtu.be/{ID}",
         ),
@@ -48,6 +54,8 @@ def test_an_id_and_a_link_of_youtube_give_the_id(given: tuple[str, ...]) -> None
         (
             "https://www.facebook.com/watch/?v=1234567890123456",
             f"nothttps://youtube.com/watch?v={ID}",
+            f"https://youtube.com/watch?rv=https://youtu.be/{ID}",
+            f"https://youtube.com/watch?rv=https://youtube.com/watch?v={ID}",
             f"https://notyoutube.com/watch?v={ID}",
             f"https://my-youtube.com/watch?v={ID}",
             f"https://youtube.com.example.com/watch?v={ID}",
@@ -72,7 +80,12 @@ def test_a_link_of_another_site_or_a_text_with_no_id_gives_none(
 
 
 def test_a_direct_link_keeps_its_address_but_identifies_the_video() -> None:
-    assert LINK.search(f"remix v={ID}")
+    assert not LINK.search(f"watch?rv={ID}")
+    assert video_target(f"https://youtu.be/{ID}") == (ID, None)
+    for prefix in ("remix ", "?", "&", ";"):
+        assert LINK.search(f"{prefix}v={ID}")
+    for path in ("youtu.be", "shorts", "embed"):
+        assert LINK.search(f"{path}/{ID}")
     for path in ("live", "v", "e", "#/e"):
         link = f"https://www.youtube.com/{path}/{ID}"
         assert video_target(link) == (None, ID)

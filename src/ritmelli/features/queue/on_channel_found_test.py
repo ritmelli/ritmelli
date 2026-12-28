@@ -7,6 +7,7 @@ from ritmelli.features.queue.on_channel_found import channel_found
 from ritmelli.features.queue.on_channel_wanted import channel_wanted
 from ritmelli.features.queue.on_waited import waited
 from ritmelli.features.queue.state import ChannelWanted, Entry, QueueState
+from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import State
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import ChannelFound, FindChannel
@@ -56,3 +57,14 @@ def test_a_channel_found_names_the_tracks_of_its_video_that_have_none(
         state = channel_found(state, ChannelFound(FindChannel(ref), channel)).state
     assert state[PlaybackState].track == shown
     assert [each.channel for each in state[QueueState].items] == ["Vale", "Tide"]
+    clip = Entry("q1", NEXT, "Artist - Song Title (Official Video)", similar=True)
+    playing = PlaybackState(replace(ON_AIR, title="Song Title"), "playing")
+    other = Entry("q2", "mock:other", "Other Track", similar=True)
+    items = (clip, other, replace(clip, qid="q3", pinned=True))
+    queue = QueueState(items, shuffle=True, built_order=("q3", "q1", "q2"))
+    state = State().put(playing).put(queue)
+    heard = channel_found(state, ChannelFound(FindChannel(VIDEO), "Artist"))
+    assert heard.events == (NextChanged(),)
+    assert heard.state[QueueState] == replace(
+        queue, items=items[1:], built_order=("q3", "q2")
+    )

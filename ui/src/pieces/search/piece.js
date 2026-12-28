@@ -5,7 +5,7 @@ import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
-import { LINK } from "../link.js";
+import { pastedVideo } from "../link.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
@@ -89,7 +89,7 @@ function told(reply) {
  * @returns {Hit}
  */
 function pasted(link) {
-  const video = LINK.exec(link)?.[1];
+  const video = pastedVideo(link);
   const thumb = video ? `https://i.ytimg.com/vi/${video}/mqdefault.jpg` : null;
   return { ref: `youtube:${video ?? link}`, title: link, duration: null, channel: null, thumb };
 }

@@ -76,7 +76,7 @@ def test_the_record_goes_on_the_shelf_and_the_deck_loading_its_link_keeps_it(
     assert downloaded(start, event) == Outcome(
         start.put(LibraryState(shelf=(RECORD, record), downloads=(done, other))),
         effects=(SaveShelf((RECORD, record), files, ended=(fetched,)),),
-        events=(DeckAsked(track, 30.0, True),),
+        events=(DeckAsked(track, 30.0, True, replacing=AT),),
     )
 
 

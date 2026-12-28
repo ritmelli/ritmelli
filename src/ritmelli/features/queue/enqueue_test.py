@@ -74,23 +74,30 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
     hit = Hit(VIDEO, "Live", 180.0, None, None)
     listed = start.put(AutoplayState(found=(Similar(hit, "song"),)))
     moved = listed.put(QueueState((pinned, other), next_qid=3))
-    link = "https://www.youtube.com/live/abcdefghijk#/v/dQw4w9WgXcQ"
     both = LibraryState(shelf=(replace(R0, youtube_id="abcdefghijk"), R1))
+    link = "https://www.youtube.com/live/abcdefghijk#/v/dQw4w9WgXcQ"
     saved = run(moved.put(both), Enqueue(url=link))
     assert saved.state[QueueState].items == (pinned, replace(SHELVED, qid="q3"))
     first = went_ahead(run(moved.put(LibraryState()), Enqueue(url=link)).state)
     assert first and first.reply_on == Resolve(VIDEO, similar=True, lane="deck.load")
     second = went_ahead(first.state)
     assert second and second.reply_on == Resolve(f"youtube:{link}", lane="deck.load")
-    watch = "https://www.youtube.com/watch?rv=dQw4w9WgXcQ&v=abcdefghijk"
     cases = [(heard, each) for each in asked]
-    cases.append((moved, Enqueue(url=watch)))
-    chosen = [(other, Entry("q3", VIDEO, watch, thumb=THUMB, job=VIDEO))]
+    chosen: list[tuple[Entry, Entry]] = []
+    for watch in (
+        "https://www.youtube.com/watch?rv=dQw4w9WgXcQ&v=abcdefghijk",
+        "https://youtube.googleapis.com/watch?rv=dQw4w9WgXcQ&v=abcdefghijk",
+        "https://www.youtube.com/watch?rv=https://youtu.be/dQw4w9WgXcQ&v=abcdefghijk",
+    ):
+        cases.append((moved, Enqueue(url=watch)))
+        chosen.append((other, Entry("q3", VIDEO, watch, thumb=THUMB, job=VIDEO)))
     for link in (
         "https://www.youtube.com/live/abcdefghijk?si=share",
         "https://www.youtube.com/live/abcdefghijk?rv=dQw4w9WgXcQ",
         "https://www.youtube.com/e/abcdefghijk?si=share",
         "https://www.youtube.com/v/abcdefghijk&hl=en&fs=1",
+        "https://www.youtube.com/v/abcdefghijk;hl=en_US;fs=1",
+        "https://www.youtube.com/live/abcdefghijk#/playlist?v=dQw4w9WgXcQ",
         "https://youtube.googleapis.com/v/abcdefghijk?version=3",
         "https://www.youtube.com/#/e/abcdefghijk",
         "https://www.youtube.com/?app=desktop#/v/abcdefghijk?rv=dQw4w9WgXcQ",
@@ -99,6 +106,9 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         cases.append((moved, Enqueue(url=link)))
         ref = f"youtube:{link}"
         chosen.append((other, Entry("q3", ref, link, job=ref, video="abcdefghijk")))
+    shelf = moved.put(LibraryState(shelf=(replace(R1, youtube_id="abcdefghijk"),)))
+    off_shelf = cases[len(asked) :]
+    cases.extend((shelf, each) for _, each in off_shelf)
     assert [run(state, each).state[QueueState].items for state, each in cases] == [
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),
@@ -109,6 +119,7 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         (Entry("q0", f"youtube:{HTTP}", HTTP, 0.0, job=f"youtube:{HTTP}"),),
         (Entry("q0", f"youtube:{HTTPS}", HTTPS, 86400.0, job=f"youtube:{HTTPS}"),),
         *chosen,
+        *[(other, replace(SHELVED, qid="q3"))] * len(off_shelf),
     ]
 
 

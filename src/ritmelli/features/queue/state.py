@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 
 from ritmelli.features.library.state import Tempo
-from ritmelli.features.playback.state import Track
+from ritmelli.features.playback.state import Anchor, Track
 from ritmelli.kernel import Event, Role, shown, slice_, unseen
+from ritmelli.sources.effects import Resolve
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,13 @@ class DeckAsked(Event, feature="queue"):
     start: float
     repeat: bool
     paused: bool = False
+    replacing: Anchor | None = None
+    of: Resolve | None = None
+
+
+@dataclass(frozen=True)
+class SkipExpired(Event):
+    of: Resolve
 
 
 @dataclass(frozen=True)

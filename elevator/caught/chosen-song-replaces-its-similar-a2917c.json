@@ -7,5 +7,5 @@
     {"file": "src/ritmelli/sources/mock_test.py", "rule": "uv run pytest", "time": "2026-12-27T23:47:32+00:00", "tool": "pytest"},
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T23:48:21+00:00", "tool": "python tools/proof/prove.py"}
   ],
-  "fingerprint": "b8fbbf80acc85613cb290278b1d8ea6c41078e59b81af3b057ec33a384baad63"
+  "fingerprint": "e8fdbabfc931adae2f654fd473fc4ec1a0c4e37983f5b5a9a6cd7aeeae840cd6"
 }

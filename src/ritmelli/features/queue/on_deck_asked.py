@@ -17,6 +17,11 @@ def deck_asked(state: State, event: DeckAsked, /) -> Outcome[Result]:
     if state[WindowState].closing:
         return Outcome(state)
     leaving, asked = state[PlaybackState].track, event.track.ref
+    if event.replacing is not None:
+        deck = state[PlaybackState]
+        if deck.anchor is not event.replacing or deck.load_sent:
+            return Outcome(state)
+        event = replace(event, repeat=deck.repeat, paused=deck.status == "paused")
     downloads = state[LibraryState].downloads
     fetched = {f"shelf:{each.record_id}": each.id for each in downloads}
     same = {asked, video_of(state, asked), fetched.get(asked)}
@@ -27,4 +32,6 @@ def deck_asked(state: State, event: DeckAsked, /) -> Outcome[Result]:
     if event.paused:
         state = state.put(replace(state[PlaybackState], status="paused"))
     changed = DeckChanged(moved=True)
+    if event.of is not None:
+        return Outcome(state, reply_on=resolve, events=(changed,))
     return Outcome(state, effects=(*read, resolve), events=(changed,))

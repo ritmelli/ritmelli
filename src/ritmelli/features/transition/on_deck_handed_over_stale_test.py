@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import DropTransition, MarkDeck
+from ritmelli.audio.effects import ArmTransition, DropTransition, MarkDeck
 from ritmelli.features.autoplay.ops.swap import swap
 from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
@@ -20,6 +20,8 @@ from ritmelli.features.transition.on_deck_handed_over_test import (
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_transition_ended import transition_ended
 from ritmelli.features.transition.on_transition_ended_test import ENDED
+from ritmelli.features.transition.on_transition_planned import transition_planned
+from ritmelli.features.transition.on_transition_planned_test import PLANNED, PLANNING
 from ritmelli.features.transition.state import Armed, DeckChanged, NextChanged
 from ritmelli.features.transition.tuning import PREPARE_S
 from ritmelli.kernel import Outcome, State
@@ -37,6 +39,10 @@ def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None
     link = "https://www.youtube.com/v/bbbbbbbbbbb"
     pasted = replace(TWO, ref=f"youtube:{link}", title=link, video="bbbbbbbbbbb")
     queue = QueueState(items=(pasted, THREE, SIMILAR))
+    load = replace(PLANNED.of.load, tag=TWO.ref)
+    plan = replace(PLANNED, of=replace(PLANNED.of, load=load))
+    prepared = transition_planned(PLAYING.put(queue).put(PLANNING), plan)
+    assert prepared.effects == (ArmTransition("q2", TWO.ref),)
     duration, video = 200.0, "bbbbbbbbbbb"
     live = "youtube:https://www.youtube.com/live/bbbbbbbbbbb"
     old = Entry("q2", live, "Two", duration, "Channel", similar=True, video=video)
@@ -64,6 +70,13 @@ def test_a_late_handover_of_the_clip_leaves_the_album_track_queued() -> None:
     start = PLAYING.put(QueueState((clip,), next_qid=3)).put(armed)
     album = AlbumTrack("youtube:album000001", "Song", "Artist", None, 238.0)
     swapped = swap(start, clip.ref, album)
+    load = replace(PLANNED.of.load, tag=clip.ref)
+    planned = replace(PLANNED, of=replace(PLANNED.of, load=load))
+    assert transition_planned(start.put(PLANNING), planned).state == start
+    late = swapped.put(PLANNING)
+    assert transition_planned(late, planned) == Outcome(
+        late, effects=(DropTransition(),)
+    )
     dropped = next_changed(swapped, NextChanged(swapped=True)).state
     assert dropped[QueueState].items[0].ref == album.ref
     choice = Entry("", album.ref, "Requested album")
@@ -78,6 +91,15 @@ def test_a_late_handover_of_the_clip_leaves_the_album_track_queued() -> None:
         assert handed.state[AutoplayState].last_similar == clip.ref
         asked = SimilarAsked(new_track=True, track=clip.ref, video=clip.ref)
         assert handed.events[-1] == asked
+    requested = Entry("", clip.ref, "My choice")
+    chosen, _ = place(*replace_similar(dropped, requested), False)
+    again, _ = place(*replace_similar(chosen, requested), False)
+    heard = deck_handed_over(again, event).state
+    assert heard[QueueState].items == (replace(requested, qid="q3"),)
+    assert heard[AutoplayState].found_of == clip.ref
+    assert heard[PlaybackState].track == Track(
+        clip.ref, requested.title, clip.duration, video="clip0000001"
+    )
 
 
 def test_a_moved_similar_entry_stays_between_two_chosen_as_the_first_comes_in() -> None:

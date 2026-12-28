@@ -26,8 +26,9 @@ def deck_handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Result]:
         case _:
             return Outcome(state)
     queued = next((e for e in state[QueueState].items if e.qid == entry.qid), None)
-    video = video_of(state, entry.ref, entry.video)
-    if queued and video_of(state, queued.ref, queued.video) == video:
+    if queued and video_of(state, queued.ref, queued.video) == video_of(
+        state, entry.ref, entry.video
+    ):
         state, entry = drop_entries(state, {entry.qid}), filled(queued, entry)
         armed = Armed(entry, plan)
     track = track_of(state, entry)

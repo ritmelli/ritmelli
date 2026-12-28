@@ -10,6 +10,7 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, T
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
+from ritmelli.features.queue.ops.video_id import video_id
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Outcome, Result, State, on
@@ -53,6 +54,9 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
             state = refresh_seed(state, track, deck.title)
         elif not VIDEO_KEY.fullmatch(video_of(state, deck.ref, deck.video)):
             state = follow(state, track)
+    elif (title := autoplay.seed_title) and autoplay.found_of == hit.ref:
+        if f"youtube:{video_id(title) or title}" == event.of.ref:
+            state = refresh_seed(state, track, title)
     changed = next_changed(before, state)
     on_air = positioned(state)
     if on_air is not None and on_air.ref == event.of.ref:
@@ -62,13 +66,17 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
             track=Track(ref, similar=similar, seed_title=seed_title),
             status="loading" | "paused" as status,
             repeat=repeat,
-            anchor=Anchor(seconds=at),
+            anchor=Anchor(seconds=at) as anchor,
+            load_sent=False,
+            backup=backup,
         ) if ref == event.of.ref:
             asked = DeckAsked(
                 replace(track, similar=similar, seed_title=seed_title),
                 at,
                 repeat,
                 paused=status == "paused",
+                replacing=anchor,
+                of=next(iter(backup), None),
             )
             return Outcome(state, effects=(saved,), events=(asked, *changed))
         case _:

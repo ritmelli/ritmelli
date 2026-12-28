@@ -93,3 +93,9 @@ def test_the_first_album_track_tells_the_transition_and_is_measured() -> None:
     events = (NextChanged(swapped=True),)
     effects = (SaveAlbumTracks(looked_up), Resolve(ALBUM, lane="autoplay.tempo"))
     assert swap_for_album_track(start, found(COVER)) == Outcome(after, effects, events)
+    topic = Track("youtube:aaaaaaaaaaa", "Song Title", channel="Artist - Topic")
+    now = start.put(replace(deck, track=topic))
+    track = AlbumTrack(ALBUM, topic.title, "Artist", COVER, 238.0)
+    late = swap_for_album_track(now, AlbumTrackFound(ASKED, track))
+    assert late.state[QueueState].items == (OTHER,)
+    assert late.events == events

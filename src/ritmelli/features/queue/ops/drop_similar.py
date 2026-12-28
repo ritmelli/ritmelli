@@ -23,18 +23,15 @@ def drop_entries(state: State, qids: set[str], /) -> State:
 
 def replace_similar(state: State, entry: Entry, /) -> tuple[State, Entry]:
     video = video_of(state, entry.ref, entry.video)
-    similar = {
-        item.qid
-        for item in state[QueueState].items
-        if item.similar and video_of(state, item.ref, item.video) == video
-    }
-    left = drop_entries(state, similar)
+    similar = [item for item in state[QueueState].items if item.similar]
+    gone = {e.qid for e in similar if video_of(state, e.ref, e.video) == video}
     armed = state[TransitionState].armed
-    if armed and armed.entry.qid in similar:
+    if armed and any(e.qid == armed.entry.qid for e in similar):
         old = armed.entry
         if video_of(state, old.ref, old.video) == video:
-            return left, replace(entry, qid=old.qid)
-    return numbered(left, entry)
+            gone.add(old.qid)
+            return drop_entries(state, gone), replace(entry, qid=old.qid)
+    return numbered(drop_entries(state, gone), entry)
 
 
 def drop_unpinned(state: State, playing: str, /) -> State:
@@ -46,7 +43,6 @@ def drop_unpinned(state: State, playing: str, /) -> State:
         if not item.pinned
         or song & with_album_tracks(state, {video_of(state, item.ref)})
     }
-    left = (item for item in queue.items if item.qid not in gone)
-    items = tuple(replace(item, seed_title=None) for item in left)
-    order = tuple(qid for qid in queue.built_order if qid not in gone)
-    return state.put(replace(queue, items=items, built_order=order))
+    kept = drop_entries(state, gone)[QueueState]
+    items = tuple(replace(item, seed_title=None) for item in kept.items)
+    return state.put(replace(kept, items=items))
