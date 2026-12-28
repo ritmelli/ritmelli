@@ -1,22 +1,14 @@
-import asyncio
 import ssl
-from contextlib import suppress
 from types import SimpleNamespace
 
 import aiohttp
-from aiohttp import WSMsgType
 
 
 class Socket(aiohttp.ClientWebSocketResponse):
-    async def queued_goodbye(self) -> int | None:
-        """A blocked close write can leave the peer's goodbye in aiohttp's queue."""
-        code = None
-        with suppress(Exception):
-            async with asyncio.timeout(0):
-                while (msg := await self._reader.read()).type != WSMsgType.CLOSE:
-                    pass
-                code = msg.data
-        return code
+    async def goodbye(self) -> int:
+        while (msg := await self._reader.read()).type != aiohttp.WSMsgType.CLOSE:
+            pass
+        return msg.data
 
 
 async def _refuse(

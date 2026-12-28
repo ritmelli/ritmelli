@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "PLR0915", "time": "2026-12-26T17:45:34+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/ports/session/audio_link.py", "rule": "packed-module-constants", "time": "2026-12-28T00:02:19+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "6ba2c04acbf84f63202b1245bd96c0bd56e49bf67608beabd36713f1221ead15"
+  "fingerprint": "af380c368771f4f281fa98c96cb77ad9d145816fda800716287363fa0cd5d1d1"
 }
