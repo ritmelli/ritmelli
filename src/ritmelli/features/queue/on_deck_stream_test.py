@@ -11,12 +11,15 @@ from ritmelli.features.queue.on_deck_failed import deck_failed
 from ritmelli.features.queue.on_deck_failed_test import RUNNING
 from ritmelli.features.queue.on_download_lost import download_lost
 from ritmelli.features.queue.on_resolved import resolved
+from ritmelli.features.queue.ops.near_end import STREAM_DROPPED
 from ritmelli.features.queue.state import DownloadLost, QueueState
 from ritmelli.kernel import Outcome, State, message
 from ritmelli.sources.effects import Resolve, Resolved
 
 TRACK = Track("youtube:9DO79KC_qoE", "Two", 213.0, similar=True)
-STREAM = LoadDeck("https://stream.invalid/audio", 0.0, False, None, lane="deck.load")
+STREAM = LoadDeck(
+    "https://a", 0.0, False, None, retry_before=213.0 - STREAM_DROPPED, lane="deck.load"
+)
 DENIED = DeckFailed(STREAM, "ffmpeg did not exit with code 0: 3436169992")
 STATE = State().put(PlaybackState(TRACK, "loading", starting=True, load_sent=True))
 

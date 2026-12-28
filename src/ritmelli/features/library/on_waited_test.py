@@ -70,21 +70,20 @@ def test_each_lap_counts_again_with_the_repeat_on_also_on_a_starved_deck() -> No
 
 
 @pytest.mark.parametrize(
-    ("deck", "ref"),
+    "deck",
     [
-        (PlaybackState(Track("shelf:r1", "One"), "paused"), "shelf:r1"),
-        (PlaybackState(Track("shelf:r2", "Two"), "playing"), "shelf:r1"),
+        PlaybackState(Track("shelf:r1", "One"), "paused"),
+        PlaybackState(Track("shelf:r2", "Two"), "playing"),
     ],
 )
-def test_a_paused_deck_or_another_record_counts_nothing(
-    deck: PlaybackState, ref: str
-) -> None:
-    start = _start(deck, ref)
+def test_a_paused_deck_or_another_record_counts_nothing(deck: PlaybackState) -> None:
+    start = _start(deck, "shelf:r1")
     assert waited(start, _ended(WAIT)) == Outcome(start)
 
 
 def test_the_covers_wait_asks_the_album_track_of_the_first_record_due() -> None:
-    start = State().put(LibraryState(shelf=(*NOT_DUE, DUE)))
+    named = replace(DUE, source_title="Video of five")
+    start = State().put(LibraryState(shelf=(*NOT_DUE, named)))
     hit = Hit("youtube:eeeeeeeeeee", "Five", 190.0, "Band", THUMB)
     assert waited(start, _ended(COVERS)) == Outcome(
         start, effects=(FindAlbumTrack(hit, None, tag="cover"),)

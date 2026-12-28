@@ -1,12 +1,18 @@
 import ctypes
+import math
+import time
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
-from threading import Event, Lock
+from threading import Event, Lock, get_ident
+from typing import LiteralString
 
 import webview
 
+from ritmelli import diagnostics
+from ritmelli.diagnostics.calls import AGAIN_S
 from ritmelli.kernel import Emit, runs
 from ritmelli.ports.window.chromeless import ScreenInfo, take_off_title_bar
 from ritmelli.ports.window.effects import (
@@ -42,8 +48,17 @@ MONITOR_DEFAULTTONULL = 0
 SPI_GETWORKAREA = 0x30
 USER_DEFAULT_SCREEN_DPI = 96
 WPF_RESTORETOMAXIMIZED = 2
+DWORD_MAX = 0xFFFFFFFF
+NATIVE = 0xC0000000
+E_ABORT = 0x80004004
+FAILURES = {
+    "RenderProcessExited": "renderer",
+    "RenderProcessUnresponsive": "unresponsive",
+    "GpuProcessExited": "gpu",
+}
 
 windows: list[webview.Window] = []
+handle_threads: list[tuple[int, int]] = []
 close_asked = Event()
 
 
@@ -197,13 +212,69 @@ def _restore(window: webview.Window, bounds: Bounds | None, asked: object, /) ->
     window.native.WindowState = asked
 
 
+@contextmanager
+def _recorded(where: LiteralString, /) -> Generator[None]:
+    """Wraps what .NET calls. An error that goes back to .NET reaches nothing that the
+    app hears, so it becomes a fault here."""
+    try:
+        yield
+    except Exception as error:
+        diagnostics.fault(error, where)
+
+
+def _watch_page(
+    webview2: "webview.WebView2",
+    done: "webview.CoreWebView2InitializationCompletedEventArgs",
+    /,
+) -> None:
+    """Tells why the page did not start or, once it did, how each process of it fails.
+    A window that closes first ends the start with E_ABORT, which is no failure.
+    WebView2 repeats the event for as long as a page does not answer, so the same
+    failure is told once in AGAIN_S."""
+    if (error := done.InitializationException) is not None:
+        if error.HResult & DWORD_MAX != E_ABORT:
+            diagnostics.fault(error, "window.started")
+        return
+    opened_at = time.monotonic()
+    told_at: dict[tuple[str, int], float] = {}
+
+    @_recorded("window.page_failed")
+    def failed(
+        _sender: object, failure: "webview.CoreWebView2ProcessFailedEventArgs", /
+    ) -> None:
+        kind, code = str(failure.ProcessFailedKind), failure.ExitCode & DWORD_MAX
+        now = time.monotonic()
+        if now - told_at.get((kind, code), -math.inf) < AGAIN_S:
+            return
+        told_at[kind, code] = now
+        which = {FAILURES[kind]: 1} if kind in FAILURES else {}
+        diagnostics.child(
+            "page", opens=code >= NATIVE, seconds=now - opened_at, exit=code, **which
+        )
+
+    webview2.CoreWebView2.ProcessFailed += failed
+
+
+@_recorded("window.closed")
+def _closed(_sender: object, closed: "webview.FormClosedEventArgs", /) -> None:
+    """FormClosing comes while another program can still cancel the end of the session.
+    This one comes once it is certain."""
+    if str(closed.CloseReason) == "WindowsShutDown":
+        diagnostics.ended("session")
+
+
 def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     """Shows the page in the app window, or in the browser with no WebView2.
 
     The title bar comes off before the window shows. Once the WebView2 started, the
     drag region of the page turns on and post tells WindowShown. A WebView2 that
-    takes no drag region, too old or failed to start, gets the title bar back first.
-    A control with no start event keeps the title bar and tells nothing.
+    takes no drag region, too old or failed to start after the window was made, gets
+    the title bar back first. A control with no start event keeps the title bar and
+    tells nothing.
+
+    pywebview asks for the start before started is added, and nobody here heard one
+    that failed at once. Asked again, WebView2 tells that failure again and does not
+    repeat a start that goes on.
 
     pywebview runs each maximized and restored on a thread of its own, so they can
     come out of order. Each reads Windows under one lock and tells WindowResized
@@ -244,7 +315,12 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
                 post(WindowResized(maximized))
                 told = maximized
 
-    def started(_sender: object, _done: object, /) -> None:
+    @_recorded("window.started")
+    def started(
+        _sender: object,
+        done: "webview.CoreWebView2InitializationCompletedEventArgs",
+        /,
+    ) -> None:
         webview2 = window.native.browser.webview
         try:
             webview2.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
@@ -252,23 +328,61 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
             while undos:
                 undos.pop()()
         tell(bool(undos))
+        _watch_page(webview2, done)
 
     def before_show() -> None:
-        window.native.browser.webview.CoreWebView2InitializationCompleted += started
-        asked = window.native.WindowState
-        view = window.native.browser.webview.Handle.ToInt64()
-        undos.append(take_off_title_bar(window.native.Handle.ToInt64(), view))
+        webview2, asked = window.native.browser.webview, window.native.WindowState
+        webview2.CoreWebView2InitializationCompleted += started
+        undos.append(
+            take_off_title_bar(
+                window.native.Handle.ToInt64(), webview2.Handle.ToInt64()
+            )
+        )
+        webview2.EnsureCoreWebView2Async(None)
         _restore(window, bounds, asked)
 
     window.events.before_show += before_show
-    window.events.shown += lambda: windows.append(window)
+    _listed(window)
     window.events.maximized += tell
     window.events.restored += tell
     _remember(folder, window, place)
-    window.events.closed += windows.clear
     webview.start(
         gui="edgechromium", private_mode=False, storage_path=str(folder / WEBVIEW2_DATA)
     )
+
+
+def _listed(window: webview.Window, /) -> None:
+    """Lists the window once it shows, with its handle and its thread for hung(). Both
+    come from before_show, since shown and closed run on threads of their own. So shown
+    can come after closed, or in the middle of it, and then leaves hung() nothing. It
+    also hears why the window closes, from before_show on, the first moment its form can
+    be reached."""
+    own: list[tuple[int, int]] = []
+
+    def before_show() -> None:
+        window.native.FormClosed += _closed
+        own.append((window.native.Handle.ToInt64(), get_ident()))
+
+    def closed() -> None:
+        own.clear()
+        handle_threads.clear()
+
+    window.events.before_show += before_show
+    window.events.shown += lambda: windows.append(window)
+    window.events.shown += lambda: handle_threads.extend(own)
+    window.events.closed += closed
+    window.events.closed += windows.clear
+
+
+def hung() -> int | None:
+    """The ident of the thread of a window that Windows says does not respond. Windows
+    answers for the window, so this never waits for it."""
+    stuck = (
+        thread
+        for handle, thread in handle_threads
+        if ctypes.windll.user32.IsHungAppWindow(ctypes.c_void_p(handle))
+    )
+    return next(stuck, None)
 
 
 def _remember(

@@ -1,4 +1,5 @@
-import { NO_REPLY } from "../send.js";
+import { mirror } from "../mirror.js";
+import { noReply } from "../send.js";
 
 /** @import { Commands } from "../contract.js" */
 /** @import { Page } from "../mirror.js" */
@@ -9,6 +10,7 @@ import { NO_REPLY } from "../send.js";
  */
 
 const ERROR_STATUS = "send.error_status";
+const ANSWER_MS = 4000;
 
 /**
  * @param {Response} response
@@ -21,7 +23,8 @@ function notJson(response) {
 }
 
 /**
- * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY.
+ * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY. In the remote role, a
+ * volume still comes to the app when its page leaves meanwhile.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -33,10 +36,22 @@ export async function command(name, args) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(args),
+      keepalive: name === "volume" && mirror.role === "remote",
     });
     return await response.json().catch(() => notJson(response));
   } catch {
-    return { ok: false, rev: -1, error: { key: NO_REPLY, params: {}, text: NO_REPLY } };
+    return noReply();
+  }
+}
+
+/** Whether the app answers a small request within ANSWER_MS. Safari before 16 has no AbortSignal.timeout. */
+export async function answers() {
+  const limit = new AbortController();
+  setTimeout(() => limit.abort(), ANSWER_MS);
+  try {
+    return (await fetch("/api/contract", { method: "HEAD", cache: "no-store", signal: limit.signal })).ok;
+  } catch {
+    return false;
   }
 }
 

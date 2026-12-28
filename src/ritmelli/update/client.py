@@ -204,7 +204,7 @@ def _install(config: Config, machine: Machine, setup: Path, found: Manifest) -> 
         reason = "the downloaded installer changed after it was checked"
         _write(config, line, estado="parado", progresso=0.0, erro=reason)
         return
-    log = f"instalador-{version}.log"
+    log = run_state.LOG.format(version)
     pid = machine.launch([str(setup), *SETUP_ARGS, f"/LOG={config.folder / log}"])
     line, mine = f"installer for {version} started (pid {pid})", config.version
     _write(config, line, estado="instalando", pid=pid, versao=version, de=mine, log=log)

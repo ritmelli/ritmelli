@@ -11,7 +11,7 @@ from asyncio import sleep
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from aiohttp import web
 
@@ -21,9 +21,8 @@ from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
-from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.features.library.state import CoversDue, LibraryState
+from ritmelli.features.library.state import CoversDue, DownloadsLeft, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
@@ -39,10 +38,12 @@ from ritmelli.kernel.command import Registry
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
-from ritmelli.machine.build import build
+from ritmelli.machine.aftermath import start as aftermath
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.single_instance import INSTANCE
 from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
+from ritmelli.ports.network.run import HomeAdapter, home_adapters
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.voice_changer import run as voice_changer
@@ -57,14 +58,16 @@ from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
+from ritmelli.storage.shelf import run as shelf
+from ritmelli.transports import late_page
 from ritmelli.transports.http_local import app
-from ritmelli.transports.phone import by_address, online
+from ritmelli.transports.phone import CameBy, by_address, noted, online
+from ritmelli.transports.run_journal import run_journal
 from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE, ui_folder
 
 UNKNOWN = 2
 PORT = 8799
-INSTANCE = r"Local\Ritmelli-8799"
 HOST = "127.0.0.1"
 RUN = ("ritmelli.ports", "ritmelli.storage", "ritmelli.sources", "ritmelli.audio")
 MEMORY: tuple[str, ...] = ()
@@ -80,6 +83,7 @@ REPLY_WAIT = Constant(
 class Served(NamedTuple):
     port: int
     hosts: set[str]
+    came_by: CameBy
     runner: web.AppRunner
     loop: asyncio.AbstractEventLoop
     close: Callable[[], None]
@@ -165,6 +169,7 @@ async def _opened(runner: web.AppRunner, port: int, /) -> int:
 
 async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> None:
     await closing
+    asyncio.get_running_loop().set_exception_handler(late_page.heard)
     await runner.cleanup()
 
 
@@ -184,7 +189,8 @@ def keeper_of(
     registry: Registry, data_folder: Path, /
 ) -> tuple[Keeper, SoundSetup, StartReports]:
     """Starts the sources, and gives the keeper with the state the app opens with, the
-    setup of the sound and what starts the reports."""
+    setup of the sound and what starts the reports. The downloads that the last runs
+    did not end go on."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     reports = data_folder / "reports"
@@ -209,6 +215,8 @@ def keeper_of(
         railed(mixed_executors()),
         loaded.put(seeded).put(voiced),
     )
+    if left := shelf.left():
+        keeper.post(DownloadsLeft(left))
     return keeper, setup, ready(keeper, reports, installation, shown, build)
 
 
@@ -223,14 +231,22 @@ def beside(keeper: Keeper, data: Path, reports: StartReports, /) -> Callable[[],
     return stop
 
 
+def runner_of(
+    contract: dict[str, Any], keeper: Keeper, token: str, hosts: set[str], /
+) -> tuple[web.AppRunner, CameBy]:
+    """The server of the app, and the hosts by which the phones come to it."""
+    role_of, came_by = noted(keeper, by_address(keeper, token))
+    made = app(keeper, contract, role_of, hosts, online(keeper))
+    return web.AppRunner(made, shutdown_timeout=REPLY_WAIT), came_by
+
+
 def served(port: int, invite: str | None = None, /) -> Served:
     registry, contract = registry_with_contract()
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
     keeper, setup, start_reports = keeper_of(registry, data_folder)
     hosts: set[str] = set()
-    made = app(keeper, contract, by_address(keeper, token), hosts, online(keeper))
-    runner = web.AppRunner(made, shutdown_timeout=REPLY_WAIT)
+    runner, came_by = runner_of(contract, keeper, token, hosts)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
@@ -248,12 +264,13 @@ def served(port: int, invite: str | None = None, /) -> Served:
     )
     keeper.start()
     gc.freeze()
+    stop_aftermath = aftermath.start(data_folder)
     stop_beside = beside(keeper, data_folder, start_reports)
     keeper.post(CoversDue())
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
-    stop_stall_watch = stall_watch.start()
+    stop_stall_watch = stall_watch.start(loop)
 
     def close() -> None:
         if not keeper.snapshot().state[WindowState].closing:
@@ -264,14 +281,15 @@ def served(port: int, invite: str | None = None, /) -> Served:
         keeper.stop()
         stop_stall_watch()
         stop_beside()
+        stop_aftermath()
         voice_changer.stop()
         stop_sound()
         children.close()
 
-    return Served(given, hosts, runner, loop, close, keeper.post)
+    return Served(given, hosts, came_by, runner, loop, close, keeper.post)
 
 
-def home_address() -> str | None:
+def routed_address() -> str | None:
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.connect(("192.0.2.1", 9))
@@ -279,6 +297,27 @@ def home_address() -> str | None:
     except OSError:
         return None
     return None if address.startswith(("127.", "169.254.")) else address
+
+
+def homes(adapters: Sequence[HomeAdapter], /) -> list[HomeAdapter]:
+    """The ones that can have a site while the default route leaves by something else:
+    a real card with a gateway, and an address that no other adapter has."""
+    return [e for e in adapters if e.hardware and e.gateway and not e.shared]
+
+
+def home_address(
+    adapters: Sequence[HomeAdapter], last: HomeAdapter | None, /
+) -> str | None:
+    """The address the default route leaves by. When adapters has it on no real card and
+    on none with a gateway, as with a VPN or a public address, the one of homes that was
+    the last to be chosen and opened, or else the one of the lowest metric, if any."""
+    routed = routed_address()
+    by_route = [each for each in adapters if each.address == routed]
+    found = homes(adapters)
+    if routed is None or not found or any(e.hardware or e.gateway for e in by_route):
+        return routed
+    before = last and last[:3]
+    return min(found, key=lambda each: (each[:3] != before, each.metric)).address
 
 
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
@@ -293,34 +332,80 @@ async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
     return Home(address, lambda: listening.fileno() == -1, site.stop)
 
 
+class HomeSites:
+    """The sites open on the network: the one of the chosen address and, beside it, at
+    most one that was the chosen one before. That one stays while a phone that came by
+    it is paired and each look finds, in homes, the network by which the phone came."""
+
+    def __init__(self, running: Served, /) -> None:
+        self._running = running
+        self._networks: set[tuple[str, int, str | None]] = set()
+        self._eligible: list[str] = []
+        self._refused: set[str] = set()
+        self.open: dict[str, Home] = {}
+
+    def _host(self, address: str, /) -> str:
+        return f"{address}:{self._running.port}"
+
+    def _kept(
+        self, chosen: str | None, adapters: Sequence[HomeAdapter], /
+    ) -> list[str]:
+        networks = {(e.address, e.adapter, e.gateway) for e in homes(adapters)}
+        stayed = {self._host(address) for address, *_ in networks & self._networks}
+        self._networks = networks
+        came = self._running.came_by(stayed)
+        left = [each for each in self._eligible if each != chosen]
+        return [each for each in left if self._host(each) in came][:1]
+
+    async def _opened(self, address: str, /) -> bool:
+        try:
+            home = await home_site(self._running.runner, address, self._running.port)
+        except OSError as error:
+            if address not in self._refused:
+                print(
+                    f"home network: no site on {self._host(address)}: {error}",
+                    file=sys.stderr,
+                )
+            return False
+        self.open[address] = home
+        self._running.hosts.add(self._host(address))
+        return True
+
+    async def follow(
+        self, chosen: str | None, adapters: Sequence[HomeAdapter], /
+    ) -> None:
+        kept = self._kept(chosen, adapters)
+        wanted = [chosen, *kept] if chosen else kept
+        for home in list(self.open.values()):
+            if home.fell() or home.address not in wanted:
+                await home.close()
+                self._running.hosts.discard(self._host(home.address))
+                del self.open[home.address]
+        due = [each for each in wanted if each not in self.open]
+        try:
+            self._refused = {each for each in due if not await self._opened(each)}
+        finally:
+            self._eligible = [
+                each for each in wanted if each in self.open or each in self._eligible
+            ]
+
+
 async def at_home(running: Served, /) -> None:
-    home: Home | None = None
-    failed = False
+    sites = HomeSites(running)
+    last: HomeAdapter | None = None
     broke = False
     url: str | None = None
     while True:
         try:
+            adapters = home_adapters()
+            address = home_address(adapters, last)
             try:
-                address = home_address()
-                if home and (home.fell() or address != home.address):
-                    await home.close()
-                    running.hosts.discard(f"{home.address}:{running.port}")
-                    home = None
-                if home is None and address:
-                    try:
-                        home = await home_site(running.runner, address, running.port)
-                    except OSError as error:
-                        if not failed:
-                            print(
-                                f"home network: no site on {address}:{running.port}: {error}",
-                                file=sys.stderr,
-                            )
-                        failed = True
-                    else:
-                        failed = False
-                        running.hosts.add(f"{address}:{running.port}")
+                await sites.follow(address, adapters)
             finally:
-                now = home and f"http://{home.address}:{running.port}{PAGE}"
+                hosted = address if address in sites.open else None
+                here = (each for each in homes(adapters) if each.address == hosted)
+                last = next(here, last)
+                now = hosted and f"http://{hosted}:{running.port}{PAGE}"
                 if now != url:
                     url = now
                     running.post(
@@ -347,27 +432,18 @@ def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
         taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)
         if taken and not single_instance.bring_forward(PORT):
-            webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
+            if single_instance.claim(INSTANCE) is None:
+                webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
+            else:
+                taken = None
         if taken is not None:
             return 0
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
-    built, unread = _built()
-    with journal(data_folder / "logs", built):
-        if unread:
-            diagnostics.fault(unread, "build")
+    with run_journal(data_folder):
         _shown_until_closed(data_folder, invite)
     return 0
-
-
-def _built() -> tuple[dict[str, str], Exception | None]:
-    """Nothing from the source. The error, when a file of the build cannot be read."""
-    try:
-        made = build()
-    except (OSError, ValueError) as error:
-        return {}, error
-    return made._asdict() if made else {}, None
 
 
 @uncaught.heard()
