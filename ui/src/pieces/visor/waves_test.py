@@ -198,16 +198,10 @@ if (how === "hide") {
   await pass(8.5); await play(first);
   show(true); await pass(0.1); await play(first);
 }
-await pass(preview ? 10.8 - preview : ({ close: 3, early: 9, hide: 0.4 }[how] ?? 11));
-await play(second); await pass(22);
-if (how !== "early") await play(second);
-say(tabs.map(tab => tab.waveOf(second)?.count));
-await play(first);
-if (how === "late") { await pass(11); tabs[0].hush(); await play(first); }
+await pass(preview ? 10.8 - preview : ({ close: 3, early: 9, hide: 0.4 }[how] ?? 11)); await play(second); await pass(22);
+if (how !== "early") await play(second); say(tabs.map(tab => tab.waveOf(second)?.count)); await play(first); if (how === "late") { await pass(11); tabs[0].hush(); await play(first); }
 if (close) {
-  await leave(); await pass(20);
-  say((await navigator.locks.query()).held.length);
-  tabs.push(await tab(3)); await play(first);
+  await leave(); await pass(20); say((await navigator.locks.query()).held.length); tabs.push(await tab(3)); await play(first);
 }
 say(calls);
 """
@@ -221,17 +215,10 @@ say(calls);
             again = [one] if case == "late" else []
             assert result == [[[1, 1]], [[*prior, one, two, two, one, *again]]]
     revisit = """
-duration[first] = 6000;
-const waiter = how.startsWith("waiter");
-if (how === "both") tabs.push(await tab(2));
-await play(second); await pass(1);
-await play(second, false, "shelf:long"); await pass(8);
-await play(second, false, first); await pass(3);
-if (waiter) tabs.push(await tab(2));
-await play(second, false, first); await pass(waiter ? 10 : 8);
-await play(second); await pass(0.9);
-await play(first, true); await pass(how === "sender" || how === "waiter" ? 0.2 : 0.05);
-await play(first); await pass(20); await play(first);
+duration[first] = 6000; const waiter = how.startsWith("waiter"); if (how === "both") tabs.push(await tab(2));
+await play(second); await pass(1); await play(second, false, "shelf:long"); await pass(8); await play(second, false, first); await pass(3);
+if (waiter) tabs.push(await tab(2)); await play(second, false, first); await pass(waiter ? 10 : 8); await play(second); await pass(0.9);
+await play(first, true); await pass(how === "sender" || how === "waiter" ? 0.2 : 0.05); await play(first); await pass(20); await play(first);
 say(calls, tabs.map(tab => tab.waveOf(first)?.count));
 """
     for case in ("sender", "waiter", "playing", "both", "waiter-playing"):

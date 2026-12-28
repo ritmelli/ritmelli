@@ -3,5 +3,5 @@
     {"file": "ui/src/pieces/visor/waves_test.py", "rule": "uv run ruff format --check", "time": "2026-12-27T22:28:45+00:00", "tool": "ruff format"},
     {"file": "", "rule": "uv run python tools/ui.py", "time": "2026-12-28T07:09:16+00:00", "tool": "python tools/ui.py"}
   ],
-  "fingerprint": "5a8d6b991520ce0dff9440982c05af80c6d68773738dfda3635d257e2ff4168e"
+  "fingerprint": "961294fee5ed82549667b44ddd23562cad244da481044e837ebd64261eadc712"
 }
