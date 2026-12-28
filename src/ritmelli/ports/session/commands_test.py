@@ -148,9 +148,10 @@ def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
     assert seen == [x1, ok, err, x2, ok, reply("z", 527, cap), reply("z", 528, cap), ok]
 
 
-def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
+@pytest.mark.parametrize("failure", [ConnectionResetError, ClientPayloadError])
+def test_keep_500_completed_and_500_refused(failure: type[Exception]) -> None:
     empty, done = reply("s", 3, error("queue.empty")), AsyncMock(return_value=DONE)
-    first = [ConnectionResetError, asyncio.sleep(0, empty), asyncio.Event().wait()]
+    first = [failure, asyncio.sleep(0, empty), asyncio.Event().wait()]
     post = Mock(side_effect=(first.pop() if first else done() for _ in range(506)))
     s, lost, no = ("s", "skip"), ("l", "skip"), [(f"no{n}", "stop") for n in range(501)]
     ran = ("held", "request"), s, lost, *((f"r{n}", "volume") for n in range(500))
@@ -212,11 +213,10 @@ class Session(Commands):
             now[kind] = draw.choice(CHANGES[kind])
             self.allow(iter(now["offered"]))
             return kind, now[kind]
-        torn = kind == "torn"
         self.newest += draw.random() < 0.6
         id_ = IDS[self.newest - draw.choice((0, draw.randrange(16)))]
-        name, args = draw.choice(NAMES), dict(draw.sample(ARGS, draw.randrange(16)))
-        args = args if torn else CASES.get(len(args), {}).get(name, args)
+        name, kw = draw.choice(NAMES), dict(draw.sample(ARGS, draw.randrange(16)))
+        args = kw if (torn := kind == "torn") else CASES.get(len(kw), {}).get(name, kw)
         message = {"type": "command", "id": id_, "name": name, "args": args, "later": 1}
         if torn:
             field, *own = draw.choice((("id", "{}", "abc."), ("name",), ("args", "{}")))
