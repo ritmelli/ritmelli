@@ -339,7 +339,7 @@ def test_a_drop_lets_b_go_and_a_drop_in_the_middle_of_a_plan_leaves_it_unanswere
 def test_a_late_arm_lets_b_go_and_a_prepare_that_waited_plans(text: str) -> None:
     told, b = Told(), Tape(music(*[0.25] * 100), None)
     a, c = Tape(music(*[0.25] * 400), None), Tape(music(0.0, *[0.25] * 99), None)
-    with rigged(text, told, opener(a, b, c)) as (sound, _):
+    with rigged(text, told, tracks(a, b, c)) as (sound, _):
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
         [planned] = told.wait(Planned)
         sound.send(messages.NotifyAt(5, 0, 63.6))
