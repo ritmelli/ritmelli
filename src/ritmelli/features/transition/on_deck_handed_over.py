@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.audio.effects import DeckHandedOver
+from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.state import SimilarAsked
 from ritmelli.features.playback.ops.handed import handed
 from ritmelli.features.playback.ops.positioned import positioned
@@ -26,9 +27,11 @@ def deck_handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Result]:
     state, track = take(state, entry.qid) or (state, None)
     if track is None or track.ref != entry.ref:
         track = track_of(state, entry)
-    if entry.job and entry.job.startswith(LINK_REFS):
-        video = event.of.tag.removeprefix("youtube:") if event.of.tag else track.video
-        track = replace(track, ref=entry.job, video=video)
+    if (ref := entry.job or entry.ref).startswith(LINK_REFS):
+        track = replace(track, ref=ref)
+        if tag := event.of.tag:
+            video = tag.removeprefix("youtube:")
+            track = replace(track, video=video, tempo=tempo_of(state, tag))
     state, _ = retire(state)
     state = follow(state, track, similar=entry.similar)
     played = handed(state, track, event.frame, event.seconds, event.of.tag)

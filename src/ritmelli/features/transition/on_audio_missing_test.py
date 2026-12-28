@@ -97,11 +97,9 @@ def test_a_prepared_link_survives_a_failed_save_and_deletion_on_air() -> None:
     asked = audio_missing(find.state, AudioMissing(missing))
     lookup = Resolve(GOT.id, lane="transition.next")
     prepared = resolved(asked.state, Resolved(lookup, "a", LINKED.youtube_id))
-    plan = prepared.effects[-1]
-    assert isinstance(plan, PrepareTransition)
+    (plan,) = [e for e in prepared.effects if isinstance(e, PrepareTransition)]
     armed = transition_planned(prepared.state, TransitionPlanned(plan, PLAN))
-    arm = armed.effects[0]
-    assert isinstance(arm, ArmTransition)
+    (arm,) = [e for e in armed.effects if isinstance(e, ArmTransition)]
     assert armed.state[QueueState].items[0].ref == head.ref
     assert find_next(armed.state).state[QueueState].items == (head,)
     hand = DeckHandedOver(arm, 9, 0.5, 195.0)

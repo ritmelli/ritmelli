@@ -14,6 +14,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_deck_handed_over import deck_handed_over
+from ritmelli.features.transition.on_deck_handed_over_test import TEMPO
 from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.on_transition_planned import transition_planned
 from ritmelli.features.transition.state import TransitionState
@@ -28,7 +29,7 @@ SAVED = Record(
     "1234567890", "Three", 200.0, "1234567890", None, None, "2026-01-01", lufs=-6.0
 )
 HEARD = (VideoLoudness(LINK, -14.3),)
-QUEUE = QueueState(items=(Entry("q2", LINK, "Three"),))
+QUEUE = QueueState(items=(Entry("q2", LINK, "Three", tempo=TEMPO),))
 FOUND = Resolved(Resolve(LINK, lane="transition.next"), "memory:three", "1234567890")
 FINDING = TransitionState(stage="finding", qid="q2")
 PLANNING = TransitionState(stage="planning", qid="q2")
@@ -61,6 +62,7 @@ def test_a_next_link_of_another_site_comes_on_air_with_the_tag_of_its_load() -> 
     adopted = AdoptDeck("youtube:1234567890", lane="deck.load")
     asked = SimilarAsked(new_track=True, track=LINK, video="youtube:1234567890")
     assert (handed.effects, handed.events[-1]) == ((adopted,), asked)
+    assert handed.state[PlaybackState].track == Track(LINK, "Three", video=FOUND.id)
 
 
 def test_a_next_live_link_goes_on_air_with_the_video_of_its_stream() -> None:

@@ -82,8 +82,7 @@ def test_saving_a_different_recording_cannot_interrupt_a_pending_skip() -> None:
     load = play_stream(state, found)
     assert isinstance(load.reply_on, LoadDeck) and load.reply_on.lufs == saved.lufs
     save = Save(url=LINK).apply(load.state)
-    job = save.effects[-1]
-    assert isinstance(job, DownloadAudio)
+    (job,) = [effect for effect in save.effects if isinstance(effect, DownloadAudio)]
     hit = Hit("youtube:1234567891", "Other", 180, None, None)
     done = downloaded(save.state, Downloaded(job, "b.webm", hit, ADDED))
     assert not done.events and done.state[LibraryState].shelf[-1].id == "1234567891"
