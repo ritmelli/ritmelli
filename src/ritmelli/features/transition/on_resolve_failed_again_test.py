@@ -111,6 +111,8 @@ def test_a_refused_recommendation_is_tried_again_unless_moved() -> None:
     due = first.put(TransitionState(stage="due"))
     assert denied == Outcome(due, effects=(AGAIN,))
     held, _ = paused(first)
+    marked = deck_changed(held, MOVED)
+    assert deck_marked(marked.state, MARKED).effects == (RECOMMENDED,)
     assert resolve_failed(held, DENIED) == Outcome(
         held.put(TransitionState(stage="due")), effects=(AGAIN,)
     )
@@ -146,12 +148,13 @@ def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None
     played = went_ahead(state, qid=AFTER.qid)
     assert played is not None and played.state[QueueState].items == (SIMILAR,)
     released = played.state.put(TransitionState())
+    pinned = _finding(replace(SIMILAR, pinned=True))
     for reason in (OFFLINE.reason, REFUSED.reason, GONE):
         tried = ResolveFailed(RECOMMENDED, reason, left)
         assert resolve_failed(state, tried) == Outcome(state, reply_on=left)
         assert resolve_failed(played.state, tried) == Outcome(released)
         for status in ("paused", "loading"):
-            held = state.put(PlaybackState(ONE, status))
+            held = pinned.put(PlaybackState(ONE, status))
             due = held.put(TransitionState(stage="due", qid=SIMILAR.qid))
             assert resolve_failed(held, tried) == Outcome(due, effects=(AGAIN,))
 

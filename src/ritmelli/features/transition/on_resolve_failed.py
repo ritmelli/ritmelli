@@ -28,11 +28,9 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
         if not same or possible(state) is None:
             return Outcome(state.put(replace(transition, stage="idle", qid=None)))
         if reason == "no longer requested":
-            due = state.put(replace(transition, stage="due"))
-            return find_next(due, retry=True, unmoved=True)
+            return find_next(state, retry=True, unmoved=True)
         if event.again and deck.status != "playing":
-            due = state.put(replace(transition, stage="due"))
-            return find_next(due, retry=True)
+            return find_next(state, retry=True)
     if retry := stream_again(state, event):
         return retry
     pipe = reason.startswith(("[Errno 32] ", "[Errno 22] "))

@@ -9,5 +9,5 @@
     {"file": "src/ritmelli/features/transition/on_waited_test.py", "rule": "reportPrivateUsage", "time": "2026-12-28T06:43:40+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/features/transition/on_waited_test.py", "rule": "reportArgumentType", "time": "2026-12-28T06:43:40+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "00d9f6a3acf7d3e3f0d3f3f709c849f357676d904c3e1b84239e1dab4d84837a"
+  "fingerprint": "9465839ec1b4f59f7548bf256408dc02859f8d0c2cc9807266228cfc8aaade12"
 }
