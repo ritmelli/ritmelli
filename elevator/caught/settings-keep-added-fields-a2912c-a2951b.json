@@ -26,5 +26,5 @@
     {"file": "src/ritmelli/storage/settings/run_test.py", "rule": "uv run pytest", "time": "2026-12-28T09:07:14+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/storage/saves_test.py", "rule": "packed-module-constants", "time": "2026-12-28T09:20:27+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "d812dbd4cd387311813016aed346638bad773d64d5fc6c5fc281b23b9c54c314"
+  "fingerprint": "a4e13edc5a5266bc2d7ec5f7e5142d33cd1ae4d56bf8c647fb907051674847d7"
 }

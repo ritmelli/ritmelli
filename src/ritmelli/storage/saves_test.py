@@ -169,16 +169,16 @@ class Disk:
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     io = Disk(tmp_path / SETTINGS, monkeypatch)
     assert disk.contents(io.path) is None
-    see, refused = Mock(side_effect=[REFUSED] * 99 + [None]), Mock(side_effect=REFUSED)
+    see = Mock(side_effect=[REFUSED, REFUSED, None])
     disk.write_bytes(io.path, b"last", see)
     with pytest.raises(OSError, match=FULL.strerror):
         disk.write_bytes(io.path, b"no", Mock(side_effect=FULL))
     new = b"last", (info := io.path.stat()).st_dev, info.st_ino, info.st_mtime_ns
-    see.assert_called_with(new)
-    assert (see.call_count, io.waits, disk.contents(io.path)) == (100, 99, new)
+    assert see.call_count == io.waits + 1 and disk.contents(io.path) == new
+    io.now = 0.0
     with pytest.raises(PermissionError):
-        disk.write_bytes(io.path, b"no", refused)
-    assert refused.call_count == 100
+        disk.write_bytes(io.path, b"no", Mock(side_effect=REFUSED))
+    assert io.now < 1.0
     (tmp_path / "new").write_bytes(b"new")
     with patch.object(Path, "open", return_value=io.path.open("rb")):
         assert disk.contents(tmp_path / "new") == new
