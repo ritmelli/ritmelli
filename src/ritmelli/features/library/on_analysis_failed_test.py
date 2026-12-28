@@ -49,7 +49,8 @@ def test_the_file_of_a_deleted_record_goes_after_ffmpeg_or_when_the_deck_lets_go
 ) -> None:
     start = State().put(PlaybackState(Track(deck, "One"), "playing"))
     analyzing = start.put(LibraryState(analyzing="r1"))
-    failed = analysis_failed(analyzing, AnalysisFailed(ANALYZE, "stopped"))
+    reason = FAILED if in_use else "stopped"
+    failed = analysis_failed(analyzing, AnalysisFailed(ANALYZE, reason))
     assert failed == Outcome(analyzing, effects=(EXITED.of,))
     ended = waited(failed.state, EXITED)
     deleted = (DeleteAudio("r1", in_use=in_use),)

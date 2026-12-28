@@ -15,7 +15,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import FindAlbumTrack, Hit
-from ritmelli.storage.effects import SaveShelf
+from ritmelli.storage.effects import DeleteAudio, SaveShelf
 
 
 @on(Waited)
@@ -62,7 +62,12 @@ def _look_again(state: State, record: str, /) -> Outcome[Result]:
     found = played(state, f"shelf:{record}")
     if found is None or found.tempo is not None:
         return analysis_ended(state, record)
-    return Outcome(state, effects=(ask_or_wait(state, record),))
+    library = state[LibraryState]
+    retry = ask_or_wait(state, record)
+    if library.removed:
+        state = state.put(replace(library, removed=()))
+        return Outcome(state, effects=(DeleteAudio(record, in_use=False), retry))
+    return Outcome(state, effects=(retry,))
 
 
 def _next_cover(state: State, /) -> Outcome[Result]:

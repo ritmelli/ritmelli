@@ -73,6 +73,7 @@ def test_a_reload_of_the_stream_on_the_deck_holds_it_until_the_stop_closed_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(run, "_attached", None)
+    assert run.holds("a.webm", True)
     first, second = Frozen(), Frozen()
     posted, arrived = list[tuple[Event, bool]](), threading.Event()
 
@@ -98,9 +99,12 @@ def test_a_reload_of_the_stream_on_the_deck_holds_it_until_the_stop_closed_it(
     assert first.reading.wait(1)
     run.load_deck(LoadDeck("a.webm", 30.0, False, None), post)
     assert second.reading.wait(1)
+    assert run.holds("A.webm", False)
+    assert not run.holds("b.webm", True)
     run.stop_deck(StopDeck(), post)
     assert arrived.wait(1)
     sound.stop()
+    assert not run.holds("a.webm", True)
     assert posted == [(FileReleased(stream="a.webm"), True)]
 
 

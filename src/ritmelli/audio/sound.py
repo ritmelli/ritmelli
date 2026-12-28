@@ -341,6 +341,9 @@ class Sound:
     def remember(self, key: str, lufs: float) -> None:
         self._measures[key] = (lufs, True)
 
+    def holds(self, stream: str) -> bool:
+        return self._claims.holds(stream)
+
     def measured_whole(self, key: str) -> bool:
         return key in self._measures and self._measures[key][1]
 

@@ -1,5 +1,6 @@
 import contextlib
 import math
+import ntpath
 import sys
 import threading
 from collections import OrderedDict, deque
@@ -55,6 +56,7 @@ class Claimed:
 
 class Claims:
     def __init__(self) -> None:
+        self._reading: list[str] = []
         self._changes = deque[tuple[str, int]]()
         self._held: dict[str, int] = {}
 
@@ -63,10 +65,15 @@ class Claims:
         return Claimed(decoder, partial(self.drop, stream))
 
     def hold(self, stream: str) -> None:
+        self._reading.append(ntpath.normcase(stream))
         self._changes.append((stream, 1))
 
     def drop(self, stream: str) -> None:
+        self._reading.remove(ntpath.normcase(stream))
         self._changes.append((stream, -1))
+
+    def holds(self, stream: str) -> bool:
+        return ntpath.normcase(stream) in self._reading
 
     def released(self) -> list[Released]:
         gone: list[Released] = []

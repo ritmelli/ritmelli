@@ -58,6 +58,9 @@ class Wired:
     def remember(self, key: str, lufs: float) -> None:
         raise AssertionError(key)
 
+    def holds(self, stream: str) -> bool:
+        raise AssertionError(stream)
+
     def measured_whole(self, key: str) -> bool:
         raise AssertionError(key)
 

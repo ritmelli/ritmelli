@@ -1,6 +1,21 @@
 {
   "caught": [
-    {"file": "src/ritmelli/storage/shelf/run.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T16:04:26+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/storage/shelf/run.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T16:04:26+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/storage/shelf/deleted_again_test.py", "rule": "PLR0915", "time": "2026-12-28T18:13:55+00:00", "tool": "ruff check"},
+    {"file": "lock-base/values_test.py", "rule": "F401", "time": "2026-12-28T18:24:33+00:00", "tool": "ruff check"},
+    {"file": "lock-head/values_test.py", "rule": "F401", "time": "2026-12-28T18:24:33+00:00", "tool": "ruff check"},
+    {"file": "lock-base/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T18:24:33+00:00", "tool": "ruff format"},
+    {"file": "lock-head/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T18:24:33+00:00", "tool": "ruff format"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "09aefebd658e2360ecd726e010aa3a5b3515455cd71dc946501aef7feea76f82"
+  "fingerprint": "37cba94fc2fa2c4c8844565d6765b56ccd6a89f82b4004856422ec1ca44c1d1d"
 }

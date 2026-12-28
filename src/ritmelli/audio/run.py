@@ -164,6 +164,8 @@ class Controls(Protocol):
 
     def remember(self, key: str, lufs: float) -> None: ...
 
+    def holds(self, stream: str) -> bool: ...
+
     def measured_whole(self, key: str) -> bool: ...
 
 
@@ -212,6 +214,10 @@ _attached: Attached | None = None
 def attach(sound: Controls, post: Emit, measure_file: MeasureFile) -> None:
     global _attached
     _attached = Attached(sound, post, measure_file)
+
+
+def holds(stream: str, in_use: bool, /) -> bool:
+    return in_use if _attached is None else _attached.sound.holds(stream)
 
 
 def _sound() -> Attached:

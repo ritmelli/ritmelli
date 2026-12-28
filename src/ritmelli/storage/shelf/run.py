@@ -4,6 +4,7 @@ from contextlib import suppress
 from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path, PureWindowsPath
 
+from ritmelli.audio import run as sound
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.kernel import Emit, State, message, runs
 from ritmelli.kernel.codec import Json, decode
@@ -37,9 +38,11 @@ class Opened:
     cited: set[str]
     undeletable: str | None
     analyzing: str | None = None
-    removed: dict[str, set[Path]] = field(default_factory=dict[str, set[Path]])
-    playing: dict[str, set[str]] = field(default_factory=dict[str, set[str]])
-    pending: dict[str, Path] = field(default_factory=dict[str, Path])
+    removed: dict[str, Path] = field(default_factory=dict[str, Path])
+    waiting: dict[str, Path] = field(default_factory=dict[str, Path])
+    pending: dict[str, tuple[str, Path]] = field(
+        default_factory=dict[str, tuple[str, Path]]
+    )
 
 
 memory: list[Opened] = []
@@ -171,18 +174,17 @@ def left(but: float | None = None, /) -> tuple[DownloadAsked, ...]:
 
 
 def _delete(now: Opened, path: Path, /) -> None:
-    held = {
-        ntpath.normcase(each.name) for paths in now.removed.values() for each in paths
-    }
-    if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records) | held:
+    key = ntpath.normcase(path)
+    if key in now.pending or key in map(ntpath.normcase, now.waiting.values()):
+        return
+    if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records):
         path.unlink(missing_ok=True)
 
 
 def _delete_copy(now: Opened, copy: Path, /) -> None:
     """A copy that the disk refuses to delete stays, and nothing fails."""
     aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
-    waits = ntpath.normcase(copy) in now.pending
-    if not (now.undeletable or waits or ntpath.normcase(copy.name) in aside):
+    if not (now.undeletable or ntpath.normcase(copy.name) in aside):
         with suppress(OSError):
             _delete(now, copy)
 
@@ -213,7 +215,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     after = _files(now.shelf.records)
     for record, name in before.items():
         if record not in after and (path := _audio(now.here, name)):
-            now.removed.setdefault(record, set()).add(path)
+            now.removed[record] = path
     now.files |= after
     gets = effect.shelf, after, left(file.STARTS)
     now.saves.write(data, gets, emit)
@@ -224,11 +226,10 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
 @runs(FindAudio, rail="storage")
 def find_audio(effect: FindAudio, emit: Emit, /) -> None:
     now = _opened()
-    if path := _found(now, effect.record):
-        if effect.lane == "library.analyze":
-            now.analyzing = ntpath.normcase(path)
-        elif effect.lane:
-            now.playing.setdefault(effect.record, set()).add(ntpath.normcase(path))
+    path = _found(now, effect.record)
+    if effect.lane == "library.analyze":
+        now.analyzing = ntpath.normcase(path) if path else None
+    if path:
         emit(AudioFound(effect, str(path)))
     else:
         emit(AudioMissing(effect))
@@ -239,22 +240,23 @@ def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
     now = _opened()
     if now.undeletable:
         raise RuntimeError(f"no audio file is deleted in this run: {now.undeletable}")
-    for path in now.removed.pop(effect.record, set()):
+    record = effect.record
+    if not effect.analyzing and (old := now.waiting.pop(record, None)):
+        _delete(now, old)
+    if path := now.removed.pop(record, None):
         key = ntpath.normcase(path)
         if effect.analyzing and key == now.analyzing:
-            now.removed.setdefault(effect.record, set()).add(path)
-        elif effect.in_use and key in now.playing.setdefault(effect.record, {key}):
-            now.pending[key] = path
-        else:
-            _delete(now, path)
+            now.waiting[record] = path
+        busy = effect.in_use and all(r != record for r, _ in now.pending.values())
+        if sound.holds(str(path), busy):
+            now.pending[key] = record, path
+        _delete(now, path)
 
 
 @runs(AudioReleased, rail="storage")
 def audio_released(effect: AudioReleased, _emit: Emit, /) -> None:
     now = _opened()
     key = ntpath.normcase(effect.stream)
-    for streams in now.playing.values():
-        streams.discard(key)
-    path = now.pending.pop(key, None)
-    if path:
+    if key in now.pending and not sound.holds(effect.stream, False):
+        _, path = now.pending.pop(key)
         _delete(now, path)

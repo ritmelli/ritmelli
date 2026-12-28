@@ -72,17 +72,16 @@ def test_a_song_whose_file_is_gone_or_has_no_good_name_takes_the_new_one(
         assert plays() == "new.webm"
 
 
-def test_analysis_from_a_stream_does_not_hold_a_later_download(tmp_path: Path) -> None:
+def test_only_an_analysis_in_progress_holds_the_file(tmp_path: Path) -> None:
     emit = list[Event]().append
     run.opened(tmp_path, State())
-    run.save_shelf(SaveShelf((SONG,)), emit)
-    run.find_audio(FindAudio(SONG.id, lane="library.analyze"), emit)
-    run.save_shelf(SaveShelf(()), emit)
-    download(tmp_path, "new.webm")
-    run.save_shelf(SaveShelf(()), emit)
-    run.delete_audio(DeleteAudio(SONG.id, in_use=False, analyzing=True), emit)
-
-    assert files(tmp_path) == set()
+    for ended in (False, True):
+        download(tmp_path, "a.webm")
+        if ended:
+            run.find_audio(FindAudio(SONG.id, lane="library.analyze"), emit)
+        run.save_shelf(SaveShelf(()), emit)
+        run.delete_audio(DeleteAudio(SONG.id, False, analyzing=not ended), emit)
+        assert not files(tmp_path)
 
 
 def test_a_copy_goes_only_once_the_shelf_is_saved_and_stays_when_the_disk_refuses(
