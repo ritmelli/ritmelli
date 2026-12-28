@@ -1,17 +1,21 @@
 import sys
 import threading
 from collections.abc import Callable
+from copy import copy
+from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from ritmelli import diagnostics
-from ritmelli.audio import live_input
-from ritmelli.audio.device import Nothing
+from ritmelli.audio import live_input, messages, ring
+from ritmelli.audio.device import Device, Nothing
+from ritmelli.audio.effects import FilterReaderBack, FilterReaderLost
 from ritmelli.audio.live_input import LiveInput
 from ritmelli.audio.messages import RATE
 from ritmelli.audio.ring import Chain, Layout
 from ritmelli.audio.run import attach, on_event
-from ritmelli.audio.sound import Sound
+from ritmelli.audio.sound import Sound as BaseSound
 from ritmelli.audio.tuning import MIC_MAX
 from ritmelli.kernel import Emit
 from ritmelli.ports.analysis import run as analysis
@@ -19,8 +23,8 @@ from ritmelli.ports.ffmpeg.run import FileLoudness, decoder, waveform_decoder
 from ritmelli.ports.ffmpeg.tuning import WAVE_RATE
 from ritmelli.ports.onnx.downbeat import open_downbeat
 from ritmelli.ports.realtime.run import above_normal, sound_thread
-from ritmelli.ports.shared_memory.filter_ring import opened_ring
-from ritmelli.ports.shared_memory.run import open_mapped
+from ritmelli.ports.shared_memory.filter_ring import OpenedRing
+from ritmelli.ports.shared_memory.run import open_mapped, tick_ms
 from ritmelli.ports.sound_device.effects import (
     DeviceListChanged,
     DevicesNotOpened,
@@ -32,6 +36,48 @@ from ritmelli.ports.sound_device.wasapi import Opened, open_devices, target_of_m
 from ritmelli.ports.sound_device.watch import watch
 from ritmelli.ports.voice_dll.run import voice_dll
 from ritmelli.ports.win_volume.run import Devices, devices, start_volume
+
+
+@dataclass(frozen=True)
+class _Reader(messages.AudioEvent):
+    opening: int
+    event: FilterReaderBack | FilterReaderLost
+
+
+class Sound(BaseSound):
+    _openings = count()
+    opening = last_target = next(_openings)
+    mapping = threading.Lock()
+    snapshot: Callable[[], "ReaderRing"] | None = None
+    before: set[object] | None = None
+    _reading: int | None = None
+
+    def muted(self) -> bool:
+        return self._lap.sharing.muted
+
+    def use(self, device: Device, target: int) -> None:
+        if not isinstance(device, Nothing):
+            self.opening, self.last_target = target and next(self._openings), target
+            if self.opening:
+                with self.mapping:
+                    old = self.snapshot() if self.snapshot else None
+                    self.before = old.baseline() if old else set()
+            else:
+                self.before = None
+        super().use(device, self.opening)
+
+    def relay(self, msg: messages.AudioEvent, post: Emit) -> None:
+        if isinstance(msg, _Reader):
+            if msg.opening == self.opening:
+                post(msg.event)
+        elif not isinstance(msg, messages.ReadersChanged):
+            on_event(msg)
+
+    def reading(self, opening: int, active: bool) -> None:
+        if active != (opening == self._reading):
+            self._reading = opening if active else None
+            event = FilterReaderBack() if active else FilterReaderLost()
+            self._outbox.append(_Reader(opening, event))
 
 
 class SoundSetup(NamedTuple):
@@ -101,18 +147,75 @@ def chain_of() -> Callable[[bytes], Chain | str]:
     return chain
 
 
+class ReaderRing(ring.Ring):
+    counting: tuple[Sound, int] | None = None
+
+    def track(self, sound: Sound, unmap: Callable[[], None]) -> OpenedRing:
+        def close() -> None:
+            with sound.mapping:
+                sound.snapshot = None
+                unmap()
+
+        sound.snapshot = lambda: copy(self).freeze()
+        return self, close
+
+    def readers(self) -> tuple[int, ...]:
+        if self.counting is None:
+            return ring.Ring.readers(copy(self).freeze())
+        (sound, opening), self.counting = self.counting, None
+        return copy(self).freeze().active(sound, opening)
+
+    def freeze(self) -> "ReaderRing":
+        self._slots = self._slots.copy()
+        return self
+
+    def baseline(self) -> set[object]:
+        return set(self._slots.tolist())
+
+    def active(self, sound: Sound, at: int) -> tuple[int, ...]:
+        rows = self._slots[self._alive()]
+        seen = tuple(map(int, rows["dono"]))
+        before = sound.before
+        if before is None or at != sound.opening:
+            return seen
+        if before and before.issuperset(rows.tolist()):
+            return seen
+        before.clear()
+        sound.reading(at, bool(seen))
+        return seen
+
+
+def _ring(sound: Sound, layout: Layout) -> OpenedRing | None:
+    class FilterRing(ReaderRing):
+        def heartbeat(self, mute: bool, at: int | None = None) -> None:
+            super().heartbeat(mute or (at is not None and sound.muted()), at)
+
+        def target(self, value: int) -> None:
+            self.counting = sound, value
+            super().target(sound.last_target if value else 0)
+
+    mapped = open_mapped(
+        layout.map, layout.size, lambda memory: FilterRing(memory, layout, tick_ms)
+    )
+    return mapped and mapped[0].track(sound, mapped[1])
+
+
 def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     global _opened, _sound
     above_normal()
     layout = Layout.parse(setup.layout.read_text("utf-8"))
+
+    def deliver(msg: messages.AudioEvent) -> None:
+        sound.relay(msg, post)
+
     sound = _sound = Sound(
-        lambda: opened_ring(layout),
+        lambda: _ring(sound, layout),
         chain_of(),
         decoder(setup.ffmpeg),
         waveform_decoder(setup.ffmpeg),
         int(WAVE_RATE),
         sound_thread,
-        on_event,
+        deliver,
         setup.m1_log,
         setup.journal,
         open_live=open_live,

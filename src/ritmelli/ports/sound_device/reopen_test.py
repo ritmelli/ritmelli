@@ -8,10 +8,9 @@ from unittest import mock
 import pytest
 
 from ritmelli.audio.device import Device
-from ritmelli.audio.sound import Sound
 from ritmelli.kernel import Event
 from ritmelli.ports.sound_device import start
-from ritmelli.ports.sound_device.start import SoundSetup
+from ritmelli.ports.sound_device.start import Sound, SoundSetup
 from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Pc, voiced
 from ritmelli.ports.sound_device.wasapi import Opened
 
