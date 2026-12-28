@@ -243,9 +243,18 @@ def supervise(command: list[str], limit: float) -> int:
     if ctypes.CDLL(None).prctl(SET_CHILD_SUBREAPER, 1, 0, 0, 0):
         raise OSError("cannot adopt programs started by pytest")
     children = Path("/proc/thread-self/children")
+    stopped = False
+
+    def stop(*_: object) -> None:
+        nonlocal stopped
+        stopped = True
+
+    signal.signal(signal.SIGTERM, stop)
     try:
         worker = subprocess.Popen([*SUPERVISOR, *command], stdin=subprocess.DEVNULL)
         while (code := worker.poll()) is None:
+            if stopped:
+                return 1
             if select.select([sys.stdin], [], [], 0.01)[0]:
                 worker.terminate()
                 if worker.wait(timeout=limit / 2) == -signal.SIGTERM:

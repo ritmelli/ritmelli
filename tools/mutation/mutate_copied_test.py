@@ -1,9 +1,11 @@
 import ctypes
 import os
+import signal
 import subprocess
 import sys
 from ctypes import Array, c_uint32
 from pathlib import Path
+from subprocess import TimeoutExpired
 from typing import IO
 from unittest.mock import Mock, call
 
@@ -17,6 +19,80 @@ FILES = {
     "filter/bench/out/bench.dll": "built",
     "build/other.dll": "built",
 }
+
+
+def test_the_reaper_waits_for_each_child(monkeypatch: pytest.MonkeyPatch) -> None:
+    system, worker, clock = Mock(), Mock(), Mock()
+    monkeypatch.setattr(ctypes, "CDLL", system.load)
+    monkeypatch.setattr(mutate, "Path", system.path)
+    monkeypatch.setattr(mutate, "time", clock)
+    monkeypatch.setattr(subprocess, "Popen", start := Mock(return_value=worker))
+    monkeypatch.setattr(mutate, "select", system)
+    monkeypatch.setattr(signal, "signal", trap := Mock())
+    monkeypatch.setattr(mutate, "terminate", system.kill)
+    monkeypatch.setattr(os, "waitpid", system.wait)
+    prctl = system.load.return_value.prctl
+    prctl.return_value = 0
+    system.path.return_value.read_bytes.side_effect = [b"12 34 ", *([b""] * 8)]
+    failed, term = mutate.TEST_FAILED, -signal.SIGTERM
+    worker.poll.side_effect = [None, None, 0, failed, term, None, -9, None, None]
+    system.select.side_effect = [([], [], []), *([([sys.stdin], [], [])] * 4)]
+    worker.wait.side_effect = [term, -9, TimeoutExpired("pytest", 4), TimeoutError]
+    clock.monotonic.side_effect = [5, 8.995]
+    args = ["mutate.py", "--pytest", "8", "python", "-m", "pytest", "a test.py"]
+    assert mutate.run(args) == 0
+    system.load.assert_called_once_with(None)
+    prctl.assert_called_once_with(36, 1, 0, 0, 0)
+    system.path.assert_called_once_with("/proc/thread-self/children")
+    assert 0 < failed < 256
+    shell = ["/bin/sh", "-c", f'"$@" || exit {failed}', "pytest"]
+    start.assert_called_once_with([*shell, *args[3:]], stdin=subprocess.DEVNULL)
+    assert system.select.call_args_list == [call([sys.stdin], [], [], 0.01)] * 2
+    worker.terminate.assert_called_once_with()
+    worker.wait.assert_called_once_with(timeout=4)
+    assert system.kill.call_args_list == [call(12), call(34)]
+    assert system.wait.call_args_list == [call(12, 1), call(34, 1)]
+    clock.sleep.assert_called_once_with(pytest.approx(0.005))
+    clock.monotonic = Mock(return_value=0)
+    assert [mutate.run(args) for _ in range(4)] == [0, failed, 1, 1]
+    assert [mutate.run(args) for _ in range(2)] == [mutate.CLEANUP_TIMEOUT] * 2
+    worker.poll.side_effect = lambda: trap.call_args.args[1](signal.SIGTERM, None)
+    assert mutate.run(args) == 1
+    prctl.return_value = -1
+    with pytest.raises(OSError, match="cannot adopt"):
+        mutate.run(args)
+
+
+def test_the_limit_on_a_stalled_reaper(monkeypatch: pytest.MonkeyPatch) -> None:
+    process, clock = Mock(pid=123, returncode=mutate.TEST_FAILED), Mock()
+    monkeypatch.setattr(mutate, "time", clock)
+    monkeypatch.setattr(mutate, "terminate", kill := Mock())
+    limit = mutate.TESTS_TIMEOUT
+    clock.monotonic.side_effect = [5, 5 + limit]
+    process.wait.side_effect = [TimeoutExpired("pytest", limit), 0]
+    with pytest.raises(TimeoutExpired):
+        mutate.finish(process, None)
+    process.stdin.close.assert_called_once_with()
+    kill.assert_called_once_with(-123)
+    assert process.wait.call_args_list == [call(timeout=limit), call(timeout=0)]
+    clock.monotonic = Mock(return_value=0)
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(subprocess, "Popen", start := Mock(return_value=process))
+    failed = mutate.TEST_FAILED
+    process.wait.side_effect = [failed, failed, 0, 1, mutate.CLEANUP_TIMEOUT]
+    assert mutate.failure(Path(), [Path("test.py")]) == b""
+    args, options = start.call_args
+    assert args[0][2:5] == [mutate.__file__, "--pytest", str(limit)]
+    assert options["start_new_session"] and options["stdin"] == subprocess.PIPE
+    assert options["creationflags"] == 0
+    mutate.finish(process, None)
+    with pytest.raises(RuntimeError, match="pytest supervision failed"):
+        mutate.finish(process, None)
+    with pytest.raises(TimeoutExpired):
+        mutate.finish(process, None)
+    process.stdin = None
+    with pytest.raises(AssertionError):
+        mutate.finish(process, None)
 
 
 @pytest.mark.timeout(10)
@@ -43,13 +119,16 @@ def test_only_pytest_descendants_are_reaped(tmp_path: Path) -> None:
     before, after = ctypes.c_int(), ctypes.c_int()
     assert prctl(37, ctypes.byref(before), 0, 0, 0) == 0
     test = tmp_path / "values_test.py"
-    scenario = """import os, signal, subprocess
+    scenario = f"""import os, signal, subprocess
 from pathlib import Path
 def test_run():
     Path("done").touch()
     child = subprocess.Popen(["sleep", "30"], start_new_session=True)
     Path("child").write_text(str(child.pid))
-    if Path("stop").exists():
+    if Path("group").exists():
+        assert os.getpgrp() != {os.getpgrp()}
+        os.killpg(os.getpgrp(), signal.SIGTERM)
+    elif Path("stop").exists():
         os.kill(os.getppid(), signal.SIGTERM)
 """
     test.write_text(scenario, "utf-8")
@@ -73,10 +152,12 @@ def test_run():
                 (tmp_path / "done").touch()
         assert prctl(37, ctypes.byref(after), 0, 0, 0) == 0 and after.value == 1
         assert prctl(36, 0, 0, 0, 0) == 0
-        (tmp_path / "stop").touch()
-        with pytest.raises(RuntimeError, match="pytest supervision failed"):
-            mutate.failure(tmp_path, [test])
-        assert not Path("/proc", child.read_text("utf-8")).exists()
+        for target in ("stop", "group"):
+            child.unlink()
+            (tmp_path / target).touch()
+            with pytest.raises(RuntimeError, match="pytest supervision failed"):
+                mutate.failure(tmp_path, [test])
+            assert not Path("/proc", child.read_text("utf-8")).exists()
         assert prctl(37, ctypes.byref(after), 0, 0, 0) == 0 and after.value == 0
     finally:
         assert prctl(36, before.value, 0, 0, 0) == 0
@@ -141,7 +222,7 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
 def test_a_syntax_error_shows_what_its_tests_say_before_it_stops_the_check(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    test = tmp_path / "planted_test.py"
+    test = tmp_path / "planted syntax_test.py"
     test.write_text("import planted\n", "utf-8")
     failed = "planted.py: the tests the check runs for it fail with no change\n"
     assert every_change(tmp_path, "A =\n") == failed
