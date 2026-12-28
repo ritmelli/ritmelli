@@ -18,9 +18,8 @@ function apart(name) {
  * ends on the same offer. The mouse events of a tap follow pointerup. Guard mousedown too, before focus moves
  * or a slider under a vanished dialog changes. A dropped press returns focus to the title so Space cannot join.
  * Keep the box outside the form and leave its space and Join's empty on failure.
- * Two revisions can hide a withdrawal or failure and start another lookup. Three can bring its result too, or
- * two if the failure was already shown. A gap that can hide a retry or the offline card resets an open offer.
- * A closed one remembers the gap until the reply. A late close event can find the next offer already open.
+ * Keep the lookup the person answered, even if the same link opens again before the answer arrives.
+ * The offline card resets an open question. A closed one waits for its reply and the state it names.
  * @param {HTMLElement} root
  * @param {Tools} tools
  * @param {() => boolean} offlineCard
@@ -41,40 +40,30 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
   voiceText.textContent = t("offer.voice_text");
   yes.textContent = t("offer.join");
   refract(dialog, "floating");
-  let ask = { invite: "", until: -1, failed: false, old: false };
-  let seen = -1;
+  const empty = { invite: "", lookupId: 0, until: -1 };
+  let ask = empty;
 
   const partAt = (/** @type {EventTarget | null} */ target) =>
     target instanceof Element && dialog.contains(target) ? target.closest("button:enabled, label, dialog") : null;
 
-  function open() {
-    dialog.returnValue = "";
-    openModal(dialog, queueOpener());
-  }
-
   function draw() {
     if (offlineCard()) {
-      ask.old = true;
+      if (dialog.open) ask = empty;
       return;
     }
     const { offer, current, voice_ready: voiceReady } = mirror.state.session ?? {};
-    if (!offer || mirror.state.window?.closing) {
-      ask = { invite: "", until: -1, failed: false, old: false };
+    if (!offer || !(offer.lookup_id > 0) || mirror.state.window?.closing) {
+      ask = empty;
       dialog.close();
       return;
     }
-    const { invite, by, place, error } = offer;
-    const same = invite === ask.invite;
-    const failed = Boolean(error);
+    const { invite, lookup_id: lookupId, by, place, error } = offer;
+    const same = lookupId === ask.lookupId;
     if (same && mirror.rev < ask.until) return;
-    const gap = mirror.rev - seen;
-    seen = mirror.rev;
-    const looking = !place && !failed;
-    if (gap > (looking || ask.failed ? 1 : 2)) ask.old = true;
     if (error) title.textContent = t("offer.failed");
     else title.textContent = place ? t("offer.title", { by: apart(by ?? ""), place: apart(place) }) : t("offer.looking");
     what.textContent = error ? said(error) : t("offer.what");
-    const leaving = failed ? null : current;
+    const leaving = error ? null : current;
     leaves.hidden = !leaving;
     leaves.textContent = leaving ? t("offer.leaves", { place: apart(leaving.place) }) : "";
     const held = document.activeElement;
@@ -83,12 +72,8 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
     label.style.visibility = yes.style.visibility = error ? "hidden" : "";
     yes.disabled = !place;
     no.textContent = t(error ? "offer.close" : "offer.not_now");
-    const anew = (ask.old && dialog.open) || (ask.failed && !failed);
-    if (same && ask.until < 0 && !anew) {
-      ask.failed = failed;
-      return;
-    }
-    ask = { invite, until: -1, failed, old: false };
+    if (same && ask.until < 0) return;
+    ask = { invite, lookupId, until: -1 };
     voice.checked = false;
     if (dialog.open) {
       title.focus();
@@ -96,23 +81,20 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
       return;
     }
     dialog.style.removeProperty("--below");
-    open();
+    dialog.returnValue = "";
+    openModal(dialog, queueOpener());
     dialog.style.setProperty("--below", `max(19px, 50dvh - ${dialog.offsetHeight / 2}px)`);
   }
 
   dialog.addEventListener("close", async () => {
-    if (!ask.invite || dialog.open) return;
+    if (!ask.lookupId || dialog.open) return;
     const mine = ask;
     const reply = dialog.returnValue
-      ? await send("accept_session", { invite: mine.invite, voice: voice.checked })
-      : await send("decline_session", {});
+      ? await send("accept_session", { invite: mine.invite, voice: voice.checked, lookup_id: mine.lookupId })
+      : await send("decline_session", { lookup_id: mine.lookupId });
     mine.until = reply.ok ? reply.rev : -1;
     if (!reply.ok) notice(reply.error);
-    if (!reply.ok && ask === mine) {
-      ask = { ...mine };
-      if (offlineCard()) ask.invite = "";
-      else open();
-    }
+    if (!reply.ok && ask === mine) ask = empty;
     draw();
   });
   dialog.addEventListener("dragstart", (event) => event.preventDefault());
