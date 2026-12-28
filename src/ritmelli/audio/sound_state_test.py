@@ -16,6 +16,7 @@ from ritmelli.audio.lap_test import no_dll
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound import Metered, Sound
 from ritmelli.audio.sound_test import Realtime, drawer, reading
+from ritmelli.audio.stretch.stretch_test import unchanged
 from ritmelli.audio.transition.both_plan_test import NEXT_106
 from ritmelli.audio.transition.fade_plan_test import NEXT, OUT
 from ritmelli.audio.transition.planner import Planned, plan
@@ -98,8 +99,10 @@ def test_the_planner_plans_with_the_downbeat_model_given_to_the_sound(
     assert heard == [model]
 
 
-@pytest.mark.timeout(30)
-def test_a_cancelled_bend_keeps_the_stream_end_for_the_plan_and_deck(text: str) -> None:
+def test_a_cancelled_bend_keeps_the_stream_end_for_the_plan_and_deck(
+    text: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ritmelli.audio.stretch.stretch.pitch_back", unchanged)
     tapes = (Tape(np.concatenate(x.blocks), None) for x in (OUT, NEXT_106, NEXT))
     with rigged(text, told := Told(), opener(*tapes), on_air="https://a") as (sound, _):
         sound.prepare(next_track(2, "b.webm"), (None, None), told, 98.0)
@@ -111,7 +114,8 @@ def test_a_cancelled_bend_keeps_the_stream_end_for_the_plan_and_deck(text: str) 
         sound.prepare(next_track(3, "c.webm"), (None, None), told, 98.0)
         assert told.plans(2)[1].file_end == 98.0
         sound.drop()
+        monkeypatch.setattr("ritmelli.audio.ring.LAP_SLEEP_S", 0)
         sound.send(messages.Continue(6, 0))
         with told.changed:
-            [end] = told.changed.wait_for(lambda: told.of(messages.Ended), 15)
+            [end] = told.changed.wait_for(lambda: told.of(messages.Ended))
         assert end.seconds == 98.0

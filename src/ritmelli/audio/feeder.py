@@ -436,7 +436,7 @@ class Feeder:
                 self._waves.finish(key)
             reading.measuring.stop(whole)
         end = feed.seconds + (frames - reading.skipped) / RATE
-        reading.end = None if complete(reading.feed.stream) else end
+        reading.end = end if frames and not complete(reading.feed.stream) else None
         reading.ended = True
         self._until(feed, partial(self._drained, reading))
         return frames, reason

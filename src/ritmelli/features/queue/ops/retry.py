@@ -19,13 +19,6 @@ def retry_before(track: Track, retries: int, /) -> float:
     return 0.0
 
 
-def dropped_before(state: State, /) -> float | None:
-    track = state[PlaybackState].track
-    if track is None:
-        return None
-    return retry_before(track, state[QueueState].retries) or None
-
-
 def retry(state: State, seconds: float, /) -> Outcome[Result] | None:
     deck, queue = state[PlaybackState], state[QueueState]
     track = deck.track
