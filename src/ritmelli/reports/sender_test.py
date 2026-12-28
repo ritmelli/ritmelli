@@ -13,6 +13,7 @@ from time import monotonic
 from timeit import timeit
 from typing import Any, override
 from unittest.mock import Mock
+from weakref import WeakValueDictionary
 
 import pytest
 
@@ -27,7 +28,7 @@ from ritmelli.reports.post import Answer, Server, Withdrawn
 from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import REPORT
 from ritmelli.reports.sender import Sender
-from ritmelli.reports.spool import Spool
+from ritmelli.reports.spool import PAUSE, Spool
 from ritmelli.reports.spool_test import names, refuse
 
 NOW = 1_750_000_000.0
@@ -41,8 +42,9 @@ def nothing() -> None: ...
 
 
 class Run(Server, threading.Event):
-    """Gives its answers in order, and only the sleeps of the sender move its clock. In
-    each sleep the next of `meanwhile` happens, and with none left the sender stops."""
+    """Gives its answers in order, and only the waits of the sender move its clock. In
+    each wait the next of `meanwhile` happens, and with none left the sender stops.
+    `rested` keeps its short rests, which move nothing."""
 
     def __init__(self, patch: pytest.MonkeyPatch, root: Path, *answers: Answer) -> None:
         threading.Event.__init__(self)
@@ -53,6 +55,7 @@ class Run(Server, threading.Event):
         self.code, self.choice, self.join = Installation(root), YES, Mock()
         self.root, self.rests = root, list[tuple[float, str | None]]()
         self.may: Callable[[Report], bool] = lambda _: True
+        self.rested = list[float]()
 
         class Opening(Sender):
             @override
@@ -65,6 +68,7 @@ class Run(Server, threading.Event):
 
         patch.setattr(sender, "Event", lambda: self)
         patch.setattr(sender, "Thread", Inline)
+        patch.setattr(sender, "sleep", self.rested.append)
         patch.setattr(sender, "monotonic", lambda: self.passed)
         patch.setattr(sender, "time", lambda: NOW + self.passed)
         self.open = partial(Opening, self.spool, self, self.code)
@@ -162,20 +166,39 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     gone: list[str] = []
+    asked, rested = list[int](), list[tuple[int, int]]()
+    noted: list[Json] = [{"kind": "stall", "process": "app", "stacks": [[]]}]
+    envelope = Report.envelope
 
     def may(report: Report) -> bool:
+        asked.append(len(run.rested))
+        if not run.tries:
+            decoded[report.id] = report
+            if report.id == "d":
+                held.extend(decoded)
         if len(run.posted) == 3 and not gone:
             raise KeyError("telemetry")
         return report.id not in gone
 
+    def readied(report: Report, now: float) -> bytes:
+        rested.append((asked[-1], len(run.rested)))
+        return envelope(report, now)
+
+    monkeypatch.setattr(Report, "envelope", readied)
     for status in (401, 403):
         gone.clear()
+        rested.clear()
+        decoded = WeakValueDictionary[str, Report]()
+        held: list[str] = []
         answers = [Answer(each, 0.0) for each in (400, 413, status)]
         run = Run(monkeypatch, tmp_path, *answers)
         run.may, run.meanwhile = may, [partial(gone.append, "d"), *[nothing] * 13]
-        run.put("a", "b", "c", "d")
+        run.put("a", noted=noted)
+        run.put("b", "c", "d")
         run.sender.start()
+        assert held == ["a", "d"]
         assert run.posted == [(0, "a"), (0, "b"), (0, "c")]
+        assert (rested, {*run.rested}) == ([(10, 11), (17, 18), (22, 23)], {PAUSE})
         assert names(Spool(tmp_path)) == ["c"]
         run = Run(monkeypatch, tmp_path, TAKEN)
         run.sender.start()
@@ -351,9 +374,34 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
         assert bool(Installation(folder).id) == (last == YES and not early)
 
 
+def stopped_while_preparing(folder: Path, *, during_read: bool) -> None:
+    def may(report: Report) -> bool:
+        return run.code.may_leave(report, run.choice, "3")
+
+    def pause(delay: float) -> None:
+        if not run.rested and (during_read or checked.called):
+            run.rested.append(delay)
+            run.sender.stop()
+
+    with pytest.MonkeyPatch.context() as patch:
+        run = Run(patch, folder, TAKEN)
+        run.code.draw(lambda: True)
+        run.put("a", installation=run.code.id)
+        run.may = checked = Mock(side_effect=may)
+        patch.setattr(sender, "sleep", pause)
+        run.sender.start()
+        assert (run.tries, run.posted, names(run.spool)) == (0, [], ["a"])
+        run = Run(patch, folder, TAKEN)
+        run.may = may
+        run.sender.start()
+        assert (run.posted, names(run.spool)) == ([(0, "a")], [])
+
+
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    stopped_while_preparing(tmp_path / "list", during_read=True)
+    stopped_while_preparing(tmp_path / "envelope", during_read=False)
     server = Server("https://key@example.com/1")
     with monkeypatch.context() as start:
         for saved, asked in product((NO, Choice("off", "3")), (False, True)):

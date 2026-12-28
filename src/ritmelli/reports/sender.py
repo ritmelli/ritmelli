@@ -2,19 +2,20 @@
 person: the journal counts it, and a report the server may still take waits on disk."""
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from threading import Event, Lock, Thread
-from time import monotonic, time
-from typing import NamedTuple
+from time import monotonic, sleep, time
+from typing import NamedTuple, override
 
 from ritmelli import diagnostics
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel import Constant
+from ritmelli.kernel.codec import Json
 from ritmelli.reports.consent import agreed
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.post import Server, Withdrawn
 from ritmelli.reports.report import Report
-from ritmelli.reports.spool import Spool
+from ritmelli.reports.spool import PAUSE, Spool
 from ritmelli.storage import disk
 
 NAME = "ritmelli-reports"
@@ -34,6 +35,22 @@ LONGEST_ASKED = Constant(
 class LastChoice(NamedTuple):
     made: TelemetryState
     ended: int = 0
+
+
+class Resting(list[Json]):
+    """The sound runs before what reads it. A report the person asked for can hold
+    hundreds of lines of stacks, which take too long to become objects in a row."""
+
+    @override
+    def __iter__(self) -> Iterator[Json]:
+        sleep(PAUSE)
+        return super().__iter__()
+
+
+def _resting(given: Json, /) -> Json:
+    if isinstance(given, dict):
+        return {name: _resting(each) for name, each in given.items()}
+    return Resting(map(_resting, given)) if isinstance(given, list) else given
 
 
 class Sender:
@@ -106,7 +123,7 @@ class Sender:
 
     def _turn(self) -> float:
         """Sends one report, if there is one and its time came, and gives the seconds to
-        the next turn."""
+        the next turn. The sound runs between the queue and the envelope."""
         self._settle(self._choice)
         if self._stopped:
             return 0.0
@@ -116,6 +133,7 @@ class Sender:
         wait = self._try_at - monotonic()
         if wait > 0:
             return wait
+        sleep(PAUSE)
         self._send(report)
         return 0.0
 
@@ -135,14 +153,14 @@ class Sender:
         self._spool.clear()
 
     def _oldest(self) -> Report | None:
-        leaving: list[Report] = []
+        oldest: Report | None = None
         for data in self._spool.waiting():
-            report = Report.read(data)
+            report = Report.read({n: _resting(each) for n, each in data.items()})
             if report is not None and self._may(report):
-                leaving.append(report)
+                oldest = oldest or report
             else:
                 self._spool.drop(str(data["id"]))
-        return leaving[0] if leaving else None
+        return oldest
 
     def _send(self, report: Report, /) -> None:
         now = time()
@@ -154,6 +172,8 @@ class Sender:
         try:
             if not may():
                 raise Withdrawn
+            if self._stopped:
+                return
             status, asked = self._server.post(envelope, may)
         except Withdrawn:
             if self._choice is self._settled:

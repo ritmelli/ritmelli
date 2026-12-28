@@ -11,11 +11,10 @@ from asyncio import sleep
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from aiohttp import web
 
-import ritmelli.features
 from ritmelli import diagnostics
 from ritmelli.audio.run import meter
 from ritmelli.audio.voice_changer.latency import latency_ms
@@ -35,8 +34,7 @@ from ritmelli.features.window.state import WindowState
 from ritmelli.health import ends, shelf_gone
 from ritmelli.health import watch as health
 from ritmelli.kernel import Constant, Effect, Event, Role
-from ritmelli.kernel.command import Registry, discover
-from ritmelli.kernel.contract import contract
+from ritmelli.kernel.command import Registry
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
@@ -54,6 +52,7 @@ from ritmelli.ports.voice_changer.voice_manifest import VoiceManifest
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
 from ritmelli.reports.installation import Installation
+from ritmelli.reports.outline import registry_with_contract
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
@@ -216,21 +215,21 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
 
 
 def runner_of(
-    registry: Registry, keeper: Keeper, token: str, hosts: set[str], /
+    contract: dict[str, Any], keeper: Keeper, token: str, hosts: set[str], /
 ) -> tuple[web.AppRunner, CameBy]:
     """The server of the app, and the hosts by which the phones come to it."""
     role_of, came_by = noted(keeper, by_address(keeper, token))
-    made = app(keeper, contract(registry), role_of, hosts, online(keeper))
+    made = app(keeper, contract, role_of, hosts, online(keeper))
     return web.AppRunner(made, shutdown_timeout=REPLY_WAIT), came_by
 
 
 def served(port: int, invite: str | None = None, /) -> Served:
-    registry = discover(ritmelli.features)
+    registry, contract = registry_with_contract()
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
     keeper, setup = keeper_of(registry, data_folder)
     hosts: set[str] = set()
-    runner, came_by = runner_of(registry, keeper, token, hosts)
+    runner, came_by = runner_of(contract, keeper, token, hosts)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
