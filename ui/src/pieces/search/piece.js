@@ -453,7 +453,7 @@ export function mount(root, { send, mirror, t }) {
   function songOf(ref, video) {
     if (ref.startsWith("shelf:")) return ref.slice("shelf:".length);
     const named = video || videoOf(ref);
-    return downloadOf(mirror.state, named)?.record_id ?? named;
+    return downloadOf(mirror.state, named)?.record_id ?? pastedVideo(named) ?? named;
   }
 
   /** A row is on the deck when the deck names its video or its link, or plays its song. */

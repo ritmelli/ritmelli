@@ -71,7 +71,18 @@ def test_a_deck_left_by_its_stream_refused_or_dead_stops_with_the_download() -> 
     opened = resolved(ASKING, OPENED)
     assert isinstance(opened.reply_on, LoadDeck)
     died = deck_failed(opened.state, DeckFailed(opened.reply_on, "403"))
-    for waiting in (resolve_failed(ASKING, REFUSED), died):
-        lost = download_lost(_with_the_download_failed(waiting.state), LOST)
+    live = Track("youtube:https://youtube.com/live/bbbbbbbbbbb", "Two")
+    waits = [resolve_failed(ASKING, REFUSED), died]
+    for source, track in ((live, TWO), (TWO, live)):
+        start, _ = download(State(), source.ref, source.title)
+        deck = deck_asked(start, DeckAsked(track, 0.0, False)).state
+        same, joined = download(deck, track.ref, track.title)
+        assert same == deck and len(joined) == 1
+        waits.append(resolve_failed(same, ResolveFailed(Resolve(track.ref), "403")))
+    for waiting in waits:
+        (job,) = waiting.state[LibraryState].downloads
+        assert job.play and not waiting.rejected
+        failed = _with_the_download_failed(waiting.state)
+        lost = download_lost(failed, DownloadLost(job.id, "gone"))
         assert lost.effects == (StopDeck(lane="deck.load"),)
         assert lost.state[PlaybackState].track is None

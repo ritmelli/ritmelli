@@ -7,7 +7,31 @@
     {"file": "src/ritmelli/sources/mock_test.py", "rule": "uv run pytest", "time": "2026-12-27T23:47:32+00:00", "tool": "pytest"},
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T23:48:21+00:00", "tool": "python tools/proof/prove.py"},
     {"file": "src/ritmelli/features/queue/on_deck_asked_download_test.py", "rule": "I001", "time": "2026-12-28T10:04:54+00:00", "tool": "ruff check"},
-    {"file": "src/ritmelli/features/queue/on_deck_asked_download_test.py", "rule": "PLR0915", "time": "2026-12-28T10:04:54+00:00", "tool": "ruff check"}
+    {"file": "src/ritmelli/features/queue/on_deck_asked_download_test.py", "rule": "PLR0915", "time": "2026-12-28T10:04:54+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/library/on_downloaded.py", "rule": "I001", "time": "2026-12-28T13:50:39+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/playback/ops/load.py", "rule": "I001", "time": "2026-12-28T13:50:39+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/queue/ops/stream_failed.py", "rule": "I001", "time": "2026-12-28T13:50:39+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/library/on_downloaded.py", "rule": "uv run ruff format --check", "time": "2026-12-28T13:50:39+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/library/ops/left_to_file.py", "rule": "uv run ruff format --check", "time": "2026-12-28T13:50:39+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/playback/ops/load.py", "rule": "uv run ruff format --check", "time": "2026-12-28T13:50:39+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/playback/ops/play_stream.py", "rule": "uv run ruff format --check", "time": "2026-12-28T13:50:39+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/queue/on_download_lost.py", "rule": "uv run ruff format --check", "time": "2026-12-28T13:50:39+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/queue/ops/stream_failed_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T13:50:39+00:00", "tool": "ruff format"},
+    {"file": "lock-base/values_test.py", "rule": "F401", "time": "2026-12-28T14:03:58+00:00", "tool": "ruff check"},
+    {"file": "lock-head/values_test.py", "rule": "F401", "time": "2026-12-28T14:03:58+00:00", "tool": "ruff check"},
+    {"file": "lock-base/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T14:03:58+00:00", "tool": "ruff format"},
+    {"file": "lock-head/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T14:03:58+00:00", "tool": "ruff format"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T14:05:45+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/queue/on_download_lost_paused_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T14:20:03+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "8c776d959d0cb19d1de8dd59233fd1d266dea7bde1fe2c3359cd4ceadc5dd376"
+  "fingerprint": "77cac8d486a0c301d4a972c9cef1f759c4c85c624a3562af7a2244b349d07e7f"
 }

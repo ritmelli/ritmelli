@@ -9,6 +9,7 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, T
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
+from ritmelli.features.queue.ops.video_id import same_video
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Outcome, Result, State, on
@@ -47,7 +48,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     saved = SaveShelf(shelf, (AudioFile(video, event.file),), ended=(event.of.ref,))
     track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
-    if deck is not None and deck.ref == event.of.ref and not deck.similar:
+    if deck is not None and same_video(deck.ref, event.of.ref) and not deck.similar:
         if autoplay.found_of == hit.ref:
             state = state.put(replace(autoplay, seed_title=record.title))
         elif not VIDEO_KEY.fullmatch(video_of(state, deck.ref, deck.video)):
@@ -62,7 +63,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
             status="loading" | "paused" as status,
             repeat=repeat,
             anchor=Anchor(seconds=at),
-        ) if ref == event.of.ref:
+        ) if same_video(ref, event.of.ref):
             asked = DeckAsked(
                 replace(track, similar=similar, seed_title=seed_title),
                 at,

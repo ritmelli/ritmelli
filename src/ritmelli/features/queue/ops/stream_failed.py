@@ -11,6 +11,7 @@ from ritmelli.features.queue.ops.keep_trying import keep_trying
 from ritmelli.features.queue.ops.no_retries import ends_internet_wait, no_retries
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
+from ritmelli.features.queue.ops.video_id import same_video
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.queue.tuning import FAILURES_BEFORE_WAIT, NEXT_TRY_AFTER
@@ -33,7 +34,9 @@ def stream_failed(
     downloads = state[LibraryState].downloads
     running = {each.id for each in downloads if each.status == "running"}
     match state[PlaybackState]:
-        case PlaybackState(Track(ref, title) as track) as deck if ref in running:
+        case PlaybackState(Track(ref, title) as track) as deck if any(
+            same_video(ref, job) for job in running
+        ):
             state = using_save(state, track, True)
             cleared = state.put(replace(deck, load_sent=False))
             return Outcome(errored(cleared, waiting), result=NowPlaying(ref, title))

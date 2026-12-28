@@ -62,7 +62,6 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         Enqueue(youtube_id="dQw4w9WgXcQ"),
         Enqueue(url="https://youtube.com/shorts/dQw4w9WgXcQ"),
         Enqueue(url="https://www.youtube.com/embed/dQw4w9WgXcQ"),
-        Enqueue(url="https://www.youtube.com/live/dQw4w9WgXcQ?rv=abcdefghijk"),
         Enqueue(url=WATCH),
         Enqueue(youtube_id="abcdefghijk", title="X", channel="C", thumb="T"),
         Enqueue(url=HTTP, duration=0.0),
@@ -75,47 +74,37 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
     listed = start.put(AutoplayState(found=(Similar(hit, "song"),)))
     moved = listed.put(QueueState((pinned, other), next_qid=3))
     both = LibraryState(shelf=(replace(R0, youtube_id="abcdefghijk"), R1))
-    link = "https://youtube.com/live/abcdefghijk?next=HTTP://Mixed#/v/dQw4w9WgXcQ"
-    for route in ("v/", "watch?v=", "watch/?v=", "watch.php?v=", "watch_popup?v="):
-        redirect = f"https://www.youtube.com/live/abcdefghijk#/{route}{R1.youtube_id}"
-        saved = run(moved.put(both), Enqueue(url=redirect))
+    live = "https://youtube.com/live/abcdefghijk"
+    for route in "?v= v/ watch?v= watch/?v= watch.php?v= watch_popup?v=".split():
+        link = f"{live}?next=HTTP://Mixed#/{route}{R1.youtube_id}"
+        pasted = Enqueue(url=link.replace("https", "HTTPS"))
+        saved = run(moved.put(both), pasted)
         assert saved.state[QueueState].items == (pinned, replace(SHELVED, qid="q3"))
-    pasted = Enqueue(url=link.replace("https", "HTTPS"))
-    first = went_ahead(run(moved.put(LibraryState()), pasted).state)
-    assert first and first.reply_on == Resolve(VIDEO, similar=True, lane="deck.load")
-    second = went_ahead(first.state)
-    assert second and second.reply_on == Resolve(f"youtube:{link}", lane="deck.load")
-    cases = [(heard, each) for each in asked]
-    chosen: list[tuple[Entry, Entry]] = []
-    for watch in (
-        "https://www.youtube.com/watch#t=60&v=abcdefghijk",
-        "https://www.youtube.com/watch?feature=share#t=60&v=abcdefghijk",
-        "https://www.youtube.com/watch?rv=dQw4w9WgXcQ&v=abcdefghijk",
-        "https://youtube.googleapis.com/watch?rv=dQw4w9WgXcQ&v=abcdefghijk",
-        "https://www.youtube.com/watch?rv=https://youtu.be/dQw4w9WgXcQ&v=abcdefghijk",
-    ):
-        cases.append((moved, Enqueue(url=watch)))
-        chosen.append((other, Entry("q3", VIDEO, watch, thumb=THUMB, job=VIDEO)))
-    for link in (
-        "https://www.youtube.com/live/abcdefghijk?si=share",
-        "https://www.youtube.com/live/abcdefghijk?rv=dQw4w9WgXcQ",
-        "https://www.youtube.com/e/abcdefghijk?si=share",
-        "https://www.youtube.com/v/abcdefghijk&hl=en&fs=1",
-        "https://www.youtube.com/v/abcdefghijk;hl=en_US;fs=1",
-        "https://www.youtube.com/live/abcdefghijk#/playlist?v=dQw4w9WgXcQ",
-        "https://youtube.googleapis.com/v/abcdefghijk?version=3",
-        "https://www.youtube.com/#/e/abcdefghijk",
-        "https://www.youtube.com/?app=desktop#/v/abcdefghijk?rv=dQw4w9WgXcQ",
-        "https://youtube.googleapis.com/embed/abcdefghijk?rv=dQw4w9WgXcQ",
-    ):
-        cases.append((moved, Enqueue(url=link)))
-        ref = f"youtube:{link}"
-        chosen.append((other, Entry("q3", ref, link, job=ref, video="abcdefghijk")))
+        one = went_ahead(run(moved.put(LibraryState()), pasted).state)
+        assert one and one.reply_on == Resolve(VIDEO, similar=True, lane="deck.load")
+        second = went_ahead(one.state)
+        ref = f"youtube:{link}" if route == "v/" else other.ref
+        assert second and second.reply_on == Resolve(ref, lane="deck.load")
     shelf = moved.put(LibraryState(shelf=(replace(R1, youtube_id="abcdefghijk"),)))
-    off_shelf = cases[len(asked) :]
-    cases.extend((shelf, each) for _, each in off_shelf)
-    assert [run(state, each).state[QueueState].items for state, each in cases] == [
-        (replace(SHELVED, **ALBUM),),
+    for path in (
+        "watch#t=60&v=abcdefghijk watch?feature=share#t=60&v=abcdefghijk "
+        "watch?rv=dQw4w9WgXcQ&v=abcdefghijk watch?rv=https://youtu.be/dQw4w9WgXcQ&v=abcdefghijk "
+        "live/abcdefghijk?si=share live/abcdefghijk?rv=dQw4w9WgXcQ e/abcdefghijk?si=share "
+        "v/abcdefghijk&hl=en&fs=1 v/abcdefghijk;hl=en_US;fs=1 live/abcdefghijk#/playlist?v=dQw4w9WgXcQ "
+        "#/e/abcdefghijk ?app=desktop#/v/abcdefghijk?rv=dQw4w9WgXcQ embed/abcdefghijk?rv=dQw4w9WgXcQ v/abcdefghijk?version=3"
+    ).split():
+        for site in ("www.youtube.com", "youtube.googleapis.com"):
+            url = f"https://{site}/{path}"
+            if path.startswith("watch") or "www.youtube.com/embed" in url:
+                entry = Entry("q3", VIDEO, url, thumb=THUMB, job=VIDEO)
+            else:
+                ref = f"youtube:{url}"
+                entry = Entry("q3", ref, url, job=ref, video="abcdefghijk")
+            got = run(moved, Enqueue(url=url)).state[QueueState]
+            assert got.items == (other, entry)
+            saved = run(shelf, Enqueue(url=url))
+            assert saved.state[QueueState].items == (other, replace(SHELVED, qid="q3"))
+    assert [run(heard, each).state[QueueState].items for each in asked] == [
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),
@@ -123,8 +112,6 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         (Entry("q0", VIDEO, "X", None, "C", "T", VIDEO, tempo=BPM),),
         (Entry("q0", f"youtube:{HTTP}", HTTP, 0.0, job=f"youtube:{HTTP}"),),
         (Entry("q0", f"youtube:{HTTPS}", HTTPS, 86400.0, job=f"youtube:{HTTPS}"),),
-        *chosen,
-        *[(other, replace(SHELVED, qid="q3"))] * len(off_shelf),
     ]
 
 

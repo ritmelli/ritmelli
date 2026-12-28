@@ -1,5 +1,4 @@
-"""Enqueue: remove similar entries that match the chosen video ID or ref.
-The new entry goes after the last one a person chose, and after the moved ones
+"""Enqueue: the entry goes after the last one a person chose, and after the moved ones
 that sit right behind it; with shuffle on and no next, at a random place up to there. A
 video on the shelf goes as its record; one off it starts to download now, unless the
 shelf file did not open. The remote queues by request, in mode queue. An idle deck, or

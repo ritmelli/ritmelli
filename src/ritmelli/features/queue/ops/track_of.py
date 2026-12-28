@@ -6,6 +6,8 @@ from ritmelli.kernel import State
 
 def track_of(state: State, entry: Entry, /) -> Track:
     video = entry.video or track_video(state, entry.ref)
+    if entry.ref == f"youtube:{entry.title}":
+        video = entry.title
     return Track(
         entry.ref,
         entry.title,

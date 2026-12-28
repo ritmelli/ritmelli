@@ -85,6 +85,7 @@ function row(entry, upNext, t) {
   const ready = line("sync", t("queue.sync_ready"));
   ready.insertAdjacentHTML("afterbegin", icon("sync-ready"));
   const save = saveButton("", title);
+  if (entry.ref.includes("://")) save.dataset.link = entry.ref.slice("youtube:".length);
   const get = `<span class="get">${icon("bookmark")}${line("name", t("queue.save_short")).outerHTML}</span>`;
   const ring = '<span class="gauge"><span class="ring" aria-hidden="true"></span></span>';
   const kept = `<span class="kept">${icon("check")}${line("name", t("queue.saved")).outerHTML}</span>`;

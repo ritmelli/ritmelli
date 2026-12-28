@@ -53,6 +53,9 @@ def test_the_song_on_the_deck_asked_again_stays_out_of_the_history(ref: str) -> 
     asked = deck_asked(start, DeckAsked(one, 5.0, False))
     read = ReadPosition(f"save:{ref}")
     assert asked == Outcome(start.put(deck), effects=(read, FIND), events=MOVED)
+    shared = replace(fetched, id="youtube:aaaaaaaaaaa")
+    by_id = start.put(replace(library, downloads=(shared,)))
+    assert not deck_asked(by_id, DeckAsked(one, 5.0, False)).state[QueueState].history
 
 
 def test_a_new_video_takes_the_similar_out_and_the_last_video_or_a_link_not() -> None:

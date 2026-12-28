@@ -1,16 +1,10 @@
 import { ADDRESS, ROUTES } from "./video-routes.js";
 
-const VIDEO = /([\w-]{11})/.source;
+/** Finds the id of the video in a YouTube link, as its first group. The link of another site gives none. */
+export const LINK =
+  /(?:^|\s)(?:[^\s/]*\/\/)?(?=(?:[^\s/?#]*[^\w/?#-])?(?:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#])\S*?(?:[?&; ]v=|#!?v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/i;
 
-/** Video links accepted by Request. */
-export const LINK = new RegExp(
-  /(?:^|\s)(?:[^\s/]*\/\/)?(?=(?:[^\s/?#]*[^\w/?#-])?(?:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#])\S*?(?:[?&; ]v=|#!?v=|youtu\.be\/|shorts\/|embed\/)/.source + VIDEO,
-  "i",
-);
-
-/** The video of a pasted row, keeping the original address for playback.
- * @param {string} text
- */
+/** @param {string} text */
 export function pastedVideo(text) {
   for (const word of text.split(/\s+/)) {
     const address = ADDRESS.exec(word);

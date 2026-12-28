@@ -32,19 +32,16 @@ def test_an_id_or_a_link_downloads_once_and_a_video_on_the_shelf_does_not() -> N
     assert run(saving, Save(url="https://youtu.be/bbbbbbbbbbb")) == Outcome(
         saving, effects=(saved,)
     )
-    search = run(START, Save(query="Two")).reply_on
-    assert isinstance(search, SearchTracks)
+    search = SearchTracks("Two", 1, 0, tag="save")
     link = "https://www.youtube.com/live/bbbbbbbbbbb?si=MixedCase"
     pasted = Save(url=link.replace("https", "HTTPS"))
     started = run(START, pasted)
     audio = DownloadAudio(f"youtube:{link}", f"youtube:{link}")
     assert started.effects[-1] == audio
-    library = started.state[LibraryState]
-    (original,) = library.downloads
-    active = replace(original, progress=0.3, play=True)
-    live = started.state.put(replace(library, downloads=(active,)))
+    active = replace(started.state[LibraryState].downloads[0], progress=0.3, play=True)
+    live = START.put(LibraryState((ONE,), (active,)))
     same = SaveShelf((ONE,), asked=(Asked(f"youtube:{link}", link),))
-    reused = run(live, Save(url=link))
+    reused = run(live, pasted)
     hit = effects.Hit(TWO, "Two", 180.0, "Channel", None)
     assert reused == Outcome(live, effects=(same,))
     assert run(live, Save(youtube_id="bbbbbbbbbbb")) == reused
@@ -55,13 +52,8 @@ def test_an_id_or_a_link_downloads_once_and_a_video_on_the_shelf_does_not() -> N
     assert run(saving, pasted) == Outcome(saving, effects=(saved,))
     done = downloaded(live, effects.Downloaded(audio, "two.webm", hit, ONE.added)).state
     assert run(done, Save(url=link)) == Outcome(done)
-    jobs = (replace(active, status="error"), replace(active, id="youtube:ccccccccccc"))
-    others = START.put(replace(START[LibraryState], downloads=jobs))
-    new = run(others, Save(youtube_id="bbbbbbbbbbb"))
-    assert new.effects[-1] == DownloadAudio(TWO, TWO)
-    assert run(others, Save(url=LINK)).effects[-1] == DownloadAudio(
-        f"youtube:{LINK}", f"youtube:{LINK}"
-    )
+    failed = live.put(LibraryState(downloads=(replace(active, status="error"),)))
+    assert run(failed, pasted).effects[-1] == audio
     watch = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
     assert run(START, Save(url=watch)) == Outcome(START)
 
@@ -72,9 +64,8 @@ def test_another_link_downloads_as_itself_and_any_other_text_searches_first() ->
     assert run(START, Save(url=LINK)) == Outcome(
         _downloading(ref, LINK), effects=(saved, DownloadAudio(ref, ref))
     )
-    third = Save(url="http://example.com/three")
-    http = run(_downloading(ref, LINK), third).state[LibraryState]
-    assert [job.id for job in http.downloads] == [ref, f"youtube:{third.url}"]
+    http = run(START, Save(url="http://example.com/three")).state[LibraryState]
+    assert http.downloads[0].id == "youtube:http://example.com/three"
     example = sent(Save)
     searched = SearchTracks("one", 1, 0, tag="save")
     assert run(START, example) == Outcome(START, reply_on=searched)

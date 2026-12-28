@@ -46,21 +46,15 @@ export function videoOf(ref) {
 }
 
 /**
- * Prefer an active download, then a failure, over the history of the same video.
+ * Prefer an active download, then the latest attempt for the same video.
  * @param {State} state
  * @param {string | undefined} video
  */
 export function downloadOf(state, video) {
   if (!video) return;
   const target = pastedVideo(video) ?? video;
-  let previous;
-  for (const job of state.library?.downloads ?? []) {
-    const given = videoOf(job.id);
-    if ((pastedVideo(given) ?? given) !== target) continue;
-    if (job.status === "running") return job;
-    if (!previous || job.status === "error") previous = job;
-  }
-  return previous;
+  const jobs = state.library?.downloads.filter(({ id }) => (pastedVideo(videoOf(id)) ?? videoOf(id)) === target);
+  return jobs?.find((job) => job.status === "running") ?? jobs?.at(-1);
 }
 
 /**
@@ -91,8 +85,8 @@ export function saveButton(video, title) {
 
 /** @param {HTMLButtonElement} button */
 function saveArgs(button) {
-  const { video, title, link } = button.dataset;
-  if (link) return { url: link, title };
+  const { video, title } = button.dataset;
+  if (button.dataset.link) return { url: button.dataset.link, title };
   return video?.includes("://") ? { url: video, title } : { youtube_id: video, title };
 }
 
@@ -102,6 +96,7 @@ function saveArgs(button) {
  * @returns {{look: keyof typeof ICONS, percent: number, kept: LibraryRecord | undefined}}
  */
 export function saveLook(state, video) {
+  video = video && (pastedVideo(video) ?? video);
   const download = downloadOf(state, video);
   const kept = state.library?.shelf.find((record) => record.youtube_id === video || record.id === download?.record_id);
   const look = kept ? "saved" : download?.status === "running" ? "downloading" : download?.status === "error" ? "retry" : "save";

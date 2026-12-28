@@ -13,7 +13,7 @@ ADDRESS = re.compile(
 QUERY = rf"(?:[^#]*?[&;])?v=({VIDEO.pattern})"
 ROUTES = (
     re.compile(rf"^youtu\.be/({VIDEO.pattern})"),
-    re.compile(rf"^[^#]*#/watch(?:/|\.php|_popup)?\?{QUERY}"),
+    re.compile(rf"^[^#]*#/(?:watch(?:/|\.php|_popup)?)?\?{QUERY}"),
     re.compile(
         rf'^(?:[^#]*#)?/(live|v|e|embed|shorts)/({VIDEO.pattern})/?(?:[?&;#"]|$)'
     ),
@@ -44,3 +44,13 @@ def video_target(given: str, /) -> tuple[str | None, str | None]:
                     return None, video
                 return video, None
     return (given if VIDEO.fullmatch(given) else None), None
+
+
+def target_of(ref: str, /) -> str:
+    given = ref.removeprefix("youtube:")
+    video, direct = video_target(given)
+    return video or direct or given
+
+
+def same_video(left: str, right: str, /) -> bool:
+    return target_of(left) == target_of(right)
