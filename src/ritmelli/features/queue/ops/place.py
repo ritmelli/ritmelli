@@ -1,7 +1,7 @@
 from dataclasses import replace
-from itertools import takewhile
 
 from ritmelli.features.queue.ops.draw import draw
+from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 
@@ -19,12 +19,9 @@ def after_chosen(queue: QueueState, /) -> int:
     return _after(tuple(item.qid for item in queue.items), queue.items)
 
 
-def place(
-    state: State, entry: Entry, first: bool, /, *, behind: frozenset[str] = frozenset()
-) -> tuple[State, int]:
+def place(state: State, entry: Entry, first: bool, /) -> tuple[State, int]:
     queue = state[QueueState]
-    earlier = takewhile(lambda e: e.qid not in behind, queue.items)
-    ahead = tuple(e for e in earlier if not (e.similar and entry.similar))
+    ahead = tuple(e for e in queue.items if not (e.similar and entry.similar))
     at = end = 0 if first else _after(tuple(e.qid for e in queue.items), ahead)
     seed = queue.seed
     if queue.shuffle and not (first or entry.similar):
@@ -35,4 +32,8 @@ def place(
         built = _after(order, ahead[:end])
         order = (*order[:built], entry.qid, *order[built:])
     left = replace(queue, items=items, built_order=order, seed=seed)
+    held = queue.waiting
+    if first and isinstance(held, TryingSimilar):
+        ahead, built = held.ahead | {entry.qid}, held.built | {entry.qid}
+        left = replace(left, waiting=held.ordered(ahead, built))
     return state.put(left), at

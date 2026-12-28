@@ -12,6 +12,7 @@ from ritmelli.features.autoplay.ops.ask_album_tracks import ask_album_tracks
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.queue.ops.draw import draw
+from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Command, Outcome, Result, Role, State, command
@@ -48,6 +49,12 @@ class Shuffle(Command):
         queue = state[QueueState]
         if self.on == queue.shuffle:
             return Outcome(state)
+        held = queue.waiting
+        if isinstance(held, TryingSimilar):
+            ahead = held.built
+            if self.on:
+                ahead = held.ahead | {e.qid for e in queue.items if not e.similar}
+            queue = replace(queue, waiting=held.ordered(ahead, held.ahead))
         turned = state.put(_shuffled(queue) if self.on else _built(queue))
         left = order_by_tempo(turned)
         events = (*next_changed(state, left.state), TempoAsked())

@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from ritmelli.features.autoplay.ops.ask_album_tracks import ask_album_tracks
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.state import TempoAsked
+from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
@@ -33,6 +34,12 @@ class Move(Command):
             entry = replace(entry, pinned=True)
         items = [item for item in queue.items if item.qid != self.qid]
         items.insert(max(0, min(self.to, len(items))), entry)
+        held = queue.waiting
+        if isinstance(held, TryingSimilar):
+            ahead = held.ahead - {self.qid}
+            if items[0] == entry:
+                ahead |= {self.qid}
+            queue = replace(queue, waiting=held.ordered(ahead, held.built))
         moved = order_by_tempo(state.put(replace(queue, items=tuple(items))))
         events = (*next_changed(state, moved.state), TempoAsked())
         return Outcome(moved.state, events=(*events, *ask_album_tracks(moved)))

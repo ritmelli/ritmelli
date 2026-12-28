@@ -1,13 +1,14 @@
 from dataclasses import replace
+from itertools import takewhile
 
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
-from ritmelli.features.queue.ops.trial import TryingSimilar
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.queue.tuning import FIRST_WAIT, LONGEST_WAIT, MOST_TRIES
@@ -44,15 +45,12 @@ def make_way(state: State, ref: str, /) -> State:
     return left.put(replace(left[PlaybackState], status="ended"))
 
 
-def _in_queue(
-    state: State, entry: Entry | None, behind: frozenset[str] = frozenset(), /
-) -> State:
+def _in_queue(state: State, entry: Entry | None, /) -> State:
     if entry is None:
         return state
     left = state.put(replace(state[PlaybackState], track=None))
     stays = state[AutoplayState].on or not entry.similar
-    first = entry.pinned or not entry.similar
-    return place(left, entry, first, behind=behind)[0] if stays else left
+    return place(left, entry, entry.pinned or not entry.similar)[0] if stays else left
 
 
 def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
@@ -67,17 +65,38 @@ def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
     if stays or not (items and items[0].similar and (tried := went_on(state))):
         return None
-    held = TryingSimilar(waiting.track, waiting.seconds, items[0], state[QueueState])
+    before, entry = state[QueueState], items[0]
+    built = frozenset(takewhile(lambda qid: qid != entry.qid, before.built_order))
+    held = TryingSimilar(replace(waiting, entry=entry), before, frozenset(), built)
     left = replace(tried.state[QueueState], waiting=held)
     return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
+
+
+def _restore(queue: QueueState, trial: TryingSimilar, entry: Entry) -> QueueState:
+    chosen = {e.qid for e in trial.before.items if not e.similar}
+    new = {e.qid for e in queue.items if not e.similar} - chosen
+
+    def position(order: tuple[str, ...], ahead: frozenset[str]) -> int:
+        behind = chosen - ahead
+        prefix = takewhile(lambda qid: qid not in behind, order)
+        keep = ahead if entry.pinned else ahead | new
+        return max((i for i, q in enumerate(prefix, 1) if q in keep), default=0)
+
+    at = position(tuple(e.qid for e in queue.items), trial.ahead)
+    items = (*queue.items[:at], entry, *queue.items[at:])
+    order = queue.built_order
+    if queue.shuffle:
+        at = position(order, trial.built)
+        order = (*order[:at], entry.qid, *order[at:])
+    return replace(queue, items=items, built_order=order)
 
 
 def _put_back(state: State, waiting: TryingSimilar, /) -> State:
     before, deck = waiting.before, state[PlaybackState]
     queue = replace(state[QueueState], history=before.history, played=before.played)
-    behind = frozenset(item.qid for item in before.items if not item.similar)
-    left = _in_queue(state.put(queue), waiting.entry, behind)
-    back, _ = load(left, waiting.track, waiting.seconds, deck.repeat)
+    if waiting.entry and state[AutoplayState].on:
+        queue = _restore(queue, waiting, waiting.entry)
+    back, _ = load(state.put(queue), waiting.track, waiting.seconds, deck.repeat)
     return back.put(replace(back[PlaybackState], status=deck.status))
 
 

@@ -1,8 +1,14 @@
 [[mutant]]
-file = "src/ritmelli/features/queue/ops/forget.py"
-function = "<module>"
-change = "from ritmelli.features.playback.state import Track -> pass"
-why = "Only the type bound of kept uses Track. Python runs kept without evaluating that bound."
+file = "src/ritmelli/features/queue/ops/change_copies.py"
+function = "change_copies.changed"
+change = "(Entry, Track) -> (Track,)"
+why = "Only pyright reads the types T takes: changed runs the same on an Entry and on a Track."
+
+[[mutant]]
+file = "src/ritmelli/features/queue/ops/change_copies.py"
+function = "change_copies.changed"
+change = "(Entry, Track) -> (Entry,)"
+why = "Only pyright reads the types T takes: changed runs the same on an Entry and on a Track."
 
 [[mutant]]
 file = "src/ritmelli/features/queue/ops/as_stream.py"

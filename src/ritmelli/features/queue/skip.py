@@ -17,8 +17,8 @@ from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.ops.retire import retire
-from ritmelli.features.queue.ops.trial import TryingSimilar
 from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
