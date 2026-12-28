@@ -1,5 +1,8 @@
 import ctypes
+import os
+import secrets
 import sys
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from threading import Event
@@ -9,19 +12,21 @@ from unittest.mock import Mock
 import pytest
 
 from ritmelli.machine.aftermath.readers import Stopped
+from ritmelli.machine.protected_folder_test import SY
 from ritmelli.machine.windows_log import Logged, events
 
 AT = datetime(2026, 12, 26, 5, 40, 0, 123456, UTC).timestamp()
 QUERY = "*[System[Provider[@Name='Application Error'] and EventID=1000]]"
 RESULTS = 1 << 40
+WINDOWS_RUNNER = sys.platform == "win32" and os.getenv("GITHUB_ACTIONS") == "true"
 
 
-def xml(record: int, texts: str = "") -> str:
+def xml(record: int, texts: str = "", account: str = "") -> str:
     return (
         "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System>"
         "<Provider Name='Application Error'/><EventID Qualifiers='0'>1000</EventID>"
         "<TimeCreated SystemTime='2026-12-26T05:40:00.1234567Z'/>"
-        f"<EventRecordID>{record}</EventRecordID><Security/></System>"
+        f"<EventRecordID>{record}</EventRecordID><Security{account}/></System>"
         f"<EventData>{texts}</EventData></Event>"
     )
 
@@ -89,9 +94,9 @@ def test_an_event_reads_the_same_with_names_for_its_texts_and_with_none() -> Non
     texts = ("ritmelli.exe", "", "Descrição &lt;&amp;&gt;")
     bare = "".join(f"<Data>{each}</Data>" for each in texts)
     named = "".join(f"<Data Name='A{n}'>{each}</Data>" for n, each in enumerate(texts))
-    log = Wevtapi(xml(7, bare), xml(8, named))
+    log = Wevtapi(xml(7, bare), xml(8, named, f" UserID='{SY}'"))
     told = ("ritmelli.exe", "", "Descrição <&>")
-    assert list(read(log)) == [Logged(8, AT, told), Logged(7, AT, told)]
+    assert list(read(log)) == [Logged(8, AT, SY, told), Logged(7, AT, None, told)]
 
 
 def test_an_event_out_of_form_keeps_no_other_from_being_read() -> None:
@@ -129,3 +134,29 @@ def test_a_pc_with_no_windows_has_no_event(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(ctypes, "WinDLL", None, raising=False)
     assert list(events("Application Error", 1000, Event())) == []
+
+
+@pytest.mark.timeout(20)
+@pytest.mark.skipif(not WINDOWS_RUNNER, reason="leaves three events in the Windows log")
+def test_the_log_of_a_real_windows_gives_what_a_program_wrote() -> None:
+    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    advapi.RegisterEventSourceW.restype = ctypes.c_void_p
+    name, texts = f"ritmelli-test-{secrets.token_hex(8)}", ("ritmelli.exe", "", "é <&>")
+    began = time.time()
+    strings = (ctypes.c_wchar_p * len(texts))(*texts)
+    source = ctypes.c_void_p(advapi.RegisterEventSourceW(None, name))
+    assert source
+    try:
+        for number in (1000, 1000, 1001):
+            told = (source, 1, 0, number, None, len(texts), 0, strings, None)
+            assert advapi.ReportEventW(*told)
+    finally:
+        advapi.DeregisterEventSource(source)
+    found = list[Logged]()
+    while len(found) < 2:
+        time.sleep(0.1)
+        found = list(events(name, 1000, Event()))
+    newest, oldest = found
+    assert newest.record > oldest.record
+    assert [(each.account, each.texts) for each in found] == [(None, texts)] * 2
+    assert began - 1 < oldest.at <= newest.at < time.time() + 1

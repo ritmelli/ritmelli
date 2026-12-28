@@ -21,7 +21,7 @@ BACK_WITH_NO_NAMES = replace(CAME_BACK, tempo=None)
 BACK_AND_RENAMED = replace(NEVER_PLAYED, kind=None, video="Clip0000001")
 NO_ARTIST = replace(BACK_AND_RENAMED, album_artist=None)
 SAME_TITLE = replace(BACK_AND_RENAMED, title=TITLE, album_title=TITLE)
-PINNED = replace(BACK_AND_RENAMED, kind="song", pinned=True, seed_title="Seed")
+PINNED = replace(BACK_AND_RENAMED, kind="video", pinned=True, seed_title="Seed")
 LITTLE_KNOWN = replace(
     BACK_AND_RENAMED, ref="mock:clip", duration=None, channel=None, thumb=None
 )

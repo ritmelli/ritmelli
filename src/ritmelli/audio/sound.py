@@ -462,7 +462,7 @@ class Sound:
                     ready = _ready(self._feeders[into].kept())
                     self._planning.wait(BLOCK / RATE)
             if both is None:
-                if self._running() and on_air is not None and on_air.over:
+                if self._running() and on_air and on_air.over and not on_air.cut:
                     diagnostics.reason("transition.next_not_ready", **ready)
                 self.halt(into)
                 continue

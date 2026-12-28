@@ -7,6 +7,7 @@ from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.ops.unanswered import unanswered
 from ritmelli.features.autoplay.ops.unmeasured import unmeasured
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import SimilarFound
@@ -20,7 +21,9 @@ def similar_found(state: State, event: SimilarFound, /) -> Outcome[Result]:
     if not autoplay.on or other_base:
         return ask_similar(answered)
     place = places(state)
-    held = {place.get(each.ref) for each in state[QueueState].items}
+    queue = state[QueueState]
+    queued = [(e, video_of(state, e.ref)) for e in queue.items]
+    held = {place.get(ref) for _, ref in queued}
     kept = [each for at, each in enumerate(autoplay.found) if at in held]
     refs = {each.hit.ref for each in kept}
     new = (each for each in event.tracks if each.hit.ref not in refs)
@@ -28,6 +31,13 @@ def similar_found(state: State, event: SimilarFound, /) -> Outcome[Result]:
     base = last if not listed and last is not None else radio
     if left_to_add(state):
         listed, base = autoplay.found, autoplay.found_of
+    songs = {row.hit.ref: row for row in event.tracks if row.kind == "song"}
+    listed = tuple(songs.get(row.hit.ref, row) for row in listed)
+    items = tuple(
+        replace(e, kind="song") if e.similar and ref in songs else e
+        for e, ref in queued
+    )
+    answered = answered.put(replace(queue, items=items))
     listing = replace(autoplay, found=listed, found_of=base)
     ordered = order_by_tempo(answered.put(listing))
     first = next(iter(unmeasured(ordered.state)), None)

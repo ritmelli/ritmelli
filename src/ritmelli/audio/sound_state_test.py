@@ -36,6 +36,7 @@ def test_the_lap_tells_planning_and_overlap_and_counts_their_blocks_as_played() 
         return mixer.state()
 
     loading = lap()
+    assert (incoming := mixer.loaded(1)) and incoming.cued and not incoming.cut
     deck.put(1, music(0.5))
     deck.put(1, music(0.5))
     playing = lap()
