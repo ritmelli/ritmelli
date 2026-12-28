@@ -167,13 +167,8 @@ def test_both_tabs_get_the_next_record_when_the_first_read_outlasts_its_reply() 
     worker = """
 await pass(1);
 if (how !== "together") globalThis.caches = Object.assign(new Set(), { open: Set.prototype.add });
-Object.defineProperty(globalThis, "localStorage", { value: {
-  getItem(k) { return this[k]; }, setItem(k, v) { this[k] = v; },
-  removeItem(k) { if (how !== "together" || this[k] !== "waveform " + second) delete this[k]; }
-} });
 const close = how === "close", leave = () => request("waveform", { steal: true }, () => tabs.shift());
-const duration = { "shelf:long": 16000, [first]: 16000 };
-let free = now;
+const duration = { "shelf:long": 16000, [first]: 16000 }; let free = now;
 function read(_, { ref }) {
   calls.push(ref);
   free = Math.max(free, now) + (duration[ref] ?? 0);
@@ -227,3 +222,15 @@ say(calls, tabs.map(tab => tab.waveOf(first)?.count));
         prior = [two, two] if case == "both" else [two]
         prior += ["shelf:long", one] + ([two] if case.startswith("waiter") else [])
         assert result == [[prior + [one] * count, [1] * count]]
+    interrupted = """
+duration[second] = 5000; await play(first); await pass(1); await play(second);
+await pass(19.5); await play(""); await pass(1); say([...caches].some(k => k.startsWith("waveform " + second + " ")));
+caches.keys = () => { delete caches.keys; return gate.promise; };
+await play(second); const interrupt = heard[how].at(-1);
+tabs.push(await tab(2)); await play(second);
+document.hidden = how === "visibilitychange"; interrupt(); document.hidden = false;
+await pass(6); say(calls, tabs[1].waveOf(second)?.count);
+"""
+    for event in ("pagehide", "visibilitychange"):
+        result = ran(PAGE + DECK + f'const how = "{event}";' + worker + interrupted)
+        assert result == [[True], [[one, two, two], 1]]

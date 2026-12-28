@@ -60,7 +60,6 @@ let named = new Set();
 let asked = false;
 let retries = 0;
 let again = 0;
-let markerCount = 0;
 
 // Offline, open and caps all announce the old state. A state event replaces it even at the same revision.
 page.subscribe(() => {
@@ -110,12 +109,6 @@ export function onWave(fn) {
 /** @param {string} ref */
 const wanted = (ref) => ref === onDeck || named.has(ref);
 
-function readMarker() {
-  try { return crypto.randomUUID(); } catch {
-    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${++markerCount}`;
-  }
-}
-
 /** @param {string} ref */
 function giveUp(ref) {
   if (shelfVisits.get(ref) !== "hidden") shelfVisits.delete(ref);
@@ -124,7 +117,7 @@ function giveUp(ref) {
 }
 
 /**
- * Queue a shared record lock right away. An exclusive request tells current holders to skip a duplicate read.
+ * Serialize cleanup until the tab joins the shared record lock. An exclusive request tells holders to skip the read.
  * A separate cache per read lets a cancelled cleanup finish without erasing the next sender's marker.
  * @param {string} ref
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
@@ -167,7 +160,7 @@ async function inTurn(ref, send, before = asking) {
     const reply = send(true);
     leave();
     if (!record || !shelfVisits.has(ref)) return reply;
-    const marker = /** @type {const} */ (`waveform ${ref} ${readMarker()}`);
+    const marker = /** @type {const} */ (`waveform ${ref} ${crypto.getRandomValues(new Uint32Array(4)).join("-")}`);
     shelfVisits.set(ref, marker);
     try { await caches.open(marker); } catch { /* Web Locks still notify waiters. */ }
     const got = await reply;
@@ -176,15 +169,15 @@ async function inTurn(ref, send, before = asking) {
     return got;
   });
   try {
-    if (record && fresh) {
-      const cleanup = navigator.locks.request(record, { ifAvailable: true },
-        (lock) => lock && Promise.race([marked(true), left])).catch(noReply);
-      if (away) await cleanup;
-    }
     const next = () => Promise.race([before, left]).then(() => signal.aborted ? null : take());
-    const got = record
-      ? await navigator.locks.request(record, { ...options, mode: "shared" }, (lock) => lock && next())
-      : await next();
+    const join = () => navigator.locks.request(record, { ...options, mode: "shared" }, (lock) => lock && next());
+    const start = () => navigator.locks.request(`cleanup ${record}`, options, async (lock) => {
+      if (!lock) return null;
+      await navigator.locks.request(record, { ifAvailable: true },
+        (free) => free && Promise.race([marked(true), left])).catch(noReply);
+      return signal.aborted ? null : { reply: join() };
+    }).then((entry) => entry?.reply);
+    const got = await (!record ? next() : fresh ? start() : join());
     if (got) return got;
   } catch {
     await Promise.race([before, left]);
