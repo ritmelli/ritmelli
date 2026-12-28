@@ -125,3 +125,6 @@ def test_a_post_reads_the_proxy_of_the_pc_and_not_the_certificates_again(
     Answering.reply = b"HTTP/1.1 200 OK\r\n\r\n"
     assert server.post(ENVELOPE) == Answer(200, 0.0)
     assert Answering.received[-1][0] == "http://example.com/api/4512/envelope/"
+    single_slash = {"http": "http:/127.0.0.1:9"}
+    monkeypatch.setattr(urllib.request, "getproxies", lambda: single_slash)
+    assert server.post(ENVELOPE) == Answer(None, 0.0)

@@ -1,8 +1,10 @@
 """The installation code: 32 random hex digits that tell the errors of one PC from those
 of another, and nothing of the person. It exists only while the person says yes."""
 
+import os
 import re
 import uuid
+from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -47,10 +49,12 @@ class Installation:
         code = self._code
         return code and code.since
 
-    def draw(self) -> None:
+    def draw(self, may: Callable[[], bool]) -> None:
         """Another code at each yes, so nothing joins what left before a no to what
         leaves after it. A disk that refuses the code leaves none."""
         self.forget()
+        if not may():
+            return
         code = Code(uuid.uuid4().hex, datetime.now(UTC))
         with suppress(OSError):
             disk.write(self._path, {"id": code.id, "since": code.since.timestamp()})
@@ -59,6 +63,8 @@ class Installation:
     def forget(self) -> None:
         """The code of now is gone at once, also when the disk refuses to delete it."""
         self._code = None
+        with suppress(OSError):
+            os.truncate(self._path, 0)
         with suppress(OSError):
             self._path.unlink()
 
