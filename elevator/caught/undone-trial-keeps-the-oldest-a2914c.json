@@ -13,7 +13,9 @@
     {"file": "src/ritmelli/features/queue/ops/trial_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T06:54:08+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/features/queue/ops/trial_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T06:54:08+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/features/queue/ops/trial_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T06:54:08+00:00", "tool": "pyright"},
-    {"file": "src/ritmelli/features/queue/ops/trial_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T06:54:35+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/features/queue/ops/trial_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T06:54:35+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/queue/ops/trial_test.py", "rule": "F401", "time": "2026-12-28T07:50:51+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/queue/ops/trial_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T07:52:07+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "85ef24afc71e0a914e0d5842304772ecfeb515e719b5cc79b593b145fbf22dc1"
+  "fingerprint": "870e8e629c615a6147d1cb2e6a6de0273dc0b55c4ff98186a027a5c51b75b831"
 }
