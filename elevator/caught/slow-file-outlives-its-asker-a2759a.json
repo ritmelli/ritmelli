@@ -2,7 +2,10 @@
   "caught": [
     {"file": "src/ritmelli/features/conformance_test.py", "rule": "uv run pytest", "time": "2026-12-26T16:37:19+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/audio/sound_reason_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T01:16:39+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/audio/sound_state_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T21:44:42+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/audio/sound_state_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T21:44:42+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/audio/sound_state_test.py", "rule": "PLR0915", "time": "2026-12-28T01:34:27+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "PLR0915", "time": "2026-12-28T01:34:27+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/audio/sound_state_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T01:35:46+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "5b7a3f2a48778dfbf21c6eed01494ccb4335e116bc42855ad92c0382d36ca205"
+  "fingerprint": "9d8260538de6103b6cda059026dbe8ade8dde06b0ee409e7e72cb2c7b2580cde"
 }

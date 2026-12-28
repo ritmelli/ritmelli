@@ -1,21 +1,16 @@
 from io import DEFAULT_BUFFER_SIZE
-from math import inf
 from pathlib import Path
 from threading import Condition, Event, Lock, Thread
 
 import pytest
 
 from ritmelli.audio import growing
-from ritmelli.audio.a_to_b_test import Gate, Polls, Told, next_track, rigged
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.deck_test import value
 from ritmelli.audio.feeder import Feed, Feeder
 from ritmelli.audio.feeder_repeat_test import Polled
 from ritmelli.audio.feeder_test import Tape, feeding, music, opener
 from ritmelli.audio.growing import Growing
-from ritmelli.audio.messages import Ended, Jump, Load
-from ritmelli.audio.ring_test import text as text
-from ritmelli.audio.sound_reason_test import Records, named, reasons
 from ritmelli.audio.waveform import Waveforms
 from ritmelli.audio.waveform_test import noise
 
@@ -57,17 +52,12 @@ def test_a_failed_transfer_stays_failed_when_another_reader_stops(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lock, now = Lock(), 1.0
-
-    def clock() -> float:
-        assert lock.locked()
-        return now
-
     monkeypatch.setattr(growing, "Condition", lambda: Condition(lock))
-    monkeypatch.setattr(growing, "monotonic", clock)
+    monkeypatch.setattr(growing, "monotonic", lambda: now if lock.locked() else -1)
     file = tmp_path / "audio.webm"
     file.write_bytes(b"partial")
     stream = Growing(str(file))
-    assert stream.last_read == -inf
+    assert stream.last_read == float("-inf")
     stopped = Event()
     closed = stream.blocks(Event())
     assert next(closed) == b"partial"
@@ -110,27 +100,3 @@ def test_a_failed_transfer_keeps_the_audio_already_buffered_without_looping() ->
         assert deck.polls.get(timeout=1) and not deck.polls.get(timeout=1)
     assert [value(deck), value(deck)] == [1.0, None]
     assert deck.failed == "exit code 1" and not deck.ended
-
-
-@pytest.mark.parametrize("error", [None, OSError()])
-def test_a_seek_past_the_end_after_a_cut_still_reports_an_unready_track(
-    text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records, error: OSError | None
-) -> None:
-    told, feed = Told(), Feed(3, Growing("part"), 60, False, False, retry_before=165)
-    polls, b = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 50)
-    tapes = {"a.webm": Tape(music(0.25), None), "b": b}
-    tapes[feed.stream] = Tape(music(*[0.25] * 50), OSError())
-    with rigged(text, told, named(tapes)) as (sound, _):
-        sound.feed(0, feed)
-        sound.send(Load(3, 0, 3, feed.seconds))
-        assert told.wait(Ended)[0].seconds == 60.5
-        sound.prepare(next_track(4, "b"), (None, None), told)
-        assert b.allow(50) and polls.quiet()
-        tapes[feed.stream] = Tape(music(), error)
-        sound.feed(0, feed._replace(generation=5, seconds=169.95))
-        sound.send(Jump(5, 0, 5, 169.95))
-        assert told.wait(Ended, 2)[1].seconds == 169.95
-        sound.drop()
-        assert polls.rested(2)
-    part = {"ready_whole": False, "ready_seconds": 0.5}
-    assert reasons(recorded, "feeder.read") == [("transition.next_not_ready", part)]

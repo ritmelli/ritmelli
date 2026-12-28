@@ -449,7 +449,6 @@ class Mixer:
         self._limiter.clear()
         self._decks[jump.deck].switch(jump.generation, jump.seconds)
         loaded.over = False
-        loaded.cut = False
         if not loaded.starved:
             loaded.says_starved = False
         loaded.jump = jump
@@ -478,8 +477,7 @@ class Mixer:
         seconds = deck.seconds
         block = deck.peek() if loaded.paused else deck.take()
         failed = deck.failed
-        if deck.cut_generation == deck.generation:
-            loaded.cut = True
+        loaded.cut = deck.cut_generation == deck.generation
         if block is not None:
             if not loaded.started:
                 loaded.started, self.aired = True, self.frame

@@ -213,11 +213,15 @@ class Reading:
         self.count = 0
         self.kept: tuple[int, list[NDArray[np.float32]]] | None = None
         self.ended = False
-        self.cut = False
         self.prepared = prepared
         self.sent = 0
         self.shift = 0
         self.bent: tuple[int, Sequence[float]] | None = None
+
+    def failed_download(self, deck: Deck) -> None:
+        if self.feed.seconds + self.count * BLOCK / RATE < self.feed.retry_before:
+            deck.cut_generation = self.feed.generation
+            self.kept = None
 
     def second(self) -> float:
         bent, block = self.bent, self.count - len(self.waiting)
@@ -251,6 +255,7 @@ class Feeder:
         self._prepared: dict[int, int] = {}
         self._cued: tuple[int, float] | None = None
         self._swaps: dict[int, tuple[str, float]] = {}
+        self._saved: int | None = None
         self._measures = measures
         self._bending = Lock()
 
@@ -296,6 +301,7 @@ class Feeder:
         self.forget()
 
     def swap(self, feed: Feed, before: float) -> None:
+        self._saved = feed.generation
         self._swaps = {feed.generation: (feed.stream, before)}
 
     def bend(
@@ -383,8 +389,7 @@ class Feeder:
         finally:
             self._decoder = None
             decoder.close()
-        tail = reading.sent and reading.ended
-        rewound = tail and self._until(feed, partial(self._rewound, reading))
+        rewound = reading.sent and self._until(feed, partial(self._rewound, reading))
         return reading.feed if rewound else None
 
     def _read(self, reading: Reading, decoder: Swappable) -> tuple[int, str]:
@@ -418,8 +423,7 @@ class Feeder:
             whole = False
             if isinstance(reading.feed.stream, Growing):
                 frames = 0
-                end = feed.seconds + reading.count * BLOCK / RATE
-                reading.cut = end < feed.retry_before
+                reading.failed_download(self._deck)
         finally:
             if accumulator is not None:
                 accumulator.flush()
@@ -427,7 +431,7 @@ class Feeder:
             if whole and reading.feed.keep_waveform and frames and not live:
                 self._waves.finish(key)
             reading.measuring.stop(whole)
-        reading.ended = not reading.cut
+        reading.ended = True
         self._until(feed, partial(self._drained, reading))
         return frames, reason
 
@@ -502,6 +506,10 @@ class Feeder:
     def _serve(self, reading: Reading) -> None:
         reading.measuring.aim()
         generation = reading.feed.generation
+        if self._deck.cut_generation == generation:
+            if self._saved != generation:
+                return
+            self._deck.cut_generation = None
         if self._keeping != generation:
             reading.kept = None
         elif reading.kept is None:
@@ -520,8 +528,6 @@ class Feeder:
         if frames:
             self._deck.end(feed.generation, reading.sent)
         else:
-            if reading.cut:
-                self._deck.cut_generation = feed.generation
             self._deck.fail(feed.generation, reason)
 
     def _failed(self, feed: Feed, error: Exception, where: str) -> None:
