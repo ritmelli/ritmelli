@@ -1,5 +1,3 @@
-"""Retry a drop (OSError). Close after Refused or the relay's end."""
-
 import asyncio
 import json
 from collections.abc import AsyncIterator, Mapping
@@ -22,6 +20,7 @@ class Link:
         self._url = f"{relay}/session/v1/link"
         self._app, self._session, self._ended, self._ready = app, session, 0, False
         self._socket: aiohttp.ClientWebSocketResponse | None = None
+        self._ending: asyncio.Future[None] | None = None
 
     async def open(self, *, invite: str | None, resume: str | None) -> Welcome:
         hello = {"type": "hello", "protocol": 1, "app": self._app}
@@ -42,14 +41,14 @@ class Link:
                         raise Refused(told["reason"])
                 return told
         except BaseException as error:
-            await self.close(1000)
+            ignore = (asyncio.CancelledError,) if isinstance(error, Refused) else ()
+            with suppress(*ignore):
+                await self.close(1000)
             if isinstance(error, aiohttp.ClientError):
                 raise ConnectionError from error
             raise
 
     async def say(self, message: Mapping[str, object] | str) -> None:
-        """Give reads two turns before a failed send can lose the last frame. On stop,
-        allow 0.1 s before cancelling all writes to avoid logs during compression."""
         text = message if isinstance(message, str) else json.dumps(message)
         socket = await asyncio.sleep(0, await asyncio.sleep(0, self._up()))
         if self._ended:
@@ -58,7 +57,6 @@ class Link:
         self._ready = self._ready or json.loads(text).get("type") == "caps"
 
     async def messages(self) -> AsyncIterator[dict[str, object]]:
-        """Raises Refused before a send fails for it. Stops after the relay's end."""
         while True:
             if not isinstance(told := await self._heard(), Welcome):
                 yield told
@@ -66,14 +64,17 @@ class Link:
                     return
 
     async def end(self, reason: str) -> None:
-        """After caps, send end even if cancelled. Cancelling a read first can skip
-        the wait for the relay's answer and lose the end."""
-        self._ended = self._ended or 1000
-        ends = asyncio.ensure_future(self._end(reason))
+        ends = self._ending or self._start_end(reason)
         try:
             await asyncio.shield(ends)
         finally:
             await asyncio.wait({ends})
+
+    def _start_end(self, reason: str) -> asyncio.Future[None]:
+        self._ended = self._ended or 1000
+        ends = asyncio.ensure_future(self._end(reason))
+        self._ending = ends
+        return ends
 
     async def _end(self, reason: str) -> None:
         if self._ready:
@@ -93,7 +94,6 @@ class Link:
         return self._socket
 
     async def _heard(self) -> Welcome | dict[str, Any]:
-        """Read past failed pongs. A failed close can mask the frame code with 1006."""
         socket = self._up()
         while True:
             with suppress(OSError):
