@@ -59,12 +59,11 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
     for first in (None, old, path):
         run.opened(tmp_path, SLICES, State())
         old.write_text('{"auto":false}')
-        io.denied = first
-        choose("autoplay.on", True, True, fail=FULL)
-        io.denied = old
-        choose("mix.volume", 0.25, fail=FULL)
-        choose("mix.volume", 0.4, fail=FULL)
-        io.denied = None
+        with patch.object(io, "denied", first):
+            choose("autoplay.on", True, True, fail=FULL)
+            io.denied = old
+            choose("mix.volume", 0.25, fail=FULL)
+            choose("mix.volume", 0.4, fail=FULL)
     old.unlink()
     choose("autoplay.on", True, False, fail=FULL)
     pedal.write_text('{"voz":"high"}')
@@ -75,6 +74,7 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
     choose("voice.pedal_voice", "high", False, fail=FULL)
     path.write_bytes(whole({"mix.volume": 0.4, **OFF}))
     choose("mix.volume", 0.25, True, fail=FULL)
+    io.denied = path
     with patch.object(disk, "contents", return_value=disk.Unreadable("refused")):
         choose("mix.volume", 0.4, False, fail=FULL)
         choose("autoplay.on", False, fail=FULL)
