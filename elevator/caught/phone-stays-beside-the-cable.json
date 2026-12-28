@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/transports/run_home_networks_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T01:47:22+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "b94d5b12ad51ace70ce18b82af9cb8f3890d5c2de29cb2b46e1deff12fd7dc74"
+}

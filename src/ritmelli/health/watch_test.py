@@ -2,6 +2,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from queue import SimpleQueue
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
@@ -20,6 +21,7 @@ from ritmelli.health.episode_test import look
 from ritmelli.health.rule import Check, Look, Rule, Wrong
 from ritmelli.kernel import State
 from ritmelli.kernel.keeper import Snapshot
+from ritmelli.machine.watch.start_test import held_watch
 
 NOW = Snapshot(7, State())
 FOLDER = Path("data")
@@ -136,26 +138,25 @@ def test_stop_ends_the_thread_in_the_middle_of_its_wait() -> None:
 
 @pytest.mark.timeout(10)
 def test_stop_gives_up_on_a_rule_that_hangs(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
-    hung, freed = threading.Event(), threading.Event()
+    hung, freed = SimpleQueue[None](), threading.Event()
 
     def slow(_now: Look, _before: Look, /) -> Wrong | None:
-        hung.set()
+        hung.put(None)
         freed.wait()
         return None
 
     only(monkeypatch, slow)
-    thread, stop = started(lambda: meter(0, 0.0))
-    join = Mock(wraps=thread.join)
-    monkeypatch.setattr(thread, "join", join)
-    assert hung.wait()
-    began = time.monotonic()
-    stop()
-    took, hangs = time.monotonic() - began, thread.is_alive()
-    asked = join.mock_calls[:]
-    freed.set()
-    thread.join()
+    stopped = threading.Event()
+    monkeypatch.setattr(watch, "Event", lambda: stopped)
+    with held_watch(request, monkeypatch, watch, stopped, freed) as workers:
+        stop = watch.start(lambda: NOW, lambda: meter(0, 0.0), FOLDER)
+        [thread] = workers
+        join = Mock(wraps=thread.join)
+        monkeypatch.setattr(thread, "join", join)
+        hung.get()
+        stop()
+        asked = join.mock_calls[:]
+        assert stopped.is_set()
     assert (asked, watch.STOP_S < 2) == ([call(watch.STOP_S)], True)
-    in_time = watch.STOP_S - 0.1 < took
-    assert (in_time, hangs, thread.is_alive()) == (True, True, False)

@@ -1,8 +1,10 @@
 import json
 import os
 import sys
+import time
 from collections.abc import Callable
 from functools import partial
+from itertools import pairwise
 from pathlib import Path
 from threading import Lock
 from unittest.mock import Mock
@@ -223,13 +225,18 @@ def test_each_call_reads_and_changes_the_folder_only_in_its_turn(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     turn, seen = Lock(), list[bool]()
+    reads: list[str] = []
     full = [report(each, installation="a1") for each in IDS[:20]]
     seeded(tmp_path / "waiting", full)
     seeded(tmp_path / "sent", full, first=1)
+    (tmp_path / "waiting" / "torn.json").write_bytes(b"[]")
+    (tmp_path / "waiting" / "unreadable.json").mkdir()
 
     def watched(real: Callable[..., object]) -> Callable[..., object]:
         def call(path: Path, *args: object, **more: object) -> object:
             seen.append(turn.locked())
+            if real.__name__ in ("read_bytes", "sleep"):
+                reads.append(real.__name__)
             return real(path, *args, **more)
 
         return call
@@ -239,9 +246,12 @@ def test_each_call_reads_and_changes_the_folder_only_in_its_turn(
         monkeypatch.setattr(Path, name, watched(getattr(Path, name)))
     monkeypatch.setattr(os, "utime", watched(os.utime))
     monkeypatch.setattr(disk, "write_bytes", watched(disk.write_bytes))
+    monkeypatch.setattr(time, "sleep", watched(time.sleep))
     spool = Spool(tmp_path)
     put, sent = partial(spool.put, report("one")), partial(spool.sent, "one", START)
     for call in (put, spool.waiting, sent, partial(spool.drop, "one"), spool.clear):
         seen.clear()
         call()
         assert seen and all(seen)
+    assert ("read_bytes", "read_bytes") not in pairwise(reads)
+    assert spool.waiting() == []

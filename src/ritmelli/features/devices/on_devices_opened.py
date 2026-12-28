@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
+from ritmelli.features.devices.ops.track_open import track_open
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.ops.warned import warned
 from ritmelli.features.devices.state import DevicesState
@@ -18,8 +19,8 @@ def _kept(
 
 def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
     devices = state[DevicesState]
-    setup_ended, same_list = devices.list_reopens < 0, devices.list_reopens > 0
-    if not devices.inputs and not setup_ended:
+    opens_again, same_list = devices.list_reopens < 0, devices.list_reopens > 0
+    if not devices.inputs and not opens_again:
         return ()
     mic, headphones = devices.active_mic, devices.active_headphones
     mic_here = same_list or is_listed(mic, devices.inputs)
@@ -32,7 +33,7 @@ def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
         mic=_kept(kept.mic, mic_said, mic, mic_here),
         headphones=_kept(kept.headphones, said, headphones, headphones_here),
     )
-    mics, outputs = [DEFAULT, mic], [DEFAULT, headphones]
+    mics, outputs = [DEFAULT], [DEFAULT, headphones]
     if same_list:
         mics, outputs = [*mics, asked.mic], [*outputs, asked.headphones]
     default_since = (
@@ -40,9 +41,12 @@ def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
         or DEFAULT == devices.chosen_mic != asked.mic
         or DEFAULT == devices.chosen_headphones != asked.headphones
     )
-    stays = kept.mic in mics and kept.headphones in outputs
+    mic_stays = kept.mic in mics or is_listed(kept.mic, (mic,))
+    stays = mic_stays and (
+        kept.headphones in outputs or is_listed(kept.headphones, (headphones,))
+    )
     moved = default_since and moved_since_start(state, kept)
-    return () if stays and not moved and not setup_ended else (kept,)
+    return () if stays and not moved and not opens_again else (kept,)
 
 
 @on(DevicesOpened)
@@ -57,6 +61,7 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     elif asked.lane == "devices.choose_headphones":
         mic = devices.chosen_mic
     elif asked.lane != "devices.choose":
+        opened = track_open(opened, asked)
         return Outcome(warned(state.put(opened), event.mic, event.headphones))
     chosen = replace(opened, chosen_mic=mic, chosen_headphones=headphones)
     saved = (
@@ -66,6 +71,8 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     again: tuple[OpenDevices, ...] = ()
     if asked.lane == devices.choosing:
         again = _again(state.put(chosen), asked)
+        if again:
+            chosen = track_open(chosen)
         chosen = replace(chosen, choosing=None, list_reopens=len(again))
     return Outcome(
         warned(state.put(chosen), event.mic, event.headphones),
