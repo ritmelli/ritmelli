@@ -43,6 +43,7 @@ PLACES = (
     " aftermath.filter_log"
     " aftermath.filter_state"
     " aftermath.bookmarks"
+    " aftermath.crashes"
     " aftermath.updater_silent"
     " ritmelli-reports"
 ).split()
