@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.features.devices.choose_devices import ChooseDevices
 from ritmelli.features.devices.on_devices_opened import devices_opened
+from ritmelli.features.devices.ops.track_open import CHECKING, track_open
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Outcome, Result, State
@@ -24,7 +25,7 @@ def _missing(done: Outcome[Result]) -> str | None:
 @pytest.mark.parametrize(
     ("lane", "after"),
     [
-        (None, OPEN),
+        (None, replace(OPEN, mics_waiting=(CHECKING,))),
         (
             "devices.reader_reopen",
             replace(LOST, active_mic="Mic", active_headphones="Buds"),
@@ -35,7 +36,8 @@ def test_a_reopen_says_what_is_missing_and_ends_a_lost_reader_count_unless_its_r
     lane: str | None, after: DevicesState
 ) -> None:
     opened = DevicesOpened(OpenDevices("default", "default", lane=lane), "Mic", "Buds")
-    done = devices_opened(State().put(LOST), opened)
+    before = track_open(LOST) if lane is None else LOST
+    done = devices_opened(State().put(before), opened)
     seen = (done.state[DevicesState], done.effects, _missing(done))
     assert seen == (after, (), "devices.missing_both")
 
