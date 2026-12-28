@@ -22,8 +22,8 @@ FILES = {
 
 def test_pytest_supervision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     system, worker, report = Mock(), Mock(returncode=None), tmp_path / "result.xml"
-    for name in "ctypes Path time select terminate os signal print".split():
-        monkeypatch.setattr(mutate, name, getattr(system, name), raising=False)
+    for key in "ctypes Path time select terminate os signal print".split():
+        monkeypatch.setattr(mutate, key, getattr(system, key), raising=key != "print")
     monkeypatch.setattr(subprocess, "Popen", run := Mock(return_value=worker))
     system.ctypes.CDLL.return_value.prctl.side_effect = [0] * 17 + [-1]
     system.Path.return_value.read_bytes.side_effect = [b"12 34 "] + [b""] * 17
