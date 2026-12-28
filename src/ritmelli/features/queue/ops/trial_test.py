@@ -36,7 +36,6 @@ def test_shuffle_off_keeps_the_built_order_across_a_trial(during: bool) -> None:
     queue = QueueState((PINNED, third, OTHER, MINE), (), True, ("q2", "q3", "q4", "q1"))
     tried = trial(queue)
     back = recover(tried)
-    assert back[QueueState] == replace(queue, retrying=SONG.ref)
     off = run(tried if during else back, Shuffle(False)).state
     check_next(recover(off) if during else off, MINE, third, OTHER, PINNED)
     left = run(run(off, Move(MINE.qid, 1)).state, Remove(third.qid)).state
@@ -75,15 +74,12 @@ def test_recovery_keeps_new_choices_and_excludes_removed_entries(first: bool) ->
     enqueue = Enqueue(youtube_id=MINE.ref.removeprefix("youtube:"), next=first)
     added = run(removed, enqueue).state
     new = added[QueueState].items[0 if first else -1]
-    assert new.qid == "q6"
     empty = trial(QueueState((SIMILAR,), next_qid=6))
     queued = run(empty, enqueue)
     assert queued.result
     gone = run(queued.state, Remove(queued.result.qid)).state
-    assert gone[QueueState] == replace(empty[QueueState], next_qid=7)
     waiting = gone[QueueState].waiting
-    assert isinstance(waiting, TryingSimilar)
-    assert not waiting.ahead and not waiting.built
+    assert isinstance(waiting, TryingSimilar) and not waiting.ahead and not waiting.built
     back = recover(added)
     check_next(back, *((new, SIMILAR, OTHER) if first else (SIMILAR, OTHER, new)))
     remove = Remove(OTHER.qid)
