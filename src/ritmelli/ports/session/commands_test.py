@@ -19,7 +19,6 @@ def error(key: str, **params: str) -> dict[str, Any]:
     return {"error": {"key": key, "params": params}}
 
 
-ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 DONE: dict[str, Any] = {"ok": True, "rev": 10**6, "data": {}, "later": 1}
 FOLDER = "C:\\Users\\someone\\Music"
 FAILED: Any = (OSError(FOLDER), ServerDisconnectedError(FOLDER), Exception(FOLDER), {})
@@ -92,23 +91,23 @@ def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded
 
 
 def test_an_id_has_1_to_64_of_the_characters_allowed(recorded: Any, capfd: Any) -> None:
-    post, say = AsyncMock(return_value=DONE), AsyncMock()
-    bad = [c + b for b in ("", "b") for c in map(chr, range(1642)) if c not in ALLOWED]
+    safe = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+    post, say, ids = AsyncMock(return_value=DONE), AsyncMock(), [*safe, safe, safe[:32]]
+    bad = [c + b for b in ("", "b") for c in map(chr, range(1642)) if c not in safe]
     for id_ in ("", "a" * 65, "../a1", *(a + b for a in ("", "a", "a1") for b in bad)):
         with pytest.raises(Broken):
             taken(post, say, (id_, "skip")).send(None)
     assert (recorded, *capfd.readouterr()) == ([], "", "")
-    ids = [*ALLOWED, ALLOWED, ALLOWED[:32]]
     asyncio.run(taken(post, say, *((id_, "skip") for id_ in ids)))
     assert [c.args[2] for c in post.call_args_list] == ids
     assert [c.args[0]["id"] for c in say.call_args_list] == ids
 
 
-def test_a_refused_skip_stays_refused_after_a_burst() -> None:
+def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
     v, req = [(str(i), "volume") for i in range(524)], [(i, "request") for i in "bcdef"]
-    s0, s1, x = ("s0", "skip"), ("s1", "skip"), ("x", "skip")
-    fill = *req, *v[16:513], 11, ("a", "skip"), ("last", "stop"), 120, ("over", "stop")
-    wait = (*fill, 121, s0, 240, x, 360, x, 481), [*req[:4], ("a", "skip")], ("s0", 0)
+    s0, s1, x, a = [(i, "skip") for i in ("s0", "s1", "x", "a")]
+    fill = *req, *v[16:513], 11, a, ("last", "stop"), 12, a, 120, ("over", "stop")
+    wait = (*fill, 121, s0, 240, x, 360, x, 400, a, 481), [*req[:4], a], ("s0", 0)
     reuse = (s1, *v[16:514], 121, *v[514:], 122, s1, 242), v[514:522], ("s1", 9)
     for end, extra, saved in (reuse, wait):
         start, ran = (*v[:8], s0, 10, *v[8:16]), [*v[:16], *extra, ("y", "volume")]
@@ -116,8 +115,9 @@ def test_a_refused_skip_stays_refused_after_a_burst() -> None:
         assert asyncio.run(taken(post, say, *start, *end, ("y", "volume"))) == len(ran)
         assert [(c.args[2], c.args[0]) for c in post.mock_calls] == ran
         assert say.mock_calls.count(call(reply(*saved, error("session.too_many")))) == 2
+    assert say.mock_calls.count(call(reply("a", DONE["rev"], {"data": {}}))) == 3
     replies = [c.args[0] for c in say.mock_calls if c.args[0]["id"] == "x"]
-    assert replies == [reply("x", rev, error("session.too_many")) for rev in (523, 524)]
+    assert replies == [reply("x", rev, error("session.too_many")) for rev in (524, 525)]
 
 
 def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
