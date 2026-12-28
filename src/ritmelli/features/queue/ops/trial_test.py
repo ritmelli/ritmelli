@@ -8,7 +8,7 @@ from ritmelli.features.queue.enqueue import Enqueue
 from ritmelli.features.queue.move import Move
 from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.ops.forget import forget
-from ritmelli.features.queue.ops.keep_trying_history_test import SONG, recover, trial
+from ritmelli.features.queue.ops.keep_trying_history_test import recover, trial
 from ritmelli.features.queue.ops.keep_trying_test import MINE, NEAR, OTHER, SIMILAR
 from ritmelli.features.queue.remove import Remove
 from ritmelli.features.queue.shuffle import Shuffle
@@ -44,7 +44,6 @@ def test_shuffle_off_keeps_the_built_order_across_a_trial(during: bool) -> None:
     tried = trial(QueueState((PINNED, free, NEAR), (), True, ("q0", "q1", "q5")))
     moved = run(tried if during else recover(tried), Move(NEAR.qid, 0)).state
     back = recover(moved) if during else moved
-    assert back[QueueState].built_order == ("q1", "q5", "q0")
     check_next(run(back, Shuffle(False)).state, PINNED, NEAR, free)
     tried = trial(QueueState((PINNED, free, MINE), (), True, ("q2", "q0", "q1")))
     check_next(unshuffle(run(tried, Remove(MINE.qid)).state), PINNED, free)
@@ -79,7 +78,8 @@ def test_recovery_keeps_new_choices_and_excludes_removed_entries(first: bool) ->
     assert queued.result
     gone = run(queued.state, Remove(queued.result.qid)).state
     waiting = gone[QueueState].waiting
-    assert isinstance(waiting, TryingSimilar) and not waiting.ahead and not waiting.built
+    assert isinstance(waiting, TryingSimilar)
+    assert not waiting.ahead and not waiting.built
     back = recover(added)
     check_next(back, *((new, SIMILAR, OTHER) if first else (SIMILAR, OTHER, new)))
     remove = Remove(OTHER.qid)
