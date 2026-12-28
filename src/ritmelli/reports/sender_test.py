@@ -387,20 +387,20 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
             run.sender.start()
         assert Installation(tmp_path).id is None
     assert (len(run.rests), run.posted, names(Spool(tmp_path))) == (1, [], ["c"])
-    folder = tmp_path / "write"
-    closed(monkeypatch, folder, server)
-    run = Run(monkeypatch, folder)
-    run.put("a", installation=run.code.id)
-    monkeypatch.setattr(run.sender, "_run", run.sender.stop)
-    run.sender.start(NO)
-    run.join.assert_called_once_with(sender.disk.TRIES * sender.disk.STEP)
-    assert Installation(folder).id is None and not names(Spool(folder))
+    closed(monkeypatch, tmp_path / "write", server)
+    for saved, asked in product((NO, Choice("off", "3")), (False, True)):
+        run = Run(monkeypatch, tmp_path / "early")
+        run.code.draw(lambda: True)
+        run.put("a", installation=run.code.id, by_person=asked)
+        monkeypatch.setattr(run.sender, "_run", run.sender.stop)
+        run.sender.start(saved)
+        run.join.assert_called_once_with(sender.disk.TRIES * sender.disk.STEP)
+        assert Installation(run.root).id is None and not names(Spool(run.root))
 
 
 def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -> Run:
     monkeypatch = cleanup.enter_context(pytest.MonkeyPatch.context())
-    joining = cleanup.enter_context(ExitStack())
-    opened, *new = said
+    joining, (opened, *new) = cleanup.enter_context(ExitStack()), said
     asked, let_go = threading.Event(), threading.Event()
 
     class Worker(threading.Thread):

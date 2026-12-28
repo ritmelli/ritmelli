@@ -1,0 +1,31 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T00:05:11+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T19:33:13+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "PLR0915", "time": "2026-12-28T00:42:51+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "packed-module-constants", "time": "2026-12-28T01:30:19+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "F841", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "C901", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "reportUnusedVariable", "time": "2026-12-28T04:15:37+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "uv run pytest", "time": "2026-12-28T05:59:15+00:00", "tool": "pytest"},
+    {"file": "origin/main/src/ritmelli/reports/installation_test.py", "rule": "reportCallIssue", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/reports/sender_test.py", "rule": "reportCallIssue", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/reports/sender_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/reports/sender_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/transports/run_data_test.py", "rule": "reportCallIssue", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/I001/pr54.py", "rule": "reportUnusedImport", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/I001/pr68.py", "rule": "reportUnusedImport", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr250.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr250.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr250.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr284.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr284.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr284.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T08:49:04+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "36f0132cf2a15f3bd52236c3ddf35821b8c6d3320df412c0bf25a284ee405a51"
+}
