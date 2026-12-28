@@ -21,12 +21,12 @@ from ritmelli.storage.settings import run
 
 SLICES = (AutoplayState, DevicesState, MixState, VoiceState)
 CHOSEN: dict[str, Json] = {"mix.volume": 0.2, "devices.chosen_mic": "Usb mic"}
-ON: dict[str, Json] = {"autoplay.on": True}
-OFF: dict[str, Json] = {"autoplay.on": False}
+ON: dict[str, Json] = {"autoplay.on": True, "mix.monitor": False}
+OFF: dict[str, Json] = {"autoplay.on": False, "mix.monitor": True}
 
 
 def whole(values: dict[str, Json], /, **other: Json) -> bytes:
-    return json.dumps({"version": 1, "values": values, **other}).encode()
+    return json.dumps({"version": 1, "values": values, **other}, indent=1).encode()
 
 
 @pytest.fixture
@@ -75,9 +75,8 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
     old, pedal = path.with_name("config.json"), path.with_name("pedal_voz.json")
     pedal.write_text("{")
     for name, saved in (("autoplay.on", False), ("mix.auto_level", True)):
-        choose(name, saved, fail=FULL)
-        choose(name, not saved, True, fail=FULL)
-        choose(name, saved, False, fail=FULL)
+        for value, turns in ((saved, ()), (not saved, (True,)), (saved, (False,))):
+            choose(name, value, *turns, fail=FULL)
     path.write_bytes(whole({"mix.volume": 0.4}))
     for first in (None, old, path):
         run.opened(tmp_path, SLICES, State())
@@ -149,13 +148,11 @@ def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
 
 
 def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None:
-    path, off = io.path, whole(OFF)
+    path, off = io.path, whole(CHOSEN | OFF, later=7)
     for last, refused, between, after in (
-        (off, False, None, OFF),
-        (off, False, "replace", ON),
-        (off, False, "mtime", ON),
+        *((off, False, change, ON) for change in ("replace", "mtime")),
         (whole(ON), False, "bytes", OFF),
-        (off, False, "deny", OFF),
+        *((off, False, change, OFF) for change in (None, "deny")),
         (None, False, None, OFF),
         (off, True, None, ON),
         (off.decode().encode("utf-16"), False, None, ON),
@@ -172,9 +169,11 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
                 info = path.stat()
                 write = disk.write_bytes if between == "replace" else Path.write_bytes
                 write(path, off if between == "bytes" else path.read_bytes())
-                assert (path.stat().st_ino != info.st_ino) == (between == "replace")
                 stamp = info.st_mtime_ns + (2_000_000_000 if between == "mtime" else 0)
                 os.utime(path, ns=(stamp, stamp))
+                now = path.stat()
+                assert (now.st_ino != info.st_ino) == (between == "replace")
+                assert (now.st_size, now.st_mtime_ns) == (info.st_size, stamp)
             io.denied = path if n == 0 and between == "deny" else None
     io.swaps, io.at[1] = True, partial(path.write_bytes, off)
     io.at[2] = lambda: (path.write_bytes(b"{"), io.holds(False))
@@ -200,9 +199,7 @@ def test_all_swap_attempts(io: Disk, monkeypatch: pytest.MonkeyPatch) -> None:
         (0.00012, 0.009, 0.995, same, None),
         (0.0, 0.009, 0.0, spaced, None),
         (0.002, 0.009, 0.998, spaced, None),
-        (0.0, 0.3, 1.1, same, None),
-        (0.0, 0.98, 1.03, same, None),
-        (0.0, 1.2, 1.25, same, None),
+        *((0.0, w, t, same, None) for w, t in ((0.3, 1.1), (0.98, 1.03), (1.2, 1.25))),
         (0.0, 1.2, 0.0, same, path),
         (0.0, 1.2, 0.0, theirs, None),
     )

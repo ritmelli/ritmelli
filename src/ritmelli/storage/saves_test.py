@@ -97,7 +97,7 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def full(*_: object) -> None:
-        raise OSError(28, "No space left on device")
+        raise OSError(*FULL.args)
 
     disk.write(tmp_path / SETTINGS, {"version": 1, "values": {"mix.volume": False}})
     row: Json = {"id": "r1", "title": "One", "added": "2000"}
@@ -153,12 +153,10 @@ class Disk:
         monkeypatch.setattr(os, "fsync", self.fsync)
         monkeypatch.setattr(disk.time, "sleep", sleep)
 
-    def write(self, data: bytes | Path, refused: bool, delay: float, _: int) -> None:
-        self.now, self.denied = self.now + delay, self.path if refused else None
-        if isinstance(data, Path):
-            data.replace(self.path)
-        else:
-            self.path.write_bytes(data)
+    def write(self, data: bytes | Path, deny: bool, delay: float, _: int) -> int | Path:
+        path = self.path
+        self.now, self.denied = self.now + delay, path if deny else None
+        return data.replace(path) if isinstance(data, Path) else path.write_bytes(data)
 
     def holds(self, on: bool, *_: object) -> None:
         self.swaps, self.denied = on, self.path if on else None
