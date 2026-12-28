@@ -27,8 +27,8 @@ from pathlib import Path
 port = Path("port")
 sock = socket.create_server(("127.0.0.1", int(port.read_text()) if port.exists() else 0))
 port.write_text(str(sock.getsockname()[1]))
-if not Path("retry").exists():
-    Path("ready").touch()
+if not (ready := Path("ready")).exists():
+    ready.touch()
     time.sleep(30)
 """
 LISTENER = f"""import os, signal, subprocess, sys
@@ -101,6 +101,7 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
 
     monkeypatch.setattr(subprocess.Popen, "wait", timed_out)
     assert mutate.failure(tmp_path, [test]) == b"the tests ran past 120 s\n"
+    assert mutate.failure(tmp_path, [test]) is None
     if sys.platform == "linux":
         (tmp_path / "stall").touch()
         ready.unlink()
@@ -109,8 +110,7 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
             patch.setattr(mutate, "TESTS_TIMEOUT", 2)
             mutate.failure(tmp_path, [test])
         (tmp_path / "stall").unlink()
-    (tmp_path / "retry").touch()
-    assert mutate.failure(tmp_path, [test]) is None
+        assert mutate.failure(tmp_path, [test]) is None
 
 
 @pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM])

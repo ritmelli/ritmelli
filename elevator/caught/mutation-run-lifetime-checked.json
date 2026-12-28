@@ -2,5 +2,5 @@
   "caught": [
     {"file": "tools/mutation/mutate.py", "rule": "packed-module-constants", "time": "2026-12-28T00:06:17+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "d557407c2b3531ab832f0dfa5bcd18d6f03c37e75924d52d0284adf88bfc2aeb"
+  "fingerprint": "c8bf1b766c1c0a54deadbd41819cc96d9352cc11c6a7fb669fc305af74046e18"
 }
