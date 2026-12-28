@@ -32,7 +32,7 @@ from ritmelli.audio.feeder import (
     OpenDecoder,
     QuickSoundBank,
 )
-from ritmelli.audio.growing import complete, streaming
+from ritmelli.audio.growing import Growing, streaming
 from ritmelli.audio.live_input import OpenLive
 from ritmelli.audio.loudness.meter import gain_db
 from ritmelli.audio.messages import (
@@ -357,7 +357,9 @@ class Sound:
                 if feed is None or not feed.keep_waveform or feed.tag != key:
                     continue
                 stream = feed.stream
-                if complete(stream):
+                if not streaming(stream) or (
+                    isinstance(stream, Growing) and stream.finished
+                ):
                     break
             else:
                 return None
@@ -534,16 +536,9 @@ class Sound:
     def _planned(
         self, prepare: Prepare, feeder: Feeder, out: Kept, into: Kept
     ) -> Planned | Plan:
-        before = prepare[3]
-        if before is not None and not complete(out.stream):
-            if out.bent is None:
-                frames = out.first * BLOCK + sum(map(len, out.blocks))
-                end = out.seconds + frames / RATE
-            else:
-                last = len(out.blocks) - 1
-                end = second(out, last) + len(out.blocks[last]) / RATE
-            if end < before:
-                return replace(VOLUME, reason="no_end")
+        before, end = prepare[3], out.stream_end
+        if before is not None and end is not None and end < before:
+            return replace(VOLUME, reason="no_end")
         out_db, in_db = map(self._db, prepare[1], (out, into))
         splice, generation = self._mixer.splice, prepare[0].generation
         now, bend = (

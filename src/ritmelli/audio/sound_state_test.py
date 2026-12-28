@@ -1,10 +1,11 @@
 from itertools import groupby
 from typing import Any
 
+import numpy as np
 import pytest
 
 from ritmelli.audio import messages
-from ritmelli.audio.a_to_b_test import Gate, Polls, Told, next_track, rigged
+from ritmelli.audio.a_to_b_test import Gate, Polls, Told, next_track, rigged, started
 from ritmelli.audio.beat.downbeat_test import planted
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.meters import Levels
@@ -15,6 +16,8 @@ from ritmelli.audio.lap_test import no_dll
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound import Metered, Sound
 from ritmelli.audio.sound_test import Realtime, drawer, reading
+from ritmelli.audio.transition.both_plan_test import NEXT_106
+from ritmelli.audio.transition.fade_plan_test import NEXT, OUT
 from ritmelli.audio.transition.planner import Planned, plan
 
 
@@ -92,3 +95,22 @@ def test_the_planner_plans_with_the_downbeat_model_given_to_the_sound(
         sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
         assert told.wait(Planned)
     assert heard == [model]
+
+
+@pytest.mark.timeout(30)
+def test_a_cancelled_bend_keeps_the_stream_end_for_the_plan_and_deck(text: str) -> None:
+    tapes = (Tape(np.concatenate(x.blocks), None) for x in (OUT, NEXT_106, NEXT))
+    with rigged(text, told := Told(), opener(*tapes), on_air="https://a") as (sound, _):
+        sound.prepare(next_track(2, "b.webm"), (None, None), told, 98.0)
+        [first] = told.plans()
+        assert first.plan.speed_out > 1
+        sound.arm(started(first, 2))
+        sound.drop()
+        assert told.wait(messages.SpliceDone)
+        sound.prepare(next_track(3, "c.webm"), (None, None), told, 98.0)
+        assert told.plans(2)[1].file_end == 98.0
+        sound.drop()
+        sound.send(messages.Continue(6, 0))
+        with told.changed:
+            [end] = told.changed.wait_for(lambda: told.of(messages.Ended), 15)
+        assert end.seconds == 98.0

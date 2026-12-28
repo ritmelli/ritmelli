@@ -142,7 +142,7 @@ class Kept(NamedTuple):
     ended: bool
     lufs: float | None
     bent: tuple[int, Sequence[float]] | None = None
-    stream: str = ""
+    stream_end: float | None = None
 
 
 def relabel(
@@ -215,6 +215,8 @@ class Reading:
         self.ended = False
         self.prepared = prepared
         self.sent = 0
+        self.skipped = 0
+        self.end: float | None = None
         self.shift = 0
         self.bent: tuple[int, Sequence[float]] | None = None
 
@@ -280,9 +282,8 @@ class Feeder:
         first, blocks = kept
         feed, lufs = reading.feed, reading.measuring.lufs
         seconds, bent = feed.seconds + reading.shift / RATE, reading.bent
-        return Kept(
-            feed.generation, seconds, first, [*blocks], ended, lufs, bent, feed.stream
-        )
+        end = reading.end
+        return Kept(feed.generation, seconds, first, [*blocks], ended, lufs, bent, end)
 
     def forget(self) -> None:
         self._keeping = None
@@ -425,6 +426,8 @@ class Feeder:
             if whole and reading.feed.keep_waveform and frames and not live:
                 self._waves.finish(key)
             reading.measuring.stop(whole)
+        end = feed.seconds + (frames - reading.skipped) / RATE
+        reading.end = None if complete(reading.feed.stream) else end
         reading.ended = True
         self._until(feed, partial(self._drained, reading))
         return frames, reason
@@ -449,6 +452,7 @@ class Feeder:
     def _hold(self, reading: Reading, block: NDArray[np.float32]) -> None:
         if len(block) < BLOCK and reading.sent and not reading.waiting:
             if self._deck.starved and not complete(reading.feed.stream):
+                reading.skipped += len(block)
                 return
         reading.waiting.append(block)
         reading.count += 1
@@ -506,10 +510,7 @@ class Feeder:
         if self._keeping != generation:
             reading.kept = None
         elif reading.kept is None:
-            blocks = self._deck.pending(generation)
-            if blocks and (tail := reading.sent % BLOCK):
-                blocks.append(blocks.pop()[:tail])
-            blocks.extend(reading.waiting)
+            blocks = [*self._deck.pending(generation), *reading.waiting]
             reading.kept = (reading.count - len(blocks), blocks)
 
     def _put(self, reading: Reading, block: NDArray[np.float32], limit: int) -> bool:
@@ -522,6 +523,7 @@ class Feeder:
         if not self._until(feed, lambda: self._deck.generation == feed.generation):
             return
         if frames:
+            self._deck.decoded = feed.generation, reading.end
             self._deck.end(feed.generation, reading.sent)
         else:
             self._deck.fail(feed.generation, reason)

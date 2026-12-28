@@ -39,6 +39,7 @@ class Deck:
         self._missed: int | None = None
         self._played = 0
         self._start = 0.0
+        self.decoded: tuple[int, float | None] = (0, None)
         self._end: tuple[int, int] | None = None
         self._fail: tuple[int, str] | None = None
         self._rewind: tuple[int, int] | None = None
@@ -170,6 +171,9 @@ class Deck:
 
     @property
     def seconds(self) -> float:
+        generation, end = self.decoded
+        if generation == self.generation and end is not None and self.ended:
+            return end
         frames = self._end_frames()
         played = self._played if frames is None else min(self._played, frames)
         return self._start + played / RATE

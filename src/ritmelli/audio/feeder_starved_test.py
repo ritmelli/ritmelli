@@ -23,9 +23,8 @@ from ritmelli.audio.messages import BLOCK, RATE
 def test_only_an_isolated_stream_fragment_after_a_missed_read_stays_silent(
     stream: str, blocks: int, miss_after: int, played: list[float]
 ) -> None:
-    deck = Deck(2)
+    deck, tape = Deck(2), Gate(music(1.0, 2.0, 3.0)[: blocks * BLOCK + 168], miss_after)
     deck.switch(1, 32.2)
-    tape = Gate(music(1.0, 2.0, 3.0)[: blocks * BLOCK + 168], miss_after)
     feeder = Feeder(deck, opener(tape), 2, 1, {})
     feeder.keep(1)
     with feeding(feeder):

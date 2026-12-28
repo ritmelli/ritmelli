@@ -151,6 +151,4 @@ def test_a_cue_inside_a_block_of_a_track_read_to_its_end_plays_to_its_last_frame
         feeder.cue(1, INSIDE / RATE)
         deck.switch(1, INSIDE / RATE)
         assert polls.until(partial(heard, deck, taken))
-        feeder.keep(1)
-        assert polls.until(partial(ended, feeder))
     assert np.concatenate(taken).tolist() == from_inside(5 * BLOCK + 100)

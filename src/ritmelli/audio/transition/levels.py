@@ -10,6 +10,8 @@ from ritmelli.audio.transition.tuning import LEVELS_MAX
 
 
 def second(kept: Kept, block: int) -> float:
+    if kept.stream_end is not None and block == len(kept.blocks):
+        return kept.stream_end
     read, bent = kept.first + block, kept.bent
     if bent is None or read < bent[0]:
         return kept.seconds + read * BLOCK / RATE
