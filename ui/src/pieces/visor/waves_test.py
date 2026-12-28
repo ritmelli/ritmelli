@@ -195,3 +195,42 @@ for (const when of ["starting", "started", "named"]) {
         ["started", [["shelf:one", False]], True, 1, 4],
         ["named", [["shelf:one", True]], True, 1, 4],
     ]
+
+
+def test_both_tabs_get_the_next_record_when_the_first_read_outlasts_its_reply() -> None:
+    told = ran("""
+role = "pc";
+await pass(1);
+const tabs = await Promise.all([1, 2].map(id => import(process.argv[1] + "/pieces/visor/waves.js?" + id)));
+const long = "shelf:long", short = "shelf:short";
+const screen = { current: true, online: true };
+const calls = [];
+const timeout = 10000;
+let free = now;
+function read(_, { ref }) {
+  calls.push(ref);
+  free = Math.max(free, now) + (ref === long ? 16000 : 0);
+  const wait = free - now;
+  const reply = wait > timeout
+    ? { ok: false, error: { key: "kernel.timeout" } }
+    : { ok: true, data: { columns: "AQID" } };
+  return new Promise(resolve => setTimeout(resolve, Math.min(wait, timeout), reply));
+}
+async function play(ref) {
+  screen.state = { playback: { track: { ref } } };
+  for (const tab of tabs) tab.ask({ mirror: screen, send: read });
+  await settled();
+}
+await play(long);
+await pass(11);
+await play(short);
+await pass(22);
+await play(short);
+say(tabs.map(tab => tab.waveOf(short)?.count));
+await play(long);
+say(calls);
+""")
+    assert told == [
+        [[1, 1]],
+        [["shelf:long", "shelf:short", "shelf:short", "shelf:long"]],
+    ]

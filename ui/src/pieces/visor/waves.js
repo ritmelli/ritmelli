@@ -7,7 +7,8 @@
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
- *   from its file, is asked once unless the page already has its waveform. If there is no reply, the page can try
+ *   from its file, is asked once unless the page already has its waveform. Tabs already waiting for the same
+ *   record share a timeout, since the worker can still be reading it. If there is no reply, the page can try
  *   again on the first state of a new connection. Any other track is asked again after AGAIN_MS even when its waveform
  *   did not grow. The deck reads its stream, and a jump back fills what a jump ahead skipped. After a failure the
  *   page tries up to RETRIES more times in a row while the track stays on the deck.
@@ -122,13 +123,14 @@ function giveUp(ref) {
 }
 
 /**
- * Hiding or leaving the page cancels its wait. Once the lock is granted, abort only removes the listeners and the
- * page holds the lock until the reply. A hidden page asks only for a free turn. If it is back in view by the time
- * it hears of a refusal, it waits. A skipped turn calls send(false). With no locks, send(true) runs at once.
+ * A tab holds a shared lock for a shelf record while waiting for and taking its turn. A timeout queues an exclusive
+ * lock for that record. The other holders see it pending and skip the same read. Once they leave, it clears itself.
+ * A page out of view tries only for a free turn. Hiding or leaving cancels a wait but lets a read finish.
+ * @param {string} ref
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
  * @returns {Promise<Reply>}
  */
-async function inTurn(send) {
+async function inTurn(ref, send) {
   const away = document.hidden;
   const turn = new AbortController();
   const { signal } = turn;
@@ -138,12 +140,27 @@ async function inTurn(send) {
     }, { signal });
     addEventListener("pagehide", () => turn.abort(), { signal });
   }
+  const options = away ? { ifAvailable: true } : { signal };
+  const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
+  const take = () => navigator.locks.request("waveform", options, async (lock) => {
+    if (!lock) return null;
+    if (record) {
+      const { pending } = await navigator.locks.query();
+      if (pending?.some(({ name, mode }) => name === record && mode === "exclusive")) return noReply();
+    }
+    const mine = away || (!signal.aborted && !document.hidden);
+    turn.abort();
+    const got = await send(mine);
+    if (record && !got.ok && got.error.key === "kernel.timeout") {
+      navigator.locks.request(record, () => {}).catch(noReply);
+    }
+    return got;
+  });
   try {
-    return await navigator.locks.request("waveform", away ? { ifAvailable: true } : { signal }, (lock) => {
-      turn.abort();
-      if (!lock && !document.hidden) return inTurn(send);
-      return send(away ? lock !== null : !document.hidden);
-    });
+    const got = record
+      ? await navigator.locks.request(record, { ...options, mode: "shared" }, (lock) => lock && take())
+      : await take();
+    return got ?? (document.hidden ? send(false) : inTurn(ref, send));
   } catch {
     return send(!signal.aborted);
   } finally {
@@ -162,7 +179,7 @@ function waveform(tools, ref) {
   if (pending) return pending;
   const { send, mirror } = tools;
   let sentOn = -1;
-  const reply = asking.then(() => inTurn((mine) => {
+  const reply = asking.then(() => inTurn(ref, (mine) => {
     const started = ref === onDeck && !mirror.state.playback?.starting;
     if (mine && !reconnecting && !mirror.away && mirror.current && (started || named.has(ref))) {
       sentOn = connection;
