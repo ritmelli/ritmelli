@@ -85,9 +85,9 @@ def test_an_alarm_inside_set_reaches_the_caller_after_the_event_is_set(
 
 
 def interrupted_join(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, *, alive: bool = False
 ) -> tuple[Mock, Mock, Callable[[], None]]:
-    request, worker = Mock(), Mock(is_alive=lambda: False)
+    request, worker = Mock(), Mock(is_alive=lambda: alive)
     clock = cleanup_clock(monkeypatch)
     stopped, freed = threading.Event(), threading.Event()
     worker.join.side_effect = [InterruptedError, None]
@@ -102,13 +102,24 @@ def interrupted_join(
 def test_a_watch_that_ignores_stop_gets_no_more_time_after_an_interrupted_join(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    worker, clock, finish = interrupted_join(monkeypatch)
-    clock.sleep.side_effect = AssertionError("waited past the deadline")
-    clock.monotonic.return_value = CLEANUP_S
-    monkeypatch.setattr(threading, "enumerate", lambda: [worker])
-    with pytest.raises(AssertionError, match="did not stop"):
-        finish()
-    worker.join.assert_called_with(0)
+    def check_retry(elapsed: float, *, alive: bool) -> None:
+        with monkeypatch.context() as patch:
+            worker, clock, finish = interrupted_join(patch, alive=alive)
+
+            def wait(seconds: float) -> None:
+                clock.monotonic.return_value += seconds
+
+            clock.monotonic.return_value = elapsed
+            clock.sleep.side_effect = AssertionError("waited past the deadline")
+            worker.join.reset_mock()
+            worker.join.side_effect = wait
+            patch.setattr(threading, "enumerate", lambda: [worker])
+            with pytest.raises(AssertionError, match="did not stop"):
+                finish()
+            worker.join.assert_called_once_with(CLEANUP_S - elapsed)
+
+    check_retry(CLEANUP_S, alive=False)
+    check_retry(10.0, alive=True)
 
 
 def test_cleanup_waits_for_a_worker_still_listed_after_the_second_join(
