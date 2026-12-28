@@ -36,7 +36,7 @@ class Retry(NamedTuple):
     """Where to start again after an error, even if the app closes before then."""
 
     bookmark: Json
-    error: OSError
+    error: OSError | Stopped
 
 
 Reader = Callable[[Opening, Json], Json | Retry]

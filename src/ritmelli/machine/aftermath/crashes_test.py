@@ -28,9 +28,8 @@ TICKS_FROM = datetime(1601, 1, 1, tzinfo=UTC)
 
 
 class PC:
-    """Its clock, at NOW first, its event log, the oldest event first, each with one
-    more text after the path than the one before, the folder of its journal, and what
-    the reader told."""
+    """Its clock at NOW, its event log, the oldest event first, each with one more text
+    after the path than the one before, and what the reader told."""
 
     def __init__(self, logs: Path, recorded: Told, patch: pytest.MonkeyPatch) -> None:
         self.log, self.recorded, self.bookmark = list[Logged](), recorded, "null"

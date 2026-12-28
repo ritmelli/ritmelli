@@ -92,7 +92,8 @@ def _crash(logged: Logged, app: Path, /) -> Crash | None:
             named = "system" if by_task else process
             began = math.inf
             with contextlib.suppress(ValueError, OverflowError):
-                began = int(ticks, 16) / TICKS_IN_1_S - FROM_1601_TO_1970_S
+                if value := int(ticks, 16):
+                    began = value / TICKS_IN_1_S - FROM_1601_TO_1970_S
             crash = Crash(logged, named, int(exception, 16), int(pid, 16), began)
     return crash
 
@@ -140,13 +141,16 @@ def _lives(logs: Path, stopped: Event, /) -> dict[int, list[Life]]:
 def _named(
     crash: Crash, lives: dict[int, list[Life]], /
 ) -> tuple[LiteralString, bool] | None:
-    """Windows reuses pids, so the start must fit the lifetime of the crashed program.
-    Wait for the child record before assuming the app crashed before its start line."""
+    """A clock change can overlap uses of a pid. Take the closest start."""
     if crash.process != "app":
         return crash.process, crash.process == "system"
-    for life in lives.get(crash.pid, ()):
-        if crash.began - SLACK_S <= life.began <= crash.logged.at + SLACK_S:
-            return life.process, not life.reported
+    matches = (
+        life
+        for life in lives.get(crash.pid, ())
+        if crash.began - SLACK_S <= life.began <= crash.logged.at + SLACK_S
+    )
+    if life := min(matches, key=lambda x: abs(x.began - crash.began), default=None):
+        return life.process, not life.reported
     return None if abs(time.time() - crash.logged.at) < SETTLED_S else ("app", True)
 
 
@@ -213,12 +217,12 @@ def crashes(opening: Opening, bookmark: Json, /) -> Json | Retry:
         told = deque(ours, MOST)
         of_the_app = any(crash.process == "app" for crash in told)
         lives = _lives(opening.logs, opening.stopped) if of_the_app else {}
-    except OSError as error:
+        if opening.stopped.is_set():
+            raise Stopped
+    except (OSError, Stopped) as error:
         if last or not window:
             raise
         return Retry(window.save(), error)
-    if opening.stopped.is_set():
-        raise Stopped
     save = window.save if window else _bookmark
     for crash in reversed(told):
         if (named := _named(crash, lives)) is None:

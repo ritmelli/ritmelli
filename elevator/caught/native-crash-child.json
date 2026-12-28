@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/machine/aftermath/setup_log_test.py", "rule": "reportCallIssue", "time": "2026-12-28T16:49:11+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/machine/aftermath/setup_log_test.py", "rule": "uv run pytest", "time": "2026-12-28T16:51:48+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "ef1fbee43bea8a38a6d5fccb50b5af8f8276b7238dc9265c32136242be187728"
+  "fingerprint": "6c7aa64bc9bd37f23a60ba57776c627e9100fc18d7d6dddab00104ef20c954a7"
 }

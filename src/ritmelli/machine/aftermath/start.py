@@ -43,8 +43,8 @@ class Reading:
     """The file keeps the bookmark of each reader in a line of JSON of its own, so a
     line that a power cut damaged loses only that one. While the file cannot be read, no
     reader runs: with no bookmark it would tell twice or never. What breaks leaves
-    one fault until it goes well again. A reader that ends once the app closes leaves no
-    bookmark: the journal can be closed too, and it is better told twice than lost."""
+    one fault until it goes well again. At shutdown only a retry is safe to save:
+    the journal may already be closed, so a reader must not advance past a record."""
 
     def __init__(self, file: Path, opening: Opening, /) -> None:
         self._file, self._opening = file, opening
@@ -60,7 +60,6 @@ class Reading:
             self._apart(name, partial(self._read, name))
             if self._opening.stopped.is_set():
                 return
-            self._apart("bookmarks", self._save)
 
     def _apart(self, name: str, act: Callable[[], object], /) -> None:
         try:
@@ -86,9 +85,14 @@ class Reading:
     def _read(self, name: str, /) -> None:
         kept = readers[name](self._opening, self._bookmarks.get(name))
         if isinstance(kept, Retry):
-            self._bookmarks[name] = kept.bookmark
+            self._keep(name, kept.bookmark)
             raise kept.error
-        self._bookmarks[name] = kept
+        if not self._opening.stopped.is_set():
+            self._keep(name, kept)
+
+    def _keep(self, name: str, bookmark: Json) -> None:
+        self._bookmarks[name] = bookmark
+        self._apart("bookmarks", self._save)
 
     def _save(self) -> None:
         each = [json.dumps({name: kept}) for name, kept in self._bookmarks.items()]

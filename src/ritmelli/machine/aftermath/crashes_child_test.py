@@ -1,6 +1,5 @@
 import json
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
 from typing import LiteralString
@@ -12,7 +11,6 @@ from ritmelli import diagnostics
 from ritmelli.diagnostics.calls import Record, moment
 from ritmelli.diagnostics.journal import FILE
 from ritmelli.machine.aftermath import crashes, start
-from ritmelli.machine.aftermath.crashes import SETTLED_S, SLACK_S
 from ritmelli.machine.aftermath.crashes_test import PC, T
 from ritmelli.machine.aftermath.crashes_test import pc as pc
 from ritmelli.machine.aftermath.readers import Opening, Stopped, lines, readers
@@ -32,46 +30,41 @@ def written(record: Record, at: float, /, **others: object) -> bytes:
     return json.dumps(told).encode() + b"\n"
 
 
-def child(
-    pc: PC,
-    process: LiteralString,
-    pid: int,
-    began: float,
-    ended: float,
-    *,
-    opens: bool = True,
-) -> bytes:
-    numbers = {"exit": 0xC0000005, "pid": pid}
-    diagnostics.child(process, opens=opens, seconds=ended - began, **numbers)
-    return written(pc.recorded.pop(), ended)
+def child(pc: PC, name: LiteralString, pid: int, seconds: float) -> Record:
+    diagnostics.child(name, opens=True, seconds=seconds, exit=0xC0000005, pid=pid)
+    return pc.recorded.pop()
 
 
 def test_the_start_time_distinguishes_children_that_reuse_a_pid(pc: PC) -> None:
-    copy = child(pc, "source", 20, T - 4000, T - 3700)
-    late = child(pc, "source", 30, T - 3000, T - 2900, opens=False)
-    analysis = child(pc, "analysis", 20, T - 2000, T - 1990)
-    changer = child(pc, "voice_changer", 10, T - 1000, T - 900)
+    copy = written(child(pc, "source", 20, 300), T - 3700)
+    reused = written({"kind": "start", "pid": 20}, T - 4000.5)
+    late = written(child(pc, "source", 30, 100), T - 2900, opens=False)
+    analysis = written(child(pc, "analysis", 20, 10), T - 1990)
+    changer = written(child(pc, "voice_changer", 10, 100), T - 900)
+    source = written(child(pc, "source", 4000, 4), T + 120)
+    app = written({"kind": "start", "pid": 4000}, T + 100.1)
     (pc.logs / COPY).write_bytes(copy)
-    (pc.logs / FILE).write_bytes(late + analysis + changer)
+    (pc.logs / FILE).write_bytes(reused + late + analysis + changer + source + app)
     pc.turn()
     crashed = [
         (20, T - 4000, T - 3701, ("source", False)),
         (30, T - 3000, T - 2901, ("source", True)),
         (20, T - 2000, T - 1991, ("analysis", False)),
-        (10, T - 1000 + SLACK_S, T - 901, ("voice_changer", False)),
-        (10, T - 999.5 + SLACK_S, T - 901, ("app", True)),
-        (10, T - 1100, T - 1000 - SLACK_S, ("voice_changer", False)),
-        (10, T - 1100, T - 1000.5 - SLACK_S, ("app", True)),
+        (10, T - 999, T - 901, ("voice_changer", False)),
+        (10, T - 998.5, T - 901, ("app", True)),
+        (10, T - 1100, T - 1001, ("voice_changer", False)),
+        (10, T - 1100, T - 1001.5, ("app", True)),
+        (4000, T + 100, T + 130, ("app", True)),
     ]
     for pid, began, at, _ in crashed:
         pc.crash(f"{pid:x}", at, "ritmelli.exe", began=began)
     named = [(process, pid, opens) for pid, _, _, (process, opens) in crashed]
     assert pc.turn() == named
-    pc.crash("a", T - 901, "ritmelli.exe", began=T - 1000)
-    bad = pc.log[-1]
-    texts = (*bad.texts[:9], "f" * 300, *bad.texts[10:])
-    pc.log[-1] = bad._replace(texts=texts)
-    assert pc.turn() == [("app", 10, True)]
+    for ticks in ("f" * 300, "0x0"):
+        pc.crash("a", T - 901, "ritmelli.exe", began=T - 1000)
+        bad = pc.log[-1]
+        pc.log[-1] = bad._replace(texts=(*bad.texts[:9], ticks, *bad.texts[10:]))
+        assert pc.turn() == [("app", 10, True)]
 
 
 def test_a_child_exit_and_its_windows_crash_open_one_report(pc: PC) -> None:
@@ -108,9 +101,10 @@ def test_a_wait_for_the_child_holds_later_crashes_even_at_the_limit(pc: PC) -> N
     pc.crash("1", pc.now, "ritmelli.exe", account=SY)
     pc.crash("2", pc.now, "ritmelli.exe", began=T)
     pc.crash("3", pc.now, "audiodg.exe")
-    line = child(pc, "source", 2, T, pc.now + 0.3)
+    ended = pc.now + 0.3
+    line = written(child(pc, "source", 2, ended - T), ended)
     assert pc.turn() == [("system", 1, True)]
-    pc.now += SETTLED_S - 0.5
+    pc.now += 59.5
     assert pc.turn() == []
     started = written({"kind": "start", "opens": False, "pid": 4}, T + 2)
     other = {**json.loads(line), "kind": "crash", "pid": 5}
@@ -121,14 +115,11 @@ def test_a_wait_for_the_child_holds_later_crashes_even_at_the_limit(pc: PC) -> N
     assert pc.turn() == named
     pc.crash("5", pc.now, "ritmelli.exe")
     assert pc.turn() == []
-    pc.now += SETTLED_S
+    pc.now += 60
     assert pc.turn() == [("app", 5, True)]
 
 
 def test_a_wait_without_a_bookmark_survives_a_restart(pc: PC) -> None:
-    def opened_after(began: float) -> None:
-        pc.ran_before({"at": datetime.fromtimestamp(began, UTC).isoformat()}, began)
-
     crashed = pc.now
     for older in ((), (T - 1,), (T, T - 1)):
         pc.log.clear()
@@ -136,10 +127,10 @@ def test_a_wait_without_a_bookmark_survives_a_restart(pc: PC) -> None:
         for at in older:
             pc.crash("1", at, "audiodg.exe")
         pc.crash("2", crashed, "ritmelli.exe")
-        opened_after(T)
+        pc.ran_before(moment(T, 0))
         assert pc.turn() == [("filter", 1, False)] * (T in older), older
-        pc.now += SETTLED_S
-        opened_after(pc.now)
+        pc.now += 60
+        pc.ran_before(moment(pc.now, 0), pc.now)
         pc.crash("3", T - 2, "audiodg.exe")
         named = [("app", 2, True), ("filter", 3, False)]
         assert [pc.turn(), pc.turn()] == [named, []], older
@@ -153,17 +144,28 @@ def test_a_short_read_can_stop_and_then_resume_during_rotation(pc: PC) -> None:
         elif (live := pc.logs / FILE).exists():
             live.replace(pc.logs / COPY)
 
-    pc.turn()
+    def reopen() -> list[tuple[str, bool]]:
+        pc.recorded.clear()
+        start.Reading(pc.logs / start.FILE, Opening(pc.logs, Event())).turn()
+        return [(r["process"], r["opens"]) for r in pc.recorded]
+
+    pc.patch.setattr(start, "readers", {"crashes": readers["crashes"]})
     pc.patch.setattr(crashes, "lines", turned)
+    pc.ran_before(moment(T, 0))
+    pc.now = T + 50
     (pc.logs / COPY).write_bytes(b"")
-    (pc.logs / FILE).write_bytes(child(pc, "source", 2, T - 9, T))
+    app = written({"kind": "start", "pid": 1}, T)
+    (pc.logs / FILE).write_bytes(app + written(child(pc, "source", 2, 9), T))
+    pc.crash("3", T - 1, "audiodg.exe")
     pc.crash("2", T, "ritmelli.exe", began=T - 9)
+    pc.crash("1", T + 5, "ritmelli.exe", began=T)
     closing = True
     with pytest.raises(Stopped):
-        pc.turn()
+        reopen()
     assert pc.recorded == []
     closing = False
-    assert [pc.turn(), pc.turn()] == [[("source", 2, False)], []]
+    pc.ran_before(moment(pc.now, 0), pc.now)
+    assert [reopen(), reopen()] == [[("source", False), ("app", True)], []]
 
 
 def test_a_damaged_line_loses_only_itself_and_a_refused_journal_loses_no_crash(
@@ -183,7 +185,7 @@ def test_a_damaged_line_loses_only_itself_and_a_refused_journal_loses_no_crash(
     start.Reading(marks, opening).turn()
     assert [r["where"] for r in pc.recorded] == ["aftermath.crashes"]
     (pc.logs / FILE).rmdir()
-    line = child(pc, "source", 2, T - 9, T)
+    line = written(child(pc, "source", 2, 9), T)
     deep = b'{"pid": ' + b"[" * 20_000 + b"\n"
     huge = written(json.loads(line), T, numbers={"pid": 2, "seconds": 10**400})
     damaged = [b'{"pid": \xff}\n', deep, huge, line.replace(b'Z"', b'0"')]
