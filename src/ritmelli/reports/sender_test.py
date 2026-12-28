@@ -284,8 +284,8 @@ def test_a_no_counts_from_the_next_report_on(
     assert (asked.count("a"), asked.count("f"), recorded) == (2, 5, [])
 
     whens = ("asks", "connects", "answers", "draws", "posts", "sleeps")
-    orders = ((NO, YES), (OLDER, YES), (NO,)) * 2
-    reads = (("reads", (no, YES)) for no in (NO, Choice("off", "3")))
+    orders, off = ((NO, YES), (OLDER, YES), (NO,)) * 2, Choice("off", "3")
+    reads = (("reads", (NO, YES)), ("reads", (off, YES)), ("reads", (off,)))
     for n, (when, said) in enumerate((*zip(whens, orders, strict=True), *reads)):
         run, codes = chosen(tmp_path / str(n), when, *said, fail=when in whens[1::2])
         left = "ac" if when == "posts" else "cc"
@@ -293,9 +293,9 @@ def test_a_no_counts_from_the_next_report_on(
         assert (run.tries, len(recorded)) == (2 + (when in whens[1:3]), n + 1)
         assert run.rests[0] == (0, None)
         assert when != "sleeps" or run.rests[3] == (0, None)
-        after = Installation(run.root)
-        assert len(codes) == 2 and codes.isdisjoint((run.rests[3][1], after.id))
-        assert run.code.id == after.id and (after.id is None) == (said == (NO,))
+        after = Installation(run.root).id
+        assert len(codes) == 2 and codes.isdisjoint((run.rests[3][1], after))
+        assert run.code.id == after and (after is None) == (said[-1].choice == "off")
     single = (("a", (OLDER,)), ("b", (ONE, OLDER)), ("c", (NO, YES)))
     for each, said in (*single, ("d", (OLDER,)), ("e", (ONE,))):
         when = "answers" if each == "a" else "connects"

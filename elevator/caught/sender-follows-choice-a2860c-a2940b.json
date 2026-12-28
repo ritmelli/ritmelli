@@ -10,5 +10,5 @@
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "reportUnusedVariable", "time": "2026-12-28T04:15:37+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "uv run pytest", "time": "2026-12-28T05:59:15+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "5b44e7d182e46cb97cce06c0092498daf870801da2b6c823deddea1646f85d5a"
+  "fingerprint": "3dcf5b2ba93ae184c1ff49c9370e79c213bae1aa357cb8bc291c25ae9f976ecc"
 }
