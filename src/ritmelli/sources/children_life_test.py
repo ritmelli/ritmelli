@@ -101,36 +101,28 @@ def test_close_waits_for_a_child_that_is_being_opened_and_ends_it_too(
 
 
 @pytest.mark.timeout(10)
-def test_a_limit_that_moves_ends_the_child_only_once_no_time_is_left(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_moving_limit_expires(monkeypatch: pytest.MonkeyPatch) -> None:
     plant_child(monkeypatch)
-    opened: list[tuple[float | None, Child, Mock]] = []
+    opened, told = list[tuple[float | None, Child, Mock]](), list[object]()
 
-    def opening(*asked: Any) -> Child:
+    def start(*asked: Any) -> Child:
         child = open_child(*asked)
-        wait = Mock(wraps=child.wait)
-        monkeypatch.setattr(child, "wait", wait)
+        monkeypatch.setattr(child, "wait", wait := Mock(wraps=child.wait))
         opened.append((asked[-1], child, wait))
         return child
 
-    monkeypatch.setattr(children, "open_child", opening)
-    told: list[object] = []
-    hung, ended = [0.1, 0.2, 0.0, 60.0], [60.0, 0.0]
+    hung, ended = iter([0.1, 0.2, 0.0, 60.0]), iter([60.0, 0.0])
     broken = Mock(return_value=Child(Mock(poll=Mock(return_value=70))))
-    for op, left in (("hang", hung), ("late", ended), ("broken", [0.0])):
-        if op == "broken":
-            monkeypatch.setattr(children, "open_child", broken)
+    for op, left in (("hang", hung), ("late", ended), ("broken", iter([0.0]))):
+        monkeypatch.setattr(children, "open_child", broken if op == "broken" else start)
         before = set(threading.enumerate())
-        children.once(
-            "fake", {"op": op}, lambda left=left: left.pop(0), told.append, told.append
-        )
+        children.once("fake", {"op": op}, left.__next__, told.append, told.append)
         started = set(threading.enumerate()) - before
         assert all(thread.daemon for thread in started)
         for thread in started:
             thread.join(5.0)
     broken.call_args.args[1](None)
     assert list(map(type, told)) == [children.SourceLate, *[children.SourceGone] * 2]
-    assert (hung, ended) == ([60.0], [0.0])
+    assert (list(hung), list(ended)) == ([60.0], [0.0])
     ends = [(limit, child.cause, wait.mock_calls) for limit, child, wait in opened]
     assert ends == [(None, "late", [call(0.1), call(0.2)]), (None, None, [call(60.0)])]

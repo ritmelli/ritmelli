@@ -1,8 +1,7 @@
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from dataclasses import replace
 from pathlib import Path
 from threading import Event
-from typing import Any
 
 import pytest
 
@@ -95,72 +94,62 @@ def reading(hit: Resolved | None) -> Generator[bytes]:
     return blocks
 
 
-class Download:
-    def __init__(self, call: tuple[Any, ...], now: list[float]) -> None:
-        _, request, self.left, self._progress, _ = call
-        self._file = Path(request["folder"]) / f"{request['target']}.webm"
-        self._now = now
+class Clock:
+    now = 0.0
 
-    def piece(self) -> float:
-        self._file.write_bytes(b"part")
-        self._progress(0.0)
-        return self._now[0]
-
-    def ends(self) -> float:
-        [kept] = self._now
-        while (seconds := self.left()) > 0:
-            self._now[0] += seconds
-        end, self._now[0] = self._now[0], kept
+    def ends(self, left: Callable[[], float]) -> float:
+        kept = self.now
+        while (seconds := left()) > 0:
+            self.now += seconds
+        end, self.now = self.now, kept
         return end
 
-    def read_between_polls(self, hit: Resolved | None) -> None:
-        assert self.ends() == standby.WAIT
-        self._now[0] = standby.WAIT - standby.RECHECK
-        assert self.left() == standby.RECHECK
-        self._now[0] = standby.WAIT - 0.2
+    def between_polls(self, left: Callable[[], float], hit: Resolved | None) -> None:
+        assert self.ends(left) == standby.WAIT and left() == standby.RECHECK
         blocks = reading(hit)
-        self._now[0] = closed = standby.WAIT - 0.005
+        self.now = closed = standby.WAIT - 0.005
         blocks.close()
-        self._now[0] = standby.WAIT
-        assert self.ends() == closed + standby.SEEK
+        self.now = standby.WAIT
+        assert self.ends(left) == closed + standby.SEEK
 
 
 def test_two_downloads_extend_independently(monkeypatch: pytest.MonkeyPatch) -> None:
-    now, calls = [0.0], delayed(monkeypatch)
-    monkeypatch.setattr(children, "clock", lambda: now[0])
+    clock, calls = Clock(), delayed(monkeypatch)
+    monkeypatch.setattr(children, "clock", lambda: clock.now)
     monkeypatch.setattr(growing, "monotonic", children.clock)
     standby.prepare(EARLY, lambda: True)
     assert standby.audio(OTHER, "bbbbbbbbbbb", lambda: None, lambda: PLAYED)
-    first, second = (Download(call, now) for call in calls)
-    assert second.left() == standby.RECHECK and first.ends() == standby.PREPARE
-    now[0] = standby.WAIT - 0.375
-    first.piece()
-    second.piece()
+    (_, _, first, piece, _), (_, _, second, later, _) = calls
+    assert second() == standby.RECHECK and clock.ends(first) == standby.PREPARE
+    clock.now = standby.WAIT - standby.RECHECK
+    for _, request, _, progress, _ in calls:
+        (Path(request["folder"]) / f"{request['target']}.webm").write_bytes(b"part")
+        progress(0.0)
     hit, refused = prepared(DECK), prepared(replace(OTHER, stream_error="403"))
-    second.read_between_polls(refused)
-    reads, reads_too = reading(hit), reading(refused)
-    assert first.ends() == standby.PREPARE
+    clock.between_polls(second, refused)
+    reads, other = reading(hit), reading(refused)
+    assert clock.ends(first) == standby.PREPARE
     while True:
-        piece = first.piece()
-        now[0] += 1.25
-        later = second.piece()
-        if later >= 2 * standby.PREPARE:
+        piece(0.0)
+        frozen, clock.now = clock.now + FREEZE_S, clock.now + 1.25
+        later(0.0)
+        if clock.now >= 2 * standby.PREPARE:
             break
-        now[0] += 2.125
-        assert first.left() > 0 and second.left() > 0
-    assert (first.ends(), second.ends()) == (piece + FREEZE_S, later + FREEZE_S)
-    reads_too.close()
-    assert (first.ends(), second.ends()) == (piece + FREEZE_S, later + standby.SEEK)
+        clock.now += 2.125
+        assert first() > 0 and second() > 0
+    assert (clock.ends(first), clock.ends(second)) == (frozen, clock.now + FREEZE_S)
+    other.close()
+    assert (clock.ends(first), clock.ends(second)) == (frozen, clock.now + standby.SEEK)
     for closed in (0.625, FREEZE_S - 0.625):
-        piece = first.piece()
-        now[0] = piece + closed
-        assert first.left() == standby.RECHECK
+        piece(0.0)
+        sent, clock.now = clock.now, clock.now + closed
+        assert first() == standby.RECHECK
         reads.close()
-        assert first.ends() == piece + min(closed + standby.SEEK, FREEZE_S)
-        now[0] = piece + min(closed + EXIT_S + 0.5, FREEZE_S - 0.125)
+        assert clock.ends(first) == sent + min(closed + standby.SEEK, FREEZE_S)
+        clock.now = sent + min(closed + EXIT_S + 0.5, FREEZE_S - 0.125)
         reads = reading(hit)
-        assert first.ends() == piece + FREEZE_S
+        assert clock.ends(first) == sent + FREEZE_S
     reads.close()
-    now[0] += FREEZE_S / 2
-    first.piece()
-    assert first.left() <= 0
+    clock.now += FREEZE_S / 2
+    piece(0.0)
+    assert first() <= 0
