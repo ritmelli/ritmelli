@@ -223,7 +223,7 @@ def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> No
     assert _waits(_held(plays))
     dropped = deck_ended(plays, DeckEnded(load, 99, 50.0)).state
     assert _waits(dropped)
-    for items in ((), (ANOTHER,)):
+    for items in ((), (ANOTHER,), (replace(ANOTHER, ref=MINE.ref),)):
         queued = dropped.put(replace(dropped[QueueState], items=items))
         assert _waits(resolve_failed(queued, ResolveFailed(LOAD, "timed out")).state)
     assert _waits(resolved(dropped, FOUND).state)

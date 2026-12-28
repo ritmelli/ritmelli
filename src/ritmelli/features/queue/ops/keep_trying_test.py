@@ -7,6 +7,7 @@ from ritmelli.features.queue.on_similar_ordered_after_end_test import entry
 from ritmelli.features.queue.ops.change_copies import change_copies
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.keep_trying import keep_trying, make_way
+from ritmelli.features.queue.ops.retire import HISTORY
 from ritmelli.features.queue.ops.stream_failed_test import DROPPED, LOADING, VIDEO
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.queue.tuning import FIRST_WAIT
@@ -49,7 +50,8 @@ def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
 
 def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None:
     link = Track("youtube:https://a.example/live", "Link", 300.0)
-    queue = QueueState((SIMILAR, NEAR), (PLACED.track,), True, ("q1", "q5"), ("old",))
+    history = (PLACED.track,) + (Track(OTHER.ref, OTHER.title),) * (int(HISTORY) - 1)
+    queue = QueueState((SIMILAR, NEAR), history, True, ("q1", "q5"), ("old",))
     for song in (DROPPED, link, replace(link, video="linked00001")):
         start = State().put(AutoplayState()).put(replace(LOADING, track=song))
         retrying = replace(queue, retrying=song.ref, retries=1)
@@ -57,7 +59,10 @@ def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None
         assert tried is not None and tried.events == MOVED
         after = start.put(replace(queue, waiting=replace(WAITS, track=song)))
         was, now = (change_copies(each, lambda _: NEW) for each in (tried.state, after))
-        for ref in (NEAR.ref, SIMILAR.ref):
+        deleted = keep_trying(forget(was, PLACED.track.ref), DOWN)
+        tail = tuple(replace(t, title=NEW["title"]) for t in history[1:])
+        assert deleted and deleted.state[QueueState].history == tail
+        for ref in (NEAR.ref, SIMILAR.ref, song.ref):
             done = keep_trying(forget(was, ref), DOWN)
             assert done == Outcome(forget(now, ref), effects=AGAIN, events=MOVED)
         deck, left = tried.state[PlaybackState], tried.state[QueueState]
@@ -78,11 +83,14 @@ def test_a_saved_song_goes_in_ahead_and_a_queued_one_waits_in_the_queue() -> Non
     left = QueueState(items=(MINE,), history=(DROPPED,), played=(VIDEO,))
     both = alone.put(replace(waiting, items=(OTHER, SAVED)))
     pinned = replace(SIMILAR, pinned=True)
-    came = replace(left, items=(OTHER, SAVED), waiting=Waiting(DROPPED, 0.0, 0, pinned))
+    queued = replace(RETRYING, items=(pinned,))
+    tried = keep_trying(State().put(LOADING).put(queued), DOWN)
+    assert tried is not None
+    came = replace(tried.state[QueueState], items=(OTHER, SAVED))
     for start, after in (
         (State().put(LOADING).put(replace(RETRYING, items=(MINE, SAVED))), left),
         (both.put(AutoplayState(on=False)), QueueState((MINE, OTHER))),
-        (alone.put(came), replace(left, items=(pinned, OTHER))),
+        (tried.state.put(came), replace(left, items=(pinned, OTHER))),
     ):
         went = keep_trying(start, DOWN)
         assert went and went.effects == (FindAudio("r1", lane="deck.load"),)

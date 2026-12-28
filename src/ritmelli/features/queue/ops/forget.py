@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import State
@@ -7,6 +8,8 @@ from ritmelli.kernel import State
 
 def forget(state: State, ref: str, /) -> State:
     queue = state[QueueState]
+    if isinstance(queue.waiting, TryingSimilar):
+        return queue.waiting.edited(state, lambda s: forget(s, ref))
     gone = {
         item.qid for item in queue.items if ref_by_video(item.ref, item.video) == ref
     }

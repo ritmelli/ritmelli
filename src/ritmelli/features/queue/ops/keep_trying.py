@@ -3,11 +3,11 @@ from dataclasses import replace
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
-from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.queue.tuning import FIRST_WAIT, LONGEST_WAIT, MOST_TRIES
@@ -25,9 +25,9 @@ def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
             waiting = queue.waiting or Waiting(track, at)
         case _:
             return None
-    if track.ref != waiting.track.ref:
+    if isinstance(waiting, TryingSimilar):
         back = _put_back(state, waiting)
-        waiting = replace(waiting, entry=None)
+        waiting = Waiting(waiting.track, waiting.seconds)
         done = _saved(back, waiting) or _wait(back, waiting, reason)
         return replace(done, events=(DeckChanged(moved=True),))
     waiting = replace(waiting, seconds=at)
@@ -60,21 +60,19 @@ def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
 
 
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
-    deck, items = state[PlaybackState], state[QueueState].items
+    deck, before = state[PlaybackState], state[QueueState]
+    items = before.items
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
     if stays or not (items and items[0].similar and (tried := went_on(state))):
         return None
-    left = replace(tried.state[QueueState], waiting=replace(waiting, entry=items[0]))
+    held = TryingSimilar(replace(waiting, entry=items[0]), before)
+    left = replace(tried.state[QueueState], waiting=held)
     return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
 
 
-def _put_back(state: State, waiting: Waiting, /) -> State:
+def _put_back(state: State, waiting: TryingSimilar, /) -> State:
     queue, deck, track = state[QueueState], state[PlaybackState], waiting.track
-    history, played = queue.history, queue.played
-    if [each.ref for each in history[-1:]] == [track.ref]:
-        history = history[:-1]
-    if played[-1:] == (video_of(state, track.ref, track.video),):
-        played = played[:-1]
+    history, played = waiting.before.history, waiting.before.played
     left = state.put(replace(queue, history=history, played=played))
     back, _ = load(_in_queue(left, waiting.entry), track, waiting.seconds, deck.repeat)
     return back.put(replace(back[PlaybackState], status=deck.status))
