@@ -257,7 +257,9 @@ document.addEventListener("pointerdown", (event) => {
 for (const type of /** @type {const} */ (["mousedown", "click"])) {
   document.addEventListener(type, (event) => {
     if (!event.detail) return;
-    if (!onNotice && !hitsNotice(event) && (event.detail < 2 || !changed)) return;
+    // Chrome can count a stray tap as a first click when a dialog opens between taps.
+    const repeated = last.stray || (changed && event.detail > 1);
+    if (!repeated && !onNotice && !hitsNotice(event)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
