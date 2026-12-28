@@ -253,7 +253,7 @@ def _once(
     emit: Emit,
     failed: Callable[[str], Event],
     found: Callable[[Any], Event],
-    gate: Callable[[Callable[[], None]], None] | None = None,
+    gate: Callable[[partial[None]], None] | None = None,
 ) -> None:
     def missed(error: Exception) -> None:
         _tell(asked, error)
@@ -367,11 +367,12 @@ def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
     def progress(part: float) -> None:
         emit(DownloadProgressed(effect.job, part))
 
-    def gate(launch: Callable[[], None]) -> None:
+    def gate(launch: partial[None]) -> None:
         owner = getattr(emit, "__self__", None)
-        if isinstance(owner, Keeper) and owner.snapshot().state[WindowState].closing:
-            return
-        launch()
+        if isinstance(owner, Keeper):
+            launch(wanted=lambda: not owner.snapshot().state[WindowState].closing)
+        else:
+            launch()
 
     failed = partial(DownloadFailed, effect)
     _once("download", effect.ref, request, None, progress, emit, failed, found, gate)

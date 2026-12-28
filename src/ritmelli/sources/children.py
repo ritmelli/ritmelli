@@ -101,7 +101,10 @@ def _leave_if_stopped() -> None:
 
 
 def _child(
-    name: str, heard: Callable[[str | None], None], timeout: float | None
+    name: str,
+    heard: Callable[[str | None], None],
+    timeout: float | None,
+    wanted: Callable[[], bool] | None = None,
 ) -> Child:
     def told(line: str) -> None:
         print(f"{name}: {line}", file=sys.stderr)
@@ -111,6 +114,8 @@ def _child(
             heard(line)
 
     with opening:
+        if wanted is not None and not wanted():
+            raise NotRequested
         _leave_if_stopped()
         child = open_child(argv(name), answered, told, timeout)
         living.add(child)
@@ -226,6 +231,7 @@ def once(
     timeout: float | Callable[[], float] | None,
     progress: Callable[[float], None],
     done: Callable[[Any], None],
+    wanted: Callable[[], bool] | None = None,
 ) -> None:
     """The child ends after `timeout` seconds. A function gives the seconds until it is
     asked again, and the child ends once it gives none."""
@@ -251,7 +257,10 @@ def once(
             failed = "error" in answer
             finish(SourceFailed(answer["error"]) if failed else answer["result"])
 
-    child = _child(name, heard, fixed)
+    try:
+        child = _child(name, heard, fixed, wanted)
+    except NotRequested:
+        return
     if callable(timeout):
         moving = (child, timeout, expired)
         Thread(target=_expire, args=moving, daemon=True).start()
