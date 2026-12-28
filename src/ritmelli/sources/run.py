@@ -16,6 +16,7 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import TransitionState
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Constant, Emit, Event, runs
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.sources import children, standby
@@ -366,5 +367,11 @@ def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
     def progress(part: float) -> None:
         emit(DownloadProgressed(effect.job, part))
 
+    def gate(launch: Callable[[], None]) -> None:
+        owner = getattr(emit, "__self__", None)
+        if isinstance(owner, Keeper) and owner.snapshot().state[WindowState].closing:
+            return
+        launch()
+
     failed = partial(DownloadFailed, effect)
-    _once("download", effect.ref, request, None, progress, emit, failed, found)
+    _once("download", effect.ref, request, None, progress, emit, failed, found, gate)
