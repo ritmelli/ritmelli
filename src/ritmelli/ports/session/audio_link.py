@@ -1,4 +1,4 @@
-"""Send session audio on a separate link. The caller waits and tries again."""
+"""Send whole audio frames on a separate link. The caller waits and tries again."""
 
 import asyncio
 from asyncio import sleep
@@ -23,27 +23,24 @@ After = Literal["again", "next_link", "never"]
 
 
 class Frames(Protocol):
-    """One message of whole frames per turn. A part discards untranscribed speech."""
-
     def part(self) -> bytes: ...
     def due(self) -> bytes: ...
 
 
 class AudioLink:
     def __init__(self, relay: str, session: aiohttp.ClientSession) -> None:
-        self._address = f"{relay}/session/v1/audio"
-        self._session = session
+        self._session, self._address = session, f"{relay}/session/v1/audio"
 
     async def run(
         self, resume: str, frames: Frames, opened: Callable[[], None]
     ) -> After:
-        """Return when to retry. Cancellation waits for shutdown even if repeated.
-        Keep handshake errors here because their repr shows the resume."""
+        """Keep handshake errors here because their repr shows the resume."""
         try:
             async with asyncio.timeout(OPEN_S):
                 socket = await self._session.ws_connect(
                     self._address,
                     headers={"Authorization": f"Bearer {resume}"},
+                    autoclose=False,
                     max_msg_size=int(RELAY_BYTES) + 1,
                 )
             opened()
@@ -55,11 +52,22 @@ class AudioLink:
 
 
 async def _carried(socket: Dialed, frames: Frames) -> After:
-    """The end is a task apart, so a cancel waits for it and is raised after it."""
+    def stop(_: object) -> None:
+        with suppress(RuntimeError):
+            sending.reschedule(loop.time())
+
     loop, cancel = asyncio.get_running_loop(), None
     answer = loop.create_task(_answer(socket))
     try:
-        await _send(socket, frames, answer)
+        with suppress(ConnectionError, TimeoutError):
+            async with asyncio.timeout(None) as sending:
+                answer.add_done_callback(stop)
+                while True:
+                    await sleep(SEND_EVERY_S)
+                    if answer.done():
+                        break
+                    if sound := frames.due():
+                        await socket.send_bytes(sound)
     finally:
         ending = asyncio.Task(_end(socket, frames, answer), loop=loop, eager_start=True)
         while not ending.done():
@@ -73,40 +81,25 @@ async def _carried(socket: Dialed, frames: Frames) -> After:
     return "never" if socket.close_code == REFUSED else after
 
 
-async def _send(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> None:
-    """Check for a reply before each read. The callback interrupts a blocked send."""
-
-    def stop(_: object) -> None:
-        with suppress(RuntimeError):
-            sending.reschedule(asyncio.get_running_loop().time())
-
-    with suppress(ConnectionError, TimeoutError):
-        async with asyncio.timeout(None) as sending:
-            answer.add_done_callback(stop)
-            while True:
-                await sleep(SEND_EVERY_S)
-                if answer.done():
-                    return
-                if sound := frames.due():
-                    await socket.send_bytes(sound)
-
-
 async def _end(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> None:
-    """One limit for part and goodbye. Either the reader or `close` gets the reply."""
-    try:
-        with suppress(TimeoutError):
+    """One deadline to discard untranscribed speech with PART and say goodbye."""
+    with suppress(TimeoutError):
+        try:
             async with asyncio.timeout(CLOSE_S):
                 with suppress(ConnectionError):
-                    await socket.send_bytes(frames.part())
+                    part = frames.part()
+                    if socket.close_code is None:
+                        await socket.send_bytes(part)
                 await socket.close()
-                await asyncio.gather(answer, return_exceptions=True)
-    finally:
-        answer.cancel()
-        await socket.close()
+        finally:
+            answer.cancel()
+            await asyncio.gather(answer, return_exceptions=True)
+            async with asyncio.timeout(0):
+                await socket.close()
 
 
 async def _answer(socket: Dialed) -> After:
-    """The code comes from the goodbye: `close_code` loses it if the relay hangs up."""
+    """Read the goodbye before replying. A blocked reply can erase the close code."""
     while (said := await socket.receive()).type in (WSMsgType.TEXT, WSMsgType.BINARY):
         pass
     return "never" if said.data == REFUSED else "again"
