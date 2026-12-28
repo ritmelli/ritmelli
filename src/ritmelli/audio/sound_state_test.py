@@ -60,6 +60,7 @@ def test_the_planner_makes_the_lap_planning_until_it_is_back_for_the_next(
         sound.feed(0, Feed(1, "a.webm", 60.0, False, False))
         sound.send(messages.Load(1, 0, 1, 60.0))
         assert told.wait(messages.Starved)
+        polls.rested(1)
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
         with told.changed:
             assert told.changed.wait_for(lambda: "planning" in laps(told), 1)

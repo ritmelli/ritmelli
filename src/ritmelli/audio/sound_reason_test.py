@@ -96,8 +96,10 @@ def test_a_track_that_ends_before_the_next_is_ready_tells_how_much_of_it_was(
     slow = Gate(music(*[0.25] * 500), 500)
     tapes = {"a.webm": a, "b.webm": b, TITLE: slow}
     with rigged(text, told, named(tapes)) as (sound, _):
+        polls.rested(1)
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
         assert told.wait(Planned)
+        polls.rested(2)
         sound.drop()
         sound.prepare(next_track(3, TITLE), (None, None), told)
         assert slow.allow(500)
@@ -168,6 +170,7 @@ def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
         sound.feed(0, Feed(3, broken, 60.0, False, False))
         sound.send(messages.Load(3, 0, 3, 60.0))
         assert told.wait(messages.Ended) and a.closed.wait(1)
+        polls.rested(1)
         sound.prepare(next_track(4, TITLE), (None, None), told)
         assert b.allow(101) and polls.quiet()
         sound.send(messages.Load(5, 0, 5, 0.0))

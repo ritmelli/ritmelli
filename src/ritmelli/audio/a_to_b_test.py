@@ -358,8 +358,10 @@ def test_after_a_dropped_transition_ends_the_planner_takes_the_next_prepare(
     told, a = Told(), Tape(music(*[0.25] * 400), None)
     polls, b = Polls(monkeypatch, told), Tape(music(*[0.25] * 100), None)
     with rigged(text, told, opener(a, b, Gate(music(0.25), 0))) as (sound, _):
+        polls.rested(1)
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
         [planned] = told.wait(Planned)
+        polls.rested(2)
         sound.arm(started(planned, 2))
         assert b.closed.wait(1)
         sound.drop()
