@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/reports/start_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T18:02:00+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/reports/installation.py", "rule": "parameter-only-tests-pass", "time": "2026-12-28T18:02:00+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "638bdacc8bc462ff07e791c8b85ca79fd5c03338692ead43e61c03c66dd54f67"
+  "fingerprint": "cb652edf8fb9dcce03ae5e39f38852260d3872cb010a83c31442577068c8336e"
 }

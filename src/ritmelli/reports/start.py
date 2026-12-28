@@ -1,8 +1,7 @@
 """The reports beside the app that runs."""
 
 import math
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from typing import override
 
@@ -34,50 +33,10 @@ class Unreachable(Server):
         return Answer(None, math.inf)
 
 
-@contextmanager
-def _told() -> Generator[None]:
-    """An error in here is a fault, and the app goes on."""
-    try:
-        yield
-    except Exception as error:
-        diagnostics.fault(error, NAME)
-
-
-class Reporting:
-    def __init__(
-        self,
-        keeper: Keeper,
-        folder: Path,
-        installation: Installation,
-        shown: str,
-        server: Server,
-        /,
-    ) -> None:
-        self._keeper, self._installation, self._shown = keeper, installation, shown
-        spool, may = Spool(folder), self._may_leave
-        self._sender = Sender(spool, server, installation, shown, may)
-
-    def start(self) -> Callable[[], None]:
-        """Follows the choice first: when the thread does not start, what stops the
-        reports still takes the code back after a no."""
-        with _told():
-            follow = self._sender.follow
-            self._keeper.subscribe(lambda now: follow(now.state[TelemetryState]))
-            self._sender.start(self._telemetry())
-            return self._sender.stop
-        return self._sender.take_back_if_due
-
-    def _telemetry(self) -> TelemetryState:
-        return self._keeper.snapshot().state[TelemetryState]
-
-    def _may_leave(self, report: Report, /) -> bool:
-        return self._installation.may_leave(report, self._telemetry(), self._shown)
-
-
 def _server(build: Callable[[], Build | None], /) -> Server | None:
     """None from the source, which has no channel. Files of the build that cannot be
     read are no fault here: the app tells that one as it opens."""
-    with _told():
+    try:
         try:
             made = build()
         except (OSError, ValueError):
@@ -87,7 +46,9 @@ def _server(build: Callable[[], Build | None], /) -> Server | None:
         registry, _ = registry_with_contract()
         Kept.of_steps({"name": each} for each in registry.commands)
         return Server(DSN[made.channel])
-    return Unreachable()
+    except Exception as error:
+        diagnostics.fault(error, NAME)
+        return Unreachable()
 
 
 def ready(
@@ -98,9 +59,27 @@ def ready(
     build: Callable[[], Build | None],
     /,
 ) -> StartReports:
-    """Gives what starts the reports, which gives what stops them. What would hold the
-    sound up happens here, before it starts. With a usage text that does not say that
-    the reports go out, or from the source, nothing starts and nothing goes to disk."""
-    if sends(shown) and (server := _server(build)):
-        return Reporting(keeper, folder, installation, shown, server).start
-    return lambda: lambda: None
+    """Prepare the tables and certificates before sound starts. Without a channel
+    or a usage text that covers sending, no sender starts and nothing goes to disk."""
+    if not sends(shown) or (server := _server(build)) is None:
+        return lambda: lambda: None
+
+    def telemetry() -> TelemetryState:
+        return keeper.snapshot().state[TelemetryState]
+
+    def may_leave(report: Report) -> bool:
+        current = telemetry()
+        return installation.may_leave(report, current, shown)
+
+    sender = Sender(Spool(folder), server, installation, shown, may_leave)
+
+    def start() -> Callable[[], None]:
+        try:
+            keeper.subscribe(lambda now: sender.follow(now.state[TelemetryState]))
+            sender.start(telemetry())
+        except Exception as error:
+            diagnostics.fault(error, NAME)
+            return sender.take_back_if_due
+        return sender.stop
+
+    return start

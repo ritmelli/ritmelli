@@ -449,6 +449,8 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
 
     class Worker(threading.Thread):
         def start(self) -> None:
+            if NO in new and asked.is_set():
+                raise RuntimeError("can't start new thread")
             super().start()
             joining.callback(self.join)
 
@@ -463,6 +465,7 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     old = (saved := Installation(tmp_path)).id
     assert said or old is None
     assert spool.put(REPORT | {"installation": old, "by_person": True, "opened": None})
+    assert NO not in new or spool.put(REPORT | {"id": "b", "installation": old})
     stuck = Sender(spool, http, saved, "3", lambda r: saved.may_leave(r, opened, "3"))
     stuck.start(opened)
     cleanup.callback(let_go.set)
@@ -479,6 +482,7 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     stuck.stop()
     assert monotonic() - began < 1
     assert Installation(tmp_path).id == (None if new else code)
+    assert NO not in new or not names(spool)
     let_go.set()
     thread.join(1)
     assert not thread.is_alive()

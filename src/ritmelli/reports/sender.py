@@ -99,12 +99,16 @@ class Sender:
         """Wait up to the disk retry limit for cleanup, never for the network."""
         self._stopped = True
         self._woken.set()
-        closing = Thread(target=self.take_back_if_due, name=NAME, daemon=True)
-        closing.start()
+        try:
+            closing = Thread(target=self.take_back_if_due, name=NAME, daemon=True)
+            closing.start()
+        except RuntimeError:
+            self.take_back_if_due()
+            return
         closing.join(disk.TRIES * disk.STEP)
 
     def take_back_if_due(self) -> None:
-        """Runs directly at shutdown when the sender thread could not start."""
+        """Runs directly at shutdown when either thread could not start."""
         with self._drawing:
             if self._drawn_for != self._choice or self._installation.id is None:
                 self._take_back()
@@ -168,17 +172,18 @@ class Sender:
         envelope = report.envelope(now)
 
         def may() -> bool:
-            return self._may(report) and self._choice is self._settled
+            allowed = self._may(report)
+            if self._choice is not self._settled:
+                return False
+            if not allowed:
+                self._spool.drop(report.id)
+            return allowed and not self._stopped
 
         try:
             if not may():
-                raise Withdrawn
-            if self._stopped:
                 return
             status, asked = self._server.post(envelope, may)
         except Withdrawn:
-            if self._choice is self._settled:
-                self._spool.drop(report.id)
             return
         wait = min(asked, LONGEST_ASKED)
         if status is not None and status // 100 == 2:
