@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/sources/standby.py"
+function = "_discard_broken"
+change = "return False -> pass"
+why = "When no file is discarded, falling through returns None. The only caller, _pending, skips the second wanted() check for both None and False."

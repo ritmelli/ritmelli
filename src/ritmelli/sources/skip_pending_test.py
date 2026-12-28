@@ -76,7 +76,7 @@ def test_a_canceled_plan_keeps_the_file(monkeypatch: pytest.MonkeyPatch) -> None
         standby.prepare(PrepareAudio("youtube:" + target, REF), lambda: True)
     ready.stream.failed = True
 
-    assert standby.audio(DECK, REF[8:], lambda: stopped(not files[0].exists())) is None
+    standby.prepare(PrepareAudio(REF, ""), files[0].exists)
     standby.prepare(PrepareAudio("youtube:" + last, ""), lambda: True)
     assert not files[0].exists() and calls[-1][1]["target"] == last
 

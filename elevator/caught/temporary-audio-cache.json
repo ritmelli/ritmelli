@@ -6,5 +6,5 @@
     {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "count-read-only-as-flag", "time": "2026-12-28T06:34:20+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/sources/skip_test.py", "rule": "PLR0915", "time": "2026-12-28T06:43:51+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "fcfab09faebf12cd016b46ce943730e19e511e2c4e034b445f8690a58ca137e5"
+  "fingerprint": "9047aa776079d8e44d206ceedff4fd48ecd5f01841fe88dc7577e50338a593c3"
 }
