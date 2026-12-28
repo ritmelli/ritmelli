@@ -40,8 +40,14 @@ class Told(list[object]):
 
     def wait[T](self, kind: type[T], count: int = 1) -> list[T]:
         with self.changed:
-            self.changed.wait_for(lambda: len(self.of(kind)) >= count, 1)
+            self.changed.wait_for(lambda: len(self.of(kind)) >= count)
             return self.of(kind)
+
+    def wait_for_start(self, token: int) -> None:
+        with self.changed:
+            self.changed.wait_for(
+                lambda: any(each.token == token for each in self.of(messages.Started))
+            )
 
     def plans(self, count: int = 1) -> list[Planned]:
         with self.changed:
@@ -56,8 +62,10 @@ class Told(list[object]):
 
 
 class Gate(Tape):
-    def __init__(self, audio: NDArray[np.float32], until: int) -> None:
-        super().__init__(audio, None)
+    def __init__(
+        self, audio: NDArray[np.float32], until: int, error: Exception | None = None
+    ) -> None:
+        super().__init__(audio, error)
         self.until, self.given, self.moved = until, 0, threading.Condition()
         self.at_end = threading.Event()
 
@@ -65,7 +73,7 @@ class Gate(Tape):
         with self.moved:
             self.until = blocks
             self.moved.notify_all()
-            return self.moved.wait_for(lambda: self.given >= blocks, 1)
+            return self.moved.wait_for(lambda: self.given >= blocks)
 
     @override
     def read(self, frames: int) -> NDArray[np.float32] | None:
@@ -105,7 +113,7 @@ class Polls(threading.Condition):
 
     def rested(self, times: int) -> bool:
         with self:
-            return self.wait_for(lambda: self.idle >= times, 1)
+            return self.wait_for(lambda: self.idle >= times)
 
     def recheck(self) -> bool:
         planner = self.planner
@@ -119,8 +127,8 @@ class Polls(threading.Condition):
         plans = len(self.told.of(Planned) + self.told.of(Plan))
         with self:
             seen = self.count
-            passed = self.wait_for(lambda: self.count >= seen + 2, 1)
-        return passed and len(self.told.of(Planned) + self.told.of(Plan)) == plans
+            self.wait_for(lambda: self.count >= seen + 2)
+        return len(self.told.of(Planned) + self.told.of(Plan)) == plans
 
 
 class Clocked(Memory):
@@ -186,7 +194,7 @@ def rigged(
     [planner] = [thread for thread in new if thread.name == "ritmelli-planner"]
     try:
         sound.feed(0, Feed(1, "a.webm", 60.0, False, False))
-        load = messages.Load(1, 0, 1, 60.0)
+        load = messages.Load(1, 0, 1, 60.0, paused=True)
         for command in (messages.MonitorMusic(True, 1.0), load, *commands):
             sound.send(command)
         sound.send(messages.Hold(2, 0))
@@ -342,15 +350,16 @@ def test_a_drop_lets_b_go_and_a_drop_in_the_middle_of_a_plan_leaves_it_unanswere
 def test_a_late_arm_lets_b_go_and_a_prepare_that_waited_plans(text: str) -> None:
     told, b = Told(), Tape(music(*[0.25] * 100), None)
     a, c = Tape(music(*[0.25] * 400), None), Tape(music(0.0, *[0.25] * 99), None)
-    with rigged(text, told, opener(a, b, c)) as (sound, _):
+    with rigged(text, told, tracks(a, b, c)) as (sound, _):
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
-        [planned] = told.wait(Planned)
+        [planned] = told.plans()
         sound.send(messages.NotifyAt(5, 0, 63.6))
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.ReachedMark)
         sound.arm(started(planned, 2))
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
-        [_, following] = told.wait(Planned, 2)
+        [_, following] = told.plans(2)
+        told.wait(messages.Released)
     assert told.index(messages.TransitionLate(3)) < told.index(following)
     assert told.of(messages.Released) == [messages.Released("b.webm")]
 
@@ -361,8 +370,10 @@ def test_after_a_dropped_transition_ends_the_planner_takes_the_next_prepare(
     told, a = Told(), Tape(music(*[0.25] * 400), None)
     polls, b = Polls(monkeypatch, told), Tape(music(*[0.25] * 100), None)
     with rigged(text, told, opener(a, b, Gate(music(0.25), 0))) as (sound, _):
+        polls.rested(1)
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
         [planned] = told.wait(Planned)
+        polls.rested(2)
         sound.arm(started(planned, 2))
         assert b.closed.wait(1)
         sound.drop()
