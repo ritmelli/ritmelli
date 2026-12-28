@@ -77,15 +77,11 @@ def test_a_pending_download_releases_its_folder_after_eviction(
 ) -> None:
     empty_cache(monkeypatch)
     calls = plant_once(monkeypatch)
-    monkeypatch.setattr(standby, "RECHECK", 0)
-
-    def removed() -> None:
-        raise children.SourceFailed("removed")
-
+    monkeypatch.setattr(standby, "PREPARE", 0)
     for letter in "abcda":
         target = letter * 11
         effect = replace(NEXT, ref=f"youtube:{target}")
-        assert standby.audio(effect, target, removed) is None
+        assert prepared(effect) is None
     folder = Path(calls[1][1]["folder"])
     assert len(calls) == 4 and folder.is_dir()
     with patch.object(standby, "lock") as guard:
@@ -96,6 +92,8 @@ def test_a_pending_download_releases_its_folder_after_eviction(
     assert Path(calls[0][1]["folder"]).is_dir() and not caplog.records
 
     def evict() -> None:
+        if REF not in standby.kept:
+            return
         old = standby.kept.pop(REF)
         old.answer.set_result(children.SourceFailed("gone"))
         old.folder.cleanup()

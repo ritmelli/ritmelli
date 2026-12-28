@@ -8,8 +8,8 @@ import pytest
 
 from ritmelli.audio import run as sound
 from ritmelli.audio.effects import LoadDeck
-from ritmelli.audio.growing import Growing
-from ritmelli.audio.messages import Failed
+from ritmelli.audio.growing import Growing, Temporary
+from ritmelli.audio.messages import Failed, Started
 from ritmelli.audio.run_test import attached
 from ritmelli.audio.run_test import detached as detached
 from ritmelli.kernel import Event
@@ -100,19 +100,49 @@ def test_skip_during_a_wait(monkeypatch: pytest.MonkeyPatch, prior: str) -> None
     assert len(calls) == 1 and len(asked) == len(events)
 
 
+def overlapping_lookups(
+    monkeypatch: pytest.MonkeyPatch, calls: list[tuple[Any, ...]]
+) -> Resolved:
+    joined: list[Resolved] = []
+
+    def complete() -> Resolved:
+        [(_, request, _, _, done)] = calls
+        file = Path(request["folder"]) / "abcdefghijk.webm"
+        file.write_bytes(b"x" * 64)
+        done({"file": file.name, "hit": SENT | {"ref": REF}})
+        return Resolved(DECK, STREAM)
+
+    def join() -> Resolved:
+        second = standby.audio(DECK, REF[8:], lambda: None, complete)
+        assert second
+        joined.append(second)
+        return second
+
+    def temporary(path: Path) -> Temporary:
+        assert standby.lock.locked()
+        return Temporary(path)
+
+    monkeypatch.setattr(standby.files, "Temporary", temporary)
+    first = standby.audio(DECK, REF[8:], lambda: None, join)
+    assert first and first.stream is joined[0].stream
+    return first
+
+
 def test_undecodable_files_are_replaced(monkeypatch: pytest.MonkeyPatch) -> None:
-    files = standby_test.plant_download(monkeypatch, b"x" * 64)
+    calls = delayed(monkeypatch)
     _, posted = attached()
-    first = standby_test.prepared(DECK)
-    assert first
+    first = overlapping_lookups(monkeypatch, calls)
     sound.load_deck(LoadDeck(first.stream, 0, False, None), posted.append)
     assert standby_test.prepared(NEXT)
     assert standby_test.prepared(DECK) == first
     sound.on_event(Failed(1, "decode"))
-    assert len(files) == 1
-    again = standby_test.prepared(DECK)
-    assert again and again != first and not files[0].exists()
-    assert standby_test.prepared(DECK) == again and len(files) == 2
+    assert len(calls) == 1
+    with monkeypatch.context() as local:
+        calls.pop()
+        save_on_wait(local, calls)
+        again = standby_test.prepared(DECK)
+    assert again and again != first and not Path(first.stream).exists()
+    assert standby_test.prepared(DECK) == again and len(calls) == 1
 
     calls = delayed(monkeypatch)
     standby.prepare(PrepareAudio(REF, ""), lambda: True)
@@ -126,8 +156,14 @@ def test_undecodable_files_are_replaced(monkeypatch: pytest.MonkeyPatch) -> None
     assert next(reader) == b"part"
     sound.load_deck(LoadDeck(partial.stream, 0, False, None), posted.append)
     sound.on_event(Failed(2, "decode"))
-    assert standby_test.prepared(DECK) == partial and not calls
+    retry = standby_test.prepared(DECK)
+    assert retry and retry == partial and not calls
+    sound.load_deck(LoadDeck(retry.stream, 0, False, None), posted.append)
     done({"file": file.name, "hit": SENT | {"ref": REF}})
+    sound.on_event(Started(3, 0, 0.0))
+    cached = standby_test.prepared(DECK)
+    assert cached and cached.stream == str(file) and not calls
+    sound.on_event(Failed(3, "decode"))
     save_on_wait(monkeypatch, calls)
     fresh = standby_test.prepared(DECK)
     assert fresh and fresh.stream != str(file) and file.exists()

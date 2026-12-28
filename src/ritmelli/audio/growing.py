@@ -44,7 +44,8 @@ class Growing(Temporary):
             with self._changed:
                 self._readers -= 1
                 if not self._readers and self._cleanup:
-                    self._cleanup()
+                    cleanup, self._cleanup = self._cleanup, None
+                    cleanup()
 
     def _blocks(self, stopped: Event) -> Iterator[bytes]:
         with Path(self).open("rb") as file:

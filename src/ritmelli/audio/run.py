@@ -239,6 +239,8 @@ def _says_nothing_new(attached: Attached, event: Measured) -> bool:
 
 
 def _started(attached: Attached, load: LoadDeck, event: Started) -> None:
+    if isinstance(load.stream, Temporary):
+        load.stream.failed = False
     attached.started_token = event.token
     attached.post(DeckStarted(load, event.frame, event.seconds))
     if attached.whole_token == event.token:

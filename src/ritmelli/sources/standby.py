@@ -32,14 +32,31 @@ HANDLED = (OSError, KeyError, TypeError, children.SourceFailed)
 
 
 @dataclass
-class Pending:
+class Transfer:
     folder: TemporaryDirectory[str]
     answer: Future[Mapping[str, Any] | children.SourceFailed]
     ready: Future[Growing | None]
-    served: bool = False
     file: files.Temporary | None = None
+
+
+@dataclass
+class Pending:
+    transfer: Transfer
+    served: bool = False
     can_stream: bool = True
     deck_deadline: float | None = None
+
+    @property
+    def folder(self) -> TemporaryDirectory[str]:
+        return self.transfer.folder
+
+    @property
+    def answer(self) -> Future[Mapping[str, Any] | children.SourceFailed]:
+        return self.transfer.answer
+
+    @property
+    def ready(self) -> Future[Growing | None]:
+        return self.transfer.ready
 
     def discard(self) -> None:
         if stream := self.ready.result():
@@ -88,7 +105,7 @@ def _download(target: str, timeout: float) -> Pending | None:
 
 def _launch(target: str, timeout: float) -> Pending:
     folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
-    pending = Pending(folder, Future(), Future())
+    pending = Pending(Transfer(folder, Future(), Future()))
     file = Path(folder.name) / f"{target}.webm" if VIDEO.fullmatch(target) else None
     request = {
         "op": "download",
@@ -132,7 +149,7 @@ def _discard_broken(ref: str) -> None:
     cache = kept if ref in kept else evicted
     saved = cache.get(ref)
     if saved and saved.answer.done():
-        streams = saved.file, saved.ready.result()
+        streams = saved.transfer.file, saved.ready.result()
         if any(stream and stream.failed for stream in streams):
             cache.pop(ref).discard()
 
@@ -142,10 +159,10 @@ def _pending(
     target: str,
     timeout: float,
     retrying: bool,
-    wanted: Callable[[], bool] | None = None,
+    wanted: Callable[[], bool | None],
 ) -> Pending | None:
     with lock:
-        if wanted is not None and not wanted():
+        if wanted() is False:
             return None
         if retrying:
             previous = kept.get(effect.ref)
@@ -160,8 +177,7 @@ def _pending(
         if pending is None:
             return None
         if saved and effect.lane == "deck.load":
-            pending = Pending(saved.folder, saved.answer, saved.ready)
-            pending.file = saved.file
+            pending = Pending(saved.transfer)
         kept[effect.ref] = pending
         if len(kept) <= KEEP:
             return pending
@@ -196,10 +212,11 @@ def _fallback(found: Resolved | None, refused: Exception | None) -> Resolved | N
 
 
 def _start(
-    pending: Pending, stream: Callable[[], Resolved] | None
+    pending: Pending, stream: Callable[[], Resolved] | None, wanted: Callable[[], None]
 ) -> tuple[Resolved | None, Exception | None]:
     if stream is None or pending.ready.done():
         return None, None
+    wanted()
     pending.can_stream = False
     pending.deck_deadline = children.clock() + WAIT
     try:
@@ -267,14 +284,15 @@ def audio(
     refused = None
     found = None
     try:
-        download = _pending(effect, target, timeout, retrying)
+        download = _pending(effect, target, timeout, retrying, wanted)
         if download is None:
             return None
-        wanted()
         failed = effect.stream_error is not None
         if failed and download.served:
             return _retry_stream(target, download, stream)
-        found, refused = _start(download, None if retrying or failed else stream)
+        found, refused = _start(
+            download, None if retrying or failed else stream, wanted
+        )
         if found is not None and not download.answer.done():
             return found
         _wait(download, effect.lane == "deck.load" and not retrying, timeout, wanted)
@@ -301,7 +319,9 @@ def audio(
         _report(target, error)
         return _fallback(found, refused)
     pending.served = True
-    pending.file = pending.file or files.Temporary(file)
+    with lock:
+        transfer = pending.transfer
+        transfer.file = transfer.file or files.Temporary(file)
     return Resolved(
-        effect, pending.file, target, hit.duration, hit.title, hit.channel, hit.thumb
+        effect, transfer.file, target, hit.duration, hit.title, hit.channel, hit.thumb
     )

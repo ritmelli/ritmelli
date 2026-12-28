@@ -1,6 +1,7 @@
 from io import DEFAULT_BUFFER_SIZE
 from pathlib import Path
 from threading import Condition, Event, Thread
+from unittest.mock import Mock
 
 import pytest
 
@@ -73,11 +74,16 @@ def test_failed_audio_waits_for_its_readers(tmp_path: Path, early: bool) -> None
         first.close()
         last.close()
     stream.notify(False)
-    stream.discard(file.unlink)
-    first.close()
-    assert file.exists() != early
-    last.close()
+    cleanup = Mock(side_effect=file.unlink)
+    stream.discard(cleanup)
+    if not early:
+        first.close()
+        assert file.exists()
+        last.close()
     assert not file.exists()
+    with pytest.raises(FileNotFoundError):
+        next(stream.blocks(Event()))
+    cleanup.assert_called_once_with()
 
 
 def test_a_growing_file_keeps_its_waveform_and_loudness_like_a_remote_stream() -> None:
