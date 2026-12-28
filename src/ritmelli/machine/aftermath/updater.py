@@ -6,6 +6,7 @@ import contextlib
 import hashlib
 import json
 import re
+from itertools import pairwise
 from typing import Any
 
 from ritmelli import diagnostics
@@ -50,13 +51,26 @@ def _no_network(found: Any, /) -> bool:
 
 
 def _on_offer(found: Any, /) -> bool:
-    """Writing progress can fail inside a retry, and logging after a launch."""
+    """A retry writes to the log directly. When the download itself gives up,
+    it raises a plain OSError with any error numbers coming from its cause."""
     fault = found["fault"]
-    frames = [f for error in (fault, *fault["causes"]) for f in error["frames"]]
+    errors = (fault, *fault["causes"])
+    frames = [f for error in errors for f in error["frames"]]
     if any(f["file"] == STATE_WRITER or f["function"] == "_log" for f in frames):
         return False
-    return found["where"] == "download" or any(
-        each["function"] == "_install" for each in frames
+    if found["where"] == "download":
+        ours = [f["function"] for f in frames if f["ours"]]
+        if fault["causes"] or ours[-1:] != ["download"]:
+            return True
+        return (
+            frames[-1]["function"] == "download"
+            and fault["type"] == "OSError"
+            and not fault["numbers"]
+        )
+    return any(
+        step["function"] == "_install" and call["function"] == "spawn_detached"
+        for error in errors
+        for step, call in pairwise(error["frames"])
     )
 
 

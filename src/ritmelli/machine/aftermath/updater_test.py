@@ -59,7 +59,8 @@ def test_each_round_that_failed_is_told_once_also_when_the_app_opens_again(
     ready = [each.replace(b"parado", b"pronta") for each in (gone, busy)]
     opened(tmp_path, second, gone, *ready, first)
     kept = (tmp_path / "data/logs/aftermath.json").read_text("utf-8")
-    assert not [secret for secret in SECRETS if secret in f"{recorded}{kept}"]
+    journal = f"{recorded}{kept}"
+    assert not [secret for secret in SECRETS if secret in journal]
     types = [each["fault"]["type"] for each in recorded]
     others = ["KeyError", *["HTTPError"] * 3, "LookupError"]
     assert types == ["URLError", *["LookupError"] * 2, *others]

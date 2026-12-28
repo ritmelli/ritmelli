@@ -22,5 +22,5 @@
     {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/machine/aftermath/updater_failing_test.py", "rule": "json-round-trip", "time": "2026-12-28T18:46:45+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "7f183682d9f8702d71675d83ce5072fb3565990c32e07b3870b3762ddc69e858"
+  "fingerprint": "78410861f955e6c394188045fd8d95e4afeef1b4f8b57ec229da4b170a1239f4"
 }

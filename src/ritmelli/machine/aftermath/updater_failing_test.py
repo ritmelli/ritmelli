@@ -14,6 +14,7 @@ from ritmelli.kernel.codec import Json
 from ritmelli.machine.aftermath import updater
 from ritmelli.machine.aftermath.readers import Opening, Retry, readers
 from ritmelli.machine.installed import UPDATE_FOLDER
+from ritmelli.ports.process.run import spawn_detached
 from ritmelli.update import client, download, run_state
 from ritmelli.update.client_test import Fake, Served, publish, run
 
@@ -21,7 +22,7 @@ from ritmelli.update.client_test import Fake, Served, publish, run
 class Pc:
     def __init__(self, app: Path, recorded: Told, /) -> None:
         self.opening, self.recorded = Opening(app, Event()), recorded
-        self.folder, self.version = app / UPDATE_FOLDER, "1.10.0"
+        self.folder, self.version = app / UPDATE_FOLDER, "1.10.1"
         self.folder.mkdir()
         self.installed = app / "_internal/version.txt"
         self.installed.parent.mkdir()
@@ -33,6 +34,7 @@ class Pc:
         else:
             self.installed.unlink(missing_ok=True)
         data = json.dumps(state).encode()
+        digest = hashlib.sha256(data).hexdigest()
         (self.folder / run_state.NAME).write_bytes(data)
         self.recorded.clear()
         with mock.patch.object(updater.json, "loads", wraps=json.loads) as parsed:
@@ -41,7 +43,7 @@ class Pc:
                 kept = readers["updater"](self.opening, self.bookmark)
                 assert not isinstance(kept, Retry)
                 self.bookmark = kept
-                assert kept == hashlib.sha256(data).hexdigest()
+                assert kept == digest
                 if turn:
                     assert len(self.recorded) == before
         parsed.assert_called_once()
@@ -69,22 +71,54 @@ def unwritten(folder: Path, writes: int, failures: int = 1) -> dict[str, object]
         return run(folder)[0]
 
 
+def refused_launch(folder: Path) -> tuple[dict[str, object], dict[str, object]]:
+    """A refusal, then one the task cannot even log and the app has to save."""
+    machine = Fake()
+    with (
+        mock.patch.object(machine, "launch", spawn_detached),
+        mock.patch("ritmelli.ports.process.run.subprocess") as process,
+    ):
+        process.Popen.side_effect = OSError
+        refused, _ = run(folder, machine)
+        lines = [None, PermissionError(13, "x")]
+        with mock.patch.object(client, "print", create=True, side_effect=lines):
+            with pytest.raises(PermissionError) as denied:
+                run(folder, machine)
+    run_state.write(folder, client.failure(denied.value))
+    return refused, run_state.read(folder)
+
+
+def unreadable_setup(folder: Path) -> dict[str, object]:
+    reads = [mock.DEFAULT, PermissionError(13, "x")]
+    with mock.patch(
+        "hashlib.file_digest", wraps=hashlib.file_digest, side_effect=reads
+    ):
+        recheck, machine = run(folder)
+    assert not machine.started
+    return recheck
+
+
 def test_what_failed_about_a_version_the_app_already_reached_is_past(
     pc: Pc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     publish(pc.version)
     monkeypatch.setattr(download, "RETRY_WAITS_S", (0,))
     with monkeypatch.context() as patch:
+        patch.setitem(Served.files, "/setup.exe", b"")
+        short, _ = run(pc.folder)
         patch.delitem(Served.files, "/setup.exe")
         failed, _ = run(pc.folder)
+        full = OSError(28, "x")
+        with mock.patch.object(download, "print", create=True, side_effect=full):
+            retry_log, _ = run(pc.folder)
         patch.delitem(Served.files, "/manifest.json")
         check, _ = run(pc.folder)
     direct = unwritten(pc.folder, 0)
     monkeypatch.setattr(download, "CHUNK", 4096)
     monkeypatch.setattr(client, "PROGRESS_EVERY_S", 0)
     progress = unwritten(pc.folder, 1, len(download.RETRY_WAITS_S) + 2)
-    with mock.patch.object(Fake, "launch", side_effect=OSError):
-        refused, _ = run(pc.folder)
+    refused, on_refusal = refused_launch(pc.folder)
+    recheck = unreadable_setup(pc.folder)
     started = unwritten(pc.folder, 2)
     lines = [None, OSError(), None]
     with mock.patch.object(client, "print", create=True, side_effect=lines):
@@ -92,16 +126,20 @@ def test_what_failed_about_a_version_the_app_already_reached_is_past(
     assert len(machine.started) == 1
     with mock.patch.object(Fake, "alive", side_effect=OSError):
         unseen, _ = run(pc.folder)
+    with mock.patch.object(Path, "read_bytes", side_effect=PermissionError(13, "x")):
+        pc.told(failed, "download", "OSError")
     pc.told(check, "check", "HTTPError")
-    for state in (direct, progress):
+    for state in (direct, progress, retry_log):
         pc.told(state, "download", "OSError")
+    for state in (recheck, on_refusal):
+        pc.told(state, "round", "PermissionError")
     for state in (started, log, unseen):
         pc.told(state, "round", "OSError")
-    for pc.version in ("1.2.0", "", "2.0", "\uff12.0.0"):
+    for pc.version in ("1.2.1", "1.10.0", "", "2.0", "\uff12.0.0"):
         pc.told(failed, "download", "OSError")
         pc.told(refused, "round", "OSError")
-    for pc.version in ("1.10.0", "1.11.0"):
-        for state in (failed, refused):
+    for pc.version in ("1.10.1", "2.0.0"):
+        for state in (failed, short, refused):
             pc.read(state)
             assert not pc.recorded
     for offer in (None, {"versao": "1.2"}, {"versao": 1}):
