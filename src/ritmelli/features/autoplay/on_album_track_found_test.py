@@ -90,6 +90,6 @@ def test_the_first_album_track_tells_the_transition_and_is_measured() -> None:
             settled=True,
         )
     )
-    events = (NextChanged(swapped=True),)
+    events = (NextChanged(VIDEO.qid),)
     effects = (SaveAlbumTracks(looked_up), Resolve(ALBUM, lane="autoplay.tempo"))
     assert swap_for_album_track(start, found(COVER)) == Outcome(after, effects, events)

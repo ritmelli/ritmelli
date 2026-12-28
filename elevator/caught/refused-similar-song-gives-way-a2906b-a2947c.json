@@ -17,7 +17,25 @@
     {"file": "src/ritmelli/features/transition/on_resolve_failed_again_test.py", "rule": "PLR0915", "time": "2026-12-28T09:28:25+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T09:39:39+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T09:40:50+00:00", "tool": "pyright"},
-    {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T09:40:50+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T09:40:50+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/transition/on_resolve_failed_again_test.py", "rule": "I001", "time": "2026-12-28T10:52:14+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/transition/on_resolve_failed_again_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T10:52:14+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/transition/on_resolve_failed_again_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T10:53:33+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T10:53:33+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "lock-base/values_test.py", "rule": "F401", "time": "2026-12-28T11:00:19+00:00", "tool": "ruff check"},
+    {"file": "lock-head/values_test.py", "rule": "F401", "time": "2026-12-28T11:00:19+00:00", "tool": "ruff check"},
+    {"file": "lock-base/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T11:00:19+00:00", "tool": "ruff format"},
+    {"file": "lock-head/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T11:00:19+00:00", "tool": "ruff format"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T11:01:03+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "cc4f0e18d0cacf21f850c8d4d9a2d9f1a3edf519bb3238181bb8e011d1069051"
+  "fingerprint": "9c8c9143a06c0b40e4a69a93199b1395b12f21d8f84a6a354be8458288fe3a6d"
 }

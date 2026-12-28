@@ -11,13 +11,11 @@ from ritmelli.kernel import Outcome, Result, State
 def find_next(state: State, /, retry: bool = False) -> Outcome[Result]:
     transition, items = state[TransitionState], state[QueueState].items
     if not items:
-        return Outcome(state.put(replace(transition, stage="due", burst=None)))
-    if (
-        retry
-        and items[0].similar
-        and state[PlaybackState].status in ("paused", "loading")
-    ):
-        held = replace(transition, stage="due", qid=items[0].qid, burst="asked")
+        due = replace(transition, stage="due", qid=None, burst=None)
+        return Outcome(state.put(due))
+    status = state[PlaybackState].status
+    if retry and items[0].similar and status in ("paused", "loading"):
+        held = replace(transition, stage="due", burst="asked")
         return Outcome(state.put(held), effects=try_again(state))
     return find_as(state, items[0])
 

@@ -1,9 +1,9 @@
 from dataclasses import replace
+from itertools import product
 
-from ritmelli.audio.effects import DeckResumed, ResumeDeck
+from ritmelli.audio import effects
 from ritmelli.features.playback.ops.paused import paused
 from ritmelli.features.playback.ops.resumed import resumed
-from ritmelli.features.playback.ops.spun import spun
 from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.went_ahead import went_ahead
@@ -14,12 +14,14 @@ from ritmelli.features.transition.on_deck_marked import deck_marked
 from ritmelli.features.transition.on_deck_marked_test import MARKED
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
+from ritmelli.features.transition.on_resolved import resolved
+from ritmelli.features.transition.on_transition_failed import transition_failed
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.features.transition.tuning import TRY_AGAIN_AFTER
 from ritmelli.kernel import Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait, Waited
-from ritmelli.sources.effects import Resolve, ResolveFailed
+from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 
 SIMILAR = Entry("q20", "youtube:similar0002", "Two", similar=True)
 CHOSEN = replace(SIMILAR, similar=False)
@@ -32,10 +34,14 @@ GONE = "the youtube source quit without an answer"
 CANCELLED = ResolveFailed(RECOMMENDED, "no longer requested")
 MOVED_AFTER = replace(AFTER, pinned=True)
 BACK = QueueState(items=(SIMILAR, MOVED_AFTER))
+PINNED = replace(SIMILAR, pinned=True)
+BACK_PINNED = QueueState(items=(PINNED, MOVED_AFTER))
 OFFLINE = ResolveFailed(LOOKUP, "<urlopen error [Errno 11001] getaddrinfo failed>")
 CUT = ResolveFailed(LOOKUP, "('Connection aborted.', RemoteDisconnected())")
 AGAIN = Wait(TRY_AGAIN_AFTER, lane="transition.again:mock:one q20 youtube:similar0002")
 ON_AIR = State().put(PlaybackState(ONE, "playing"))
+RETRY = TransitionState(stage="due", qid=SIMILAR.qid, burst="asked")
+ENDED = Waited(AGAIN, "now")
 
 
 def _finding(first: Entry) -> State:
@@ -45,16 +51,15 @@ def _finding(first: Entry) -> State:
 
 def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
     state = _finding(CHOSEN)
-    due = state.put(TransitionState(stage="due"))
+    due = state.put(RETRY)
     for failed in (OFFLINE, CUT):
         assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
     writes = ("[Errno 32] Broken pipe", "[Errno 22] Invalid argument")
-    for first in (SIMILAR, replace(SIMILAR, pinned=True)):
-        state = _finding(first)
-        due = state.put(TransitionState(stage="due", qid=SIMILAR.qid, burst="asked"))
-        for reason in (OFFLINE.reason, GONE, *writes):
+    for entry in (SIMILAR, PINNED):
+        state = _finding(entry)
+        for reason in (OFFLINE.reason, CUT.reason, GONE, *writes):
             failed = ResolveFailed(replace(RECOMMENDED, attempt=3), reason)
-            assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
+            assert resolve_failed(state, failed) == Outcome(state.put(RETRY), (AGAIN,))
 
 
 def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
@@ -62,12 +67,9 @@ def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
     state = ahead.put(BACK)
     restarted = resolve_failed(state, CANCELLED)
     assert restarted == Outcome(state, effects=(RECOMMENDED,))
-    for failure in (CANCELLED, DENIED):
+    for failure, qid in ((CANCELLED, SIMILAR.qid), (DENIED, None)):
         early = resolve_failed(ahead, failure)
-        expected = TransitionState(
-            stage="due", qid=None if failure is DENIED else SIMILAR.qid
-        )
-        assert early == Outcome(ahead.put(expected))
+        assert early == Outcome(ahead.put(TransitionState(stage="due", qid=qid)))
         assert next_changed(early.state.put(BACK), NextChanged()) == restarted
         off, _ = stopped(early.state)
         assert next_changed(off, NextChanged()) == Outcome(off)
@@ -85,106 +87,102 @@ def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
         released = resolve_failed(left, CANCELLED)
         assert released == Outcome(left.put(TransitionState()))
         assert next_changed(released.state, NextChanged()) == released
-    displaced, _ = stopped(ahead)
-    assert next_changed(displaced, NextChanged()) == Outcome(displaced)
-    off, _ = stopped(planned)
-    assert next_changed(off, NextChanged()) == Outcome(off)
-    assert deck_changed(off, MOVED).effects == ()
+    for pending in (ahead, planned):
+        off, _ = stopped(pending)
+        assert next_changed(off, NextChanged()) == Outcome(off)
+        assert deck_changed(off, MOVED).effects == ()
 
 
 def test_a_pause_after_restoring_the_order_waits_for_one_lookup_after_resume() -> None:
     ahead = _finding(SIMILAR).put(QueueState(items=(MOVED_AFTER, SIMILAR)))
-    for early in (True, False):
+    for early, back in product((False, True), (BACK_PINNED, BACK)):
         before = resolve_failed(ahead, CANCELLED).state if early else ahead
-        held, _ = paused(before.put(BACK))
+        held, _ = paused(before.put(back))
         lost = Outcome[Result](held) if early else resolve_failed(held, CANCELLED)
         first = next_changed(lost.state, NextChanged())
         second = next_changed(first.state, NextChanged())
-        (wait,) = lost.effects + first.effects + second.effects
-        assert isinstance(wait, Wait) and wait == AGAIN
-        ended = Waited(wait, "now")
-        assert waited(second.state, ended) == Outcome(second.state, effects=(wait,))
-        playing = resumed(second.state)
-        assert playing.effects == (ResumeDeck(),)
-        on = spun(playing.state, DeckResumed(ResumeDeck(), 960, 20.0))
-        found = waited(on.state, ended)
+        assert lost.effects + first.effects + second.effects == (AGAIN,)
+        assert waited(second.state, ENDED) == Outcome(second.state, (AGAIN,))
+        moved = second.state.put(QueueState(items=(MOVED_AFTER, back.items[0])))
+        unrelated = Waited(replace(AGAIN, lane="queue.again"), "now")
+        assert waited(moved, unrelated) == Outcome(moved)
+        expired = waited(moved, ENDED)
+        assert not expired.effects
+        returned = expired.state.put(back)
+        assert waited(returned, ENDED) == Outcome(returned)
+        restored = next_changed(returned, NextChanged())
+        assert restored == Outcome(held.put(RETRY), (AGAIN,))
+        assert next_changed(restored.state, NextChanged()) == Outcome(restored.state)
+        playing = resumed(restored.state)
+        assert playing.effects == (effects.ResumeDeck(),)
+        found = waited(playing.state, ENDED)
         assert found.effects == (RECOMMENDED,)
-        assert waited(found.state, ended) == Outcome(found.state)
+        assert waited(found.state, ENDED) == Outcome(found.state)
         assert next_changed(found.state, NextChanged()) == Outcome(found.state)
 
 
 def test_a_refused_recommendation_is_tried_again_unless_moved() -> None:
     first = _finding(SIMILAR)
-    denied = resolve_failed(first, DENIED)
-    due = first.put(TransitionState(stage="due", qid=SIMILAR.qid, burst="asked"))
-    assert denied == Outcome(due, effects=(AGAIN,))
-    assert next_changed(due, NextChanged()) == Outcome(due)
-    empty = due.put(QueueState())
-    assert next_changed(empty, NextChanged()) == Outcome(
-        empty.put(TransitionState(stage="due"))
-    )
-    held, _ = paused(first)
-    marked = deck_changed(held, MOVED)
-    assert deck_marked(marked.state, MARKED).effects == (RECOMMENDED,)
-    assert resolve_failed(held, DENIED).effects == (AGAIN,)
-    (timer,) = denied.effects
-    assert isinstance(timer, Wait)
-    for entry in (CHOSEN, replace(SIMILAR, pinned=True)):
+    due = first.put(replace(RETRY, burst="changed"))
+    assert resolve_failed(first, DENIED) == Outcome(due, (AGAIN,))
+    for event in (NextChanged(), NextChanged(AFTER.qid)):
+        assert next_changed(due, event) == Outcome(due)
+    displaced = due.put(QueueState(items=(MOVED_AFTER, SIMILAR)))
+    assert waited(displaced, ENDED) == Outcome(displaced, (AGAIN,))
+    empty = next_changed(due.put(QueueState()), NextChanged())
+    assert empty.state[TransitionState] == TransitionState(stage="due")
+    assert waited(due, ENDED) == Outcome(first, (RECOMMENDED,))
+    for entry in (CHOSEN, PINNED):
         changed = due.put(QueueState(items=(entry, AFTER)))
-        assert waited(changed, Waited(timer, "now")) == Outcome(changed)
-    assert waited(denied.state, Waited(timer, "now")) == Outcome(
-        first, effects=(RECOMMENDED,)
-    )
-    queued = ON_AIR.put(QueueState(items=(AFTER,)))
-    left = queued.put(TransitionState(stage="due"))
-    found = next_changed(left, NextChanged())
-    lookup = replace(RECOMMENDED, ref=AFTER.ref)
-    assert found.effects == (lookup,)
-    refused = resolve_failed(found.state, replace(REFUSED, of=lookup))
-    (again,) = refused.effects
-    assert isinstance(again, Wait) and again.seconds == TRY_AGAIN_AFTER
-    ended = Waited(again, "now")
-    assert waited(refused.state, ended) == found
-    moved = found.state.put(QueueState(items=(replace(AFTER, pinned=True), CHOSEN)))
-    pinned = resolve_failed(moved, replace(REFUSED, of=lookup))
-    assert pinned.effects == ()
-    assert next_changed(pinned.state, NextChanged()) == pinned
-    held, _ = paused(moved)
-    assert resolve_failed(held, replace(REFUSED, of=lookup)).effects == ()
-    assert waited(pinned.state, ended) == Outcome(pinned.state)
-    retry = deck_marked(deck_changed(left, MOVED).state, MARKED)
-    retry_failed = resolve_failed(retry.state, replace(OFFLINE, of=lookup))
-    (offline,) = retry_failed.effects
-    assert isinstance(offline, Wait) and offline.lane == again.lane
-    assert waited(pinned.state, Waited(offline, "now")).effects == ()
-    retried = retry_failed.state.put(moved[QueueState])
-    assert waited(retried, Waited(offline, "now")).effects == (lookup,)
+        assert waited(changed, ENDED) == Outcome(changed)
+    single = first.put(QueueState(items=(SIMILAR,)))
+    held, _ = paused(single)
+    marked = deck_marked(deck_changed(held, MOVED).state, MARKED)
+    assert marked.effects == (RECOMMENDED,)
+    denied = resolve_failed(held, DENIED)
+    assert denied == Outcome(held.put(due[TransitionState]), (AGAIN,))
+    assert waited(denied.state, ENDED) == denied
+    retry = deck_marked(deck_changed(due, MOVED).state, MARKED)
+    lost = resolve_failed(retry.state, replace(OFFLINE, of=RECOMMENDED))
+    assert lost.effects == (AGAIN,)
+    moved = lost.state.put(BACK_PINNED)
+    assert waited(moved, ENDED).effects == (RECOMMENDED,)
+    paused_first, _ = paused(first)
+    cancelled = resolve_failed(paused_first, CANCELLED)
+    ahead = QueueState(items=(MOVED_AFTER, PINNED))
+    armed = TransitionState(stage="armed", qid=SIMILAR.qid, armed=Armed(SIMILAR, PLAN))
+    fresh = replace(RECOMMENDED, ref=AFTER.ref)
+    dropping = next_changed(paused_first.put(armed).put(ahead), NextChanged())
+    assert dropping.effects == (effects.DropTransition(), fresh)
+    moved_up = next_changed(cancelled.state.put(ahead), NextChanged())
+    assert moved_up.effects == (fresh,)
+    back = next_changed(resumed(moved_up.state).state.put(BACK_PINNED), NextChanged())
+    assert back.effects == (RECOMMENDED,)
+    refused = resolve_failed(back.state, DENIED)
+    assert not refused.effects
+    assert next_changed(refused.state, NextChanged()) == refused
+    assert waited(refused.state, ENDED) == refused
 
 
 def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None:
-    state = _finding(SIMILAR)
-    left = replace(RECOMMENDED, attempt=2, until=15.0)
+    state, similar = _finding(SIMILAR), RECOMMENDED
+    left = replace(similar, attempt=2, until=15.0)
     played = went_ahead(state, qid=AFTER.qid)
     assert played is not None and played.state[QueueState].items == (SIMILAR,)
     released = played.state.put(TransitionState())
     chosen = went_ahead(_finding(CHOSEN), qid=AFTER.qid)
     assert chosen is not None
     late = ResolveFailed(LOOKUP, GONE, replace(LOOKUP, attempt=2, until=15.0))
-    assert resolve_failed(chosen.state, late) == Outcome(
-        chosen.state.put(TransitionState())
-    )
-    pinned = _finding(replace(SIMILAR, pinned=True))
-    for reason in (OFFLINE.reason, REFUSED.reason, GONE):
-        tried = ResolveFailed(RECOMMENDED, reason, left)
+    cleared = chosen.state.put(TransitionState())
+    assert resolve_failed(chosen.state, late) == Outcome(cleared)
+    pinned = _finding(PINNED)
+    for failed in (OFFLINE, REFUSED, late):
+        tried = replace(failed, of=similar, again=left)
         assert resolve_failed(state, tried) == Outcome(state, reply_on=left)
         assert resolve_failed(played.state, tried) == Outcome(released)
-        for status in ("paused", "loading"):
-            for queued in (state, pinned):
-                held = queued.put(PlaybackState(ONE, status))
-                due = held.put(
-                    TransitionState(stage="due", qid=SIMILAR.qid, burst="asked")
-                )
-                assert resolve_failed(held, tried) == Outcome(due, effects=(AGAIN,))
+        for status, queued in product(("paused", "loading"), (state, pinned)):
+            held = queued.put(PlaybackState(ONE, status))
+            assert resolve_failed(held, tried) == Outcome(held.put(RETRY), (AGAIN,))
 
 
 def test_a_failed_lookup_keeps_the_transition_that_came_and_the_one_armed() -> None:
@@ -194,3 +192,24 @@ def test_a_failed_lookup_keeps_the_transition_that_came_and_the_one_armed() -> N
     state = _finding(CHOSEN).put(finding)
     due = replace(finding, stage="due", qid=None)
     assert resolve_failed(state, REFUSED) == Outcome(state.put(due))
+    first = _finding(SIMILAR)
+    lost = resolve_failed(first, replace(OFFLINE, of=RECOMMENDED))
+    chosen = lost.state.put(state[QueueState])
+    asked = next_changed(chosen, NextChanged(CHOSEN.qid))
+    assert asked.effects == (LOOKUP,)
+    refused = resolve_failed(asked.state, REFUSED)
+    assert waited(refused.state, ENDED) == refused
+    denied = resolve_failed(first, DENIED)
+    assert lost.effects == denied.effects == (AGAIN,)
+    seek = deck_marked(deck_changed(denied.state, MOVED).state, MARKED)
+    stream = Resolved(RECOMMENDED, "https://a.example/two", "similar0002")
+    plan = resolved(seek.state, stream)
+    (effect,) = plan.effects
+    assert isinstance(effect, effects.PrepareTransition)
+    shelf = replace(AFTER, ref="shelf:r2")
+    displaced = plan.state.put(QueueState(items=(shelf, SIMILAR)))
+    short = effects.TransitionFailed(effect, "short_start")
+    assert transition_failed(plan.state, short).effects == (AGAIN,)
+    assert not transition_failed(displaced, short).effects
+    failed = transition_failed(plan.state, effects.TransitionFailed(effect, "no_end"))
+    assert waited(failed.state, ENDED) == failed

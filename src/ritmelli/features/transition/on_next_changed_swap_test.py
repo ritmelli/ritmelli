@@ -22,17 +22,15 @@ FINDING = TransitionState(stage="finding", qid="q3")
 def test_the_album_track_is_looked_up_and_the_clip_stream_prepares_nothing() -> None:
     state = SWAPPED.put(FINDING)
     assert resolved(state, Resolved(CLIP_LOOKUP, "memory:clip")) == Outcome(state)
-    assert next_changed(state, NextChanged(swapped=True)) == Outcome(
-        state, effects=(LOOKUP,)
-    )
+    assert next_changed(state, NextChanged("q3")) == Outcome(state, effects=(LOOKUP,))
     due = PLAYING.put(QueueState(items=(replace(CHOSEN, ref=ALBUM),)))
     ended = waited(due, ENDED)
-    changed = next_changed(ended.state, NextChanged(swapped=True))
+    changed = next_changed(ended.state, NextChanged(CHOSEN.qid))
     assert (*ended.effects, *changed.effects) == (LOOKUP,)
 
 
 def test_a_transition_armed_for_the_clip_is_dropped_for_the_album_track() -> None:
     state = SWAPPED.put(TransitionState(coming=PLAN, stage="armed", qid="q3"))
-    assert next_changed(state, NextChanged(swapped=True)) == Outcome(
+    assert next_changed(state, NextChanged("q3")) == Outcome(
         state.put(FINDING), effects=(DropTransition(), LOOKUP)
     )

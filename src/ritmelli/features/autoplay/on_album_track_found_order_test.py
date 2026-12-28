@@ -8,6 +8,7 @@ from ritmelli.features.autoplay.on_album_track_found_test import (
     ALBUM,
     ASKED,
     COVER,
+    LAST,
     OTHER,
     VIDEO,
     found,
@@ -37,6 +38,8 @@ def test_the_album_track_with_no_tempo_yet_goes_after_the_one_in_reach() -> None
         ("q2", OTHER.ref),
         ("q3", ALBUM),
     ]
+    gone = start.put(QueueState(items=(LAST, OTHER)))
+    assert swap_for_album_track(gone, found(COVER)).events[0] == NextChanged()
 
 
 def test_the_album_track_found_frees_its_place_and_picks_the_next_in_the_hour() -> None:
@@ -81,5 +84,5 @@ def test_past_the_limit_a_clip_whose_album_track_is_left_out_keeps_its_row(
 
 def test_the_transition_is_told_before_the_record_on_the_deck_is_asked() -> None:
     start = ON_DECK.put(QueueState(items=(VIDEO,))).put(AutoplayState(settled=True))
-    events = (NextChanged(swapped=True), AnalysisAsked(RECORD))
+    events = (NextChanged(VIDEO.qid), AnalysisAsked(RECORD))
     assert swap_for_album_track(start, found(COVER)).events == events

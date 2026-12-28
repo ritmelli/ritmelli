@@ -9,6 +9,7 @@ from ritmelli.features.transition.on_resolve_failed_again_test import (
     AGAIN,
     CHOSEN,
     ON_AIR,
+    RETRY,
 )
 from ritmelli.features.transition.on_transition_failed import transition_failed
 from ritmelli.features.transition.state import TransitionState
@@ -37,6 +38,7 @@ def test_only_a_stream_that_gave_too_little_audio_to_plan_with_is_tried_again(
     prepared = PrepareTransition(LoadDeck(stream, 0.0, False, None, CHOSEN.ref))
     queued = ON_AIR.put(QueueState(items=(first, AFTER)))
     state = queued.put(TransitionState(stage="planning", qid="q20"))
+    expected = RETRY if effects else TransitionState(stage="due")
     assert transition_failed(state, TransitionFailed(prepared, reason)) == Outcome(
-        state.put(TransitionState(stage="due")), effects=effects
+        state.put(expected), effects=effects
     )

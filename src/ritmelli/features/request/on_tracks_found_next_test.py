@@ -100,7 +100,7 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     apart = replace(drawn, items=(SIMILAR, Q1), built_order=("q1", "q2"))
     for queue, after, handed_over, changed, position in (
         (second, ahead, drawn, (NextChanged(),), 1),
-        (first, swapped, left, (NextChanged(swapped=True),), 1),
+        (first, swapped, left, (NextChanged(chosen.qid),), 1),
         (near, kept, replace(apart, items=(Q1, SIMILAR)), (), 2),
         (late, stayed, apart, (), 2),
     ):
