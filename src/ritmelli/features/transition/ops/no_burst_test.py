@@ -1,29 +1,26 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import DeckMoved, SeekDeck
+from ritmelli.audio.effects import DeckMoved, DropTransition, SeekDeck
 from ritmelli.features.playback.ops.cued import cued
-from ritmelli.features.playback.ops.rewound import rewound
 from ritmelli.features.transition import on_waited_test as retry
 from ritmelli.features.transition import upcoming_test as upcoming
 from ritmelli.features.transition.on_burst_ended import burst_ended
 from ritmelli.features.transition.on_deck_changed import deck_changed
 from ritmelli.features.transition.on_deck_changed_overlap_test import OVERLAP
 from ritmelli.features.transition.on_deck_changed_test import ARMED, MOVED, PLAN
-from ritmelli.features.transition.on_deck_marked import deck_marked
-from ritmelli.features.transition.on_deck_marked_test import MARKED
-from ritmelli.features.transition.on_next_changed import next_changed
-from ritmelli.features.transition.on_next_changed_test import WAIT
-from ritmelli.features.transition.on_waited import waited
+from ritmelli.features.transition.on_deck_marked_test import MARKED, deck_marked
+from ritmelli.features.transition.on_next_changed_test import WAIT, next_changed
+from ritmelli.features.transition.ops.no_burst import no_burst
 from ritmelli.features.transition.state import BurstEnded, NextChanged, TransitionState
 from ritmelli.kernel import Effect, Outcome, Result, State
+from ritmelli.testing import Filled, run
 
 WAITED = replace(retry.ENDED, of=WAIT)
 CHANGED = TransitionState(stage="due", burst="changed")
-BACK = retry.PLAYING.put(CHANGED)
 
 
 def finish(state: State, after: State | None = None) -> Outcome[Result]:
-    [end] = waited(state, WAITED).events
+    [end] = retry.waited(state, WAITED).events
     assert isinstance(end, BurstEnded) and end.of is WAIT
     assert end.feature == NextChanged.feature
     return burst_ended(after or state, end)
@@ -37,25 +34,31 @@ def told(state: State, *effects: Effect) -> State:
     return back.state
 
 
-def only_after_mark[R: Result](jump: Outcome[R], seek: SeekDeck) -> None:
+def only_after_mark[R: Result](command: Filled[R], seek: SeekDeck) -> None:
+    shelf = retry.QueueState((replace(retry.CHOSEN, ref="shelf:r2"),))
+    planning = TransitionState(stage="planning", qid=retry.CHOSEN.qid)
+    held = run(retry.ON_AIR.put(shelf).put(planning), command)
+    assert held.effects == (DropTransition(), seek)
+    jump = run(retry.PLAYING.put(CHANGED), command)
     assert jump.effects == (seek,)
     moved = cued(jump.state, DeckMoved(seek, 9, seek.seconds))
-    for each in (jump.state, moved.state):
-        assert waited(each, retry.ENDED) == waited(each, WAITED) == Outcome(each)
+    for at in (jump.state, moved.state):
+        assert retry.waited(at, retry.ENDED) == retry.waited(at, WAITED) == Outcome(at)
     changed = deck_changed(moved.state, MOVED)
     assert changed.effects == (MARKED.of,)
     assert deck_marked(changed.state, MARKED).effects == (retry.LOOKUP,)
 
 
 def test_a_jump_clears_the_wait_but_keeps_the_arm_until_the_deck_moves() -> None:
+    seek = SeekDeck(0.0)
+    jumped = retry.PLAYING.put(TransitionState(armed=ARMED.armed, done=PLAN))
     for burst in ("asked", None):
         armed = retry.PLAYING.put(replace(ARMED, burst=burst, done=PLAN))
-        jumped, _ = rewound(armed)
-        assert jumped[TransitionState] == TransitionState(armed=ARMED.armed, done=PLAN)
-        assert next_changed(jumped, NextChanged()) == Outcome(jumped)
+        assert no_burst(armed, seek) == (jumped, (DropTransition(), seek))
+    assert next_changed(jumped, NextChanged()) == Outcome(jumped)
     for state in (retry.PLAYING.put(OVERLAP), retry.ON_AIR):
-        assert rewound(state)[0] == state
+        assert no_burst(state, seek) == (state, (seek,))
     idle = upcoming.PLAYING.put(TransitionState(burst="asked"))
     assert next_changed(idle, NextChanged()) == Outcome(idle)
-    for state in (BACK, retry.PLAYING, idle):
-        assert rewound(state)[0][TransitionState] == TransitionState()
+    for state in (retry.PLAYING.put(CHANGED), retry.PLAYING, idle):
+        assert no_burst(state, seek) == (state.put(TransitionState()), (seek,))

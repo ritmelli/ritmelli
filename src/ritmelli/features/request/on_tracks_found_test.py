@@ -108,6 +108,8 @@ def test_a_queued_video_is_never_added_twice_and_a_paused_deck_takes_it_now() ->
     video = replace(two, similar=True)
     start = SHELF.put(QueueState((Q1, video))).put(PlaybackState(SHELF_ONE, "playing"))
     pending = TransitionState(stage="finding", qid=two.qid, burst="changed")
+    same = start.put(LibraryState()).put(pending)
+    assert found(same, (TWO,), "queue").state[TransitionState] == pending
     armed = replace(ARMED, armed=Armed(video, PLAN), burst="asked")
     file = FindAudio("r2", lane="transition.next")
     for mix in (pending, replace(pending, burst=None), armed):

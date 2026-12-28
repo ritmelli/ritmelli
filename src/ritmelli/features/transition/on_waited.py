@@ -9,10 +9,9 @@ from ritmelli.ports.clock.effects import Waited
 
 @on(Waited)
 def waited(state: State, event: Waited, /) -> Outcome[Result]:
-    burst = state[TransitionState].burst
-    if event.of.lane == "transition.burst" and burst:
-        return Outcome(state, events=(BurstEnded(event.of, state[QueueState]),))
-    if burst == "changed":
+    if state[TransitionState].burst:
+        if event.of.lane == "transition.burst":
+            return Outcome(state, events=(BurstEnded(event.of, state[QueueState]),))
         return Outcome(state)
     if state[TransitionState].stage != "due" or event.of not in try_again(state):
         return Outcome(state)

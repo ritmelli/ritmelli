@@ -35,5 +35,4 @@ class Seek(Command):
             )
         status = "playing" if deck.status == "ended" else deck.status
         seek = SeekDeck(seconds)
-        state = no_burst(state)
-        return Outcome(state.put(replace(deck, status=status)), effects=(seek,))
+        return Outcome(*no_burst(state.put(replace(deck, status=status)), seek))
