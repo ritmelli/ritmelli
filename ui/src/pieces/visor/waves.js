@@ -8,8 +8,7 @@
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
  *   from its file, is asked once, and not at all when the page kept its waveform when it came on the deck. Any other
- *   track is asked again on a schedule while on the deck, as a jump back can fill gaps in the stream. After
- *   repeated failures the page stops asking until the track leaves the deck.
+ *   track is asked again on the deck to fill gaps after a jump back. Repeated failures stop retries until it leaves.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
@@ -47,9 +46,7 @@ const shelfVisits = new Map();
 const listeners = new Set();
 /** @type {Promise<unknown>} */
 let asking = Promise.resolve();
-let lastState = page.state;
-let reconnecting = false;
-let connection = 0;
+let lastState = page.state, reconnecting = false, connection = 0;
 let onDeck = "";
 let visit = 0;
 /** @type {Wave | null} */
@@ -105,11 +102,9 @@ export function onWave(fn) {
   listeners.add(fn);
 }
 
-/** @param {string} ref */
-const wanted = (ref) => ref === onDeck || named.has(ref);
+const wanted = (/** @type {string} */ ref) => ref === onDeck || named.has(ref);
 
-/** @param {string} ref */
-function giveUp(ref) {
+function giveUp(/** @type {string} */ ref) {
   if (typeof shelfVisits.get(ref) === "string") shelfVisits.delete(ref);
   named.delete(ref);
   asked &&= ref !== onDeck;
@@ -117,27 +112,26 @@ function giveUp(ref) {
 
 /**
  * Serialize cleanup until the tab joins the shared record lock. An exclusive request tells holders to skip the read.
- * A busy tab's first lock and cache checks can run late. Only clear timeouts older than its request.
+ * A busy tab's first lock and cache checks can run late. Only clear timeouts and departures older than its request.
  * @param {string} ref
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
  * @returns {Promise<Reply>}
  */
 async function inTurn(ref, send, before = asking) {
-  const away = document.hidden;
-  const turn = new AbortController(), { signal } = turn;
+  const away = document.hidden, turn = new AbortController(), { signal } = turn;
   const options = away ? { ifAvailable: true } : { signal };
-  const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
-  const prior = shelfVisits.get(ref);
+  const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "", prior = shelfVisits.get(ref);
   const active = () => !signal.aborted && wanted(ref);
   const snapshot = async (at = instant()) => Promise.all([navigator.locks.query(), caches.keys()]).then(([{ held }, keys]) =>
     held?.some(lock => lock.name === record && lock.mode === "shared") ? [] :
       [...keys].filter(name => (Number(name.slice(record.length + 1)) || 0) <= at));
   const stale = prior ? typeof prior === "object" && prior.stale : record && snapshot().catch(() => []);
+  let sent = false;
   const leave = () => {
-    if (stale && document.hidden && active() && !shelfVisits.has(ref)) shelfVisits.set(ref, { stale });
+    if (!sent && stale && document.hidden && active() && !shelfVisits.has(ref)) shelfVisits.set(ref, { stale });
     turn.abort(connection);
   };
-  document.addEventListener("visibilitychange", () => document.hidden && leave(), { signal });
+  document.addEventListener("visibilitychange", () => document.hidden && !sent && leave(), { signal });
   addEventListener("pagehide", leave, { signal });
   const left = new Promise((done) => signal.addEventListener("abort", () => done(false)));
   const skip = (/** @type {string} */ name, marker = "") => navigator.locks.request(name, () =>
@@ -163,17 +157,24 @@ async function inTurn(ref, send, before = asking) {
     }
     if (!active()) return null;
     const reply = send(true);
-    turn.abort(connection);
+    sent = true;
     if (!shelfVisits.has(ref)) return reply;
-    const mark = async (id = crypto.getRandomValues(new Uint32Array(4)).join("-")) => {
+    const mark = async (id = String(instant())) => {
       const name = /** @type {const} */ (`waveform ${ref} ${id}`);
-      shelfVisits.set(ref, name);
+      if (!signal.aborted) shelfVisits.set(ref, name);
       try { await caches.open(name); } catch { /* Web Locks still notify waiters. */ }
       return name;
     };
-    const marker = await mark(), got = await reply;
-    if (!got.ok && got.error.key === TIMEOUT && shelfVisits.get(ref) === marker) skip(record, await mark(String(instant())));
-    try { await caches.delete(marker); } catch { return got; }
+    signal.onabort = () => mark();
+    const marker = await mark(crypto.getRandomValues(new Uint32Array(4)).join("-")), got = await reply;
+    signal.onabort = null;
+    const remove = async (name = marker) => { try { await caches.delete(name); } catch { /* No Cache Storage. */ } };
+    if (!got.ok && got.error.key === TIMEOUT && shelfVisits.get(ref) === marker) {
+      const timeout = await mark();
+      if (shelfVisits.get(ref) === timeout) skip(record, timeout);
+      else await remove(timeout);
+    }
+    await remove();
     return got;
   });
   try {
@@ -193,7 +194,7 @@ async function inTurn(ref, send, before = asking) {
     leave();
   } catch {
     await Promise.race([before, left]);
-    if (!signal.aborted) return send(true);
+    if (!sent && !signal.aborted) return send(true);
   } finally { turn.abort(connection); }
   const back = !document.hidden && (away || signal.reason !== connection);
   return back && wanted(ref) ? inTurn(ref, send, before) : send(false);
