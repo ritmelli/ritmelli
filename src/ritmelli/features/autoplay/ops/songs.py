@@ -3,6 +3,7 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import replace
 
+from ritmelli.features.autoplay.ops.with_album_tracks import matches
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.ops.video_left import video_left
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -37,10 +38,18 @@ def song(title: str, /) -> str:
     return " ".join(sorted(words)) if len(words) >= 2 else ""
 
 
-def songs(item: Entry | Track | AlbumTrack, /) -> tuple[str, ...]:
-    channel = item.artist if isinstance(item, AlbumTrack) else item.channel
-    titles = (item.title, f"{channel} - {item.title}") if channel else (item.title,)
+def songs(item: Entry | Track, /) -> tuple[str, ...]:
+    titles = (
+        (item.title, f"{item.channel} - {item.title}")
+        if item.channel
+        else (item.title,)
+    )
     return tuple(key for key in map(song, titles) if key)
+
+
+def album_songs(albums: Iterable[AlbumTrack], /) -> tuple[str, ...]:
+    tracks = (Track(a.ref, a.title, channel=a.artist) for a in albums)
+    return tuple(key for track in tracks for key in songs(track))
 
 
 def held_items(state: State, /) -> tuple[Entry | Track, ...]:
@@ -58,7 +67,7 @@ def leave_out_songs(state: State, items: Iterable[Entry | Track], /) -> State:
     known = {each.ref: each.track for each in autoplay.looked_up}
     for each in items:
         heard += songs(each)
-        if album := known.get(video_of(state, video_left(state, each.ref), each.video)):
-            heard += songs(album)
+        video = video_of(state, video_left(state, each.ref), each.video)
+        heard += album_songs(matches(known, video).values())
     left = tuple(dict.fromkeys((*autoplay.left_out_songs, *heard)))
     return state.put(replace(autoplay, left_out_songs=left))

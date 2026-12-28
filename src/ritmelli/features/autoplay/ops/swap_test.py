@@ -17,8 +17,7 @@ CLIP = "youtube:Clip0000001"
 RECORD = Record("Clip0000001", "Clip", 200.0, "Clip0000001", None, None, "2026-01-01")
 HEAD = Entry("q1", "shelf:Clip0000001", "Clip", 200.0, similar=True, kind="video")
 CASED = Entry("q9", "youtube:clip0000001", "Cased", 200.0, similar=True, kind="video")
-QUEUED = State().put(QueueState(items=(HEAD,)))
-SAVED = QUEUED.put(LibraryState(shelf=(RECORD,)))
+SAVED = State().put(QueueState((HEAD,))).put(LibraryState(shelf=(RECORD,)))
 TRACK = AlbumTrack("youtube:Album", " a SONG ", " the BAND ", " Cover.jpg ", 238.6)
 BARE = replace(TRACK, artist=None, duration=None)
 MEASURED = AutoplayState(analyzed=(VideoTempo(TRACK.ref, Tempo(98.0, None)),))
@@ -47,13 +46,12 @@ def test_its_album_track_takes_the_place_of_a_saved_clip_but_not_of_a_song() -> 
     placed = Entry("q1", album.ref, "Album", 238.0, "Artist", similar=True, kind="song")
     clip = Similar(Hit(CLIP, "Clip", 200.0, None, None), "video")
     listed = state.put(AutoplayState(found=(clip,)))
-    mix = state.put(AutoplayState(found=(replace(clip, kind=None),)))
     known = SAVED.put(QueueState(items=(CASED, replace(back, kind="video"))))
     for start in (listed, known):
         assert swap(start, CLIP, album)[QueueState].items == (CASED, placed)
-    song = state.put(AutoplayState(found=(replace(clip, kind="song"),)))
-    assert swap(song, CLIP, album) == song
-    assert swap(mix, CLIP, album) == mix
+    for kind in ("song", None):
+        saved = state.put(AutoplayState(found=(replace(clip, kind=kind),)))
+        assert swap(saved, CLIP, album) == saved
 
 
 @pytest.mark.parametrize(

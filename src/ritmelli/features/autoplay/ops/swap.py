@@ -4,6 +4,7 @@ from ritmelli.features.autoplay.ops.known_songs import known_songs
 from ritmelli.features.autoplay.ops.left_out import left_out
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.ops.with_album_tracks import with_album_tracks
+from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
@@ -12,23 +13,26 @@ from ritmelli.sources.effects import AlbumTrack
 
 def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
     queue = state[QueueState]
-    similar = (each for each in queue.items if each.similar)
-    entry = next((e for e in similar if video_of(state, e.ref) == video), None)
-    if track is None or entry is None:
+    if track is None:
         return state
-    out = left_out(state)
-    if track.ref in with_album_tracks(state, out - {video, track.ref}):
-        if entry.pinned:
-            return state
-        items = tuple(each for each in queue.items if each is not entry)
-        order = tuple(qid for qid in queue.built_order if qid != entry.qid)
-        return state.put(replace(queue, items=items, built_order=order))
-    if track.ref in out or video in known_songs(state):
-        return state
-    items = tuple(
-        swapped(state, each, track) if each is entry else each for each in queue.items
-    )
-    return state.put(replace(queue, items=items))
+    similar = ((e, video_of(state, e.ref)) for e in queue.items if e.similar)
+    song = with_album_tracks(state, {track.ref})
+    if video in state[AutoplayState].refused:
+        copies = (e for e, ref in similar if song & with_album_tracks(state, {ref}))
+    else:
+        out = left_out(state)
+        copies = (e for e, ref in similar if ref == video)
+        if song.isdisjoint(with_album_tracks(state, out - {video, track.ref})):
+            entry = next(copies, None)
+            if entry is None or track.ref in out or video in known_songs(state):
+                return state
+            album = swapped(state, entry, track)
+            items = tuple(album if e is entry else e for e in queue.items)
+            return state.put(replace(queue, items=items))
+    duplicates = {e.qid for e in copies if not e.pinned}
+    items = tuple(e for e in queue.items if e.qid not in duplicates)
+    order = tuple(qid for qid in queue.built_order if qid not in duplicates)
+    return state.put(replace(queue, items=items, built_order=order))
 
 
 def swapped(state: State, entry: Entry, track: AlbumTrack | None, /) -> Entry:
