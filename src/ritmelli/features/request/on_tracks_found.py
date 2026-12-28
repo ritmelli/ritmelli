@@ -19,7 +19,7 @@ from ritmelli.features.queue.ops.too_long import too_long
 from ritmelli.features.queue.ops.track_video import track_video
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
-from ritmelli.features.transition.ops.finding_entry import after_replacement
+from ritmelli.features.transition.ops.try_again import after_replacement
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Constant, Outcome, Rejected, Result, State, on
 from ritmelli.sources.effects import Hit, SongsFound, TracksFound

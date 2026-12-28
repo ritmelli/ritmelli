@@ -7,6 +7,7 @@ from ritmelli.features.library.ops.ref_by_id import ref_by_id
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.filled import filled
 from ritmelli.features.playback.ops.waveform_key import keep_waveform
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.wants_channel import wants_channel
 from ritmelli.features.queue.state import ChannelWanted, QueueState
 from ritmelli.features.transition.state import TransitionState
@@ -20,6 +21,8 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
     transition, items = state[TransitionState], state[QueueState].items
     if transition.stage != "finding":
         return Outcome(state)
+    if state[PlaybackState].starting:
+        return Outcome(state.put(TransitionState()))
     if not items or items[0].qid != transition.qid:
         return Outcome(state.put(replace(transition, stage="due", qid=None)))
     if items[0].ref != ref:

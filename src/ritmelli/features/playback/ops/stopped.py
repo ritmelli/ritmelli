@@ -14,10 +14,10 @@ def stopped(state: State, /) -> tuple[State, tuple[Effect, ...]]:
         StopDeck(lane="deck.load"),
         SilenceQuickSounds(lane="quick.find"),
         SilenceQuickSounds(lane="queue.again"),
+        DropTransition(lane="transition.next"),
     )
     uncounted = replace(state[AutoplayState], counted=None)
     emptied = PlaybackState(next_play=state[PlaybackState].next_play)
     if state[TransitionState].stage != "idle":
-        effects = (*effects, DropTransition(lane="transition.next"))
         state = state.put(TransitionState())
     return ends_internet_wait(ends_wait(state.put(emptied).put(uncounted))), effects

@@ -10,6 +10,7 @@ STOP = (
     StopDeck(lane="deck.load"),
     SilenceQuickSounds(lane="quick.find"),
     SilenceQuickSounds(lane="queue.again"),
+    DropTransition(lane="transition.next"),
 )
 
 
@@ -34,8 +35,7 @@ def test_stopped_empties_the_deck_but_its_next_play_uncounts_the_track_and_silen
     idle = left.put(TransitionState())
     for stage in ("waiting", "due", "finding", "planning", "armed"):
         pending = TransitionState(stage=stage, qid="q1")
-        drop = DropTransition(lane="transition.next")
-        assert stopped(start.put(pending)) == (idle, (*STOP, drop))
+        assert stopped(start.put(pending)) == (idle, STOP)
     tried = Entry("q1", "youtube:similar0001", "Similar", similar=True)
     waits = QueueState(waiting=Waiting(Track("mock:zero", "Zero"), 30.0, entry=tried))
     skipped = left.put(AutoplayState(settled=True, last_similar=tried.ref))

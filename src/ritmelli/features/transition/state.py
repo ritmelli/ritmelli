@@ -4,7 +4,7 @@ from typing import Literal
 from ritmelli.audio.effects import Plan
 from ritmelli.features.queue.state import Entry
 from ritmelli.kernel import Event, Role, shown, slice_
-from ritmelli.sources.effects import ResolveFailed
+from ritmelli.sources.effects import Resolve, ResolveFailed
 
 
 @dataclass(frozen=True)
@@ -40,4 +40,5 @@ class DeckChanged(Event, feature="transition"):
 
 @dataclass(frozen=True)
 class NextChanged(Event, feature="transition"):
-    retry: tuple[TransitionState, ResolveFailed] | None = None
+    of: Resolve | None = None
+    retry: ResolveFailed | None = None

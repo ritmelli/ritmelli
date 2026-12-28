@@ -36,7 +36,8 @@ def test_only_a_stream_that_gave_too_little_audio_to_plan_with_is_tried_again(
     stream: str, reason: str, first: Entry, effects: tuple[Wait, ...]
 ) -> None:
     prepared = PrepareTransition(LoadDeck(stream, 0.0, False, None, CHOSEN.ref))
-    queued = ON_AIR.put(QueueState(items=(first, AFTER)))
+    second = AFTER if first.qid == CHOSEN.qid else CHOSEN
+    queued = ON_AIR.put(QueueState(items=(first, second)))
     state = queued.put(TransitionState(stage="planning", qid="q20"))
     expected = RETRY if effects else TransitionState(stage="due")
     assert transition_failed(state, TransitionFailed(prepared, reason)) == Outcome(

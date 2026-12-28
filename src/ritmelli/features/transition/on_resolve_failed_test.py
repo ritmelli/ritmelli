@@ -39,7 +39,9 @@ def test_a_failed_lookup_or_plan_lets_the_track_end_with_no_transition(
 ) -> None:
     queued = ON_AIR.put(QueueState(items=(replace(TWO, ref=ref),)))
     state = queued.put(TransitionState(stage=stage, qid="q2"))
-    assert react(state, event) == Outcome(state.put(TransitionState(stage="due")))
+    refused = TransitionState(stage="due", qid="q2", burst="changed")
+    due = refused if event == REFUSED else TransitionState(stage="due")
+    assert react(state, event) == Outcome(state.put(due))
 
 
 def test_a_failure_that_comes_after_the_transition_left_its_stage_does_nothing() -> (

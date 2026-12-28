@@ -6,7 +6,7 @@ from ritmelli.features.autoplay.ops.swap import swap
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.library.ops.rows_to_keep import rows_to_keep
 from ritmelli.features.queue.state import QueueState
-from ritmelli.features.transition.ops.finding_entry import after_replacement
+from ritmelli.features.transition.ops.try_again import after_replacement
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import AlbumTrackFound

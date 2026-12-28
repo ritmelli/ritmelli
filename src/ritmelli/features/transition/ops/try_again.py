@@ -1,15 +1,31 @@
+from dataclasses import replace
+
 from ritmelli.features.playback.ops.positioned import positioned
-from ritmelli.features.transition.ops.finding_entry import finding_entry
+from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.features.transition.tuning import TRY_AGAIN_AFTER
 from ritmelli.kernel import State
 from ritmelli.ports.clock.effects import Wait
 
 
-def try_again(state: State, /, unmoved: bool) -> tuple[Wait, ...]:
-    on_air, entry = positioned(state), finding_entry(state, anywhere=True)
-    if on_air is None:
+def finding_entry(state: State, /, *, anywhere: bool = False) -> Entry | None:
+    qid, items = state[TransitionState].qid, state[QueueState].items
+    entries = items if anywhere else items[:1]
+    return next((entry for entry in entries if entry.qid == qid), None)
+
+
+def after_replacement(before: State, after: State, /) -> State:
+    if finding_entry(before, anywhere=True) == finding_entry(after, anywhere=True):
+        return after
+    return after.put(replace(after[TransitionState], qid=None, burst=None))
+
+
+def try_again(state: State, /) -> tuple[Wait, ...]:
+    transition, on_air = state[TransitionState], positioned(state)
+    entry = finding_entry(state, anywhere=transition.stage != "planning")
+    if on_air is None or entry is None:
         return ()
-    if entry is None or (unmoved and entry.pinned):
+    if transition.burst == "changed" and (entry.pinned or not entry.similar):
         return ()
     lane = f"transition.again:{on_air.ref} {entry.qid} {entry.ref}"
     return (Wait(TRY_AGAIN_AFTER, lane=lane),)

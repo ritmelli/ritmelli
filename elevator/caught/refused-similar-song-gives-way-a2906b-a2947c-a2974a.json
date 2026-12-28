@@ -69,5 +69,5 @@
     {"file": "origin/main/src/ritmelli/features/transition/on_next_changed.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"},
     {"file": "origin/main/src/ritmelli/features/transition/on_next_changed_swap_test.py", "rule": "reportCallIssue", "time": "2026-12-28T15:27:39+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "7d5a435e4c97922b24befcc518c9afa129fe58155fac4ed19420cb2370ff60cd"
+  "fingerprint": "84b9c4a102abb12fd2344a2d1ae29d171fb516597e3121ae508a0a307079407f"
 }
