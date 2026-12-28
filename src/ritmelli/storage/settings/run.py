@@ -1,7 +1,7 @@
-import json
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
+from json import loads
 from pathlib import Path
 from typing import Any, NamedTuple, cast, get_type_hints
 
@@ -15,7 +15,6 @@ from ritmelli.storage.saves import Saves
 
 NAME = "settings.json"
 VERSION = 1
-SHAPE = {"values": dict}
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
 type Fields = Mapping[str, tuple[type[Any], str]]
@@ -65,21 +64,18 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
 
 
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
-    seen = now.known
-    theirs: Settings = now.theirs
+    seen, theirs = now.known, now.theirs
     for held in looks:
         if held is None:
-            theirs = {}, {}
-        elif isinstance(held, disk.Unreadable) or held == seen:
-            continue
-        elif isinstance(held, disk.Fallback) and theirs is not now.theirs:
-            continue
-        else:
+            seen, theirs = None, (dict[str, Json](), dict[str, Json]())
+        elif isinstance(held, tuple) and held != seen:
+            if isinstance(held, disk.Fallback) and theirs is not now.theirs:
+                continue
+            seen = held
             with suppress(ValueError):
-                extra = disk.versioned(json.loads(held[0].decode()), VERSION, SHAPE)
-                if isinstance(extra, dict):
-                    theirs = cast(dict[str, Json], extra.pop("values")), extra
-        seen = held
+                doc = disk.versioned(loads(held[0].decode()), VERSION, {"values": dict})
+                if isinstance(doc, dict):
+                    theirs = cast(dict[str, Json], doc.pop("values")), doc
     return theirs
 
 
@@ -110,7 +106,7 @@ def opened(
     path = folder / LIBRARY / NAME
     data = disk.read(path)
     if not isinstance(data, disk.Unreadable | None):
-        data = disk.versioned(data, VERSION, SHAPE)
+        data = disk.versioned(data, VERSION, {"values": dict})
     match data:
         case disk.Unreadable(reason):
             notes.append(

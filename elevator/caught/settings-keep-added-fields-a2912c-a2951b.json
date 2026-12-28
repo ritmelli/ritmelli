@@ -21,7 +21,10 @@
     {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:24:58+00:00", "tool": "pyright"},
     {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T08:24:58+00:00", "tool": "pyright"},
     {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T08:24:58+00:00", "tool": "pyright"},
-    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T08:24:58+00:00", "tool": "pyright"}
+    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T08:24:58+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/storage/settings/run_joined_test.py", "rule": "uv run pytest", "time": "2026-12-28T09:07:14+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/storage/settings/run_test.py", "rule": "uv run pytest", "time": "2026-12-28T09:07:14+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/storage/saves_test.py", "rule": "packed-module-constants", "time": "2026-12-28T09:20:27+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "4b1493360f6edd2c927fdf5c3a926aec16de1e72bcbc642da3230dedf1d120ef"
+  "fingerprint": "d812dbd4cd387311813016aed346638bad773d64d5fc6c5fc281b23b9c54c314"
 }

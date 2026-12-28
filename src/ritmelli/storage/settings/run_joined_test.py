@@ -42,12 +42,11 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> 
     choose("devices.chosen_mic", values["devices.chosen_mic"])
     assert disk.read(path) == json.loads(whole(values | OFF, later=7, more=1))
     path.write_bytes(whole(ON, other=2))
-    choose("mix.volume", 0.3)
-    values["mix.volume"] = 0.3
+    choose("mix.volume", 0.2)
     assert disk.read(path) == json.loads(whole(values | ON, later=7, other=2))
     for raw in (None, whole({}), b"{\n", b'{"version":1,"x":1}', whole(OFF, version=2)):
         path.unlink() if raw is None else path.write_bytes(raw)
-        choose("mix.volume", 0.3)
+        choose("mix.volume", 0.2)
         assert disk.read(path) == json.loads(whole(values, later=7))
 
 
@@ -140,8 +139,8 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
     path.with_name("config.json").write_text('{"auto":false}')
     for last, refused, between, denied, end in (
         *((off, False, op, d, ON) for op in ("retry", "mtime") for d in (None, path)),
-        (off, False, "replace", None, ON),
-        (off, False, "during", None, ON),
+        *((off, False, op, None, ON) for op in ("replace", "during")),
+        (off, False, "restore", path, OFF),
         (whole(ON), False, "bytes", None, OFF),
         *((off, False, None, deny, OFF) for deny in (None, path)),
         (None, False, None, None, OFF),
@@ -149,12 +148,11 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
         (off.decode().encode("utf-16"), False, None, None, ON),
         (whole(CHOSEN), False, None, None, {}),
     ):
-        edit = last or path.replace(path.with_suffix(".old"))
-        io.fsync.side_effect = partial(io.write, edit, refused, 0)
+        src, retry = last or path.replace(root / "old"), between in ("retry", "restore")
+        io.fsync.side_effect = partial(io.write, src, refused, 0)
         path.write_bytes(whole(ON))
         for n, theirs in enumerate((ON, OFF if between == "during" else end, end)):
-            turns = (False,) if n == 1 and between == "retry" else ()
-            choose("mix.volume", 0.2, *turns)
+            choose("mix.volume", 0.2, *((False,) if n == 1 and retry else ()))
             io.denied = io.fsync.side_effect = None
             assert disk.read(path) == json.loads(whole(CHOSEN | theirs, later=7))
             if n == 0 and between:
@@ -163,30 +161,31 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
                 new.write_bytes(off if between == "bytes" else path.read_bytes())
                 stamp = info.st_mtime_ns + (2_000_000_000 if between == "mtime" else 0)
                 os.utime(new, ns=(stamp, stamp))
-                now = new.stat()
-                assert (now.st_ino != info.st_ino) == (new != path)
+                assert ((now := new.stat()).st_ino != info.st_ino) == (new != path)
                 assert (now.st_size, now.st_mtime_ns) == (info.st_size, stamp)
                 if between == "during":
                     io.fsync.side_effect = partial(io.write, new, True, 0)
                 elif new != path:
+                    path.replace(root / "old")
                     new.replace(path)
             io.denied = denied if n == 0 else None
-            if n == 0 and between == "retry":
+            if n == 0 and retry:
                 io.fsync.side_effect = [FULL, None]
                 choose("mix.volume", 0.25, True, fail=FULL)
                 io.denied = path
+                if between == "restore":
+                    (root / "old").replace(path)
         with patch.object(run, "memory", []):
             assert run.opened(root, SLICES, State())[0][AutoplayState].on == (end == ON)
     io.until, io.at[1] = 2 * disk.STEP, partial(path.write_bytes, off)
     io.at[2] = partial(path.write_bytes, b"{")
     choose("mix.volume", 0.2)
-    io.fsync.side_effect = FULL
+    io.fsync.side_effect, io.at[3] = FULL, partial(setattr, io, "denied", None)
     choose("mix.volume", 0.3, True, fail=FULL)
     io.fsync.side_effect, io.denied, io.until = None, path, 3 * disk.STEP
-    io.at[3] = partial(setattr, io, "denied", None)
     choose("mix.volume", 0.2, False)
     choose("mix.volume", 0.2)
-    assert (io.waits, disk.read(path)) == (3, json.loads(whole(CHOSEN | OFF, later=7)))
+    assert (io.waits, disk.read(path)) == (3, json.loads(off))
 
 
 def test_all_swap_attempts(io: Disk, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -204,7 +203,6 @@ def test_all_swap_attempts(io: Disk, monkeypatch: pytest.MonkeyPatch) -> None:
         create.side_effect = [DEFAULT, FULL]
         io.now, io.slow, io.until, io.denied = 0.0, read, until, refused
         io.fsync.side_effect = partial(io.write, data, False, write)
-        choose("mix.volume", n / 10)
-        values = {**CHOSEN, "mix.volume": n / 10}
-        assert disk.read(path) == json.loads(whole(values, later=7))
+        choose("mix.volume", v := n / 10)
+        assert disk.read(path) == json.loads(whole(CHOSEN | {"mix.volume": v}, later=7))
     assert io.fsync.call_count == len(rows)

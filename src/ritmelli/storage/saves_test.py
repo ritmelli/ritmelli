@@ -24,7 +24,7 @@ from ritmelli.storage.start import load
 
 SHELF = "library/shelf.json"
 SETTINGS = "library/settings.json"
-FULL = OSError(28, "No space left on device")
+FULL = OSError(28, "Disk full")
 REFUSED = PermissionError(13, "Permission denied")
 FILES = {LibraryState: SHELF, MixState: SETTINGS, VoiceState: SETTINGS}
 ONE = Record("r1", "One", None, None, None, None, "2000")
@@ -98,7 +98,7 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def full(*_: object) -> None:
-        raise OSError(*FULL.args)
+        raise OSError(28, "No space left on device")
 
     disk.write(tmp_path / SETTINGS, {"version": 1, "values": {"mix.volume": False}})
     row: Json = {"id": "r1", "title": "One", "added": "2000"}
@@ -169,15 +169,13 @@ class Disk:
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     io = Disk(tmp_path / SETTINGS, monkeypatch)
     assert disk.contents(io.path) is None
-    see = Mock(side_effect=[REFUSED] * 99 + [None])
+    see, refused = Mock(side_effect=[REFUSED] * 99 + [None]), Mock(side_effect=REFUSED)
     disk.write_bytes(io.path, b"last", see)
     with pytest.raises(OSError, match=FULL.strerror):
         disk.write_bytes(io.path, b"no", Mock(side_effect=FULL))
-    info = io.path.stat()
-    new = b"last", info.st_dev, info.st_ino, info.st_mtime_ns
+    new = b"last", (info := io.path.stat()).st_dev, info.st_ino, info.st_mtime_ns
     see.assert_called_with(new)
     assert (see.call_count, io.waits, disk.contents(io.path)) == (100, 99, new)
-    refused = Mock(side_effect=REFUSED)
     with pytest.raises(PermissionError):
         disk.write_bytes(io.path, b"no", refused)
     assert refused.call_count == 100
@@ -185,9 +183,7 @@ def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     with patch.object(Path, "open", return_value=io.path.open("rb")):
         assert disk.contents(tmp_path / "new") == new
     [io.denied] = io.path.parent.iterdir()
-    assert disk.contents(io.path) == disk.Unreadable(str(REFUSED))
+    assert disk.contents(io.path) == (error := disk.Unreadable(str(REFUSED)))
     assert disk.contents(io.path, new) == new
-    with patch.object(Path, "stat", side_effect=PermissionError(*REFUSED.args)):
-        assert disk.contents(io.path, new) == disk.Unreadable(str(REFUSED))
-    io.path.unlink()
-    assert disk.contents(io.path, new) == disk.Unreadable(str(REFUSED))
+    with patch.object(Path, "stat", side_effect=[PermissionError, FileNotFoundError]):
+        assert [disk.contents(io.path, new) for _ in range(2)] == [error, error]
