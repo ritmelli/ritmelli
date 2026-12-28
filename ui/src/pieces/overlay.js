@@ -205,13 +205,13 @@ function watch(dialog) {
   return open;
 }
 
-/** Enter repeats neither answer a dialog nor act where it returned focus, even if a click closed it. */
-let enterBeganInDialog = false;
+/** Enter may repeat on the page only if no dialog was open at the press or has opened since. */
+let openingsAtEnter = -1;
 document.addEventListener("keydown", (event) => {
   const enter = event.key === "Enter";
   const inDialog = enter && Boolean(document.querySelector(MODAL));
-  if (enter && !event.repeat) enterBeganInDialog = inDialog;
-  if (event.repeat && (event.key === "Escape" || inDialog || (enter && enterBeganInDialog))) {
+  if (enter && !event.repeat) openingsAtEnter = inDialog ? -1 : openings;
+  if (event.repeat && (event.key === "Escape" || inDialog || (enter && openingsAtEnter !== openings))) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
