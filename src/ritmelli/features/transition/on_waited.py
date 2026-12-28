@@ -12,10 +12,8 @@ from ritmelli.ports.clock.effects import Waited
 @on(Waited)
 def waited(state: State, event: Waited, /) -> Outcome[Result]:
     transition = state[TransitionState]
-    if transition.stage != "due" or transition.burst is None:
-        return Outcome(state)
     unmoved = transition.burst == "changed"
-    if event.of not in try_again(state, unmoved):
+    if transition.burst is None or event.of not in try_again(state, unmoved):
         return Outcome(state)
     displaced = finding_entry(state) is None
     if displaced and not unmoved:

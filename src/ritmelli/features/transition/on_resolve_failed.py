@@ -12,42 +12,31 @@ from ritmelli.sources.effects import ResolveFailed
 from ritmelli.sources.offline import offline
 
 
-def _failed_at_front(
-    state: State, event: ResolveFailed, deck: PlaybackState, /
-) -> Outcome[Result]:
-    reason = event.reason
-    if event.of.similar:
-        same = deck.track and deck.track.ref == event.of.on_air
-        if not same or possible(state) is None:
-            idle = replace(state[TransitionState], stage="idle", qid=None)
-            return Outcome(state.put(idle))
-        if reason == "no longer requested" or (
-            event.again and deck.status != "playing"
-        ):
-            return find_next(state, retry=True)
-    if retry := stream_again(state, event):
-        return retry
-    pipe = reason.startswith(("[Errno 32] ", "[Errno 22] "))
-    dropped = (
-        pipe or offline(reason) or reason.endswith(" source quit without an answer")
-    )
-    unmoved = event.of.similar and not dropped
-    return given_up(state, "finding", again=dropped, unmoved=unmoved)
-
-
 @on(ResolveFailed)
 def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
-    transition = state[TransitionState]
-    deck = state[PlaybackState]
+    transition, deck = state[TransitionState], state[PlaybackState]
     if transition.stage != "finding":
         return Outcome(state)
     if event.again and deck.starting:
         return Outcome(state.put(TransitionState()))
-    entry = finding_entry(state)
+    reason, entry = event.reason, finding_entry(state)
+    cancelled = reason == "no longer requested"
     if entry is None:
-        if event.reason == "no longer requested":
-            return Outcome(state.put(replace(transition, stage="due")))
-        return given_up(state, "finding")
+        qid = transition.qid if cancelled else None
+        return Outcome(state.put(replace(transition, stage="due", qid=qid)))
     if entry.ref != event.of.ref:
         return Outcome(state)
-    return _failed_at_front(state, event, deck)
+    if event.of.similar:
+        same = deck.track and deck.track.ref == event.of.on_air
+        if not same or possible(state) is None:
+            idle = replace(transition, stage="idle", qid=None)
+            return Outcome(state.put(idle))
+        if cancelled or (event.again and deck.status != "playing"):
+            return find_next(state, retry=True)
+    if retry := stream_again(state, event):
+        return retry
+    pipe = reason.startswith(("[Errno 32] ", "[Errno 22] "))
+    unanswered = reason.endswith(" source quit without an answer")
+    dropped = pipe or offline(reason) or unanswered
+    unmoved = event.of.similar and not dropped
+    return given_up(state, "finding", again=dropped, unmoved=unmoved)

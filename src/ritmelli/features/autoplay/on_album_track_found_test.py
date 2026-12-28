@@ -7,7 +7,7 @@ from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack, Vid
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.state import NextChanged
+from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import (
     AlbumTrack,
@@ -90,6 +90,8 @@ def test_the_first_album_track_tells_the_transition_and_is_measured() -> None:
             settled=True,
         )
     )
-    events = (NextChanged(VIDEO.qid),)
+    events = (NextChanged(swapped=True),)
     effects = (SaveAlbumTracks(looked_up), Resolve(ALBUM, lane="autoplay.tempo"))
+    start = start.put(TransitionState(stage="due", qid=VIDEO.qid, burst="asked"))
+    after = after.put(TransitionState(stage="due"))
     assert swap_for_album_track(start, found(COVER)) == Outcome(after, effects, events)

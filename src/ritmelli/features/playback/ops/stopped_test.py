@@ -32,11 +32,8 @@ def test_stopped_empties_the_deck_but_its_next_play_uncounts_the_track_and_silen
     start = State().put(full).put(counted)
     assert stopped(start) == (left, STOP)
     idle = left.put(TransitionState())
-    for pending in (
-        TransitionState(stage="waiting"),
-        TransitionState(stage="due"),
-        TransitionState(stage="finding", qid="q1"),
-    ):
+    for stage in ("waiting", "due", "finding"):
+        pending = TransitionState(stage=stage, qid="q1")
         assert stopped(start.put(pending)) == (idle, STOP)
     for stage in ("planning", "armed"):
         ready = TransitionState(stage=stage, qid="q1")

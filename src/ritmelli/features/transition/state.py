@@ -39,4 +39,4 @@ class DeckChanged(Event, feature="transition"):
 
 @dataclass(frozen=True)
 class NextChanged(Event, feature="transition"):
-    swapped: str | None = None
+    swapped: bool = False

@@ -11,12 +11,11 @@ from ritmelli.kernel import Effect, State
 
 
 def stopped(state: State, /) -> tuple[State, tuple[Effect, ...]]:
-    drop = drop_if_prepared(state)
     effects = (
         StopDeck(lane="deck.load"),
         SilenceQuickSounds(lane="quick.find"),
         SilenceQuickSounds(lane="queue.again"),
-        *drop,
+        *drop_if_prepared(state),
     )
     uncounted = replace(state[AutoplayState], counted=None)
     emptied = PlaybackState(next_play=state[PlaybackState].next_play)

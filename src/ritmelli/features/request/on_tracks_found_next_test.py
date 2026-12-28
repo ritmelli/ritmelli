@@ -24,7 +24,7 @@ from ritmelli.features.request.on_tracks_found_test import (
     asked,
     found,
 )
-from ritmelli.features.transition.state import NextChanged
+from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import FindAlbumTrack, Hit, Similar
 
@@ -100,7 +100,7 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     apart = replace(drawn, items=(SIMILAR, Q1), built_order=("q1", "q2"))
     for queue, after, handed_over, changed, position in (
         (second, ahead, drawn, (NextChanged(),), 1),
-        (first, swapped, left, (NextChanged(chosen.qid),), 1),
+        (first, swapped, left, (NextChanged(swapped=True),), 1),
         (near, kept, replace(apart, items=(Q1, SIMILAR)), (), 2),
         (late, stayed, apart, (), 2),
     ):
@@ -111,6 +111,9 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
             events=(*changed, TempoAsked()),
             result=Requested("queued", "New", position),
         )
+    retry = TransitionState(stage="due", qid=chosen.qid, burst="asked")
+    requested = found(PLAYING.put(second).put(retry), (NEW,), "queue")
+    assert requested.state[TransitionState] == TransitionState(stage="due")
     more = tuple(
         Similar(Hit(f"mock:more{at}", "More", None, None, None), "song")
         for at in range(20)

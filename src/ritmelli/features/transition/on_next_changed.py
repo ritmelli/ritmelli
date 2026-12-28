@@ -9,13 +9,14 @@ from ritmelli.kernel import Outcome, Result, State, on
 
 
 @on(NextChanged)
-def next_changed(state: State, event: NextChanged, /) -> Outcome[Result]:
+def next_changed(state: State, _event: NextChanged, /) -> Outcome[Result]:
     transition = state[TransitionState]
     if transition.stage not in ("due", "finding", "planning", "armed"):
         return Outcome(state, effects=upcoming(state))
-    same = finding_entry(state) is not None and event.swapped != transition.qid
+    same = finding_entry(state) is not None
     if same and (transition.stage != "due" or transition.burst is not None):
         return Outcome(state)
     cleared = state.put(replace(transition, coming=None))
     found = find_next(cleared, retry=same)
-    return replace(found, effects=(*drop_if_prepared(state), *found.effects))
+    drop = drop_if_prepared(state)
+    return replace(found, effects=(*drop, *found.effects))

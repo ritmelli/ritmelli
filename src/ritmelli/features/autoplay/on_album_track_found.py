@@ -6,6 +6,7 @@ from ritmelli.features.autoplay.ops.swap import swap
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.library.ops.rows_to_keep import rows_to_keep
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.transition.ops.finding_entry import after_replacement
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import AlbumTrackFound
@@ -22,10 +23,9 @@ def swap_for_album_track(state: State, event: AlbumTrackFound, /) -> Outcome[Res
     ordered = order_by_tempo(swap(kept, video, event.track))
     looked_up = rows_to_keep(ordered.state, rows, now)
     trimmed = replace(ordered.state[AutoplayState], looked_up=looked_up)
-    after = ordered.state.put(trimmed)
+    after = after_replacement(state, ordered.state).put(trimmed)
     head = state[QueueState].items[:1]
-    swapped = next((each.qid for each in head if each.ref == video), None)
-    again = (NextChanged(swapped),) if after[QueueState].items[:1] != head else ()
+    again = (NextChanged(swapped=True),) if after[QueueState].items[:1] != head else ()
     saved = SaveAlbumTracks(looked_up)
     looked = look_again(after)
     effects = (saved, *ordered.effects, *looked.effects)
