@@ -1,6 +1,6 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
-import { openModal } from "../overlay.js";
+import { blockedPress, openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -140,7 +140,7 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
       if (!part && !press?.part) return;
       if (type === "mousedown" || type === "click") {
         const otherOnKey = event.button > 0 && [no, yes, voice].some((key) => key === event.target);
-        if (same && !otherOnKey && (press.released ?? type === "mousedown")) return;
+        if (same && !otherOnKey && !blockedPress(event) && (press.released ?? type === "mousedown")) return;
         event.preventDefault();
         event.stopImmediatePropagation();
       } else if (press?.released) return;

@@ -31,10 +31,7 @@ const steps = new Map();
 /** @typedef {HTMLElement | null | (() => HTMLElement | null | undefined)} Opener */
 /** @type {WeakMap<HTMLDialogElement, (opener: Opener) => void>} */
 const modals = new WeakMap();
-/**
- * The dialogs of openModal, from the first to the last one that opened.
- * @type {Set<HTMLDialogElement>}
- */
+/** Dialogs in opening order. @type {Set<HTMLDialogElement>} */
 const opened = new Set();
 let belowNotice = new Set(opened);
 document.addEventListener("beforetoggle", (event) => {
@@ -42,12 +39,11 @@ document.addEventListener("beforetoggle", (event) => {
 }, true);
 let watched = 0;
 let openings = 0;
-/** A pointerdown has no click count. Its time and place tell whether it follows a press across a change of dialogs. */
-let last = { x: 0, y: 0, at: -Infinity, dialogs: "", stray: false };
-/** Drop each later click of a fast run too, even if the stray press before it lost its click. */
-let changed = false;
+/** Only mousedown lacks a pointer id. It follows pointerdown for a mouse and pointerup for a tap. */
+let mouse = -1;
+let last = { x: 0, y: 0, at: -Infinity, dialogs: "", stray: false, changed: false, onNotice: false, up: false };
+const presses = /** @type {Map<number, typeof last>} */ (new Map());
 let touchTimer = 0;
-let onNotice = false;
 
 /**
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog or a popover
@@ -105,11 +101,8 @@ function typed(target) {
  * the focus left in it or fallen to the page, the focus goes back to the control that opened it, such as the button
  * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
  * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it. The second click of a
- * double click acts on nothing when a dialog opened or closed since the first one, and neither does its press, which
- * moves a slider, or takes the focus to a key of the dialog, where a Space would answer. second_press.js does so only
- * for a mouse, and only under what the first one closed. The close event comes a frame late, or only once the page is
- * seen again: by then the dialog can be open again, over one that was on top of it. So its entry of the history goes to
- * the top as it opens, and the back button closes the same dialog as Escape.
+ * pair across a change of dialogs must neither move a slider nor focus a key that Space could press. A dialog can reopen
+ * before its close event arrives, so move its history entry to the top on open to keep Back in step with Escape.
  * @param {HTMLDialogElement} dialog
  * @param {Opener} opener
  */
@@ -160,11 +153,7 @@ function inside(element, event) {
   return box && box.left <= x && x <= box.right && box.top <= y && y <= box.bottom;
 }
 
-/**
- * A notice above a modal is inert. Its presses would hit the veil or a control behind it. A dialog that opens
- * later sits above the notice and takes its own presses.
- * @param {MouseEvent} event
- */
+/** A notice blocks presses only on dialogs below it. @param {MouseEvent} event */
 function hitsNotice(event) {
   const dialog = event.target instanceof Element && event.target.closest("dialog");
   return Boolean(dialog && belowNotice.has(dialog) && inside(document.querySelector(SHOWN_NOTICE), event));
@@ -228,15 +217,13 @@ document.addEventListener("keydown", (event) => {
   step.close();
 }, true);
 
-/** @param {TouchEvent} event */
-function cancelStray(event) {
+const cancelStray = (/** @type {TouchEvent} */ event) => {
   if (last.stray) event.preventDefault();
-}
+};
 
 /**
- * A finger moves a slider by its touch events, so the touchstart of its stray press is cancelled too. That takes a
- * listener that was there before the finger landed, and each scroll waits for the page while it is there: a finger that
- * presses over a dialog, or whose press is stray, brings it for the next press, and it leaves after DOUBLE_MS.
+ * A stray touch can move a slider. To cancel touchstart the listener must already be there when the finger lands.
+ * It delays scrolling, so keep it only while another tap could be stray.
  */
 document.addEventListener("pointerdown", (event) => {
   const { clientX: x, clientY: y, timeStamp: at } = event;
@@ -244,9 +231,12 @@ document.addEventListener("pointerdown", (event) => {
   const dialogs = `${openings} ${open}`;
   const near = event.pointerType === "touch" ? DOUBLE_TAP_PX : DOUBLE_PX;
   const second = at - last.at < DOUBLE_MS && Math.hypot(x - last.x, y - last.y) <= near;
-  changed = dialogs !== last.dialogs || (second && last.stray);
-  last = { x, y, at, dialogs, stray: second && changed };
-  onNotice = hitsNotice(event);
+  const changed = dialogs !== last.dialogs || (second && last.stray);
+  const onNotice = hitsNotice(event);
+  for (const [id, press] of presses) if (press.up) presses.delete(id);
+  mouse = event.pointerId;
+  last = { x, y, at, dialogs, stray: second && changed, changed, onNotice, up: false };
+  presses.set(mouse, last);
   if (last.stray || onNotice) event.stopImmediatePropagation();
   if (event.pointerType !== "touch" || !(open || last.stray)) return;
   document.addEventListener("touchstart", cancelStray, { capture: true, passive: false });
@@ -254,12 +244,22 @@ document.addEventListener("pointerdown", (event) => {
   touchTimer = setTimeout(() => document.removeEventListener("touchstart", cancelStray, true), DOUBLE_MS);
 }, true);
 
+document.addEventListener("pointercancel", (event) => presses.delete(event.pointerId), true);
+document.addEventListener("pointerup", (event) => {
+  mouse = event.pointerId;
+  const press = presses.get(mouse);
+  if (press) press.up = true;
+}, true);
+
+/** Chrome can count a stray tap as a first click when a dialog opens between taps. @param {MouseEvent} event */
+export function blockedPress(event) {
+  const press = presses.get(event instanceof PointerEvent ? event.pointerId : mouse);
+  return press && (press.stray || (press.changed && event.detail > 1) || press.onNotice);
+}
+
 for (const type of /** @type {const} */ (["mousedown", "click"])) {
   document.addEventListener(type, (event) => {
-    if (!event.detail) return;
-    // Chrome can count a stray tap as a first click when a dialog opens between taps.
-    const repeated = last.stray || (changed && event.detail > 1);
-    if (!repeated && !onNotice && !hitsNotice(event)) return;
+    if (!event.detail || (!blockedPress(event) && !hitsNotice(event))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
