@@ -1,4 +1,3 @@
-import os
 import signal
 import subprocess
 import sys
@@ -32,8 +31,11 @@ if not Path("retry").exists():
     Path("ready").touch()
     time.sleep(30)
 """
-LISTENER = f"""import subprocess, sys
+LISTENER = f"""import os, signal, subprocess, sys
+from pathlib import Path
 def test_listen():
+    if Path("stall").exists():
+        os.kill(os.getppid(), signal.SIGSTOP)
     subprocess.check_call([sys.executable, "-c", {HOLDER!r}], start_new_session=True)
 """
 
@@ -88,7 +90,6 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
     test.write_text(LISTENER, "utf-8")
     ready = tmp_path / "ready"
     wait = subprocess.Popen[bytes].wait
-    forced_limit = 2
 
     def timed_out(process: subprocess.Popen[bytes], timeout: float) -> None:
         monkeypatch.setattr(subprocess.Popen, "wait", wait)
@@ -96,19 +97,18 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
         while not ready.exists():
             assert process.poll() is None
             time.sleep(0.01)
-        if sys.platform == "linux" and timeout == forced_limit:
-            os.kill(process.pid, signal.SIGSTOP)
-            assert os.WIFSTOPPED(os.waitpid(process.pid, os.WUNTRACED)[1])
         raise subprocess.TimeoutExpired(process.args, timeout)
 
     monkeypatch.setattr(subprocess.Popen, "wait", timed_out)
     assert mutate.failure(tmp_path, [test]) == b"the tests ran past 120 s\n"
     if sys.platform == "linux":
+        (tmp_path / "stall").touch()
         ready.unlink()
         monkeypatch.setattr(subprocess.Popen, "wait", timed_out)
         with monkeypatch.context() as patch, pytest.raises(subprocess.TimeoutExpired):
-            patch.setattr(mutate, "TESTS_TIMEOUT", forced_limit)
+            patch.setattr(mutate, "TESTS_TIMEOUT", 2)
             mutate.failure(tmp_path, [test])
+        (tmp_path / "stall").unlink()
     (tmp_path / "retry").touch()
     assert mutate.failure(tmp_path, [test]) is None
 
