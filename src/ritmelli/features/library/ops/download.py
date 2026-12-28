@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.library.ops.left_to_file import left_to_file
-from ritmelli.features.library.ops.let_go import pending
+from ritmelli.features.library.ops.let_go import pending, release
 from ritmelli.features.library.state import Download, DownloadAsked, LibraryState
 from ritmelli.features.library.tuning import KEPT_AFTER_DELETE
 from ritmelli.features.queue.ops.shelved import shelved
@@ -32,8 +32,11 @@ def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect
     removed = pending(library)
     waits: list[Wait] = []
     for key, each in removed.items():
+        waits.extend(Wait(0.0, lane=release(s).lane) for s in each.streams)
         if each.phase == "queued":
             removed[key] = replace(each, phase="waiting")
             waits.append(Wait(KEPT_AFTER_DELETE, lane=f"library.removed:{key}"))
     held = state.put(replace(library, removed=tuple(removed.values())))
-    return running(held, ref, label), (*waits, saved, DownloadAudio(ref, ref))
+    lane = f"library.save:{ref}" if removed else None
+    job = DownloadAudio(ref, ref, lane=lane)
+    return running(held, ref, label), (*waits, saved, job)

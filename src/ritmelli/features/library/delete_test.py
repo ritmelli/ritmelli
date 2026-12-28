@@ -1,16 +1,21 @@
 from dataclasses import replace
 
+from ritmelli.audio.effects import FileReleased
 from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.library.delete import Delete
+from ritmelli.features.library.on_audio_found import audio_found
+from ritmelli.features.library.on_file_released import file_released
+from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.ops.let_go import Located
 from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.tuning import KEPT_AFTER_DELETE
 from ritmelli.features.playback.state import PlaybackState, QuickSound, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Rejected, State
-from ritmelli.ports.clock.effects import Wait
-from ritmelli.storage.effects import FindAudio, SaveShelf
+from ritmelli.ports.clock.effects import Wait, Waited
+from ritmelli.storage.effects import AudioFound, DeleteAudio, FindAudio, SaveShelf
 from ritmelli.testing import run
 
 ONE = Record("r1", "One", 200.0, "aaaaaaaaaaa", None, None, "2000-01-01T00:00:00")
@@ -29,7 +34,7 @@ QUEUE = QueueState(
     history=(Track("shelf:r1", "One"), Track("shelf:r3", "Three")),
 )
 START = State().put(LIBRARY).put(DECK).put(QUEUE)
-WAIT = Wait(60.0, lane="library.removed:r1")
+WAIT = Wait(KEPT_AFTER_DELETE, lane="library.removed:r1")
 
 
 def test_only_the_deck_marks_the_video_of_the_deleted_record_as_played() -> None:
@@ -42,9 +47,10 @@ def test_only_the_deck_marks_the_video_of_the_deleted_record_as_played() -> None
         history=(Track("shelf:r3", "Three"),),
     )
     played = replace(left, played=("youtube:aaaaaaaaaaa",))
-    library = LibraryState(shelf=shelf, removed=(Located(ONE, ()),))
+    gone = Located(ONE, (), looking=1)
+    library = LibraryState(shelf=shelf, removed=(gone,))
     assert run(START, Delete("r1")) == Outcome(
-        START.put(library).put(played),
+        START.put(replace(library, removed=(replace(gone, releases=()),))).put(played),
         effects=(FindAudio("r1"), SaveShelf(shelf), WAIT),
         events=(TempoAsked(),),
     )
@@ -59,16 +65,20 @@ def test_a_record_on_top_waits_for_the_sound_and_each_keeps_its_place() -> None:
     left = replace(
         QUEUE, items=(SECOND,), built_order=("q2",), history=(Track("shelf:r1", "One"),)
     )
-    again = START.put(replace(LIBRARY, removed=(Located(TWO, (), "r2.webm"),)))
-    on_top = LibraryState((ONE, THREE), removed=(Located(TWO, ("r1",), "r2.webm"),))
-    off_both = LibraryState(shelf=(ONE, TWO), removed=(Located(THREE, ("r1", "r2")),))
-    second = replace(WAIT, lane="library.removed:r2")
+    long = replace(TWO, duration=120.0)
+    start = START.put(LibraryState((ONE, long, THREE)))
+    found = AudioFound(FindAudio("r2"), "library/r2.webm")
+    gone = audio_found(run(start, Delete("r2")).state, found).state
+    pending = Located(long, ("r1",), (found.stream,), releases=())
+    assert gone[LibraryState].removed == (pending,)
+    due = Waited(replace(WAIT, lane="library.removed:r2"), "now")
+    assert waited(gone, due).effects == (due.of,)
+    quiet = file_released(gone.put(PlaybackState()), FileReleased(found.stream))
+    deleted = DeleteAudio("r2", False, lane=due.of.lane)
+    assert waited(quiet.state, due).effects[0] == deleted
     third = replace(WAIT, lane="library.removed:r3")
-    assert run(again, Delete("r2")) == Outcome(
-        START.put(on_top),
-        effects=(FindAudio("r2"), SaveShelf((ONE, THREE)), second),
-        events=(TempoAsked(),),
-    )
+    last = Located(THREE, ("r1", "r2"), looking=1)
+    off_both = LibraryState((ONE, TWO), removed=(last,))
     assert run(START, Delete("r3")) == Outcome(
         START.put(off_both).put(left),
         effects=(FindAudio("r3"), SaveShelf((ONE, TWO)), third),

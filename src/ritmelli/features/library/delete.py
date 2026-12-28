@@ -16,6 +16,7 @@ from ritmelli.features.autoplay.ops.keep_tempo import keep_tempo
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.ops.refuse import refuse
 from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked, TempoAsked
+from ritmelli.features.library.ops.in_use import in_use
 from ritmelli.features.library.ops.let_go import Located, pending
 from ritmelli.features.library.ops.loudness_for import loudness_for
 from ritmelli.features.library.ops.read_only import read_only
@@ -81,13 +82,16 @@ class Delete(Command):
         record = next(each for each in library.shelf if each.id == self.id)
         counted = _deck_video_played(state, ref)
         others = pending(library)
-        old = others.pop(self.id, None)
+        old = others.pop(self.id, Located(record, ()))
         before = (e.id for e in library.shelf[: library.shelf.index(record)])
         earlier = (key for key, e in others.items() if self.id not in e.before)
-        last = Located(record, (*before, *earlier), old.file if old else "")
-        library = replace(library, removed=(*others.values(), last))
         off_shelf = forget(counted.put(replace(library, shelf=shelf)), ref)
         kept = _forget_video(off_shelf, video_of(state, ref), state)
+        releases = () if in_use(kept, ref) else old.releases
+        last = Located(
+            record, (*before, *earlier), old.streams, "undo", old.looking + 1, releases
+        )
+        kept = kept.put(replace(kept[LibraryState], removed=(*others.values(), last)))
         handed = _tempo_to_video(kept, record)
         ordered = order_by_tempo(handed.state)
         left = ordered.state

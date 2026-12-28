@@ -22,18 +22,20 @@ class Restore(Command):
 
     def apply(self, state: State, /) -> Outcome[Result]:
         library, on_shelf = state[LibraryState], played(state, f"shelf:{self.id}")
-        back = pending(library).get(self.id)
+        rows = pending(library)
+        back = rows.get(self.id)
         if back is None or back.phase != "undo":
             refused = None if on_shelf else Rejected("restore.too_late")
             return Outcome(state, rejected=refused)
         others = tuple(each for each in library.shelf if each.id != self.id)
         place = sum(each.id in back.before for each in others)
         shelf = (*others[:place], back.record, *others[place:])
-        removed = tuple(e for e in library.removed if e.record.id != self.id)
-        analyzed = tuple(e for e in library.analyzed if e != self.id)
-        kept = replace(library, shelf=shelf, removed=removed, analyzed=analyzed)
-        state = state.put(kept)
-        restored = renamed(state, back.record) if on_shelf else state
+        rows[self.id] = replace(back, phase="waiting")
         ended = (f"youtube:{video}",) if (video := back.record.youtube_id) else ()
+        analyzed = tuple(e for e in library.analyzed if e != self.id)
+        downloads = tuple(e for e in library.downloads if e.id not in ended)
+        kept = replace(library, shelf=shelf, removed=tuple(rows.values()))
+        state = state.put(replace(kept, analyzed=analyzed, downloads=downloads))
+        restored = renamed(state, back.record) if on_shelf else state
         cancel = Wait(0.0, lane=f"library.removed:{self.id}")
         return Outcome(restored, effects=(SaveShelf(shelf, ended=ended), cancel))
