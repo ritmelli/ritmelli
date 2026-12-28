@@ -101,7 +101,7 @@ def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refus
 
     assert opened(None) is None
     assert opened(Refusal("3", None)) == "off"
-    Installation(tmp_path / "Ritmelli" / "reports").draw()
+    Installation(tmp_path / "Ritmelli" / "reports").draw(lambda: True)
     assert opened(None) == "on"
 
 

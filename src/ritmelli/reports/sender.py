@@ -3,15 +3,19 @@ person: the journal counts it, and a report the server may still take waits on d
 
 import math
 from collections.abc import Callable
-from functools import partial
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from time import monotonic, time
+from typing import NamedTuple
 
 from ritmelli import diagnostics
+from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel import Constant
+from ritmelli.reports.consent import agreed
+from ritmelli.reports.installation import Installation
 from ritmelli.reports.post import Server, Withdrawn
 from ritmelli.reports.report import Report
 from ritmelli.reports.spool import Spool
+from ritmelli.storage import disk
 
 NAME = "ritmelli-reports"
 RETRIES = tuple(
@@ -27,24 +31,47 @@ LONGEST_ASKED = Constant(
 )
 
 
+class LastChoice(NamedTuple):
+    made: TelemetryState
+    ended: int = 0
+
+
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
     all that wait, right before the post once more about that one, and again on the open
     connection. A report that may not leave goes from the disk."""
 
     def __init__(
-        self, spool: Spool, server: Server, may: Callable[[Report], bool], /
+        self,
+        spool: Spool,
+        server: Server,
+        installation: Installation,
+        shown: str | None,
+        may: Callable[[Report], bool],
+        /,
     ) -> None:
         self._spool = spool
         self._server = server
+        self._installation = installation
+        self._shown = shown
         self._may = may
+        self._choice = self._settled = self._drawn_for = LastChoice(TelemetryState())
+        self._drawing = Lock()
         self._woken = Event()
         self._stopped = False
         self._failures = 0
         self._try_at = 0.0
 
-    def start(self) -> None:
+    def start(self, telemetry: TelemetryState, /) -> None:
+        self._choice = LastChoice(telemetry, int(telemetry.choice != "on"))
+        self._settled = self._drawn_for = LastChoice(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
+
+    def follow(self, telemetry: TelemetryState, /) -> None:
+        if telemetry != self._choice.made:
+            ends = telemetry.choice != "on" or agreed(telemetry, self._shown)
+            self._choice = LastChoice(telemetry, self._choice.ended + ends)
+            self.wake()
 
     def wake(self) -> None:
         """For a new report or another choice of the person. A wait after a failure
@@ -52,9 +79,17 @@ class Sender:
         self._woken.set()
 
     def stop(self) -> None:
-        """Does not wait for the network: what did not leave stays on disk."""
+        """Wait up to the disk retry limit for cleanup, never for the network."""
         self._stopped = True
         self._woken.set()
+        closing = Thread(target=self._close, name=NAME, daemon=True)
+        closing.start()
+        closing.join(disk.TRIES * disk.STEP)
+
+    def _close(self) -> None:
+        with self._drawing:
+            if self._drawn_for != self._choice or self._installation.id is None:
+                self._take_back()
 
     def _run(self) -> None:
         """Never sleeps past the last of RETRIES: a report whose file the disk refused
@@ -72,6 +107,9 @@ class Sender:
     def _turn(self) -> float:
         """Sends one report, if there is one and its time came, and gives the seconds to
         the next turn."""
+        self._settle(self._choice)
+        if self._stopped:
+            return 0.0
         report = self._oldest()
         if report is None:
             return math.inf
@@ -80,6 +118,21 @@ class Sender:
             return wait
         self._send(report)
         return 0.0
+
+    def _settle(self, choice: LastChoice, /) -> None:
+        if choice.ended > self._settled.ended:
+            self._take_back()
+        if self._installation.id is None and agreed(choice.made, self._shown):
+            with self._drawing:
+                self._installation.draw(
+                    lambda: not self._stopped and self._choice == choice
+                )
+                self._drawn_for = choice
+        self._settled = choice
+
+    def _take_back(self) -> None:
+        self._installation.forget()
+        self._spool.clear()
 
     def _oldest(self) -> Report | None:
         leaving: list[Report] = []
@@ -94,13 +147,17 @@ class Sender:
     def _send(self, report: Report, /) -> None:
         now = time()
         envelope = report.envelope(now)
-        may = partial(self._may, report)
+
+        def may() -> bool:
+            return self._may(report) and self._choice is self._settled
+
         try:
             if not may():
                 raise Withdrawn
             status, asked = self._server.post(envelope, may)
         except Withdrawn:
-            self._spool.drop(report.id)
+            if self._choice is self._settled:
+                self._spool.drop(report.id)
             return
         wait = min(asked, LONGEST_ASKED)
         if status is not None and status // 100 == 2:

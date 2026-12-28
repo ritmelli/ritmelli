@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -6,12 +7,17 @@ import pytest
 
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel.codec import Json
-from ritmelli.reports.installation import Installation
+from ritmelli.reports.installation import Installation as RealInstallation
 from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import REPORT
 from ritmelli.storage import disk
 
 YES = TelemetryState("on", "3")
+
+
+class Installation(RealInstallation):
+    def draw(self, may: Callable[[], bool] = lambda: True) -> None:
+        super().draw(may)
 
 
 def test_each_draw_gives_another_code_that_an_app_opened_again_reads(
@@ -43,10 +49,12 @@ def test_a_no_leaves_no_code_and_neither_does_a_draw_the_disk_refuses(
         full.setattr(disk, "write", refused)
         installation.draw()
     assert (installation.id, Installation(tmp_path).since) == (None, None)
+    assert not any(tmp_path.iterdir())
     installation.draw()
     monkeypatch.setattr(Path, "unlink", refused)
     installation.forget()
     assert not installation.may(YES, "3")
+    assert (tmp_path / "installation.json").read_bytes() == b""
 
 
 def test_a_crooked_file_reads_as_no_code(tmp_path: Path) -> None:
