@@ -2,7 +2,9 @@
   "caught": [
     {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "PLR0915", "time": "2026-12-26T17:45:34+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/ports/session/audio_link.py", "rule": "packed-module-constants", "time": "2026-12-28T00:02:19+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "B007", "time": "2026-12-28T06:51:05+00:00", "tool": "ruff check"}
+    {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "B007", "time": "2026-12-28T06:51:05+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "C901", "time": "2026-12-28T10:37:00+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T10:37:00+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "16ff5218826ca89d033ea2ebba1d0b3016bad92a63ca2ad5121541cb99a6e89b"
+  "fingerprint": "6e28fa3819328d9ca12bee27149d325793f3a5a80598c1a96f8e0f90f265d2d4"
 }

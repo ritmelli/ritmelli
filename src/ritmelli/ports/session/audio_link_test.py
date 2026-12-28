@@ -262,7 +262,7 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
             await asyncio.sleep(0)
         relay.audio_answer = 503
         opening = Voice().start(link, relay.resume)
-        for seconds, over in ((0.5, 0), (0.7, 3), (8.2, 3), (0.7, 4)):
+        for seconds, over in ((0.5, 0), (0.1, 0), (0.6, 3), (8.2, 3), (0.7, 4)):
             ending.cancel()
             await later(seconds)
             done, _ = await asyncio.wait((failing, lost, ending, opening), timeout=0.05)
