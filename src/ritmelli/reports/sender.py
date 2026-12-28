@@ -172,6 +172,8 @@ class Sender:
         try:
             if not may():
                 raise Withdrawn
+            if self._stopped:
+                return
             status, asked = self._server.post(envelope, may)
         except Withdrawn:
             if self._choice is self._settled:

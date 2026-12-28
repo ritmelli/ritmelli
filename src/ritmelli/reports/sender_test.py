@@ -13,6 +13,7 @@ from time import monotonic
 from timeit import timeit
 from typing import Any, override
 from unittest.mock import Mock
+from weakref import WeakValueDictionary
 
 import pytest
 
@@ -171,6 +172,10 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 
     def may(report: Report) -> bool:
         asked.append(len(run.rested))
+        if not run.tries:
+            decoded[report.id] = report
+            if report.id == "d":
+                held.extend(decoded)
         if len(run.posted) == 3 and not gone:
             raise KeyError("telemetry")
         return report.id not in gone
@@ -183,12 +188,15 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
     for status in (401, 403):
         gone.clear()
         rested.clear()
+        decoded = WeakValueDictionary[str, Report]()
+        held: list[str] = []
         answers = [Answer(each, 0.0) for each in (400, 413, status)]
         run = Run(monkeypatch, tmp_path, *answers)
         run.may, run.meanwhile = may, [partial(gone.append, "d"), *[nothing] * 13]
         run.put("a", noted=noted)
         run.put("b", "c", "d")
         run.sender.start()
+        assert held == ["a", "d"]
         assert run.posted == [(0, "a"), (0, "b"), (0, "c")]
         assert (rested, {*run.rested}) == ([(10, 11), (17, 18), (22, 23)], {PAUSE})
         assert names(Spool(tmp_path)) == ["c"]
@@ -366,9 +374,34 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
         assert bool(Installation(folder).id) == (last == YES and not early)
 
 
+def stopped_while_preparing(folder: Path, *, during_read: bool) -> None:
+    def may(report: Report) -> bool:
+        return run.code.may_leave(report, run.choice, "3")
+
+    def pause(delay: float) -> None:
+        if not run.rested and (during_read or checked.called):
+            run.rested.append(delay)
+            run.sender.stop()
+
+    with pytest.MonkeyPatch.context() as patch:
+        run = Run(patch, folder, TAKEN)
+        run.code.draw(lambda: True)
+        run.put("a", installation=run.code.id)
+        run.may = checked = Mock(side_effect=may)
+        patch.setattr(sender, "sleep", pause)
+        run.sender.start()
+        assert (run.tries, run.posted, names(run.spool)) == (0, [], ["a"])
+        run = Run(patch, folder, TAKEN)
+        run.may = may
+        run.sender.start()
+        assert (run.posted, names(run.spool)) == ([(0, "a")], [])
+
+
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    stopped_while_preparing(tmp_path / "list", during_read=True)
+    stopped_while_preparing(tmp_path / "envelope", during_read=False)
     server = Server("https://key@example.com/1")
     with monkeypatch.context() as start:
         for saved, asked in product((NO, Choice("off", "3")), (False, True)):
