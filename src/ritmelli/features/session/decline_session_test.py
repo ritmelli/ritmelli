@@ -1,9 +1,9 @@
 from dataclasses import replace
 
-from ritmelli.features.session.accept_session import AcceptSession
+from ritmelli.features.session.accept_session_test import SPOKEN
 from ritmelli.features.session.decline_session import DeclineSession
 from ritmelli.features.session.offer_session import OfferSession
-from ritmelli.features.session.offer_session_test import ON, OVER, SILENT, USED
+from ritmelli.features.session.offer_session_test import DURING, ON, OVER, SILENT, USED
 from ritmelli.features.session.on_invite_found import invite_found
 from ritmelli.features.session.on_invite_found_test import INVITE
 from ritmelli.features.session.on_session_ended_test import DUCKED, LOUD
@@ -68,15 +68,14 @@ def offered(state: State, invite: str, lookup_id: int) -> State:
 
 
 def test_neither_answer_can_act_on_another_offer_even_of_the_same_invite() -> None:
-    start = DUCKED.put(SessionState(ready=True, voice_ready=True, current=ON))
+    start = DUCKED.put(DURING)
     first = offered(start, INVITE, 1)
-    join = AcceptSession(INVITE, voice=True, lookup_id=1)
     decline = DeclineSession(1)
     other = offered(first, MONDAY, 2)
-    assert run(other, join) == Outcome(other, rejected=CHANGED)
+    assert run(other, SPOKEN) == Outcome(other, rejected=CHANGED)
     assert run(other, decline) == Outcome(other, rejected=CHANGED)
     again = offered(other, INVITE, 3)
-    assert run(again, join) == Outcome(again, rejected=CHANGED)
+    assert run(again, SPOKEN) == Outcome(again, rejected=CHANGED)
     assert run(again, decline) == Outcome(again, rejected=CHANGED)
     dismissed = start.put(replace(start[SessionState], next_lookup_id=4))
     assert run(again, DeclineSession(3)) == Outcome(dismissed)
