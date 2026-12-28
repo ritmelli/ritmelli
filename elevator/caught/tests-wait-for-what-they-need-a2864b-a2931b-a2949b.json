@@ -1,0 +1,9 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/machine/watch/start_test.py", "rule": "reportDeprecated", "time": "2026-12-27T22:21:26+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/watch/start_cleanup_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T01:30:18+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/audio/sound_download_test.py", "rule": "C901", "time": "2026-12-28T07:37:08+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/audio/sound_download_test.py", "rule": "PLR0915", "time": "2026-12-28T07:37:08+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "575f5c4d9bee162429acde3bd03cc043cfd729b30806f1a65c3bc2ec43882f01"
+}

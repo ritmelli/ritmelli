@@ -49,6 +49,7 @@ def test_a_failed_download_hands_over_at_the_cutoff_or_after_save(
                 advance(1)
                 self.swap(0, first.saved("first.webm"), 168)
             self.load(feed := Feed(3, Growing("a"), at, False, False, retry_before=165))
+            polls.rested(1)
             self.prepare(next_track(4, "b"), (None, None), told, feed.retry_before)
             assert polls.quiet() and a.allow(n) and a.at_end.wait(1)
             kept = (out := self._feeders[0]).kept()
@@ -68,7 +69,8 @@ def test_a_failed_download_hands_over_at_the_cutoff_or_after_save(
     with rigged(text, told, named(tapes), advance=advance, engine=Seen) as (sound, _):
         assert isinstance(sound, Seen)
         out, handover = sound.fail_download(), end == 165 or (at, n, save) in SAVED
-        assert b.allow(ready) and (handover or polls.quiet())
+        assert b.allow(ready) and (save != "short" or b.at_end.wait())
+        assert handover or polls.quiet()
         if handover:
             [planned], kept = told.wait(Planned), out.kept()
             assert planned.file_end == end and kept
@@ -100,13 +102,18 @@ def test_a_seek_past_the_end_after_a_cut_still_reports_an_unready_track(
 ) -> None:
     told, feed = Told(), Feed(3, Growing("part"), 60, False, False, retry_before=165)
     polls, b = Polls(monkeypatch, told), Gate(song := music(*[0.25] * 50), 50)
-    tapes = {"a.webm": Tape(music(0.25), None), "b": b, "part": Tape(song, OSError())}
+    part = Gate(song, 50, OSError())
+    tapes = {"a.webm": Tape(music(0.25), None), "b": b, "part": part}
     with rigged(text, told, named(tapes)) as (sound, _):
         sound.feed(0, feed)
         sound.send(messages.Load(3, 0, 3, feed.seconds))
+        told.wait_for_start(3)
+        part.allow(51)
         assert told.wait(messages.Ended)[0].seconds == 60.5
+        polls.rested(1)
         sound.prepare(next_track(4, "b"), (None, None), told, feed.retry_before)
-        assert b.allow(50) and polls.quiet()
+        b.at_end.wait()
+        assert polls.quiet()
         tapes[feed.stream] = Tape(music(), error)
         sound.feed(0, feed._replace(generation=5, seconds=169.95))
         sound.send(messages.Jump(5, 0, 5, 169.95))
