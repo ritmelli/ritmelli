@@ -28,7 +28,10 @@
     {"file": "lock-head/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T09:02:55+00:00", "tool": "pyright"},
     {"file": "lock-head/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T09:02:55+00:00", "tool": "pyright"},
     {"file": "lock-head/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T09:02:55+00:00", "tool": "pyright"},
-    {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T09:02:55+00:00", "tool": "pyright"}
+    {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T09:02:55+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/commands.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-28T10:37:59+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T10:38:38+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T11:07:12+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "d2a54725ff659d4697782737783fb32b54d1f80631018b0c7bf3f3ff90f7ee9e"
+  "fingerprint": "58966e0855ed53c2ce3fcaf4d6ce11e6d71f93c099d869ef7c9d614de25e048e"
 }

@@ -30,14 +30,14 @@ CUT = (RuntimeError("answered"), ValueError(), 0, TimeoutError(), ClientPayloadE
 TEXTS = ("", "now", " tre\u0302s É 歌🎵 \t<\"&'%41?/>1 ", "https://três É\n" * 400)
 JSON: Any = (None, False, True, 0, 0.43, 9**9, -2 / 3, *TEXTS, [{}, 1], {}, {"a": []})
 FOUND = {"outcome": "playing_now", "title": "Three", "position": None}
+TITLES = ("One", " Two\nÉ 歌🎵 \t<\"&'%41?/>1 ", "", "goNe" * 999)
 AWAY = error("session.app_away")
 ASKED: Any = (
     ("request", {}, error("kernel.bad_argument")),
     ("request", {"text": "three"}, {"data": FOUND}),
     ("skip", {}, error("kernel.effect_failed")),
-    ("skip", {}, error("queue.play_failed", title=" Two\nÉ 歌🎵 \t<\"&'%41?/>1 ")),
-    ("skip", {}, error("queue.play_failed", title="")),
-    ("skip", {}, error("queue.audio_missing", title="goNe" * 999)),
+    *(("skip", {}, error("queue.play_failed", title=t)) for t in TITLES[1:3]),
+    ("skip", {}, error("queue.audio_missing", title=TITLES[3])),
     ("skip", {}, error("queue.empty")),
     ("volume", {"level": 1 / 3}, {"data": {"level": 1 / 3}}),
     ("pause", {}, {"data": None}),
@@ -71,10 +71,9 @@ HOURS = iter(range(0, 10**12, 3600)).__next__
 def heard(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     monkeypatch.setattr("ritmelli.sources.mock.Resolved", Mock(side_effect=FAILED[0]))
     refs = ("mock:one", "mock:refuse", "mock:refuse", "shelf:mock:missing")
-    titles = ("One", " Two\nÉ 歌🎵 \t<\"&'%41?/>1 ", "", "goNe" * 999)
-    state = State().put(QueueState(tuple(map(Entry, "abcd", refs, titles))))
+    state = State().put(QueueState(tuple(map(Entry, "abcd", refs, TITLES))))
     app = started(request, Keeper(REGISTRY, executors("mock", EFFECT_PACKAGES), state))
-    full = {"title": "goNe" * 999, "b": {"c": {"d": 1}}} | {str(v): v for v in JSON}
+    full = {"title": TITLES[3], "b": {"c": {"d": 1}}} | {str(v): v for v in JSON}
     real: list[Any] = [(DONE | {"data": deepcopy(d)}, {"data": d}) for d in ({}, full)]
     for name, args, part in ASKED:
         monkeypatch.setattr(REGISTRY.commands[name], "EXAMPLE", args)
@@ -152,15 +151,16 @@ def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
 def test_keep_500_completed_and_500_refused(failure: type[Exception]) -> None:
     empty, done = reply("s", 3, error("queue.empty")), AsyncMock(return_value=DONE)
     first = [failure, asyncio.sleep(0, empty), asyncio.Event().wait()]
-    post = Mock(side_effect=(first.pop() if first else done() for _ in range(506)))
-    s, lost, no = ("s", "skip"), ("l", "skip"), [(f"no{n}", "stop") for n in range(501)]
-    ran = ("held", "request"), s, lost, *((f"r{n}", "volume") for n in range(500))
-    say, again = AsyncMock(), [(i, "volume") for i in "v held r1 no1 r0 no0".split()]
-    full = *no[:499], 60, *ran[:2], no[499], 62, 121, *ran[2:]
-    end = 181, lost, s, 182, s, *again[:3], 3600, no[500], *again
-    assert asyncio.run(taken(post, say, *full, *end)) == [*ran, again[0], *again[-2:]]
-    assert [r for (r,), _ in say.call_args_list if r["id"] == "s"] == [empty] * 3
-    assert say.mock_calls.count(call(reply("l", 501, AWAY))) == 2
+    post = Mock(side_effect=(first.pop() if first else done() for _ in range(507)))
+    skips, no = [(i, "skip") for i in "sla"], [(f"no{n}", "stop") for n in range(501)]
+    ran = ("held", "request"), *skips, *((f"r{n}", "volume") for n in range(500))
+    say = AsyncMock(side_effect=Mock(return_value=None))
+    more = [(i, "volume") for i in "v held r1 no1 r0 no0".split()]
+    full = *no[:499], 60, *ran[:2], no[499], 62, 121, *ran[2:], 181, *skips
+    end = 182, skips[0], *more[:3], 241, *skips[1:], more[4], 3600, no[-1], *more[3::2]
+    assert asyncio.run(taken(post, say, *full, *end)) == [*ran, more[0], *more[-2:]]
+    saved = empty, reply("l", 501, AWAY), reply("a", 10**6, {"data": {"title": "One"}})
+    assert all(say.mock_calls.count(call(r)) == 3 for r in saved)
 
 
 class Session(Commands):
@@ -267,9 +267,8 @@ class Session(Commands):
         closing = asyncio.Task(self.close(), loop=loop, eager_start=True)
         self.take({"id": "late", "name": "skip", "args": {}})
         await asyncio.wait_for(asyncio.gather(closing, asyncio.sleep(0)), 10**7)
-        assert not self._running
         any(map(self.take, [{}, *self.ran, *self.refused]))
-        left = [*self.got.mock_calls, *self.ended, *asyncio.all_tasks()]
+        left = [*self._running, *self.got.mock_calls, *self.ended, *asyncio.all_tasks()]
         assert left == [asyncio.current_task()] and broke <= {"ConnectionResetError()"}
         await self.close()
         return [kind for kind, _ in log]
