@@ -24,6 +24,7 @@ from yt_dlp.utils import locked_file
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant
 from ritmelli.ports.process.run import run
+from ritmelli.sources.youtube import client
 from ritmelli.storage import disk
 
 PAGE = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
@@ -39,7 +40,7 @@ FOLDER_PREFIX = "ritmelli-edge-"
 BUDGET = Constant(20000, "ms", why="Edge attested within it on the owner's PC.")
 TIMEOUT = Constant(60, "s", why="The slowest attestation took 6.4 s on the owner's PC.")
 TRUST = Constant(2400, "s", why="An attested visitor still passed 54 min later.")
-RETRY = Constant(600, "s", why="While no visitor serves, Edge runs once in it.")
+RETRY = Constant(600, "s", why="Where the attestation fails, Edge runs once in it.")
 REFUSAL = Constant(3600, "s", why="The life of a child, which kept it until it ended.")
 NEVER = (-math.inf, "")
 
@@ -103,8 +104,8 @@ def visitor(refusal: tuple[float, str] | None = None) -> str | None:
     return found if clock() - at < TRUST else None
 
 
-def refusal_stands(*, refresh_visitor: bool = False) -> bool:
-    refusal = refresh() if refresh_visitor else _refusal()
+def refusal_stands(refusal: tuple[float, str] | None = None) -> bool:
+    refusal = refusal or _refusal()
     return clock() - refusal[0] < REFUSAL and visitor(refusal) is None
 
 
@@ -169,12 +170,8 @@ def _tell_once(code: LiteralString) -> None:
         diagnostics.reason(code)
 
 
-def refresh() -> tuple[float, str]:
-    _refresh(refusal := _refusal())
-    return refusal
-
-
-def _refresh(refusal: tuple[float, str]) -> None:
+def refresh() -> None:
+    refusal = _refusal()
     program = edge()
     if program is None:
         _tell_once("youtube.attest_no_edge")
@@ -194,16 +191,18 @@ def _refresh(refusal: tuple[float, str]) -> None:
     _tell_once("youtube.attest_file_held")
 
 
-def forget(asked: str) -> None:
+def forget(asked: str, *, trusted: bool = True) -> None:
     """Serialize writers from the visitor check through the last rename attempt."""
     global refused_here
+    if not trusted:
+        client.kept_music = None
     with contextlib.suppress(OSError), contextlib.ExitStack() as stack:
         lock, held = str(refusal_place.with_suffix(".lock")), None
         with contextlib.suppress(OSError):
             held = stack.enter_context(locked_file(lock, "a"))
         kept, now = _read(), clock()
         if isinstance(kept, disk.Unreadable):
-            if now - _refusal()[0] >= REFUSAL:
+            if trusted or now - _refusal()[0] >= REFUSAL:
                 refused_here = now, asked
             return
         found, at, _ = kept

@@ -122,7 +122,7 @@ def _attempt(
             failures.unexplained(error, "resolve")
             fast = str(error)
             if failures.kind(error) == "bot":
-                attested.forget(visitor)
+                attested.forget(visitor, trusted=trusted)
             else:
                 breaker += 1
         else:
@@ -153,8 +153,9 @@ def resolve(text: str) -> dict[str, str | float | None]:
     """Tells what failed on each path, and the path that gave the address: when YouTube
     refuses the audio later, to ffmpeg, only that record says how its address came."""
     target = ids.target(text)
+    attested.refresh()
     fast_off = breaker >= TRIP
-    fast_first = not attested.refusal_stands(refresh_visitor=True)
+    fast_first = not attested.refusal_stands(attested.refused_here)
     failed: list[Failure] = []
     for audio in ATTEMPTS:
         if failed:

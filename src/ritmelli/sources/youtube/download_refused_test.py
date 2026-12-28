@@ -36,6 +36,10 @@ def test_a_refused_download_asks_the_fast_stream_and_takes_the_channel_of_the_so
     usual, again = (fake.options for fake in made)
     fast = address.FAST_STREAM | {"visitor_data": ["visitor-1"]}
     assert again == usual | {"extractor_args": {"youtube": fast}}
+    plant_youtube_dl(monkeypatch, {WATCH: NOT_A_BOT})
+    with pytest.raises(RuntimeError, match="not a bot"):
+        download(ID, tmp_path, lambda _: None)
+    assert client.kept_music is None
 
 
 @pytest.mark.parametrize(

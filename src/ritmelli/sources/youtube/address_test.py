@@ -96,7 +96,7 @@ def test_the_usual_stream_answers_a_failed_fast_one_and_two_in_a_row_turn_it_off
     assert [fake.asked for fake in made] == [links[:4], [links[0], *links[2:]]]
 
 
-def test_not_a_bot_turns_the_fast_stream_off_at_once(
+def test_a_refusal_puts_the_usual_stream_first_on_the_next_song(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def not_a_bot(options: dict[str, Any]) -> object:

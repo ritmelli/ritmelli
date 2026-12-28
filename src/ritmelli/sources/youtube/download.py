@@ -53,7 +53,7 @@ def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
     except Exception as error:
         failures.reason(error, "download", fast=True, attested=trusted, recovered=False)
         if _refused(error):
-            attested.forget(visitor)
+            attested.forget(visitor, trusted=trusted)
         raise
     return file, kept | {"channel": client.channel_of(kept["id"])}
 

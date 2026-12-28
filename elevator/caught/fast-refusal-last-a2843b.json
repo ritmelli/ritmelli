@@ -2,7 +2,8 @@
   "caught": [
     {"file": "src/ritmelli/sources/youtube/attested.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-27T18:55:58+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/sources/youtube/address_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-27T19:09:52+00:00", "tool": "pyright"},
-    {"file": "src/ritmelli/sources/youtube/address_refused_test.py", "rule": "B007", "time": "2026-12-28T01:04:43+00:00", "tool": "ruff check"}
+    {"file": "src/ritmelli/sources/youtube/address_refused_test.py", "rule": "B007", "time": "2026-12-28T01:04:43+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/sources/youtube/attested_refused_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T02:24:24+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "f5c2ba018151d1525e9e072f9c23f0a99aba41a42076ad7e51223072870473a5"
+  "fingerprint": "39fc368e0918ed5b6a4e14dde69db9b363208a0632d5d186cbd3a52ccd7afc9b"
 }
