@@ -6,8 +6,7 @@ from typing import Any, get_args, override
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from aiohttp import ClientError, WSMsgType, web
-from aiohttp import ClientWebSocketResponse as WS
+from aiohttp import ClientError, ClientWebSocketResponse, WSMsgType, web
 from aiohttp.http import WebSocketWriter as Writer
 from aiohttp.test_utils import TestClient
 
@@ -160,7 +159,7 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
     played(said, 8)
 
 
-@patch.object(WS, "pong", AsyncMock(side_effect=ClientError))
+@patch.object(ClientWebSocketResponse, "pong", AsyncMock(side_effect=ClientError))
 def test_the_voice_stops_and_the_end_is_whole(caplog: pytest.LogCaptureFixture) -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
         relay.reads.set()
@@ -199,16 +198,18 @@ def test_refusal_during_a_write_and_other_drops() -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
         async def held(ws: Writer, data: bytes, opcode: int, compress: int = 0) -> None:
             await send(ws, data, opcode, compress)
-            if ws.use_mask and opcode in (WSMsgType.PONG, WSMsgType.CLOSE):
+            if data == PART and not ready:
+                ws.protocol.data_received(ping)
+            control = opcode in (WSMsgType.PONG, WSMsgType.CLOSE)
+            if ws.use_mask and control and (ready or isinstance(sound, bytes)):
                 if opcode == WSMsgType.PONG:
                     assert data == b"ping"
                     wire.write(REFUSAL)
-                if ready:
-                    voice.left[:] = [ready]
-                    await later(1.1)
-                    await asyncio.Event().wait()
-                elif isinstance(sound, bytes):
+                if not ready:
                     raise ClientError
+                voice.left[:] = [ready]
+                await later(1.1)
+                await asyncio.Event().wait()
 
         send, ping = Writer.send_frame, b"\x89\4ping"
         for sound, last, after, ready in (

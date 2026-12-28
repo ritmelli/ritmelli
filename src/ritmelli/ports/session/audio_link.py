@@ -18,7 +18,6 @@ CLOSE_S = Constant(1.0, "s", why="The goodbye shows the part was read. The app w
 RELAY_BYTES = Constant(1024, "bytes", why="The relay says only goodbye here.")
 OLD_RESUME = 401
 REFUSED = 4400
-
 Opened = Callable[[], None]
 After = Literal["again", "next_link", "never"]
 
@@ -94,11 +93,11 @@ async def _end(socket: Dialed, frames: Frames, answer: Task[int | None]) -> Afte
                     if socket.close_code is None:
                         await socket.send_bytes(part)
                 await socket.close()
+                await asyncio.wait((answer,))
     finally:
         answer.cancel()
         await asyncio.gather(answer, return_exceptions=True)
-        reply = None if answer.cancelled() else answer.result()
-        code = None
+        code, reply = None, None if answer.cancelled() else answer.result()
         with suppress(Exception):
             async with timeout(0):
                 await socket.close()
