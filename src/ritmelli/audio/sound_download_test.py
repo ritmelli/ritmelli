@@ -64,8 +64,7 @@ def test_a_failed_download_hands_over_at_the_cutoff_or_after_save(
     with rigged(text, told, named(tapes), advance=advance, engine=Seen) as (sound, _):
         assert isinstance(sound, Seen)
         out = sound.fail_download()
-        handover = end == 165 or (saved and ready == FULL)
-        if handover:
+        if handover := end == 165 or (saved and ready == FULL):
             [planned] = told.wait(Planned)
             assert planned.file_end == end
             sound.arm(a_to_b_test.started(planned, 4))

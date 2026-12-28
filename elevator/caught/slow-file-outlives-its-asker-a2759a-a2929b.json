@@ -7,5 +7,5 @@
     {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "PLR0915", "time": "2026-12-28T01:34:27+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/audio/sound_state_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T01:35:46+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "990aa1f40c0e2d08c8c78e0c8ba451bc40d48c12231577f40f68da0aa63e90f4"
+  "fingerprint": "bf1c8bc0008b228d902072d71a799a61629131223893054730fb3bbffa8a0266"
 }
