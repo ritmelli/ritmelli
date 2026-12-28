@@ -201,7 +201,7 @@ def test_as_the_app_closes_a_stall_already_told_may_end_and_no_new_one_is_told(
 
 @contextmanager
 def defer_timeout() -> Generator[None]:
-    """A timeout between registration and launch would strand an unstarted thread."""
+    """An alarm can strand an unstarted thread or leave an event's lock held."""
     alarm = getattr(signal, "SIGALRM", None)
     if alarm is None or not callable(handler := signal.getsignal(alarm)):
         yield
@@ -251,6 +251,8 @@ def held_watch(
                 time.sleep(min(0.01, left))
         workers.clear()
 
+    for event in (stopped, freed):
+        monkeypatch.setattr(event, "set", defer_timeout()(event.set))
     monkeypatch.setattr(module, "Thread", Worker)
     request.addfinalizer(finish)
     try:
