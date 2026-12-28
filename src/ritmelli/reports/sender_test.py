@@ -348,22 +348,26 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
 
     lock, swap, before = threading.Lock(), os.replace, set(threading.enumerate())
     cases = product((True, False), (NO, YES), (sender.disk.TRIES,))
-    for early, last, tries in ((False, NO, 1), *cases):
+    assert Spool(folder).put(REPORT)
+    for early, last, tries in ((False, NO, 0), (False, NO, 1), *cases):
         asked, let_go, swapped, left = (threading.Event() for _ in range(4))
         with patch.context() as now, ThreadPoolExecutor(1) as caller:
-            now.setattr(sender.disk, "TRIES", tries)
+            now.setattr(sender.disk, "TRIES", tries or sender.disk.TRIES)
             now.setattr(os, "replace", held)
-            now.setattr(sender, "Lock", Gap)
+            now.setattr(sender, "Lock", Gap if tries else threading.Lock)
             app = Sender(Spool(folder), http, Installation(folder), "3", lambda _: True)
             app.start(YES)
             try:
                 try:
                     assert asked.wait(5)
                     app.follow(last)
+                    if not tries:
+                        now.setattr(sender, "Thread", Mock(side_effect=RuntimeError))
                 finally:
                     elapsed = caller.submit(timeit, app.stop, number=1)
                 assert elapsed.result(3) < 1 and (not early or left.is_set())
                 assert swapped.is_set() == (not early and tries > 1)
+                assert tries or names(Spool(folder)) == [REPORT["id"]]
             finally:
                 let_go.set()
                 caller.shutdown()
@@ -372,6 +376,7 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
                     thread.join()
         assert swapped.is_set() != early
         assert bool(Installation(folder).id) == (last == YES and not early)
+        assert not names(Spool(folder))
 
 
 def stopped_while_preparing(folder: Path, *, during_read: bool) -> None:

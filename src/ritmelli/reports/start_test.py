@@ -56,9 +56,6 @@ def answer(keeper: Keeper, on: bool, text: str | None = "3") -> None:
 
 
 class Pc:
-    """The app opens and closes on one data folder, with no sound and no page, and with
-    a fake server in place of Sentry."""
-
     def __init__(self, data: Path) -> None:
         self.reports, self.choice = data / "reports", TelemetryState()
 
@@ -66,7 +63,6 @@ class Pc:
     def opened(
         self, build: Build | Exception | None = NOW, shown: str | None = "3"
     ) -> Generator[Keeper]:
-        """An exception in place of the build is what the read of its files raises."""
         (registry, _), state = registry_with_contract(), State().put(self.choice)
         keeper = Keeper(registry, executors("mock", EFFECT_PACKAGES), state)
         code, made = Installation(self.reports), Mock(side_effect=[build])
@@ -81,9 +77,8 @@ class Pc:
             stop()
         assert until(lambda: not sending())
 
-    def put(self, name: str, code: str | None = None) -> None:
-        report = REPORT | {"id": name, "installation": code}
-        assert Spool(self.reports).put(report)
+    def put(self, name: str, code: str | None = None, **more: Any) -> None:
+        assert Spool(self.reports).put(dict(REPORT, id=name, installation=code, **more))
 
     def waiting(self) -> list[str]:
         return [each.stem for each in (self.reports / "waiting").iterdir()]
@@ -94,8 +89,7 @@ class Pc:
 
 @pytest.fixture
 def pc(tmp_path: Path, dsn: str, monkeypatch: pytest.MonkeyPatch) -> Pc:
-    projects = {"test": dsn, "production": f"{dsn}0"}
-    monkeypatch.setattr(start, "DSN", projects)
+    monkeypatch.setattr(start, "DSN", {"test": dsn, "production": f"{dsn}0"})
     monkeypatch.setattr(uuid, "uuid4", lambda: DRAWN)
     monkeypatch.setattr(Answering, "reply", b"HTTP/1.1 503 No\r\n\r\n")
     return Pc(tmp_path)
@@ -104,8 +98,7 @@ def pc(tmp_path: Path, dsn: str, monkeypatch: pytest.MonkeyPatch) -> Pc:
 def test_with_an_older_text_or_from_the_source_nothing_starts_and_no_folder_is_made(
     pc: Pc, monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
-    server = Mock()
-    monkeypatch.setattr(start, "Server", server)
+    monkeypatch.setattr(start, "Server", server := Mock())
     for build, shown in ((NOW, "2"), (NOW, None), (None, "3")):
         with pc.opened(build, shown) as keeper:
             answer(keeper, True, shown)
@@ -145,6 +138,13 @@ def test_a_report_leaves_only_after_a_yes_and_a_no_takes_it_back_with_the_code(
         assert until(lambda: (pc.waiting(), pc.code()) == ([], None))
     paths = [to for to, *_ in Answering.received]
     assert paths == ["/api/4512/envelope/", "/api/45120/envelope/"]
+    pc.choice = TelemetryState("off", "3")
+    pc.put("automatic")
+    pc.put("requested", by_person=True, opened=None)
+    with pc.opened():
+        [_, _, requested] = arrived(3)
+        assert requested["event_id"] == "requested" and "user" not in requested
+        assert pc.waiting() == ["requested"]
 
 
 def test_an_error_as_the_reports_start_is_a_fault_and_a_no_before_a_yes_still_counts(

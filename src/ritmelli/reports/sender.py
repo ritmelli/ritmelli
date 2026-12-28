@@ -100,18 +100,21 @@ class Sender:
         self._stopped = True
         self._woken.set()
         try:
-            closing = Thread(target=self.take_back_if_due, name=NAME, daemon=True)
+            closing = Thread(target=self._close, name=NAME, daemon=True)
             closing.start()
         except RuntimeError:
-            self.take_back_if_due()
+            if not self._drawing.locked():
+                self.take_back_if_due()
             return
         closing.join(disk.TRIES * disk.STEP)
 
-    def take_back_if_due(self) -> None:
-        """Runs directly at shutdown when either thread could not start."""
+    def _close(self) -> None:
         with self._drawing:
-            if self._drawn_for != self._choice or self._installation.id is None:
-                self._take_back()
+            self.take_back_if_due()
+
+    def take_back_if_due(self) -> None:
+        if self._drawn_for != self._choice or self._installation.id is None:
+            self._take_back()
 
     def _run(self) -> None:
         """Never sleeps past the last of RETRIES: a report whose file the disk refused
@@ -131,6 +134,7 @@ class Sender:
         the next turn. The sound runs between the queue and the envelope."""
         self._settle(self._choice)
         if self._stopped:
+            self._close()
             return 0.0
         report = self._oldest()
         if report is None:

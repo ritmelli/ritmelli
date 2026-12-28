@@ -1,5 +1,3 @@
-"""The reports beside the app that runs."""
-
 import math
 from collections.abc import Callable
 from pathlib import Path
@@ -23,8 +21,7 @@ type StartReports = Callable[[], Callable[[], None]]
 
 
 class Unreachable(Server):
-    """Takes nothing in this run, so the reports wait on disk, and the thread that sends
-    still does what the person chooses."""
+    """Reports wait on disk, but the sender still follows changes to consent."""
 
     def __init__(self) -> None: ...
 
@@ -34,8 +31,7 @@ class Unreachable(Server):
 
 
 def _server(build: Callable[[], Build | None], /) -> Server | None:
-    """None from the source, which has no channel. Files of the build that cannot be
-    read are no fault here: the app tells that one as it opens."""
+    """Source builds have no channel. The journal already records unreadable builds."""
     try:
         try:
             made = build()
@@ -59,8 +55,7 @@ def ready(
     build: Callable[[], Build | None],
     /,
 ) -> StartReports:
-    """Prepare the tables and certificates before sound starts. Without a channel
-    or a usage text that covers sending, no sender starts and nothing goes to disk."""
+    """Prepare the tables and certificates before sound starts."""
     if not sends(shown) or (server := _server(build)) is None:
         return lambda: lambda: None
 

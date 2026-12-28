@@ -189,9 +189,8 @@ def remote_token(data_folder: Path, /) -> str:
 def keeper_of(
     registry: Registry, data_folder: Path, /
 ) -> tuple[Keeper, SoundSetup, StartReports]:
-    """Starts the sources, and gives the keeper with the state the app opens with, the
-    setup of the sound and what starts the reports. The downloads that the last runs
-    did not end go on."""
+    """Starts the sources, and gives the keeper with the state the app opens with and
+    the setup of the sound. The downloads that the last runs did not end go on."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     reports = data_folder / "reports"
@@ -221,15 +220,10 @@ def keeper_of(
     return keeper, setup, ready(keeper, reports, installation, shown, build)
 
 
-def beside(keeper: Keeper, data: Path, reports: StartReports, /) -> Callable[[], None]:
-    """Starts what looks at the app from threads of its own, and gives what stops it."""
-    stop_health, stop_reports = health.start(keeper.snapshot, meter, data), reports()
-
-    def stop() -> None:
-        stop_health()
-        stop_reports()
-
-    return stop
+def beside(
+    keeper: Keeper, data: Path, reports: StartReports, /
+) -> tuple[Callable[[], None], Callable[[], None]]:
+    return health.start(keeper.snapshot, meter, data), reports()
 
 
 def runner_of(
@@ -266,7 +260,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     keeper.start()
     gc.freeze()
     stop_aftermath = aftermath.start(data_folder)
-    stop_beside = beside(keeper, data_folder, start_reports)
+    stop_health, stop_reports = beside(keeper, data_folder, start_reports)
     keeper.post(CoversDue())
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
@@ -281,7 +275,8 @@ def served(port: int, invite: str | None = None, /) -> Served:
         loop.close()
         keeper.stop()
         stop_stall_watch()
-        stop_beside()
+        stop_health()
+        stop_reports()
         stop_aftermath()
         voice_changer.stop()
         stop_sound()
