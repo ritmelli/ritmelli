@@ -66,9 +66,6 @@ def test_pytest_supervision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 def test_the_limit_on_failed_pytest_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     process, limit = Mock(pid=123, returncode=-9), mutate.TESTS_TIMEOUT
     monkeypatch.setattr(mutate, "windows_job", Mock(return_value=None))
-    with pytest.raises(OSError, match="Windows refused the job for pytest"):
-        mutate.isolate(process)
-    assert process.mock_calls == [call.kill(), call.wait(timeout=limit)]
     monkeypatch.setattr(mutate, "time", clock := Mock())
     monkeypatch.setattr(mutate, "terminate", kill := Mock())
     reap = Mock(side_effect=[(0, 0), ChildProcessError, (789, 0)])
@@ -90,6 +87,7 @@ def test_the_limit_on_failed_pytest_cleanup(monkeypatch: pytest.MonkeyPatch) -> 
     assert args[:10] == [*runner, "--guard", seconds, *runner, "--pytest", seconds]
     assert options["stdin"] == options["stdout"] == subprocess.PIPE
     assert options["start_new_session"] and options["creationflags"] == 0
+    assert args[-5:-3] == ["-o", "junit_family=legacy"]
     assert args[-3:-1] == ["--continue-on-collection-errors", "--junitxml"]
     assert options["stderr"].closed and not Path(args[-1]).exists()
     process.wait.side_effect, process.returncode = [late, late], 0
@@ -126,12 +124,10 @@ def test_only_pytest_descendants_are_reaped(tmp_path: Path) -> None:
     prctl, before, after = ctypes.CDLL(None).prctl, ctypes.c_int(), ctypes.c_int()
     assert prctl(37, ctypes.byref(before), 0, 0, 0) == 0
     test, child = tmp_path / "values_test.py", tmp_path / "child"
-    scenario = """import os, signal, subprocess
-from pathlib import Path
+    scenario = """import os, pathlib, signal, subprocess
 def test_run():
-    Path("child").write_text(str(subprocess.Popen(["sleep", "30"], start_new_session=True).pid))
-    assert os.getpgrp() == os.getppid()
-"""
+    pathlib.Path("child").write_text(str(subprocess.Popen(["sleep", "30"], start_new_session=True).pid))
+    assert os.getpgrp() == os.getppid()"""
     test.write_text(scenario, "utf-8")
     launcher = "exec 3<&0; cat <&3 & echo $!; while [ ! -e child ]; do sleep .01; done"
     cmd, pipe = ["timeout", "5", "sh", "-c", launcher], subprocess.PIPE
@@ -145,9 +141,9 @@ def test_run():
             assert reply == b"alive" and os.waitpid(int(pid), 0)[1] == 0
         assert prctl(37, ctypes.byref(after), 0, 0, 0) == 0 and after.value == 1
         assert prctl(36, 0, 0, 0, 0) == 0
-        for target in ("os.getppid()", "0", "os.getpid()"):
+        for who in ("os.getppid()", "0", "os.getpid()"):
             child.unlink()
-            test.write_text(f"{scenario}    os.kill({target}, signal.SIGTERM)", "utf-8")
+            test.write_text(f"{scenario}\n    os.kill({who}, signal.SIGTERM)", "utf-8")
             with pytest.raises(RuntimeError, match="pytest supervision failed"):
                 mutate.failure(tmp_path, [test])
             assert not Path("/proc", child.read_text("utf-8")).exists()
@@ -174,6 +170,7 @@ def test_the_windows_job_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mutate, "time", clock := Mock())
     monkeypatch.setattr(subprocess, "Popen", opened)
     monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(mutate.tempfile, "NamedTemporaryFile", pytest.fail)
     monkeypatch.setattr(mutate, "windows_job", steps.job)
     monkeypatch.setattr(mutate, "let_run", steps.resume)
     load = Mock(return_value=Mock(QueryInformationJobObject=query))
@@ -183,7 +180,6 @@ def test_the_windows_job_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     assert process.wait.call_args_list == [call(timeout=limit)] * 2
     assert steps.mock_calls == [call.job(321), call.resume(321), call.job().end()]
     load.assert_called_once_with("kernel32")
-
     durations: list[float] = []
     clock.monotonic = lambda: sum(durations)
     process.wait.side_effect = [TimeoutExpired("pytest", limit), 0]
@@ -199,11 +195,22 @@ def test_the_windows_job_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ctypes, "WinError", PermissionError, raising=False)
     with pytest.raises(PermissionError):
         mutate.finish(process, job)
+    steps.job.return_value = None
+    with pytest.raises(OSError, match="Windows refused the job for pytest"):
+        mutate.failure(Path(), [Path("test.py")])
+    assert process.mock_calls[-2:] == [call.kill(), call.wait(timeout=limit)]
 
 
 @pytest.mark.timeout(10)
-def test_syntax_error_shown(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (test := tmp_path / "bad syntax_test.py").write_text("import planted\n", "utf-8")
+def test_pytest_reports(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    checks = """import planted, pytest
+@pytest.mark.skipif(planted.READS < 2, reason="No retries")
+def test_retries(record_property):
+    record_property("retries", planted.READS - 1)
+    assert 1 <= planted.READS <= 3"""
+    (test := tmp_path / "bad syntax_test.py").write_text(checks, "utf-8")
+    assert every_change(tmp_path, "READS = 1\n") == "planted.py:1: <module>: 1 -> 2\n"
+    assert every_change(tmp_path, "READS = 3\n") == ""
     failed = "planted.py: the tests the check runs for it fail with no change\n"
     assert every_change(tmp_path, "A =\n") == failed
     assert "SyntaxError" in capsys.readouterr().err

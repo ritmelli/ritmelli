@@ -264,9 +264,8 @@ def supervise(argv: list[str], limit: float, guard: bool) -> int:
                 return TEST_TIMEOUT
         if guard or not code:
             return 1 if code < 0 else code
-        failed = code == 1 and any(
-            node.tag in ("failure", "error") for node in parse(argv[-1]).iter()
-        )
+        tags = ("failure", "error")
+        failed = code == 1 and any(n.tag in tags for n in parse(argv[-1]).iter())
         return TEST_FAILED if failed else 1
     finally:
         deadline = time.monotonic() + limit / 2
@@ -275,18 +274,6 @@ def supervise(argv: list[str], limit: float, guard: bool) -> int:
                 terminate(pid)
                 os.waitpid(pid, WNOHANG)
             pause(deadline - time.monotonic())
-
-
-def isolate(process: subprocess.Popen[bytes]) -> WindowsJob:
-    try:
-        if (job := windows_job(process.pid)) is None:
-            raise OSError("Windows refused the job for pytest")
-        let_run(process.pid)
-        return job
-    except BaseException:
-        process.kill()
-        process.wait(timeout=TESTS_TIMEOUT)
-        raise
 
 
 def pause(remaining: float) -> None:
@@ -331,8 +318,10 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
         return None
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
     windows = sys.platform == "win32"
-    with tempfile.TemporaryFile() as output, tempfile.NamedTemporaryFile() as report:
+    with tempfile.TemporaryFile() as output, contextlib.ExitStack() as cleanup:
         if not windows:
+            report = cleanup.enter_context(tempfile.NamedTemporaryFile())
+            pytest += ["-o", "junit_family=legacy"]
             pytest += ["--continue-on-collection-errors", "--junitxml", report.name]
             runner, limit = [sys.executable, "-B", __file__], str(TESTS_TIMEOUT)
             pytest = [*runner, "--guard", limit, *runner, "--pytest", limit, *pytest]
@@ -345,7 +334,16 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
             start_new_session=not windows,
             creationflags=CREATE_SUSPENDED if windows else 0,
         )
-        job, expired = isolate(process) if windows else None, False
+        job, expired = None, False
+        if windows:
+            try:
+                if (job := windows_job(process.pid)) is None:
+                    raise OSError("Windows refused the job for pytest")
+                let_run(process.pid)
+            except BaseException:
+                process.kill()
+                process.wait(timeout=TESTS_TIMEOUT)
+                raise
         try:
             process.wait(timeout=TESTS_TIMEOUT)
         except subprocess.TimeoutExpired:

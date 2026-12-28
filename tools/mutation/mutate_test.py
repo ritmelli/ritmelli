@@ -140,21 +140,18 @@ def test_run():
     subprocess.Popen(sleep)
     assert False
 """
-HOLDER = """import socket, time
-from pathlib import Path
-port = Path("port")
+HOLDER = """import pathlib, socket, time
+port, ready = pathlib.Path("port"), pathlib.Path("ready")
 sock = socket.create_server(("127.0.0.1", int(port.read_text()) if port.exists() else 0))
 port.write_text(str(sock.getsockname()[1]))
-if not (ready := Path("ready")).exists():
+if not ready.exists():
     ready.touch()
-    time.sleep(30)
-"""
+    time.sleep(30)"""
 LISTENER = f"""import faulthandler, os, signal, subprocess, sys
 def test_listen():
     if os.path.exists("stall"): os.kill(os.getpgrp(), signal.SIGSTOP)
     if os.path.exists("kill"): faulthandler.register(signal.SIGUSR1)
-    subprocess.check_call([sys.executable, "-c", {HOLDER!r}], start_new_session=True)
-"""
+    subprocess.check_call([sys.executable, "-c", {HOLDER!r}], start_new_session=True)"""
 SLOW = "import time\n\n\ndef test_slow():\n    time.sleep(0.3)\n"
 SAME = "def same(a, b):\n    for equal in [a == b]:\n        return int(equal)\n"
 ABOVE = (
@@ -338,23 +335,21 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
             create_server(("127.0.0.1", int((tmp_path / "port").read_bytes()))).close()
             (tmp_path / mode).unlink()
         assert mutate.failure(tmp_path, [test]) is None
-        hook = """import os, select, signal, sys
-from pathlib import Path
+        hook = """import os, pathlib, select, signal, sys
 def interrupt(pid, sig):
     os.kill = kill
     kill(pid, signal.SIGTERM)
     status = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
     if status.si_code == os.CLD_KILLED and status.si_status == signal.SIGTERM:
-        Path("terminated").touch()
+        pathlib.Path("terminated").touch()
     kill(pid, sig)
-if Path("slow.py").read_bytes().strip() == b"pass":
-    if sys.argv[0] == "-m" and Path("terminated").exists():
-        Path("interrupted").touch()
+if pathlib.Path("slow.py").read_bytes().strip() == b"pass":
+    if sys.argv[0] == "-m" and pathlib.Path("terminated").exists():
+        pathlib.Path("interrupted").touch()
         os.kill(os.getpid(), signal.SIGINT)
-    if sys.argv[1:2] == ["--pytest"] and not Path("terminated").exists():
+    if sys.argv[1:2] == ["--pytest"] and not pathlib.Path("terminated").exists():
         select.select = lambda *args, wake=iter((False, True)): (next(wake),)
-        kill, os.kill = os.kill, interrupt
-"""
+        kill, os.kill = os.kill, interrupt"""
         (tmp_path / "sitecustomize.py").write_text(hook, "utf-8")
         monkeypatch.setenv("PYTHONPATH", str(tmp_path))
         for marker in ("terminated", "interrupted"):
