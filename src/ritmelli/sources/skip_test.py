@@ -128,6 +128,16 @@ def overlapping_lookups(
     return first
 
 
+def growing_file(call: tuple[Any, ...]) -> Growing:
+    _, request, _, progress, _ = call
+    file = Path(request["folder"]) / "abcdefghijk.webm"
+    file.write_bytes(b"part")
+    progress(0.1)
+    partial = standby_test.prepared(DECK)
+    assert partial and isinstance(partial.stream, Growing)
+    return partial.stream
+
+
 def test_undecodable_files_are_replaced(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = delayed(monkeypatch)
     _, posted = attached()
@@ -146,26 +156,28 @@ def test_undecodable_files_are_replaced(monkeypatch: pytest.MonkeyPatch) -> None
 
     calls = delayed(monkeypatch)
     standby.prepare(PrepareAudio(REF, ""), lambda: True)
-    _, request, _, progress, done = calls.pop()
-    file = Path(request["folder"]) / "abcdefghijk.webm"
-    file.write_bytes(b"part")
-    progress(0.1)
-    partial = standby_test.prepared(DECK)
-    assert partial and isinstance(partial.stream, Growing)
-    reader = partial.stream.blocks(Stop())
+    first_download = calls.pop()
+    partial = growing_file(first_download)
+    file = Path(partial)
+    reader = partial.blocks(Stop())
     assert next(reader) == b"part"
-    sound.load_deck(LoadDeck(partial.stream, 0, False, None), posted.append)
+    sound.load_deck(LoadDeck(partial, 0, False, None), posted.append)
     sound.on_event(Failed(2, "decode"))
-    retry = standby_test.prepared(DECK)
-    assert retry and retry == partial and not calls
-    sound.load_deck(LoadDeck(retry.stream, 0, False, None), posted.append)
-    done({"file": file.name, "hit": SENT | {"ref": REF}})
-    sound.on_event(Started(3, 0, 0.0))
-    cached = standby_test.prepared(DECK)
-    assert cached and cached.stream == str(file) and not calls
-    sound.on_event(Failed(3, "decode"))
-    save_on_wait(monkeypatch, calls)
-    fresh = standby_test.prepared(DECK)
-    assert fresh and fresh.stream != str(file) and file.exists()
+    first_download[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
+    assert not calls
+    standby.prepare(PrepareAudio(REF, ""), lambda: True)
+    assert len(calls) == 1 and file.exists()
     reader.close()
     assert not file.exists()
+
+    fresh = growing_file(calls[0])
+    sound.load_deck(LoadDeck(fresh, 0, False, None), posted.append)
+    sound.on_event(Failed(3, "decode"))
+    retry = standby_test.prepared(DECK)
+    assert retry and retry.stream is fresh
+    sound.load_deck(LoadDeck(retry.stream, 0, False, None), posted.append)
+    calls[0][-1]({"file": Path(fresh).name, "hit": SENT | {"ref": REF}})
+    sound.on_event(Started(4, 0, 0.0))
+    monkeypatch.setattr(standby, "WAIT", 0)
+    cached = standby_test.prepared(DECK)
+    assert cached and cached.stream == fresh and len(calls) == 1

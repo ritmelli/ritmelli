@@ -1,5 +1,10 @@
 {
   "caught": [
+    {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "PLR0915", "time": "2026-12-28T06:32:29+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/sources/standby_told_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T06:32:29+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "reportArgumentType", "time": "2026-12-28T06:33:38+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "count-read-only-as-flag", "time": "2026-12-28T06:34:20+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/sources/skip_test.py", "rule": "PLR0915", "time": "2026-12-28T06:43:51+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "451f1e41c523b19bd88e21ebaa6a8104d256d48f7d114bccdaed9a16fa1e2e7b"
+  "fingerprint": "efb9930d1ae4aa4f1fed5e3e38e38639a3e98a0e26ef00057d3bee249c1150da"
 }

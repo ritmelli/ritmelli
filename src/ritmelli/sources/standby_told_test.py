@@ -125,7 +125,7 @@ def test_what_nobody_asks_for_any_more_tells_nothing(
         keeper = Recording(discover(ritmelli.features), {}, state)
         now = keeper.snapshot()
         later = now._replace(state=left)
-        snapshots = Mock(side_effect=[now, now, later, later])
+        snapshots = Mock(side_effect=[now, now, now, later, later])
         monkeypatch.setattr(keeper, "snapshot", snapshots)
         run.resolve(request, keeper.post)
         posted += keeper.posted
@@ -169,11 +169,11 @@ def test_an_address_that_fails_after_its_file_tells_nothing_more_of_the_file(
     keeper = Recording(discover(ritmelli.features), {}, LOADING)
     now = keeper.snapshot()
     later = now._replace(state=State())
-    monkeypatch.setattr(keeper, "snapshot", Mock(side_effect=[now, now, now, later]))
+    monkeypatch.setattr(keeper, "snapshot", lambda: later if calls else now)
     errors = (SourceFailed(BOT), SourceQuit(BOT), KeyError(BOT), TypeError(BOT))
     turns = [(error, events.append) for error in errors]
     for error, emit in (*turns, (SourceFailed(BOT), keeper.post)):
-        plant_ask(monkeypatch, error)
+        calls = plant_ask(monkeypatch, error)
         standby.kept[DECK.ref].can_stream = True
         run.resolve(BACKUP, emit)
         said = f"autoplay: {type(error).__name__} preparing abcdefghijk\n"

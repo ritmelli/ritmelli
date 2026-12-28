@@ -32,31 +32,20 @@ HANDLED = (OSError, KeyError, TypeError, children.SourceFailed)
 
 
 @dataclass
-class Transfer:
+class Pending:
     folder: TemporaryDirectory[str]
     answer: Future[Mapping[str, Any] | children.SourceFailed]
     ready: Future[Growing | None]
-    file: files.Temporary | None = None
-
-
-@dataclass
-class Pending:
-    transfer: Transfer
+    file: Future[files.Temporary]
     served: bool = False
     can_stream: bool = True
     deck_deadline: float | None = None
 
-    @property
-    def folder(self) -> TemporaryDirectory[str]:
-        return self.transfer.folder
-
-    @property
-    def answer(self) -> Future[Mapping[str, Any] | children.SourceFailed]:
-        return self.transfer.answer
-
-    @property
-    def ready(self) -> Future[Growing | None]:
-        return self.transfer.ready
+    def completed(self, path: Path) -> files.Temporary:
+        with lock:
+            if not self.file.done():
+                self.file.set_result(files.Temporary(path))
+            return self.file.result()
 
     def discard(self) -> None:
         if stream := self.ready.result():
@@ -105,7 +94,7 @@ def _download(target: str, timeout: float) -> Pending | None:
 
 def _launch(target: str, timeout: float) -> Pending:
     folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
-    pending = Pending(Transfer(folder, Future(), Future()))
+    pending = Pending(folder, Future(), Future(), Future())
     file = Path(folder.name) / f"{target}.webm" if VIDEO.fullmatch(target) else None
     request = {
         "op": "download",
@@ -145,13 +134,15 @@ def _launch(target: str, timeout: float) -> Pending:
     return pending
 
 
-def _discard_broken(ref: str) -> None:
+def _discard_broken(ref: str) -> bool:
     cache = kept if ref in kept else evicted
     saved = cache.get(ref)
     if saved and saved.answer.done():
-        streams = saved.transfer.file, saved.ready.result()
-        if any(stream and stream.failed for stream in streams):
+        file = saved.file.result() if saved.file.done() else None
+        if any(item and item.failed for item in (file, saved.ready.result())):
             cache.pop(ref).discard()
+            return True
+    return False
 
 
 def _pending(
@@ -171,13 +162,14 @@ def _pending(
             kept.move_to_end(effect.on_air)
         if effect.stream_error is not None:
             return kept.get(effect.ref)
-        _discard_broken(effect.ref)
+        if _discard_broken(effect.ref) and wanted() is False:
+            return None
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
         pending = saved or _download(target, timeout)
         if pending is None:
             return None
         if saved and effect.lane == "deck.load":
-            pending = Pending(saved.transfer)
+            pending = Pending(saved.folder, saved.answer, saved.ready, saved.file)
         kept[effect.ref] = pending
         if len(kept) <= KEEP:
             return pending
@@ -212,11 +204,10 @@ def _fallback(found: Resolved | None, refused: Exception | None) -> Resolved | N
 
 
 def _start(
-    pending: Pending, stream: Callable[[], Resolved] | None, wanted: Callable[[], None]
+    pending: Pending, stream: Callable[[], Resolved] | None
 ) -> tuple[Resolved | None, Exception | None]:
     if stream is None or pending.ready.done():
         return None, None
-    wanted()
     pending.can_stream = False
     pending.deck_deadline = children.clock() + WAIT
     try:
@@ -287,12 +278,11 @@ def audio(
         download = _pending(effect, target, timeout, retrying, wanted)
         if download is None:
             return None
+        wanted()
         failed = effect.stream_error is not None
         if failed and download.served:
             return _retry_stream(target, download, stream)
-        found, refused = _start(
-            download, None if retrying or failed else stream, wanted
-        )
+        found, refused = _start(download, None if retrying or failed else stream)
         if found is not None and not download.answer.done():
             return found
         _wait(download, effect.lane == "deck.load" and not retrying, timeout, wanted)
@@ -319,9 +309,7 @@ def audio(
         _report(target, error)
         return _fallback(found, refused)
     pending.served = True
-    with lock:
-        transfer = pending.transfer
-        transfer.file = transfer.file or files.Temporary(file)
+    stream_file = pending.completed(file)
     return Resolved(
-        effect, transfer.file, target, hit.duration, hit.title, hit.channel, hit.thumb
+        effect, stream_file, target, hit.duration, hit.title, hit.channel, hit.thumb
     )
