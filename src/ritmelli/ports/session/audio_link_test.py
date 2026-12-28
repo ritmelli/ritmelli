@@ -96,11 +96,11 @@ def waited(monkeypatch: pytest.MonkeyPatch) -> list[object]:
 def test_each_message_leaves_whole_on_its_turn(waited: list[object]) -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
         async def seen(ws: Writer, data: bytes, opcode: int, compress: int = 0) -> None:
-            if ws.use_mask:
-                voice.steps.append(data or opcode)
             await send(ws, data, opcode, compress)
             if data == whole:
                 await later(3600)
+            if ws.use_mask:
+                voice.steps.append(data or opcode)
 
         send = Writer.send_frame
         relay.reads.set()
@@ -251,7 +251,7 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
         await send(ws, data, opcode, compress)
         if ws.use_mask and (data == PART or opcode == WSMsgType.CLOSE):
             await release.wait()
-            if data == PART:
+            if data == PART and ws.protocol.data_received(b"\x89\x04ping") is None:
                 raise BrokenPipeError
 
     @patch.object(Writer, "send_frame", delayed)
