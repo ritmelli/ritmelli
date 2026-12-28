@@ -74,6 +74,8 @@ def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> tuple[Settings, int |
             if seen is not now.known or size == now.retry_size:
                 continue
             held = disk.stamp(seen[0], held) if seen and size == len(seen[0]) else None
+            if held and theirs is not now.theirs:
+                continue
         if held is None:
             seen, theirs = None, (dict[str, Json](), dict[str, Json]())
         elif isinstance(held, tuple) and held != seen:
