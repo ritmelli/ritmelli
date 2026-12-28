@@ -13,11 +13,12 @@ def file_released(state: State, event: FileReleased, /) -> Outcome[Result]:
     rows = pending(library)
     held = False
     for key, each in rows.items():
-        if each.looking or event.stream in each.streams or event.stream in each.readers:
+        if each.looking or event.stream in each.streams:
             held = True
-            left = tuple(s for s in each.readers if s != event.stream)
-            releases = (*each.releases, event.stream) if each.reading else each.releases
-            rows[key] = replace(each, readers=left, releases=releases)
+            if each.reader == event.stream:
+                rows[key] = replace(each, reader="")
+            elif each.reading:
+                rows[key] = replace(each, releases=(*each.releases, event.stream))
     if held:
         return Outcome(state.put(replace(library, removed=tuple(rows.values()))))
     return Outcome(state, effects=(AudioReleased(event.stream),))

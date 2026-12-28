@@ -2,13 +2,16 @@ from dataclasses import replace
 
 import pytest
 
-from ritmelli.audio.effects import LoadDeck
+from ritmelli.audio.effects import LoadDeck, PlayQuickSound
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
+from ritmelli.features.playback.on_audio_found import audio_found
 from ritmelli.features.playback.ops.play_stream import play_stream
+from ritmelli.features.playback.play import Play
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 from ritmelli.storage.effects import AudioFound, FindAudio
+from ritmelli.testing import run
 
 RESOLVED = Resolved(Resolve("mock:one", lane="deck.load"), "memory:mock:one")
 ONE = Record(
@@ -17,6 +20,14 @@ ONE = Record(
 KEPT = (VideoLoudness("youtube:zyxwvutsrqp", -7.1),)
 FILE = AudioFound(FindAudio("r1"), "library/one.webm")
 STREAM = Resolved(Resolve("youtube:zyxwvutsrqp", lane="deck.load"), "https://e.com/2")
+
+
+def on_top(state: State, found: AudioFound) -> tuple[State, PlayQuickSound]:
+    play = run(state, Play(found.of.record, on_top=True))
+    playing = audio_found(play.state, replace(found, of=play.effects[0]))
+    sound = playing.effects[0]
+    assert isinstance(sound, PlayQuickSound)
+    return playing.state, sound
 
 
 def test_play_stream_loads_from_the_anchor_with_repeat_in_the_deck_lane() -> None:

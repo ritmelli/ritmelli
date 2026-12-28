@@ -8,7 +8,7 @@ from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.kernel import Effect, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import DownloadAudio
-from ritmelli.storage.effects import SaveShelf
+from ritmelli.storage.effects import FindAudio, SaveShelf
 
 
 def running(state: State, ref: str, label: str, /) -> State:
@@ -30,6 +30,8 @@ def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect
     if ref in runs:
         return state, (saved,)
     removed = pending(library)
+    if all(each.phase == "undo" for each in removed.values()):
+        return running(state, ref, label), (saved, DownloadAudio(ref, ref))
     waits: list[Wait] = []
     for key, each in removed.items():
         waits.extend(Wait(0.0, lane=release(s).lane) for s in each.streams)
@@ -37,4 +39,5 @@ def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect
             removed[key] = replace(each, phase="waiting")
             waits.append(Wait(KEPT_AFTER_DELETE, lane=f"library.removed:{key}"))
     held = state.put(replace(library, removed=tuple(removed.values())))
-    return running(held, ref, label), (*waits, saved, DownloadAudio(ref, ref))
+    ready = FindAudio(ref, lane=f"library.download:{ref}")
+    return running(held, ref, label), (*waits, saved, ready)

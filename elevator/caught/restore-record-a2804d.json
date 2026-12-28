@@ -36,7 +36,8 @@
     {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T12:45:34+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/features/library/on_downloaded_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T14:15:14+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/features/library/on_downloaded_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T14:21:45+00:00", "tool": "ruff format"},
-    {"file": "src/ritmelli/features/library/ops/let_go_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T14:36:42+00:00", "tool": "ruff format"}
+    {"file": "src/ritmelli/features/library/ops/let_go_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T14:36:42+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/transports/run_downloads_test.py", "rule": "uv run pytest", "time": "2026-12-28T16:29:13+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "d92832c6d3c758dd7a9c7e3ecd0686301ebb7752355a5fda0b8b65a30e1c1095"
+  "fingerprint": "36fcc6d742c57f5e94b09e604078512978618c7ed377979da0902f6ee4b15b29"
 }

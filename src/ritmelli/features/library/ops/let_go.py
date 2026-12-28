@@ -4,9 +4,9 @@ from ntpath import normcase
 from ritmelli.features.library.ops.in_use import in_use
 from ritmelli.features.library.ops.played import played
 from ritmelli.features.library.state import LibraryState, Removed
-from ritmelli.features.library.tuning import KEPT_AFTER_DELETE
 from ritmelli.kernel import Effect, Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait
+from ritmelli.sources.effects import DownloadAudio
 from ritmelli.storage.effects import AudioReleased, DeleteAudio, FindAudio
 
 
@@ -17,7 +17,7 @@ class Located(Removed):
     looking: int = 0
     reading: bool = False
     releases: tuple[str, ...] = ()
-    readers: tuple[str, ...] = ()
+    reader: str = ""
 
 
 def release(stream: str) -> AudioReleased:
@@ -32,27 +32,20 @@ def pending(library: LibraryState) -> dict[str, Located]:
 
 
 def located(state: State, find: FindAudio, stream: str = "") -> Outcome[Result]:
+    key = find.record
+    if find.lane == f"library.download:{key}":
+        return Outcome(state, effects=(DownloadAudio(key, key),))
     library = state[LibraryState]
     rows = pending(library)
-    key = find.record
-    if key not in rows:
+    if not (row := rows.get(key)):
         return Outcome(state)
-    each = rows[key]
-    if find.lane:
-        if each.phase == "queued":
-            del rows[key]
-    else:
-        files = (*each.streams, stream) if stream else each.streams
-        readers = each.readers
-        if each.reading and stream and stream not in each.releases:
-            readers = (*readers, stream)
-        rows[key] = replace(
-            each,
-            streams=files,
-            looking=each.looking - 1,
-            reading=False,
-            readers=readers,
-        )
+    if not find.lane:
+        files = (*row.streams, stream) if stream else row.streams
+        if row.reading and stream not in row.releases:
+            row = replace(row, reader=stream)
+        rows[key] = replace(row, streams=files, reading=False, looking=row.looking - 1)
+    elif row.phase == "queued":
+        del rows[key]
     return Outcome(state.put(replace(library, removed=tuple(rows.values()))))
 
 
@@ -61,25 +54,24 @@ def let_go(state: State, due: Wait | None = None, /) -> Outcome[Result]:
     kept = pending(library)
     downloading = any(each.status == "running" for each in library.downloads)
     effects: list[Effect] = []
-    for record in tuple(kept):
+    for record, each in kept.items():
         lane = f"library.removed:{record}"
-        if due and due.lane != lane:
+        if each.phase == "queued" or (due and due.lane != lane):
             continue
-        each = kept.pop(record)
         ref = f"shelf:{record}"
-        busy = in_use(state, ref) or bool(each.readers)
+        busy = in_use(state, ref) or bool(each.reader)
         held = downloading or library.analyzing == record
         if held or (due and (busy or each.looking)):
             kept[record] = replace(each, phase="waiting")
             if due:
-                effects.append(Wait(KEPT_AFTER_DELETE, lane=lane))
+                effects.append(due)
             continue
         if not played(state, ref):
             effects.append(DeleteAudio(record, busy, lane=lane))
         if not busy:
             effects.extend(map(release, each.streams))
+        kept[record] = replace(each, phase="queued")
         if due:
-            kept[record] = replace(each, phase="queued")
             effects.append(FindAudio(record, lane=f"library.ack:{record}"))
     left = replace(library, removed=tuple(kept.values()))
     return Outcome(state.put(left), tuple(effects))

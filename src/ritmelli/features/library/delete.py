@@ -5,9 +5,8 @@ v0.7.0 lists the file. The file of a record under analysis waits for the end of 
 analysis first. The record and the entries of its video leave the queue and the
 history; the record stays out of both when it leaves the deck, unless it plays from
 its stream: then its video goes to the history. A record off the shelf refuses, and
-so does a delete while the shelf file did not open. As the DELETE /api/library/{iid}
-in `server.py:2090-2099` of `v0.7.0`. Closing refuses deletes and frees
-files unless downloading or analyzing."""
+so does one while closing or with an unread shelf. As the DELETE /api/library/{iid}
+in `server.py:2090-2099` of `v0.7.0`."""
 
 from dataclasses import dataclass, replace
 
@@ -31,7 +30,7 @@ from ritmelli.features.queue.state import QueueState
 from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
 from ritmelli.ports.clock.effects import Wait
-from ritmelli.storage.effects import FindAudio, SaveLoudness, SaveShelf
+from ritmelli.storage.effects import DeleteAudio, FindAudio, SaveLoudness, SaveShelf
 
 
 def _tempo_to_video(state: State, record: Record, /) -> Outcome[Result]:
@@ -86,10 +85,11 @@ class Delete(Command):
         off_shelf = forget(counted.put(replace(library, shelf=shelf)), ref)
         kept = _forget_video(off_shelf, video_of(state, ref), state)
         old = others.pop(self.id, Located(record, (), reading=in_use(kept, ref)))
+        phase = "waiting" if old.phase == "queued" else old.phase
         earlier = (key for key, e in others.items() if self.id not in e.before)
         place = (*before, *earlier)
         last = replace(
-            old, record=record, before=place, phase="undo", looking=old.looking + 1
+            old, record=record, before=place, phase=phase, looking=old.looking + 1
         )
         kept = kept.put(replace(kept[LibraryState], removed=(*others.values(), last)))
         handed = _tempo_to_video(kept, record)
@@ -97,7 +97,7 @@ class Delete(Command):
         left = ordered.state
         saved = (SaveShelf(shelf), *handed.effects)
         wait = Wait(KEPT_AFTER_DELETE, lane=f"library.removed:{self.id}")
-        effects = (FindAudio(self.id), *saved, wait)
+        effects = (FindAudio(self.id), *saved, DeleteAudio(self.id, True), wait)
         if record.lufs is not None and record.youtube_id is not None:
             video = f"youtube:{record.youtube_id}"
             loudness = loudness_for(left, video, record.lufs)
