@@ -46,6 +46,8 @@ PLACES = (
     " aftermath.crashes"
     " aftermath.updater_silent"
     " ritmelli-reports"
+    " aftermath.mic_setup"
+    " aftermath.setup_log"
 ).split()
 VERSION = re.compile(r"[0-9.]+")
 DEBUG_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")

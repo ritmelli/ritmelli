@@ -166,6 +166,7 @@ def test_a_state_with_no_time_or_a_wrong_one_tells_no_stop_and_breaks_no_read(
 
     files = list[Swapped]()
     monkeypatch.delitem(start.readers, "updater")
+    monkeypatch.delitem(start.readers, "setup_log")
     monkeypatch.setattr(Path, "open", swapped)
     monkeypatch.setattr(json, "loads", decoded)
     for days in ([], [4]):
