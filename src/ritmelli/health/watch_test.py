@@ -2,6 +2,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from queue import SimpleQueue
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
@@ -139,10 +140,10 @@ def test_stop_ends_the_thread_in_the_middle_of_its_wait() -> None:
 def test_stop_gives_up_on_a_rule_that_hangs(
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
-    hung, freed = threading.Event(), threading.Event()
+    hung, freed = SimpleQueue[None](), threading.Event()
 
     def slow(_now: Look, _before: Look, /) -> Wrong | None:
-        hung.set()
+        hung.put(None)
         freed.wait()
         return None
 
@@ -154,7 +155,7 @@ def test_stop_gives_up_on_a_rule_that_hangs(
         [thread] = workers
         join = Mock(wraps=thread.join)
         monkeypatch.setattr(thread, "join", join)
-        hung.wait()
+        hung.get()
         stop()
         asked = join.mock_calls[:]
         assert stopped.is_set()

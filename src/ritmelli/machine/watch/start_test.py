@@ -4,6 +4,7 @@ import time
 from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
+from queue import SimpleQueue
 from types import ModuleType, SimpleNamespace
 from typing import Any, override
 from unittest.mock import Mock, call
@@ -244,7 +245,7 @@ def held_watch(
         stopped.set()
         freed.set()
         for worker in workers:
-            worker.join(max(0, deadline - time.monotonic()))
+            worker.join(deadline - time.monotonic())
             while worker in threading.enumerate():
                 left = deadline - time.monotonic()
                 assert left > 0, f"{worker.name} did not stop"
@@ -265,7 +266,7 @@ def held_watch(
 def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_hangs(
     recorded: Told, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
-    hung, freed, broken = threading.Event(), threading.Event(), iter([True])
+    hung, freed, broken = SimpleQueue[None](), threading.Event(), iter([True])
 
     class Eager(threading.Event):
         @override
@@ -275,7 +276,7 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     def ask() -> tuple[bool, None]:
         if next(broken, False):
             raise LookupError(*SECRETS)
-        hung.set()
+        hung.put(None)
         return freed.wait(), None
 
     def now() -> float:
@@ -291,7 +292,7 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     with held_watch(request, monkeypatch, start, stopped, freed) as workers:
         stop = start.start(Mock())
         [thread] = workers
-        hung.wait()
+        hung.get()
         stopping.join.side_effect = thread.join
         monkeypatch.setattr(thread, "join", stopping.join)
         before = len(stopping.mock_calls)

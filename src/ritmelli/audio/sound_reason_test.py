@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from queue import SimpleQueue
 from typing import Any
 
 import pytest
@@ -16,7 +17,7 @@ from ritmelli.audio.a_to_b_test import (
     started,
 )
 from ritmelli.audio.effects import Plan
-from ritmelli.audio.feeder import Feed, OpenDecoder
+from ritmelli.audio.feeder import Feed, Feeder, Kept, OpenDecoder
 from ritmelli.audio.feeder_test import Tape, music
 from ritmelli.audio.growing import Growing
 from ritmelli.audio.ring_test import text as text
@@ -88,6 +89,22 @@ def test_a_plan_armed_after_the_end_is_too_late_and_a_cancelled_one_is_not(
     assert reasons(recorded) == [no_beat, no_beat, ("transition.too_late", {})]
 
 
+def wait_for_kept(
+    monkeypatch: pytest.MonkeyPatch, ready: Callable[[Kept], bool]
+) -> None:
+    kept, seen = Feeder.kept, SimpleQueue[None]()
+
+    def observed(feeder: Feeder) -> Kept | None:
+        reading = kept(feeder)
+        if reading is not None and ready(reading):
+            seen.put(None)
+        return reading
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Feeder, "kept", observed)
+        seen.get()
+
+
 def test_a_track_that_ends_before_the_next_is_ready_tells_how_much_of_it_was(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records
 ) -> None:
@@ -102,13 +119,18 @@ def test_a_track_that_ends_before_the_next_is_ready_tells_how_much_of_it_was(
         polls.rested(2)
         sound.drop()
         sound.prepare(next_track(3, TITLE), (None, None), told)
-        assert slow.allow(500)
+        wait_for_kept(monkeypatch, lambda k: k.generation == 3 and len(k.blocks) == 500)
+        assert polls.quiet()
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.Ended)
         sound.drop()
         assert polls.rested(3)
         sound.prepare(next_track(4, "gone.webm"), (None, None), told)
         assert polls.quiet()
+        with polls:
+            polls.wait_for(
+                lambda: any(each.get("where") == "feeder.open" for each in recorded)
+            )
         sound.drop()
         assert polls.rested(4)
         sound.prepare(next_track(5, "gone.webm"), (None, None), told)
@@ -172,7 +194,8 @@ def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
         assert told.wait(messages.Ended) and a.closed.wait(1)
         polls.rested(1)
         sound.prepare(next_track(4, TITLE), (None, None), told)
-        assert b.allow(101) and polls.quiet()
+        wait_for_kept(monkeypatch, lambda k: k.generation == 4 and k.ended)
+        assert polls.quiet()
         sound.send(messages.Load(5, 0, 5, 0.0))
         sound.send(messages.Hold(6, 0))
         assert told.wait(messages.Held, 2)[1:]
