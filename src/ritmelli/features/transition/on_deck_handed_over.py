@@ -23,7 +23,9 @@ def deck_handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Result]:
             pass
         case _:
             return Outcome(state)
-    state, track = take(state, entry.qid) or (state, track_of(state, entry))
+    state, track = take(state, entry.qid) or (state, None)
+    if track is None or track.ref != entry.ref:
+        track = track_of(state, entry)
     if entry.job and entry.job.startswith(LINK_REFS):
         video = event.of.tag.removeprefix("youtube:") if event.of.tag else track.video
         track = replace(track, ref=entry.job, video=video)
