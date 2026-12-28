@@ -110,10 +110,10 @@ export function onWave(fn) {
 /** @param {string} ref */
 const wanted = (ref) => ref === onDeck || named.has(ref);
 
-/** @returns {string} */
 function readMarker() {
-  return globalThis.crypto?.randomUUID?.() ??
-    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${++markerCount}`;
+  try { return crypto.randomUUID(); } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${++markerCount}`;
+  }
 }
 
 /** @param {string} ref */
@@ -164,10 +164,10 @@ async function inTurn(ref, send, before = asking) {
       if (await Promise.race([skipped, left])) return noReply();
     }
     if (signal.aborted) return null;
-    const marker = /** @type {const} */ (`waveform ${ref} ${readMarker()}`);
     const reply = send(true);
     leave();
     if (!record || !shelfVisits.has(ref)) return reply;
+    const marker = /** @type {const} */ (`waveform ${ref} ${readMarker()}`);
     shelfVisits.set(ref, marker);
     try { await caches.open(marker); } catch { /* Web Locks still notify waiters. */ }
     const got = await reply;

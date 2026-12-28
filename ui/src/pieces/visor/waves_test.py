@@ -69,6 +69,7 @@ await request("waveform", () => say(calls));
 
 def test_a_paused_record_on_return_before_or_after_the_lock_answer() -> None:
     script = """
+crypto.randomUUID = undefined;
 const query = navigator.locks.query.bind(navigator.locks);
 const late = Promise.withResolvers(), refused = order === "refused", other = refused && hold();
 navigator.locks.request = (n, o, f) => request(n, o, lock => lock ? f(lock) : late.promise.then(() => f(lock)));
@@ -90,8 +91,7 @@ if (!refused) {
 }
 show(true); await pass(0.2);
 late.resolve(); await pass(0.2);
-gate.resolve(); await other; await pass(2);
-say(mirror.rev, sent, waveOf(first)?.count);
+gate.resolve(); await other; await pass(2); say(mirror.rev, sent, waveOf(first)?.count);
 """
     for order in ("before", "after", "refused", "again", "keys", "delete"):
         held = [] if order == "refused" else [[True], [0, 0]]
