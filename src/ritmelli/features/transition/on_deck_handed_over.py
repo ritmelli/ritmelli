@@ -9,7 +9,6 @@ from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.track_of import track_of
-from ritmelli.features.transition.ops.passed_during import passed_during
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, Result, State, on
 
@@ -27,8 +26,7 @@ def deck_handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Result]:
     state, _ = retire(state)
     state = follow(state, track, similar=entry.similar)
     played = handed(state, track, event.frame, event.seconds, event.of.tag)
-    passed = passed_during(state, track, True)
-    overlap = TransitionState(done=plan, stage="overlap", armed=armed, passed=passed)
+    overlap = TransitionState(done=plan, stage="overlap", armed=armed)
     asked = SimilarAsked(new_track=True, track=track.ref, video=event.of.tag)
     return replace(
         played,

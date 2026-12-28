@@ -1,7 +1,6 @@
 from dataclasses import replace
-from unittest.mock import patch
 
-from ritmelli.features.autoplay.state import SimilarAsked
+from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed import deck_changed
@@ -39,13 +38,14 @@ def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
     due = state.put(TransitionState(stage="due"))
     for failed in (OFFLINE, CUT):
         assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
-    state = _finding(SIMILAR)
-    due = state.put(TransitionState(stage="due"))
     gone = "the youtube source quit without an answer"
     writes = ("[Errno 32] Broken pipe", "[Errno 22] Invalid argument")
-    for reason in (OFFLINE.reason, gone, *writes):
-        failed = ResolveFailed(replace(RECOMMENDED, attempt=3), reason)
-        assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
+    for first in (SIMILAR, replace(SIMILAR, pinned=True)):
+        state = _finding(first)
+        due = state.put(TransitionState(stage="due"))
+        for reason in (OFFLINE.reason, gone, *writes):
+            failed = ResolveFailed(replace(RECOMMENDED, attempt=3), reason)
+            assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
 
 
 def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
@@ -63,15 +63,21 @@ def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
     assert next_changed(state, NextChanged()) == Outcome(state)
     planned = state.put(TransitionState(stage="planning", qid=SIMILAR.qid))
     assert resolve_failed(planned, cancelled) == Outcome(planned)
+    idle, _ = stopped(state)
+    other = state.put(PlaybackState(replace(ONE, ref=AFTER.ref), "playing"))
+    paused = state.put(PlaybackState(ONE, "paused"))
+    repeat = state.put(PlaybackState(ONE, "playing", repeat=True))
+    for left in (idle, state.put(PlaybackState()), other, paused, repeat):
+        released = resolve_failed(left, cancelled)
+        assert released == Outcome(left.put(TransitionState()))
+        assert next_changed(released.state, NextChanged()) == released
+    displaced, _ = stopped(ahead)
+    assert next_changed(displaced, NextChanged()) == Outcome(displaced)
 
 
-def test_a_refused_similar_entry_leaves_the_last_one_is_tried_again() -> None:
-    with patch("ritmelli.features.transition.ops.try_again.Wait", wraps=Wait) as wait:
-        skipped = resolve_failed(_finding(SIMILAR), DENIED)
-    wait.assert_not_called()
-    assert skipped.events == (SimilarAsked(), NextChanged())
-    left = skipped.state
-    assert left[QueueState].items == (AFTER,)
+def test_the_last_recommendation_is_tried_again_unless_moved() -> None:
+    queued = ON_AIR.put(QueueState(items=(AFTER,)))
+    left = queued.put(TransitionState(stage="due"))
     found = next_changed(left, NextChanged())
     lookup = replace(RECOMMENDED, ref=AFTER.ref)
     assert found.effects == (lookup,)

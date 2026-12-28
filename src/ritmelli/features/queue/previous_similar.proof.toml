@@ -16,4 +16,4 @@ role = "phone"
 command = "previous"
 args = {}
 reply = {ok = true, data = {did = "previous"}}
-state = {"queue.items" = [{qid = "q0", ref = "mock:two", similar = true, seed_title = "One"}]}
+state = {"queue.items" = [{qid = "q0", ref = "mock:two", similar = true, pinned = true, seed_title = "One"}]}

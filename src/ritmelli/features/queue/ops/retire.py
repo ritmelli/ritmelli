@@ -14,27 +14,13 @@ PLAYED = Constant(2000, "videos", why="As many videos played as v0.7.0 keeps.")
 VIDEO_KEY = re.compile(r"youtube:[A-Za-z0-9_-]{11}")
 
 
-class RunEnd(str):
-    """The last video when a song has played, even if the song has no video."""
-
-
 def played_with(played: tuple[str, ...], video: str, /) -> tuple[str, ...]:
     if VIDEO_KEY.fullmatch(video) and played[-1:] != (video,):
         return (*played, video)[-int(PLAYED) :]
     return played
 
 
-def retire(state: State, kept: bool = False) -> tuple[State, tuple[ReadPosition, ...]]:
-    retired, read = _to_history(state)
-    left = state if kept else retired
-    queue, deck = left[QueueState], state[PlaybackState]
-    if deck.track and not deck.starting and queue.played:
-        played = (*queue.played[:-1], RunEnd(queue.played[-1]))
-        left = left.put(replace(queue, played=played))
-    return left, read
-
-
-def _to_history(state: State, /) -> tuple[State, tuple[ReadPosition, ...]]:
+def retire(state: State, /) -> tuple[State, tuple[ReadPosition, ...]]:
     queue, track = state[QueueState], state[PlaybackState].track
     if track is None or deleted(state, track.ref):
         return state, ()

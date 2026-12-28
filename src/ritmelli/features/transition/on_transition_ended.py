@@ -20,7 +20,7 @@ def transition_ended(state: State, event: TransitionEnded, /) -> Outcome[Result]
             return Outcome(state)
     if event.whole:
         state = anchored(state, event.frame, event.seconds)
-    left = TransitionState(done=transition.done, passed=transition.passed)
+    left = TransitionState(done=transition.done)
     mark = possible(state)
     if mark is None:
         return Outcome(state.put(left))

@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/features/queue/ops/passed_over_test.py", "rule": "command-cases-packed", "time": "2026-12-28T00:02:59+00:00", "tool": "python tools/lint/run.py"},
     {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-28T00:05:11+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "f35ffba642115cf939b738c45b2b88c3742e2ae79c86b54eade9798a3944d281"
+  "fingerprint": "17dd8ab27219149a1732b64b7116b4e00fe1531c1601e873f6893f786d4453fe"
 }
