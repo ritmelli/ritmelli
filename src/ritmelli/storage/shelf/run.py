@@ -1,7 +1,7 @@
 import ntpath
 from collections.abc import Iterable, Mapping
 from contextlib import suppress
-from dataclasses import asdict, dataclass, fields, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path, PureWindowsPath
 
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
@@ -36,7 +36,9 @@ class Opened:
     files: dict[str, str]
     cited: set[str]
     undeletable: str | None
-    pending: dict[str, Path]
+    removed: dict[str, set[Path]] = field(default_factory=dict[str, set[Path]])
+    playing: dict[str, set[str]] = field(default_factory=dict[str, set[str]])
+    pending: dict[str, Path] = field(default_factory=dict[str, Path])
 
 
 memory: list[Opened] = []
@@ -148,7 +150,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
     saves = Saves(here / NAME, None)
-    memory[:] = [Opened(here, saves, shelf, files, cited, shelf.blocked or note, {})]
+    memory[:] = [Opened(here, saves, shelf, files, cited, shelf.blocked or note)]
     saves.kept = tuple(records), {**files}, left(file.STARTS)
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
@@ -202,9 +204,14 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     new = {e.record: {"file": e.name} for e in effect.files if e not in copies}
     rows = [asdict(record) | new.get(record.id, {}) for record in effect.shelf]
     asked = [asdict(each) for each in effect.asked]
+    before = _files(now.shelf.records)
     now.shelf, data = file.written(now.shelf, rows, now.files, asked, effect.ended)
-    now.files |= _files(now.shelf.records)
-    gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
+    after = _files(now.shelf.records)
+    for record, name in before.items():
+        if record not in after and (path := _audio(now.here, name)):
+            now.removed.setdefault(record, set()).add(path)
+    now.files |= after
+    gets = effect.shelf, after, left(file.STARTS)
     now.saves.write(data, gets, emit)
     for each in copies:
         _delete_copy(now, now.here / each.name)
@@ -214,6 +221,8 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
 def find_audio(effect: FindAudio, emit: Emit, /) -> None:
     now = _opened()
     if path := _found(now, effect.record):
+        if effect.lane and effect.lane != "library.analyze":
+            now.playing.setdefault(effect.record, set()).add(ntpath.normcase(path))
         emit(AudioFound(effect, str(path)))
     else:
         emit(AudioMissing(effect))
@@ -224,18 +233,20 @@ def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
     now = _opened()
     if now.undeletable:
         raise RuntimeError(f"no audio file is deleted in this run: {now.undeletable}")
-    path = _audio(now.here, now.files.get(effect.record))
-    if path is None:
-        return
-    if effect.in_use:
-        now.pending[ntpath.normcase(path)] = path
-    else:
-        _delete(now, path)
+    for path in now.removed.pop(effect.record, set()):
+        key = ntpath.normcase(path)
+        if effect.in_use and key in now.playing.setdefault(effect.record, {key}):
+            now.pending[key] = path
+        else:
+            _delete(now, path)
 
 
 @runs(AudioReleased, rail="storage")
 def audio_released(effect: AudioReleased, _emit: Emit, /) -> None:
     now = _opened()
-    path = now.pending.pop(ntpath.normcase(effect.stream), None)
+    key = ntpath.normcase(effect.stream)
+    for streams in now.playing.values():
+        streams.discard(key)
+    path = now.pending.pop(key, None)
     if path:
         _delete(now, path)

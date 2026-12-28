@@ -2,8 +2,9 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import Plan
 from ritmelli.features.library.delete import Delete
-from ritmelli.features.library.delete_test import ONE, START, TWO
-from ritmelli.features.library.state import LibraryState
+from ritmelli.features.library.delete_test import ONE, START, THREE, TWO
+from ritmelli.features.library.ops.analysis_ended import analysis_ended
+from ritmelli.features.library.state import LibraryState, Removed
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Effect
@@ -33,5 +34,15 @@ def test_the_record_of_an_armed_transition_waits_and_one_looked_up_does_not() ->
 
 
 def test_the_file_of_the_record_the_analysis_reads_waits_for_its_end() -> None:
-    analyzing = START.put(replace(START[LibraryState], analyzing="r3"))
-    assert run(analyzing, Delete("r3")).effects == (SaveShelf((ONE, TWO)),)
+    other = Removed(replace(THREE, id="r4"), ("r1", "r2", "r3"))
+    analyzing = START.put(
+        replace(START[LibraryState], analyzing="r3", removed=(other,))
+    )
+    deleted = run(analyzing, Delete("r3"))
+    assert deleted.effects == (SaveShelf((ONE, TWO)),)
+    waiting = deleted.state[LibraryState]
+    assert waiting.removed == (other, Removed(THREE, ("r1", "r2")))
+    back = replace(waiting, shelf=(ONE, TWO, THREE))
+    ended = analysis_ended(deleted.state.put(back), "r3")
+    assert ended.effects == (DeleteAudio("r3", in_use=False),)
+    assert ended.state[LibraryState].removed == (other,)

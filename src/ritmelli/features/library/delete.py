@@ -1,7 +1,7 @@
 """Delete a record from the shelf, and its file. The deck, or a quick sound on top,
 keeps playing it, or the next deck holds it for a transition, and the file goes when
-the sound lets go of it, unless the record is saved again first or the library of
-v0.7.0 lists the file. The file of a record under analysis waits for the end of the
+the sound lets go of it, unless the shelf or the library of v0.7.0 still lists
+that file. The file of a record under analysis waits for the end of the
 analysis first. The record and the entries of its video leave the queue and the
 history; the record stays out of both when it leaves the deck, unless it plays from
 its stream: then its video goes to the history. A record off the shelf refuses, and
@@ -18,7 +18,7 @@ from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked, TempoA
 from ritmelli.features.library.ops.in_use import in_use
 from ritmelli.features.library.ops.loudness_for import loudness_for
 from ritmelli.features.library.ops.read_only import read_only
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.state import LibraryState, Record, Removed
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.next_changed import next_changed
@@ -73,6 +73,11 @@ class Delete(Command):
             return Outcome(state, rejected=Rejected("library.missing"))
         ref = f"shelf:{self.id}"
         record = next(each for each in library.shelf if each.id == self.id)
+        analyzing = library.analyzing == self.id
+        if analyzing:
+            earlier = library.shelf[: library.shelf.index(record)]
+            removed = Removed(record, tuple(each.id for each in earlier))
+            library = replace(library, removed=(*library.removed, removed))
         counted = _deck_video_played(state, ref)
         off_shelf = forget(counted.put(replace(library, shelf=shelf)), ref)
         kept = _forget_video(off_shelf, video_of(state, ref), state)
@@ -81,7 +86,7 @@ class Delete(Command):
         left = ordered.state
         saved = (SaveShelf(shelf), *handed.effects)
         deleted = DeleteAudio(self.id, in_use(state, ref))
-        effects = saved if library.analyzing == self.id else (*saved, deleted)
+        effects = saved if analyzing else (*saved, deleted)
         if record.lufs is not None and record.youtube_id is not None:
             video = f"youtube:{record.youtube_id}"
             loudness = loudness_for(left, video, record.lufs)
