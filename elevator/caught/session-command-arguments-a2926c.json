@@ -5,7 +5,13 @@
     {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportConstantRedefinition", "time": "2026-12-27T19:31:14+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T00:19:52+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T00:20:56+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "packed-module-constants", "time": "2026-12-28T02:09:35+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "packed-module-constants", "time": "2026-12-28T02:09:35+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/commands.py", "rule": "C901", "time": "2026-12-28T04:47:13+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "SLF001", "time": "2026-12-28T04:47:13+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "SLF001", "time": "2026-12-28T04:47:13+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportPrivateUsage", "time": "2026-12-28T04:47:52+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportPrivateUsage", "time": "2026-12-28T04:47:52+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportArgumentType", "time": "2026-12-28T04:54:09+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "f8b8684803e9f3d73cff62d3d2fac888d7d308f9dfe5f09ec6de832f3b68037c"
+  "fingerprint": "191c95d51bae9053d0a05186550becc81e834bd8374cea356111ea9748969736"
 }

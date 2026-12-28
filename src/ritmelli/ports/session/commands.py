@@ -1,6 +1,5 @@
 import asyncio
 import re
-from collections import deque
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from typing import Any
 
@@ -13,7 +12,6 @@ from ritmelli.ports.session.relink import LOST_S
 REQUESTS_AT_ONCE = Constant(4, "requests", why="Each one can wait long on a search.")
 OTHERS_AT_ONCE = Constant(8, "commands", why="The app answers most in milliseconds.")
 REPLIES_KEPT = Constant(500, "replies", why="More than run while the relay resends.")
-REQUEST = "request"
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 type Reply = dict[str, object]
 type Post = Callable[[str, Mapping[str, object], str], Awaitable[Mapping[str, object]]]
@@ -58,7 +56,7 @@ class Commands:
         self._post, self._say, self._rev, self._allows = post, say, rev, allows
         self._offered, self._running = frozenset[str](), dict[str, str]()
         self._ran, self._refusals = dict[str, Reply](), dict[str, Reply]()
-        self._protected = deque[float](maxlen=int(REPLIES_KEPT))
+        self._protected: dict[str, tuple[float, Reply]] = {}
         self._tasks: set[asyncio.Task[None]] = set()
         self._closed = False
 
@@ -74,15 +72,17 @@ class Commands:
             return
         reply = self._ran.get(id_, self._refusals.get(id_))
         loop, due = asyncio.get_running_loop(), self._protected
-        if reply is None and due and len(due) == due.maxlen and loop.time() <= due[0]:
-            due[0] = loop.time() + LOST_S
+        while (first := next(iter(due), "")) and due[first][0] < loop.time():
+            del due[first]
+        reply = due[id_][1] if id_ in due else reply
+        if reply is None and len(due) >= REPLIES_KEPT:
+            due[first] = loop.time() + LOST_S, due[first][1]
             reply = _keep({}, id_, _refused("session.too_many", self._rev(), {}))
         if reply is None and (key := self._refusal(name)) is not None:
             reply = _keep(self._refusals, id_, _refused(key, self._rev(), {}))
-            due.append(loop.time() + LOST_S)
+            due[id_] = loop.time() + LOST_S, reply
         work = self._ask(id_, name, args) if reply is None else self._say(reply)
-        task = asyncio.Task(work, loop=loop, eager_start=True)
-        self._tasks.add(task)
+        self._tasks.add(task := asyncio.Task(work, loop=loop, eager_start=True))
         task.add_done_callback(self._tasks.discard)
 
     async def close(self) -> None:
@@ -94,11 +94,10 @@ class Commands:
     def _refusal(self, name: str) -> str | None:
         if name not in self._offered:
             return "session.not_offered"
-        request = name == REQUEST
-        alike = [n for n in self._running.values() if (n == REQUEST) is request]
+        request = name == "request"
+        alike = [n for n in self._running.values() if (n == "request") is request]
         most = REQUESTS_AT_ONCE if request else OTHERS_AT_ONCE
-        passes = len(alike) < most and self._allows(name)
-        return None if passes else "session.too_many"
+        return None if len(alike) < most and self._allows(name) else "session.too_many"
 
     async def _ask(self, id_: str, name: str, args: Mapping[str, object]) -> None:
         self._running[id_] = name
@@ -108,5 +107,9 @@ class Commands:
             away = isinstance(error, OSError | ClientError)
             diagnostics.fault(error, name, expected=away)
             reply = _refused("session.app_away", self._rev(), {})
-        del self._running[id_]
-        await self._say(_keep(self._ran, id_, reply))
+        finally:
+            del self._running[id_]
+        kept = _keep(self._ran, id_, reply)
+        if not kept["ok"]:
+            self._protected[id_] = asyncio.get_running_loop().time() + LOST_S, kept
+        await self._say(kept)
