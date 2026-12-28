@@ -12,21 +12,35 @@ role = "pc"
 command = "offer_session"
 args = {invite = "expired-0123456789abcdef"}
 reply = {ok = true}
-state = {"session.offer" = {invite = "expired-0123456789abcdef", error = {key = "session.invite_refused"}}}
+state = {"session.offer" = {invite = "expired-0123456789abcdef", lookup_id = 1, error = {key = "session.invite_refused"}}}
 
 [[step]]
 role = "pc"
 command = "offer_session"
 args = {invite = "offline-0123456789abcdef"}
 reply = {ok = true}
-state = {"session.offer" = {invite = "offline-0123456789abcdef", error = {key = "session.invite_unreached"}}}
+state = {"session.offer" = {invite = "offline-0123456789abcdef", lookup_id = 2, error = {key = "session.invite_unreached"}}}
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "offline-0123456789abcdef"}
+reply = {ok = true}
+state = {"session.offer" = {lookup_id = 3, error = {key = "session.invite_unreached"}}}
 
 [[step]]
 role = "pc"
 command = "offer_session"
 args = {invite = "saturday-0123456789abcdef"}
 reply = {ok = true}
-state = {"session.offer" = {invite = "saturday-0123456789abcdef", place = "Saturday crew / General", by = "Ana"}}
+state = {"session.offer" = {invite = "saturday-0123456789abcdef", lookup_id = 4, place = "Saturday crew / General", by = "Ana"}}
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "saturday-0123456789abcdef"}
+reply = {ok = true}
+state = {"session.offer" = {lookup_id = 4, place = "Saturday crew / General"}}
 
 [[step]]
 role = "remote"

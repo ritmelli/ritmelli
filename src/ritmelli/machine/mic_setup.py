@@ -13,6 +13,7 @@ from ritmelli.diagnostics.calls import Record
 from ritmelli.machine import filter_dll, mic_check, mic_slots, protected_folder, tasks
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import FILTER_DLL, MIC_ACTIONS, MIC_MODE, MIC_TASK
+from ritmelli.storage import disk
 
 RESULT = "result.json"
 
@@ -74,8 +75,8 @@ def _save_result(result: Record) -> None:
     folder first. A result that cannot be saved does not stop the mic setup."""
     with contextlib.suppress(Exception):
         if built := build():
-            _folder().mkdir(exist_ok=True)
-            _write(str(_folder() / RESULT), {"version": built.version, **result})
+            data = json.dumps({"version": built.version, **result}).encode()
+            disk.write_bytes(_folder() / RESULT, data)
 
 
 def _outcome(

@@ -33,7 +33,7 @@ jobs:
         if: ${{ !cancelled() }}
       - run: uv run python tools/lint/run.py
         if: ${{ !cancelled() }}
-      - run: uv run pytest
+      - run: uv run pytest -n4
         if: ${{ !cancelled() }}
       - run: uv run python tools/ui.py
         if: ${{ !cancelled() }}

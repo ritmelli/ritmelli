@@ -98,7 +98,7 @@ def _complete(path: Path, size: int) -> bool:
 
 def _formed(value: object, form: re.Pattern[str], where: str) -> str:
     match value:
-        case str() if form.fullmatch(value):
+        case str() if value not in (".", "..") and form.fullmatch(value):
             return value
         case _:
             raise ValueError(f"{where} of the voice manifest is out of form: {value!r}")

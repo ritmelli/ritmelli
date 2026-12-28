@@ -1,0 +1,12 @@
+{
+  "caught": [
+    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T20:54:55+00:00", "tool": "python tools/proof/prove.py"},
+    {"file": "src/ritmelli/features/devices/ops/track_open.py", "rule": "packed-module-constants", "time": "2026-12-28T02:43:31+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/devices/on_device_list_waiting_test.py", "rule": "uv run pytest", "time": "2026-12-28T03:27:50+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/devices/on_device_list_reopen_test.py", "rule": "I001", "time": "2026-12-28T06:47:46+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/devices/on_mic_checked.py", "rule": "uv run ruff format --check", "time": "2026-12-28T06:47:47+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/devices/on_device_list_reopen_test.py", "rule": "parameter-only-tests-pass", "time": "2026-12-28T06:48:45+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/devices/on_devices_failed_test.py", "rule": "table-column-with-one-value", "time": "2026-12-28T06:48:45+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "6a25061f742994a28dbdf935d52ca820a2eda4deccbe493e4fa0c78f930eeaa4"
+}
