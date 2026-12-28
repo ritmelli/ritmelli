@@ -40,9 +40,9 @@ def untold(capfd: Printed, caplog: Logged, recorded: object) -> Iterator[None]:
 class Scripted(RawTestServer):
     def __init__(self, *frames: Frame, status: int = 101, packs: bool = True) -> None:
         super().__init__(self.served)
-        self.frames, self.late, self.status, self.packs = frames, 0.0, status, packs
+        self.frames, self.status, self.packs = frames, status, packs
         self.wires, self.codes = list[asyncio.Transport](), list[int | None]()
-        self.heard: list[str] = []
+        self.heard, self.late, self.at = list[str](), 0.0, 0.0
 
     async def served(self, asked: web.BaseRequest) -> web.StreamResponse:
         await asyncio.sleep(self.late)
@@ -60,6 +60,17 @@ class Scripted(RawTestServer):
         self.heard += [each.data async for each in ws]
         self.codes.append(ws.close_code)
         return ws
+
+    async def after(self, due: float, waits: Awaitable[object]) -> object:
+        start, task = self.at, asyncio.ensure_future(waits)
+        if self.frames == STALLED:
+            task.add_done_callback(lambda _: self.wires[-1].abort())
+        for step in (*(n / 4 for n in range(int(4 * due))), due - 0.05, due):
+            assert not task.done()
+            self.at = start + step
+            for _ in range(100):
+                await asyncio.sleep(0)
+        return task.exception() or task.result()
 
 
 async def use(relay: Scripted | Relay, used: Callable[[New], Awaitable[None]]) -> None:
@@ -79,18 +90,13 @@ async def use(relay: Scripted | Relay, used: Callable[[New], Awaitable[None]]) -
 
 
 def told(*frames: Frame, last: bytes = b"", **how: Any) -> list[object]:
-    heard: list[object] = []
-
-    def leave(wire: asyncio.Transport) -> None:
-        wire.write(last)
-        wire.close()
-
     async def used(new: New) -> None:
         one = new("1.2.0")
         try:
             heard.append(await one.open(invite="A", resume=None))
             if last:
-                asyncio.get_running_loop().call_soon(leave, relay.wires[0])
+                for act in leave:
+                    asyncio.get_running_loop().call_soon(act, relay.wires[0])
                 with pytest.raises(OSError):
                     while True:
                         await asyncio.gather(one.say(LATER), one.say(LATER))
@@ -101,23 +107,21 @@ def told(*frames: Frame, last: bytes = b"", **how: Any) -> list[object]:
             heard.append("drop")
         await one.close(1000)
 
-    asyncio.run(use(relay := Scripted(*frames or [leave], **how), used))
+    heard, leave = list[object](), (methodcaller("write", last), methodcaller("close"))
+    asyncio.run(use(relay := Scripted(*frames or leave, **how), used))
     return heard + relay.codes
 
 
 def test_what_the_pc_says_reaches_the_relay_as_the_file_has_it() -> None:
-    invited, again, *said, stopped, left = FROM_PC.values()
-    later = again | {"app": "1.10.0-beta+2", "resume": ""}
-    mixed = [(invited | {"invite": MIXED}, left), (again | {"resume": MIXED}, stopped)]
-    messages = *said, *map(json.dumps, said), LATER.rjust(LIMITS["text_message_bytes"])
-
     async def used(new: New) -> None:
-        early, loop = new("1.2.0"), asyncio.get_running_loop()
-
         async def before_hello(message: dict[str, object]) -> None:
             loop.call_soon(loop.create_task, early.end("host_ended"))
             await link.Link.say(early, message)
 
+        early, loop = new("1.2.0"), asyncio.get_running_loop()
+        start = (pc := new("1.2.0")).open(invite="A", resume=None)
+        got, done = await asyncio.gather(start, pc.close(4400), return_exceptions=True)
+        assert isinstance(got, ConnectionError) and done is None
         with patch.object(early, "say", before_hello), pytest.raises(OSError):
             await early.open(invite="A", resume=None)
         assert relay.messages == []
@@ -143,24 +147,16 @@ def test_what_the_pc_says_reaches_the_relay_as_the_file_has_it() -> None:
             assert (socket.compress, socket.close_code) == (15, 1000)
             assert relay.messages == [hello, *said, *said, json.loads(LATER), end]
 
+    invited, again, *said, stopped, left = FROM_PC.values()
+    later = again | {"app": "1.10.0-beta+2", "resume": ""}
+    mixed = [(invited | {"invite": MIXED}, left), (again | {"resume": MIXED}, stopped)]
+    messages = *said, *map(json.dumps, said), LATER.rjust(LIMITS["text_message_bytes"])
     asyncio.run(use(relay := Relay(), used))
     assert link.HEARTBEAT_S == LIMITS["heartbeat_s"]
     assert cut.TEXT_MESSAGE_BYTES == LIMITS["text_message_bytes"]
 
 
 def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> None:
-    at, near, big = 0.0, 9.5, "x" * 2**24
-
-    async def after(due: float, waits: Awaitable[object]) -> object:
-        nonlocal at
-        start, task = at, asyncio.ensure_future(waits)
-        for step in (*(n / 4 for n in range(int(4 * due))), due - 0.05, due):
-            assert not task.done()
-            at = start + step
-            for _ in range(100):
-                await asyncio.sleep(0)
-        return task.exception() or task.result()
-
     async def used(new: New) -> None:
         async def opened(late: float, *frames: Frame) -> link.Link:
             relay.late, relay.frames, one = late, frames, new("1.2.0")
@@ -168,7 +164,7 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
             await one.say(relay_test.CAPS)
             return one
 
-        monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: at)
+        monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: relay.at)
         assert type(await after(5, asyncio.wait_for(opened(0), 5))) is TimeoutError
         assert relay.codes == [1000]
         assert isinstance(await after(link.OPEN_S, opened(10.5)), OSError)
@@ -176,17 +172,23 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
         assert isinstance(await after(19, opened(9, 5, LATER, 4, LATER)), OSError)
         mic = (await opened(0, WELCOME, methodcaller("write", PING))).messages()
         assert type(await after(65, asyncio.wait_for(anext(mic), 65))) is TimeoutError
-        one = await opened(0.0, *STALLED)
-        says, other = (asyncio.ensure_future(one.say(big)) for _ in range(2))
+        one, msg = await opened(0, *STALLED), json.dumps(FROM_PC["a reply with data"])
+        says, other = (asyncio.ensure_future(one.say(msg + pad)) for _ in range(2))
         asyncio.get_running_loop().call_later(1, says.cancel)
         drop = await after(link.HEARTBEAT_S * 1.5, anext(one.messages()))
         assert isinstance(drop, OSError) and says.cancelled() and other.cancelled()
-        late = asyncio.ensure_future((one := await opened(0.0, *STALLED)).say(LATER))
-        first = asyncio.create_task(one.end(big))
-        ended = await after(link.CLOSE_S * 2, asyncio.wait_for(one.end("idle"), 2.5))
-        for wire in relay.wires:
-            wire.abort()
-        assert first.result() is ended is None and isinstance(late.exception(), OSError)
+        for cancel, due in (False, link.CLOSE_S * 2), (True, link.CLOSE_S + 0.25):
+            say = asyncio.create_task((one := await opened(0, *STALLED)).say(msg + pad))
+            read = asyncio.ensure_future(anext(one.messages()))
+            if cancel:
+                await asyncio.sleep(0, await asyncio.sleep(0, await asyncio.sleep(0)))
+                asyncio.get_running_loop().call_later(0.25, say.cancel)
+            end = asyncio.create_task(one.end(pad))
+            out = await after(due, asyncio.wait_for(one.end("idle"), 2.5))
+            assert end.result() is out is None and isinstance(read.exception(), OSError)
+            assert say.cancelled() if cancel else isinstance(say.exception(), OSError)
+            with patch.object(Dialed, "send_json", side_effect=AssertionError):
+                await one.end("idle")
         for reading in (False, True):
             slow = await opened(0.0, *STALLED, 0.75, methodcaller("resume_reading"))
             read = asyncio.ensure_future(anext(slow.messages())) if reading else None
@@ -198,23 +200,23 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
             error = await after(due, asyncio.wait_for(opened(0, 4.5, END, delay), 5))
             assert isinstance(error, link.Refused) and error.reason == "call_ended"
 
-    asyncio.run(use(relay := Scripted(packs=False), used))
+    near, pad, after = 9.5, " " * 2**19, (relay := Scripted(packs=False)).after
+    asyncio.run(use(relay, used))
 
 
 def test_a_stop_drops_pending_reads_and_a_cancel_still_sends_the_end() -> None:
     async def used(new: New) -> None:
-        opens = asyncio.create_task((pc := new("1.2.0")).open(invite="A", resume=None))
-        relay.frames = methodcaller("write", PING), 0.05, opens.cancel
-        with patch.object(Dialed, "receive") as pending:
-            await asyncio.gather(opens, pc.end("host_ended"), return_exceptions=True)
-        assert opens.cancelled() and not pending.called
-        receive, stops = Dialed.receive, list[asyncio.Task[None]]()
-
         async def late(socket: Dialed) -> object:
             frame = await receive(socket)
             stops.append(asyncio.create_task(stop))
             return await asyncio.sleep(0, frame)
 
+        join = asyncio.create_task((pc := new("1.2.0")).open(invite="A", resume=None))
+        relay.frames = methodcaller("write", PING), 0.05, join.cancel
+        with patch.object(Dialed, "receive") as pending:
+            io = await asyncio.gather(join, pc.end("host_left"), return_exceptions=True)
+        assert join.cancelled() and io[1] is None and not pending.called
+        receive, stops = Dialed.receive, list[asyncio.Task[None]]()
         relay.frames, stop = (WELCOME,), (opening := new("1.2.0")).close(1000)
         with patch.object(Dialed, "receive", late), pytest.raises(ConnectionError):
             await opening.open(invite="A", resume=None)
@@ -248,9 +250,7 @@ def test_a_stop_drops_pending_reads_and_a_cancel_still_sends_the_end() -> None:
 
 
 def test_a_broken_message_closes_the_link_with_its_code() -> None:
-    for text in (e["text"] for e in relay_test.SHARED["refused_from_server"][:2]):
-        assert told(text, WELCOME) == ["refused", 4400]
-        assert told(WELCOME, text, END) == [UP, "refused", 4400]
+    bad = [(e["text"], 4400) for e in relay_test.SHARED["refused_from_server"][:2]]
     wrong = {b'\x82\x0d{"type": "a"}': 4400, b"\x81\x01\xff": 1007, b"\xf1\x00": 1002}
     wrong[b"\x81\x7e" + (8193).to_bytes(2)] = 1009
     for frame, code in wrong.items():
@@ -258,9 +258,9 @@ def test_a_broken_message_closes_the_link_with_its_code() -> None:
     due = [UP, json.loads(LATER), ENDED, "end", 1000]
     for packs in (True, False):
         assert told(WELCOME, LATER.ljust(8192), END, packs=packs) == due
-        for long in (LATER.ljust(8193), LATER.ljust(9 * 1024)):
-            assert told(long, WELCOME, packs=packs) == ["refused", 1009]
-            assert told(WELCOME, long, END, packs=packs) == [UP, "refused", 1009]
+        for text, code in [*bad, (LATER.ljust(8193), 1009), (LATER.ljust(9216), 1009)]:
+            assert told(text, WELCOME, packs=packs) == ["refused", code]
+            assert told(WELCOME, text, END, packs=packs) == [UP, "refused", code]
 
 
 def test_the_pc_reads_to_the_end_even_after_a_failed_write() -> None:

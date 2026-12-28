@@ -6,5 +6,5 @@
     {"file": "src/ritmelli/ports/session/link_test.py", "rule": "packed-module-constants", "time": "2026-12-26T20:50:32+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/ports/session/link_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T22:41:48+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "3cceacc1f2bf9bd5a672da6f42184d914e3dfaad6d5f74c93189471b3a4b33b8"
+  "fingerprint": "89a598bb6811be064cd5897280bde9031c6cae15aa14a03ecea744bee63b1d97"
 }

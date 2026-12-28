@@ -78,7 +78,7 @@ class Link:
 
     async def _end(self, reason: str) -> None:
         if self._ready:
-            with suppress(OSError):
+            with suppress(OSError, asyncio.CancelledError):
                 async with asyncio.timeout(CLOSE_S):
                     await self._up().send_json({"type": "end", "reason": reason})
         await self.close(self._ended)
