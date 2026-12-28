@@ -61,8 +61,7 @@ class Installation:
             self._code = code
 
     def forget(self) -> None:
-        """The code of now is gone at once. Its file is emptied first, so when the disk
-        refuses to delete it the next run reads no code there."""
+        """The code of now is gone at once, also when the disk refuses to delete it."""
         self._code = None
         with suppress(OSError):
             os.truncate(self._path, 0)

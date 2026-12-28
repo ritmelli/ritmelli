@@ -73,7 +73,7 @@ class Spool:
                 kept = [n for n, each in self._kept() if not each.get("by_person")]
                 files = files_in(self._waiting)
                 timed = oldest_first(files)
-                if not self._makes_room(automatic, len(files) + 1 - int(MOST_WAITING)):
+                if not self._makes_room(kept, len(files) + 1 - int(MOST_WAITING)):
                     return False
                 disk.write_bytes(path, data)
             except OSError:

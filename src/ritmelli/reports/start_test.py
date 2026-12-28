@@ -104,14 +104,17 @@ def test_a_report_leaves_only_after_a_yes_and_a_no_takes_it_back_with_the_code(
     pc: Pc,
 ) -> None:
     pc.put("unasked")
-    with pc.opened(NOW._replace(channel="production")) as keeper:
+    with pc.opened() as keeper:
         assert until(lambda: pc.waiting() == [])
         pc.put("refused")
         answer(keeper, False)
         assert until(lambda: pc.waiting() == [])
         assert (Answering.received, pc.code()) == ([], None)
-        pc.put("allowed", DRAWN.hex)
         answer(keeper, True)
+        assert until(lambda: pc.code() == DRAWN.hex)
+        pc.choice = keeper.snapshot().state[TelemetryState]
+    pc.put("allowed", DRAWN.hex)
+    with pc.opened(NOW._replace(channel="production")) as keeper:
         [event] = arrived(1)
         assert (event["event_id"], event["user"]["id"]) == ("allowed", DRAWN.hex)
         assert (pc.waiting(), pc.code()) == (["allowed"], DRAWN.hex)
@@ -126,7 +129,7 @@ def test_an_error_as_the_reports_start_is_a_fault_and_a_no_before_a_yes_still_co
     pc.choice, ran = TelemetryState("on", "3"), list[bool]()
 
     def answers(build: Build | Exception = NOW) -> None:
-        Installation(pc.reports).draw()
+        Installation(pc.reports).draw(lambda: True)
         pc.put("held", DRAWN.hex)
         with pc.opened(build) as keeper:
             ran.append(sending())
@@ -136,6 +139,7 @@ def test_an_error_as_the_reports_start_is_a_fault_and_a_no_before_a_yes_still_co
             answer(keeper, True)
             assert not ran[-1] or until(lambda: pc.code() == DRAWN.hex)
         assert pc.waiting() == []
+        assert pc.code() == (DRAWN.hex if ran[-1] else None)
 
     answers(FileNotFoundError())
     answers(UnicodeError())

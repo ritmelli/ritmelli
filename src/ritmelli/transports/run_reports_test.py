@@ -49,7 +49,7 @@ def test_the_reports_are_ready_before_the_sound_and_stop_with_a_post_that_hangs(
     texts.write_text('["usage.version"]\nen = "3"\npt = "3"\n', encoding="utf-8")
     saved(tmp_path, {"telemetry.choice": "on", "telemetry.text_version": "3"})
     code = Installation(reports)
-    code.draw()
+    code.draw(lambda: True)
     assert Spool(reports).put(REPORT | {"installation": code.id})
     monkeypatch.setattr(start, "DSN", {"test": dsn})
     monkeypatch.setattr(Answering, "reply", b"HTTP/1.1 200 OK\r\n\r\n")

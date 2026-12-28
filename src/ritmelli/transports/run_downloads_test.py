@@ -36,7 +36,7 @@ class Runs:
         left = self.left.items()
         self.left = {song: (name, n + 1) for song, (name, n) in left if n < STARTS}
         self.running = list(self.left)
-        keeper, _ = run.keeper_of(REGISTRY, self.folder)
+        keeper, _, _ = run.keeper_of(REGISTRY, self.folder)
         keeper.start()
         return keeper
 

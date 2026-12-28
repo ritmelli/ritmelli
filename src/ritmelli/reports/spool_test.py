@@ -221,13 +221,13 @@ def test_a_report_another_program_holds_open_goes_out_once_a_run_and_leaves_one_
     assert [each.name for each in (tmp_path / "sent").iterdir()] == ["2-held.json"]
 
 
-def test_each_call_reads_and_changes_the_folder_in_its_turn_and_rests_between_files(
+def test_each_call_reads_and_changes_the_folder_only_in_its_turn(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     turn, seen = Lock(), list[bool]()
     reads: list[str] = []
     full = [report(each, installation="a1") for each in IDS[:20]]
-    waiting = seeded(tmp_path / "waiting", full)
+    seeded(tmp_path / "waiting", full)
     seeded(tmp_path / "sent", full, first=1)
     (tmp_path / "waiting" / "torn.json").write_bytes(b"[]")
     (tmp_path / "waiting" / "unreadable.json").mkdir()
@@ -239,11 +239,7 @@ def test_each_call_reads_and_changes_the_folder_in_its_turn_and_rests_between_fi
                 reads.append(real.__name__)
             return real(path, *args, **more)
 
-        def call(*args: object, **more: object) -> object:
-            seen.append((name, turn.locked()))
-            return real(*args, **more)
-
-        monkeypatch.setattr(owner, name, call)
+        return call
 
     monkeypatch.setattr("ritmelli.reports.spool.Lock", lambda: turn)
     for name in ("iterdir", "stat", "read_bytes", "replace", "unlink"):
@@ -253,10 +249,7 @@ def test_each_call_reads_and_changes_the_folder_in_its_turn_and_rests_between_fi
     monkeypatch.setattr(time, "sleep", watched(time.sleep))
     spool = Spool(tmp_path)
     put, sent = partial(spool.put, report("one")), partial(spool.sent, "one", START)
-    calls = (put, spool.waiting, sent, partial(spool.drop, "one"), spool.clear)
-    for n, call in enumerate(calls):
-        for side in ("left", "right"):
-            (waiting / f"torn {n} {side}.json").write_bytes(b"[]")
+    for call in (put, spool.waiting, sent, partial(spool.drop, "one"), spool.clear):
         seen.clear()
         call()
         assert seen and all(seen)

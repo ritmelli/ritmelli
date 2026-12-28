@@ -64,7 +64,8 @@ class Reporting:
             follow = self._sender.follow
             self._keeper.subscribe(lambda now: follow(now.state[TelemetryState]))
             self._sender.start(self._telemetry())
-        return self._sender.stop
+            return self._sender.stop
+        return self._sender.take_back_if_due
 
     def _telemetry(self) -> TelemetryState:
         return self._keeper.snapshot().state[TelemetryState]

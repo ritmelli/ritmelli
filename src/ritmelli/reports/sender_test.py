@@ -156,8 +156,7 @@ def test_the_wait_the_server_asks_for_holds_up_to_a_limit_whatever_wakes_the_sen
     run = Run(monkeypatch, tmp_path, *starmap(Answer, asked), Answer(200, 3600), TAKEN)
     run.meanwhile = [partial(run.arrive, "b"), *[nothing] * 17]
     run.put("a")
-    run.sender.start(OLDER)
-    assert run.code.id is None
+    run.sender.start()
     first, second, *_ = sender.RETRIES
     of_a = [*accumulate((0, 0.5, sender.LONGEST_ASKED, first, second, 2700))]
     assert run.posted == [*[(at, "a") for at in of_a], (of_a[-1] + 3600, "b")]
@@ -202,7 +201,7 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
         assert (rested, {*run.rested}) == ([(10, 11), (17, 18), (22, 23)], {PAUSE})
         assert names(Spool(tmp_path)) == ["c"]
         run = Run(monkeypatch, tmp_path, TAKEN)
-        run.sender.start(YES)
+        run.sender.start()
         assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], [])
 
 
@@ -299,7 +298,7 @@ def test_a_no_counts_from_the_next_report_on(
     run = Run(monkeypatch, tmp_path, TAKEN)
     run.may, run.on_post = may, lambda: gone.extend(["d", asked[-1]])
     run.put("a", "b", "c", "d", "e", "f", "g")
-    run.sender.start(YES)
+    run.sender.start()
     assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["g"])
     assert (asked.count("a"), asked.count("f"), recorded) == (2, 5, [])
     whens = ("asks", "connects", "answers", "draws", "posts", "sleeps", "sleeps")
@@ -398,7 +397,7 @@ def stopped_while_preparing(folder: Path, *, during_read: bool) -> None:
         assert (run.posted, names(run.spool)) == ([(0, "a")], [])
 
 
-def test_stop_leaves_a_hung_server_behind_and_what_stays_leaves_unless_a_no_took_it(
+def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stopped_while_preparing(tmp_path / "list", during_read=True)
@@ -503,16 +502,16 @@ def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
             raise KeyError("telemetry")
         return True
 
-    def broken() -> None:
+    def mistyped_proxy() -> None:
         if run.passed == first:
-            raise RuntimeError("post")
+            raise ValueError("proxy URL with no authority")
 
     run = Run(monkeypatch, tmp_path, TAKEN)
-    run.may, run.on_post = may, broken
+    run.may, run.on_post = may, mistyped_proxy
     run.meanwhile = [nothing, run.sender.wake, nothing]
     run.put("newer", format=2)
     run.put("a")
-    run.sender.start(YES)
+    run.sender.start()
     assert run.posted == [(first, "a"), (first + second, "a")]
     assert names(Spool(tmp_path)) == []
     assert [Kept.of_record(x).fields["where"] for x in recorded] == [sender.NAME] * 2

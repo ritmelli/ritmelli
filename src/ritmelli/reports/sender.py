@@ -1,6 +1,5 @@
-"""The thread that sends the reports that wait in the spool, and that draws and forgets
-the installation code as the person chooses. A failure never reaches the person: the
-journal counts it, and a report the server may still take waits on disk."""
+"""The thread that sends the reports that wait in the spool. A failure never reaches the
+person: the journal counts it, and a report the server may still take waits on disk."""
 
 import math
 from collections.abc import Callable, Iterator
@@ -57,8 +56,7 @@ def _resting(given: Json, /) -> Json:
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
     all that wait, right before the post once more about that one, and again on the open
-    connection. A report that may not leave goes from the disk. shown is the version of
-    the usage text the app shows."""
+    connection. A report that may not leave goes from the disk."""
 
     def __init__(
         self,
@@ -93,18 +91,20 @@ class Sender:
             self.wake()
 
     def wake(self) -> None:
-        """For a new report. A wait after a failure stays as long as it was."""
+        """For a new report or another choice of the person. A wait after a failure
+        stays as long as it was."""
         self._woken.set()
 
     def stop(self) -> None:
         """Wait up to the disk retry limit for cleanup, never for the network."""
         self._stopped = True
         self._woken.set()
-        closing = Thread(target=self._close, name=NAME, daemon=True)
+        closing = Thread(target=self.take_back_if_due, name=NAME, daemon=True)
         closing.start()
         closing.join(disk.TRIES * disk.STEP)
 
-    def _close(self) -> None:
+    def take_back_if_due(self) -> None:
+        """Runs directly at shutdown when the sender thread could not start."""
         with self._drawing:
             if self._drawn_for != self._choice or self._installation.id is None:
                 self._take_back()
@@ -164,8 +164,6 @@ class Sender:
         return oldest
 
     def _send(self, report: Report, /) -> None:
-        """A choice made since the turn began holds the report back, also on the open
-        connection, and the next turn says whether it leaves."""
         now = time()
         envelope = report.envelope(now)
 
