@@ -9,9 +9,9 @@
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
  *   from its file, is asked once, and not at all when the page kept its waveform when it came on the deck. Any other
- *   track is asked again every 2 s for as long as it stays on the deck, whether its waveform grew or not: the deck
- *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
- *   to five times in a row, and then no more while it stays on the deck.
+ *   track is asked again on a schedule for as long as it stays on the deck, whether its waveform grew or not: the deck
+ *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it retries on that schedule for
+ *   a limited number of attempts, and then no more while it stays on the deck.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
@@ -60,6 +60,7 @@ let named = new Set();
 let asked = false;
 let retries = 0;
 let again = 0;
+let markerCount = 0;
 
 // Offline, open and caps all announce the old state. A state event replaces it even at the same revision.
 page.subscribe(() => {
@@ -109,6 +110,12 @@ export function onWave(fn) {
 /** @param {string} ref */
 const wanted = (ref) => ref === onDeck || named.has(ref);
 
+/** @returns {string} */
+function readMarker() {
+  return globalThis.crypto?.randomUUID?.() ??
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${++markerCount}`;
+}
+
 /** @param {string} ref */
 function giveUp(ref) {
   if (shelfVisits.get(ref) !== "hidden") shelfVisits.delete(ref);
@@ -157,10 +164,10 @@ async function inTurn(ref, send, before = asking) {
       if (await Promise.race([skipped, left])) return noReply();
     }
     if (signal.aborted) return null;
+    const marker = /** @type {const} */ (`waveform ${ref} ${readMarker()}`);
     const reply = send(true);
     leave();
     if (!record || !shelfVisits.has(ref)) return reply;
-    const marker = /** @type {const} */ (`waveform ${ref} ${crypto.randomUUID()}`);
     shelfVisits.set(ref, marker);
     try { await caches.open(marker); } catch { /* Web Locks still notify waiters. */ }
     const got = await reply;
