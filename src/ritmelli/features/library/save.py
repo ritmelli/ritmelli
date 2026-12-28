@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from ritmelli.features.library.ops.download import download
 from ritmelli.features.library.ops.read_only import read_only
-from ritmelli.features.queue.ops.video_id import LINK_PREFIXES, video_id
+from ritmelli.features.queue.ops.video_id import video_id
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
 from ritmelli.sources.effects import SearchTracks
 
@@ -32,7 +32,7 @@ class Save(Command):
             key = "library.read_only" if blocked else "search.empty"
             return Outcome(state, rejected=Rejected(key))
         video = video_id(target)
-        if video is None and not target.startswith(LINK_PREFIXES):
+        if video is None and not target.startswith(("http://", "https://")):
             return Outcome(state, reply_on=SearchTracks(target, 1, 0, tag="save"))
         ref = f"youtube:{video or target}"
         state, effects = download(state, ref, self.title or target)

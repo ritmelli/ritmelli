@@ -11,11 +11,10 @@ from ritmelli.storage.effects import AudioMissing
 
 @on(AudioMissing)
 def audio_missing(state: State, event: AudioMissing, /) -> Outcome[Result]:
-    ref = f"shelf:{event.of.record}"
-    record = played(state, ref)
+    record = played(state, f"shelf:{event.of.record}")
     if record is None:
         return analysis_ended(state, event.of.record)
-    target = stream_ref(state, ref, f"youtube:{record.youtube_id}")
+    target = stream_ref(state, f"shelf:{record.id}", f"youtube:{record.youtube_id}")
     if target is None:
         return failed_analysis_ended(state, record.id)
     resolve = Resolve(target, lane="library.analyze")

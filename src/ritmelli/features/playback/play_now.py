@@ -11,7 +11,7 @@ from ritmelli.features.playback.ops.play_video import play_video
 from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.thumb import thumb
 from ritmelli.features.queue.ops.too_long import too_long
-from ritmelli.features.queue.ops.video_id import LINK_PREFIXES, video_id
+from ritmelli.features.queue.ops.video_id import video_id
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
 from ritmelli.sources.effects import SearchTracks
 
@@ -41,7 +41,7 @@ class PlayNow(Command):
         if not target:
             return Outcome(state, rejected=Rejected("playback.nothing_to_play"))
         video = video_id(target)
-        if video is None and not target.startswith(LINK_PREFIXES):
+        if video is None and not target.startswith(("http://", "https://")):
             return Outcome(state, reply_on=SearchTracks(target, 1, 0))
         ref, title = f"youtube:{video or target}", self.title or target
         asked = Track(

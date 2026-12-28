@@ -25,7 +25,7 @@ from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.thumb import thumb
 from ritmelli.features.queue.ops.too_long import too_long
-from ritmelli.features.queue.ops.video_id import LINK_PREFIXES, video_id
+from ritmelli.features.queue.ops.video_id import video_id
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
@@ -106,7 +106,7 @@ class Enqueue(Command):
         record = shelved(state, video) if video else None
         if record:
             return _entry_of(record)
-        if not (video or target.startswith(LINK_PREFIXES)):
+        if not (video or target.startswith(("http://", "https://"))):
             return Rejected("queue.bad_video")
         ref = f"youtube:{video or target}"
         title = self.title or target

@@ -6,9 +6,13 @@ from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_audio_missing import audio_missing
 from ritmelli.features.queue.on_deck_failed_test import STOPPED
+from ritmelli.features.queue.on_resolved import resolved
+from ritmelli.features.queue.ops.retire import retire
+from ritmelli.features.queue.ops.went_back import went_back
+from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Message, Outcome, Rejected, State
-from ritmelli.sources.effects import Resolve
+from ritmelli.sources.effects import Resolve, Resolved
 from ritmelli.storage.effects import AudioMissing, FindAudio
 
 MISSING = AudioMissing(FindAudio("R2", lane="deck.load"))
@@ -64,5 +68,29 @@ def test_a_missing_record_plays_only_its_own_link(link: str) -> None:
     shelf = State().put(LibraryState((record,), downloads))
     track = Track("shelf:R2", "Mine")
     missed = audio_missing(shelf.put(PlaybackState(track)), MISSING)
-    assert missed.reply_on == Resolve(link, lane="deck.load")
-    assert missed.state[PlaybackState].track == replace(track, ref=link)
+    answer = Resolved(Resolve(link, lane="deck.load"), "a")
+    assert missed.reply_on == answer.of
+    deck = resolved(missed.state, replace(answer, id=record.youtube_id)).state
+    saved = replace(track, video=link.removeprefix("youtube:"))
+    retired = retire(deck)[0]
+    assert retired[QueueState].history == (saved,)
+    if record.youtube_id:
+        stream = replace(track, ref=link, video=record.youtube_id)
+        assert deck[PlaybackState].track == stream
+        moved = LibraryState((record,), (other, replace(BROUGHT, record_id="R1")))
+        assert retire(deck.put(moved))[0][QueueState].history == (saved,)
+        left = retired.put(PlaybackState()).put(LibraryState((record,)))
+        retry = went_back(left, False).state
+        assert audio_missing(retry, MISSING).reply_on == answer.of
+        assert resolved(retry, answer).state[PlaybackState].track == stream
+        error = Rejected("queue.audio_missing", title="Mine")
+        assert audio_missing(retry.put(moved), MISSING).rejected == error
+        for library in (moved, LibraryState()):
+            assert resolved(retry.put(library), answer).rejected == error
+        assert resolved(retry, replace(answer, id="1234567891")).rejected == error
+    else:
+        direct = shelf.put(LibraryState((replace(TWO, youtube_id=saved.video),)))
+        raw = audio_missing(direct.put(PlaybackState(track)), MISSING)
+        assert raw.reply_on == answer.of
+        ready = resolved(raw.state, replace(answer, id="123")).state
+        assert ready[PlaybackState].track == replace(track, ref=link, video="123")

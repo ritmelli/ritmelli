@@ -11,6 +11,7 @@ from ritmelli.features.transition.on_deck_changed_test import ONE
 from ritmelli.features.transition.on_next_changed_test import TWO as OTHER
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_resolved import resolved
+from ritmelli.features.transition.ops.find_next import find_next
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
@@ -50,12 +51,16 @@ def test_the_next_song_needs_its_download_link_when_only_a_storage_id_remains() 
     asked = Resolve(GOT.id, lane="transition.next")
     missed = audio_missing(linked, missing)
     failed = resolve_failed(missed.state, ResolveFailed(asked, "failed"))
-    assert failed == Outcome(linked.put(due))
-    assert missed == Outcome(linked, effects=(asked,))
+    assert failed == Outcome(missed.state.put(due))
+    assert missed.effects == (asked,)
+    assert resolved(missed.state, Resolved(asked, "b", "1234567891")) == failed
+    moved = missed.state.put(LibraryState((LINKED,), (replace(GOT, record_id="b"),)))
+    assert resolved(moved, Resolved(asked, "b")).state == moved.put(due)
     ready = resolved(missed.state, Resolved(asked, "memory:three")).state
     assert ready[TransitionState].stage == "planning"
-    wrong = replace(asked, ref="youtube:https://example.com/other")
-    assert resolved(linked, Resolved(wrong, "other")) == Outcome(linked)
+    assert resolved(linked, Resolved(asked, "early")) == Outcome(linked)
+    direct = queued.put(QueueState((replace(head, ref=GOT.id),)))
+    assert find_next(direct) == Outcome(direct, effects=(asked,))
 
 
 def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> None:

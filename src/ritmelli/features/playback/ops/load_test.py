@@ -3,24 +3,11 @@ from dataclasses import replace
 from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.features.playback.ops.find_stream import find_stream
 from ritmelli.features.playback.ops.load import load
-from ritmelli.features.playback.play import Play
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
-from ritmelli.features.playback.stop import Stop
-from ritmelli.features.queue.state import DeckAsked, QueueState
+from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Message, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import FindAudio
-from ritmelli.testing import run
-
-
-def stop_deck(state: State, /) -> State:
-    return run(state, Stop()).state
-
-
-def play_record(state: State, record: str, /) -> DeckAsked:
-    (asked,) = run(state, Play(record)).events
-    assert isinstance(asked, DeckAsked)
-    return asked
 
 
 def test_load_cuts_the_start_keeps_repeat_clears_error_and_gain_and_resolves() -> None:

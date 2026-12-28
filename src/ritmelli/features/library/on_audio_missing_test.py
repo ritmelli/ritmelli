@@ -48,7 +48,6 @@ def test_analysis_of_a_missing_file_uses_its_link_and_never_its_storage_id() -> 
     linked = State().put(replace(library, downloads=(GOT,)))
     resolve = Resolve(GOT.id, lane="library.analyze")
     assert audio_missing(linked, missing) == Outcome(linked, effects=(resolve,))
-    reopened = State().put(library)
-    assert audio_missing(reopened, missing).effects == (
-        Wait(FAILED_AGAIN_AFTER, lane=f"library.failed:{LINKED.id}"),
-    )
+    retry = (Wait(FAILED_AGAIN_AFTER, lane="library.failed:r3"),)
+    assert resolved(linked, Resolved(resolve, "b", "1234567891")).effects == retry
+    assert audio_missing(State().put(library), missing).effects == retry

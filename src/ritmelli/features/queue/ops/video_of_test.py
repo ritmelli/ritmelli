@@ -17,3 +17,4 @@ def test_a_link_is_the_video_its_stream_gave() -> None:
     live = "youtube:https://www.youtube.com/live/abcdefghijk?si=deck"
     assert video_of(State(), live, "abcdefghijk") == "youtube:abcdefghijk"
     assert video_of(State(), live) == live
+    assert video_of(State(), live, "http://example.com/old") == live

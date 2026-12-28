@@ -7,7 +7,7 @@ from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.play import QUICK
 from ritmelli.features.playback.state import PlaybackState, QuickSound
-from ritmelli.features.queue.ops.track_video import download_refs
+from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Constant, Outcome, Result, State, on
@@ -48,11 +48,17 @@ def audio_found(state: State, event: AudioFound, /) -> Outcome[Result]:
 
 def _swapped(state: State, event: AudioFound, /) -> Outcome[Result]:
     library, on_air = state[LibraryState], positioned(state)
-    ref = f"shelf:{event.of.record}"
+    fetched = {
+        each.id for each in library.downloads if each.record_id == event.of.record
+    }
     overlap = state[TransitionState].stage == "overlap"
-    if on_air is None or overlap or on_air.ref not in download_refs(state, ref):
+    if on_air is None or on_air.ref not in fetched or overlap:
         return Outcome(state)
     record = next(each for each in library.shelf if each.id == event.of.record)
+    video = ref_by_video(on_air.ref, on_air.video)
+    if video not in (on_air.ref, f"youtube:{record.youtube_id}"):
+        return Outcome(state)
+    ref = f"shelf:{record.id}"
     track = replace(
         record_track(state, record),
         similar=on_air.similar,

@@ -7,9 +7,10 @@ from ritmelli.features.library.ops.ref_by_id import ref_by_id
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.filled import filled
 from ritmelli.features.playback.ops.waveform_key import keep_waveform
+from ritmelli.features.queue.ops.as_stream import recording
 from ritmelli.features.queue.ops.wants_channel import wants_channel
 from ritmelli.features.queue.state import ChannelWanted, QueueState
-from ritmelli.features.transition.ops.find_next import matches
+from ritmelli.features.transition.ops.given_up import given_up
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
 from ritmelli.ports.analysis.effects import StopAnalysis
@@ -23,8 +24,14 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
         return Outcome(state)
     if not items or items[0].qid != transition.qid:
         return Outcome(state.put(replace(transition, stage="due", qid=None)))
-    if not matches(state, items[0], ref):
+    head = items[0]
+    if ref not in (head.ref, head.job):
         return Outcome(state)
+    match found:
+        case Resolved() if head.ref != ref and not recording(state, head.ref, found):
+            return given_up(state, "finding")
+        case _:
+            pass
     video = ref_by_id(state, found)
     lufs = lufs_of(state, ref, video)
     load = LoadDeck(

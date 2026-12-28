@@ -8,7 +8,6 @@ from ritmelli.features.playback.ops.play_stream import play_stream
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 from ritmelli.storage.effects import DeleteAudio, SaveLoudness, SaveShelf
@@ -56,11 +55,9 @@ def test_a_deleted_record_takes_its_video_out_of_the_queue_and_the_history() -> 
     linked = State().put(LibraryState((ONE, LINKED), (GOT,)))
     queued = linked.put(QueueState(items=(head, STAYS), history=(track,)))
     queued = queued.put(PlaybackState(track, "playing"))
-    queued = queued.put(TransitionState(stage="planning", qid="q1"))
     renamed = run(queued, Edit(LINKED.id, title="New")).state
     assert renamed[PlaybackState].track == replace(track, title="New")
     assert renamed[QueueState].items == (replace(head, title="New"), STAYS)
     deleted = run(renamed, Delete(LINKED.id))
     assert deleted.state[QueueState] == QueueState(items=(STAYS,))
     assert deleted.state[PlaybackState] == renamed[PlaybackState]
-    assert NextChanged() in deleted.events

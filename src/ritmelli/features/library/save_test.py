@@ -1,8 +1,9 @@
+from ritmelli.features.library.on_download_failed import download_failed
 from ritmelli.features.library.save import Save
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.library.state import DownloadAsked as Asked
 from ritmelli.kernel import Outcome, Rejected, State
-from ritmelli.sources.effects import DownloadAudio, SearchTracks
+from ritmelli.sources.effects import DownloadAudio, DownloadFailed, SearchTracks
 from ritmelli.storage.effects import SaveShelf
 from ritmelli.testing import run, sent
 
@@ -36,6 +37,12 @@ def test_another_link_downloads_as_itself_and_any_other_text_searches_first() ->
     assert run(START, Save(url=LINK)) == Outcome(
         _downloading(ref, LINK), effects=(saved, DownloadAudio(ref, ref))
     )
+    old = Download(ref, "download", "One", "done", 1.0, None, ONE.id, False, 0.0)
+    retry = run(State().put(LibraryState((ONE,), (old,))), Save(url=LINK))
+    assert retry.state == _downloading(ref, LINK)
+    failed = download_failed(retry.state, DownloadFailed(DownloadAudio(ref, ref), "no"))
+    assert failed.state[LibraryState].downloads[0].record_id is None
+    assert run(failed.state, Save(url=LINK)) == retry
     http = run(START, Save(url="http://example.com/three")).state[LibraryState]
     assert http.downloads[0].id == "youtube:http://example.com/three"
     example = sent(Save)

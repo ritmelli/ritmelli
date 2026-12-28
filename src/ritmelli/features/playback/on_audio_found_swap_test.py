@@ -7,6 +7,7 @@ from ritmelli.audio.effects import SwapStream
 from ritmelli.features.library.state import Download, LibraryState, Record, Tempo
 from ritmelli.features.playback.on_audio_found import audio_found
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import AudioFound, FindAudio
@@ -70,3 +71,12 @@ def test_another_track_an_ended_one_or_an_overlap_stays_on_the_deck(
 ) -> None:
     start = _start(deck).put(TransitionState(stage=transition))
     assert audio_found(start, FOUND) == Outcome(start)
+
+
+def test_only_the_recording_on_the_deck_can_replace_its_stream() -> None:
+    shelf = State().put(LibraryState((LINKED,), (GOT,)))
+    found = AudioFound(FindAudio(LINKED.id, lane="playback.swap"), "file")
+    for video in (LINKED.youtube_id, "1234567891"):
+        stream = Track(GOT.id, "Live", video=video)
+        deck = shelf.put(PlaybackState(stream, "playing"))
+        assert bool(audio_found(deck, found).effects) == (video == LINKED.youtube_id)
