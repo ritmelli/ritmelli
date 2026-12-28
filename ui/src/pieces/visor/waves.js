@@ -42,7 +42,7 @@ const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** 
 const waves = new Map();
 /** @type {Map<string, Promise<Wave | null>>} */
 const waiting = new Map();
-/** @type {Map<string, "attempted" | "unanswered" | "hidden" | `waveform ${string}`>} */
+/** @type {Map<string, "attempted" | "unanswered" | "hidden" | "interrupted" | `waveform ${string}`>} */
 const shelfVisits = new Map();
 /** @type {Set<() => void>} */
 const listeners = new Set();
@@ -133,13 +133,14 @@ async function inTurn(ref, send, before = asking) {
   const options = away ? { ifAvailable: true } : { signal };
   const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
   const fresh = !shelfVisits.has(ref);
-  if (record) shelfVisits.set(ref, "attempted");
+  const active = () => !signal.aborted && wanted(ref);
   const left = new Promise((done) => signal.addEventListener("abort", () => done(false)));
-  const skip = (name = record, marker = "") => navigator.locks.request(name, () =>
+  const skip = (/** @type {string} */ name, marker = "") => navigator.locks.request(name, () =>
     marker && shelfVisits.get(ref) !== marker ? caches.delete(marker) : null).catch(noReply);
   const marked = async (clear = false) => {
+    if (!active()) return;
     for (const name of await caches.keys()) {
-      if (signal.aborted || !wanted(ref)) break;
+      if (!active()) return;
       if (!name.startsWith("waveform shelf:")) continue;
       const key = name.slice(0, name.lastIndexOf(" "));
       if (key === record && !clear) return true;
@@ -147,35 +148,37 @@ async function inTurn(ref, send, before = asking) {
       if (key !== record) skip(key);
       await caches.delete(name);
     }
-    return false;
   };
   const take = () => navigator.locks.request("waveform", options, async (lock) => {
-    if (!lock || !wanted(ref)) return null;
+    if (!lock || !active()) return null;
     if (record) {
       const skipped = navigator.locks.query().then(({ pending }) =>
         pending?.some(({ name, mode }) => name === record && mode === "exclusive") || marked().catch(() => false));
       if (await Promise.race([skipped, left])) return noReply();
     }
-    if (signal.aborted) return null;
+    if (!active()) return null;
     const reply = send(true);
     leave();
-    if (!record || !shelfVisits.has(ref)) return reply;
+    if (!shelfVisits.has(ref)) return reply;
     const marker = /** @type {const} */ (`waveform ${ref} ${crypto.getRandomValues(new Uint32Array(4)).join("-")}`);
     shelfVisits.set(ref, marker);
     try { await caches.open(marker); } catch { /* Web Locks still notify waiters. */ }
     const got = await reply;
-    if (!got.ok && got.error.key === TIMEOUT) skip(record, marker);
+    if (!got.ok && got.error.key === TIMEOUT && shelfVisits.get(ref) === marker) skip(record, marker);
     else try { await caches.delete(marker); } catch { return got; }
     return got;
   });
   try {
     const next = () => Promise.race([before, left]).then(() => signal.aborted ? null : take());
-    const join = () => navigator.locks.request(record, { ...options, mode: "shared" }, (lock) => lock && next());
+    const join = () => {
+      shelfVisits.set(ref, "attempted");
+      return navigator.locks.request(record, { ...options, mode: "shared" }, (lock) => lock && next());
+    };
     const start = () => navigator.locks.request(`cleanup ${record}`, options, async (lock) => {
       if (!lock) return null;
       await navigator.locks.request(record, { ifAvailable: true },
         (free) => free && Promise.race([marked(true), left])).catch(noReply);
-      return signal.aborted ? null : { reply: join() };
+      return active() ? { reply: join() } : null;
     }).then((entry) => entry?.reply);
     const got = await (!record ? next() : fresh ? start() : join());
     if (got) return got;
@@ -207,7 +210,7 @@ function waveform(tools, ref) {
       if (shelf) shelfVisits.set(ref, "attempted");
       return alone(() => send("waveform", { ref }));
     }
-    if (!mine && document.hidden && shelfVisits.has(ref)) shelfVisits.set(ref, "hidden");
+    if (!mine && document.hidden && shelf && wanted(ref)) shelfVisits.set(ref, shelfVisits.has(ref) ? "hidden" : "interrupted");
     else giveUp(ref);
     return noReply();
   });
@@ -260,7 +263,7 @@ function follow(tools, ref) {
  */
 export function ask(tools, ...refs) {
   if (!tools.mirror.online || reconnecting) return;
-  if (!document.hidden) for (const [each, state] of shelfVisits) if (state === "hidden") giveUp(each);
+  if (!document.hidden) for (const [each, state] of shelfVisits) if (state === "hidden" || state === "interrupted") giveUp(each);
   const { playback: deck, library } = tools.mirror.state;
   const ref = deck?.track?.ref ?? "";
   if (ref !== onDeck) {
