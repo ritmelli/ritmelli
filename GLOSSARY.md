@@ -75,6 +75,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - esticar = stretch (playing a track faster or slower and giving its pitch back)
 - etapa = stage (a stretch of the migration with its own plan)
 - evento = event
+- evento do Windows = Windows event (what Windows or a program wrote in the event log of Windows, such as the crash of a program; the kernel knows nothing of it)
 - executor = executor
 - faixa de álbum = album track (the YouTube Music track that is the same song as a video, with its square cover)
 - faixa de arrastar = drag region (the part of the page that acts as the title bar: dragging it moves the window and snaps it to an edge of the screen, and a double click maximizes it)
@@ -134,6 +135,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - onda = waveform (the energy of the low, mid and high bands of a track, 30 columns a second)
 - ordem da prateleira = shelf order (All, Most played or Recent: how the shelf sorts its records on the screen)
 - ouvir no fone = monitor (hearing a sound in the headphones: the music, in mix, or one's own voice, in voice)
+- página atrasada = late page (a page that connects as the server it reached closes, such as when the app closes: asyncio accepts it and can no longer attach the two)
 - página hospedada = hosted page (the page of the app served from another place)
 - painel da direita = side panel (the glass column on the right of the wide desk: the mix, the quick sounds, the voice effects and the voice changer)
 - papel = role
@@ -171,11 +173,11 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - queda = outage (why a hosted page is not live now)
 - queda nativa = native crash (a process that died inside a DLL or an exe, with no error of Python: the number Windows gave it, such as `0xC0000005`, and the module it died in, with its version and the address, or only `other`)
 - quem gravou = written by (the run of the app that wrote a journal record, as its version, its commit and its Windows; after an update it is not the app of now)
-- raia = lane (an effect label: an event older than the newest effect of its lane is dropped)
+- raia = lane (an effect label: once a newer effect of its lane is sent, an older one still queued does not start, and the event of one that started is dropped)
 - rampa da que sai = outgoing ramp (the slow way of the track on air from its own speed to the one it plays the overlap at, at most 2%, before the next one comes in)
 - rampa de volta = return ramp (the slow way back of the next track to its own tempo)
 - rascunho = draft (a report a person asked for, as they read it before it is kept)
-- rastro = aftermath (what a process with no journal of its own left behind, such as the state of the update task, that the app reads while it is open)
+- rastro = aftermath (what a process left behind that the journal does not hold, such as the state of the update task or the Windows event of a native crash, and that the app reads while it is open)
 - reação = reaction
 - realce = sheen (the soft light that follows the pointer over a glass control)
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)

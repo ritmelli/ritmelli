@@ -31,6 +31,8 @@ def deck_handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Result]:
     ):
         state, entry = drop_entries(state, {entry.qid}), filled(queued, entry)
         armed = Armed(entry, plan)
+    elif queued and queued.similar and queued.kind != "song":
+        state = drop_entries(state, {entry.qid})
     track = track_of(state, entry)
     state, _ = retire(state)
     state = follow(state, track, similar=entry.similar)

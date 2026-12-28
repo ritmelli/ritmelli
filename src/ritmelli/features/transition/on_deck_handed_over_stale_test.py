@@ -102,6 +102,20 @@ def test_a_late_handover_of_the_clip_leaves_the_album_track_queued() -> None:
     )
 
 
+def test_a_replaced_suggestion_with_the_same_queue_id_leaves_with_the_clip() -> None:
+    armed = replace(ARMED, armed=Armed(replace(TWO, similar=True), PLAN))
+    queue = QueueState(items=(TWO, THREE))
+    dropped = next_changed(PLAYING.put(queue).put(armed), NextChanged(swapped=True))
+    handed = deck_handed_over(dropped.state, HANDED).state
+    video = TWO.ref.removeprefix("youtube:")
+    assert handed[PlaybackState].track == Track(TWO.ref, "Two", video=video)
+    changed = dropped.state.put(QueueState((replace(SIMILAR, qid=TWO.qid), THREE)))
+    started = deck_handed_over(changed, HANDED).state
+    clip = Track(TWO.ref, "Two", video=video, similar=True)
+    assert started[PlaybackState].track == clip
+    assert started[QueueState].items == (THREE,)
+
+
 def test_a_moved_similar_entry_stays_between_two_chosen_as_the_first_comes_in() -> None:
     moved = replace(SIMILAR, qid="q5", pinned=True)
     queue = QueueState(items=(TWO, moved, THREE, SIMILAR))

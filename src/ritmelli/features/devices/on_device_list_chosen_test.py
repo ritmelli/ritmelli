@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_devices_opened import devices_opened
+from ritmelli.features.devices.ops.track_open import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.sound_device.effects import (
@@ -20,6 +21,7 @@ def test_a_chosen_microphone_that_comes_after_a_list_with_no_device_is_opened(
     chosen = DevicesState("Mic", headphones, list_read=True)
     away = replace(chosen, reader_lost=True, reader_reopens=3)
     back = DeviceListChanged(("Mic",), ("Phones",), "Mic", "Phones")
+    chosen = replace(chosen, mics_waiting=(OPENING,))
     assert device_list_changed(State().put(away), back) == Outcome(
         State().put(replace(chosen, **asdict(back), list_reopens=1)),
         effects=(OpenDevices("Mic", headphones or None),),
