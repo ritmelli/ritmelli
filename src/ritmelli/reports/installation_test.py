@@ -1,17 +1,25 @@
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import override
 
 import pytest
 
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel.codec import Json
-from ritmelli.reports.installation import Installation
+from ritmelli.reports.installation import Installation as RealInstallation
 from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import REPORT
 from ritmelli.storage import disk
 
 YES = TelemetryState("on", "3")
+
+
+class Installation(RealInstallation):
+    @override
+    def draw(self, may: Callable[[], bool] = lambda: True) -> None:
+        super().draw(may)
 
 
 def test_each_draw_gives_another_code_that_an_app_opened_again_reads(
@@ -21,9 +29,9 @@ def test_each_draw_gives_another_code_that_an_app_opened_again_reads(
     installation = Installation(folder)
     assert installation.id is None
     before = datetime.now(UTC)
-    installation.draw(lambda: True)
+    installation.draw()
     first = installation.id
-    installation.draw(lambda: True)
+    installation.draw()
     again = Installation(folder)
     assert again.id == installation.id != first
     assert again.since == installation.since
@@ -38,13 +46,13 @@ def test_a_no_leaves_no_code_and_neither_does_a_draw_the_disk_refuses(
         raise PermissionError
 
     installation = Installation(tmp_path)
-    installation.draw(lambda: True)
+    installation.draw()
     with monkeypatch.context() as full:
         full.setattr(disk, "write", refused)
-        installation.draw(lambda: True)
+        installation.draw()
     assert (installation.id, Installation(tmp_path).since) == (None, None)
     assert not any(tmp_path.iterdir())
-    installation.draw(lambda: True)
+    installation.draw()
     monkeypatch.setattr(Path, "unlink", refused)
     installation.forget()
     assert not installation.may(YES, "3")
@@ -77,7 +85,7 @@ def test_a_report_leaves_unasked_only_with_a_code_and_a_yes_to_a_text_that_sends
 ) -> None:
     installation = Installation(tmp_path)
     assert not installation.may(YES, "3")
-    installation.draw(lambda: True)
+    installation.draw()
     assert installation.may(YES, "3")
     assert not installation.may(YES, "4")
     assert not installation.may(YES, None)
@@ -97,9 +105,9 @@ def test_a_report_with_a_code_leaves_only_while_that_code_is_the_one_of_now(
         return [installation.may_leave(each, choice, shown) for each in both if each]
 
     assert leave(None, YES, "3") == [False, True]
-    installation.draw(lambda: True)
+    installation.draw()
     before = installation.id
-    installation.draw(lambda: True)
+    installation.draw()
     assert leave(installation.id, YES, "3") == [True, True]
     assert leave(before, YES, "3") == [False, False]
     assert leave(installation.id, no, "3") == [False, False]

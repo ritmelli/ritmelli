@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "PLR0915", "time": "2026-12-28T00:42:51+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "packed-module-constants", "time": "2026-12-28T01:30:19+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "00c2a88d9a674b639dfc1d8e0d094afdeae582eb458ab78756e7b3de600a6238"
+  "fingerprint": "f0e496a501d9c435e24e5a4e559d6fb2e7ed3904666870c7c1b3371109d16acc"
 }

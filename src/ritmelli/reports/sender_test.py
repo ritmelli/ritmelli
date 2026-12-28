@@ -128,13 +128,13 @@ def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
 def test_the_wait_the_server_asks_for_holds_up_to_a_limit_whatever_wakes_the_sender(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for saved, shown in ((OLDER, "3"), (OLDER, "2"), (YES, "2"), (YES, None)):
-        run = Run(monkeypatch, tmp_path)
+    for text, shown in (("2", "3"), ("2", "2"), ("3", "2"), ("3", None), ("4", "3")):
+        run, saved = Run(monkeypatch, tmp_path), Choice("on", text)
         run.sender = type(run.sender)(run.spool, run, run.code, shown, run.may)
         run.sender.start(saved)
         reopened = Installation(tmp_path)
         assert reopened.id is None and run.code.id is None
-        assert saved == OLDER or started(saved, None, "3", reopened.since) == Choice()
+        assert saved == OLDER or started(saved, None, text, reopened.since) == Choice()
     asked = [(429, 0.5), (429, 200_000.0), (429, 0.0), (503, 10.0), (503, 2700.0)]
     run = Run(monkeypatch, tmp_path, *starmap(Answer, asked), Answer(200, 3600), TAKEN)
     run.meanwhile = [partial(run.arrive, "b"), *[nothing] * 17]
@@ -385,21 +385,27 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
 
 def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -> Run:
     monkeypatch = cleanup.enter_context(pytest.MonkeyPatch.context())
+    joining = cleanup.enter_context(ExitStack())
     opened, *new = said
     asked, let_go = threading.Event(), threading.Event()
+
+    class Worker(threading.Thread):
+        @override
+        def start(self) -> None:
+            super().start()
+            joining.callback(self.join)
 
     def hung(*_: object) -> Answer:
         asked.set()
         let_go.wait()
         return OFFLINE
 
+    monkeypatch.setattr(sender, "Thread", Worker)
     monkeypatch.setattr(Server, "post", hung)
     spool, before = Spool(tmp_path), set(threading.enumerate())
     assert spool.put(REPORT)
     stuck = Sender(spool, http, Installation(tmp_path), "3", lambda _: True)
     stuck.start(opened)
-    for worker in set(threading.enumerate()) - before:
-        cleanup.callback(worker.join)
     cleanup.callback(let_go.set)
     stopping = cleanup.enter_context(ExitStack())
     stopping.callback(stuck.stop)
