@@ -44,6 +44,7 @@ def test_a_jump_while_playing_drops_the_kept_blocks_and_moves_at_its_first() -> 
 
 def test_after_a_jump_the_end_is_the_load_s_and_a_jump_at_the_end_plays() -> None:
     parts = playing()
+    parts.deck.decoded = 1, 98.0
     parts.inbox.append(Jump(2, 0, 2, 30.0))
     parts.mixer.render()
     assert parts.play(0.5) == [0.5]

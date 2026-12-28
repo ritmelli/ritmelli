@@ -13,5 +13,5 @@
     {"file": "src/ritmelli/features/queue/skip_test.py", "rule": "uv run pytest", "time": "2026-12-28T02:35:21+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/features/transition/on_audio_found_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T03:22:14+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "aaec157d63151e575cd8bf1d9e3755a3bdafc7fb7e1a674fe0e8b2989fd2f24d"
+  "fingerprint": "00298ab16212a9e0f98c0c9669bd5750f21165ca12ca0a0b5cba35fdee569122"
 }

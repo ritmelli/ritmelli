@@ -39,7 +39,7 @@ class Deck:
         self._missed: int | None = None
         self._played = 0
         self._start = 0.0
-        self.decoded: tuple[int, float | None] = (0, None)
+        self.decoded: tuple[int | None, float | None] = (None, None)
         self._end: tuple[int, int] | None = None
         self._fail: tuple[int, str] | None = None
         self._rewind: tuple[int, int] | None = None

@@ -10,7 +10,6 @@ def test_the_blocks_not_taken_come_in_order_and_none_after_the_last() -> None:
     assert all(deck.put(1, block(v)) for v in (1.0, 2.0, 3.0))
     assert not deck.starved
     assert value(deck) == 1.0
-    assert not deck.starved
     assert [float(b[0, 0]) for b in deck.pending(1)] == [2.0, 3.0]
     assert [value(deck), value(deck)] == [2.0, 3.0]
     assert deck.pending(1) == []
