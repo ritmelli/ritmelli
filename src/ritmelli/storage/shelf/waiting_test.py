@@ -1,11 +1,11 @@
 import json
 import os
-import platform
 import shutil
 from dataclasses import replace
 from errno import EACCES, ENOSPC
 from os import utime
 from pathlib import Path
+from platform import system
 from unittest.mock import DEFAULT, Mock, patch
 
 import pytest
@@ -104,22 +104,26 @@ def test_a_file_waits_for_a_possible_download(tmp_path: Path) -> None:
 
 
 def test_a_held_file_stays_listed_until_a_start_deletes_it(tmp_path: Path) -> None:
-    library = deleted(tmp_path, ONE)
-    audio = library / f"{ONE}.webm"
-    copy = shutil.copy2(audio, tmp_path)
+    library = deleted(tmp_path, ONE, TWO)
     listed = disk.read(library / "shelf.json")
-    held = patch.object(Path, "unlink", side_effect=PermissionError("held"))
-    with audio.open("rb") if platform.system() == "Windows" else held:
+    err = PermissionError(EACCES, "held")
+    held = patch("os.rename", wraps=os.rename, side_effect=(err, DEFAULT, err, err))
+    with (library / f"{ONE}.webm").open("rb") if system() == "Windows" else held:
+        notes = run.delete_waiting()
+        [name] = there(library)
+        audio = library / f"{name}.webm"
         with pytest.raises(PermissionError) as denied:
-            run.delete_audio(DeleteAudio(ONE, in_use=False), unheard)
-        note = f"library/{audio.name} waits for the next start. {denied.value}"
-        assert (run.delete_waiting(), there(library)) == ((note,), {ONE})
-        assert run.opened(tmp_path, State())[1] == (note,)
+            run.delete_audio(DeleteAudio(name, in_use=False), unheard)
+        for (note,) in (notes, run.opened(tmp_path, State())[1]):
+            assert note.startswith(f"library/{audio.name} waits for the next start. ")
+            assert str(denied.value.strerror) in note
     assert disk.read(library / "shelf.json") == listed
+    copy = shutil.copy2(audio, tmp_path)
     run.opened(tmp_path, State())
-    assert there(library) == set()
+    assert list(library.iterdir()) == [library / "shelf.json"]
     os.replace(copy, audio)
-    run.opened(tmp_path, State())
+    with patch.object(Path, "rename", side_effect=AssertionError):
+        run.opened(tmp_path, State())
     assert audio.exists()
 
 
@@ -138,26 +142,28 @@ def test_only_a_full_disk_allows_deletion_before_the_save(tmp_path: Path) -> Non
     assert there(library) == {ONE}
 
 
-def test_a_refused_save_keeps_replacements_and_new_requests(tmp_path: Path) -> None:
+@pytest.mark.parametrize("reopen", [False, True])
+def test_a_refused_save_keeps_files(tmp_path: Path, reopen: bool) -> None:
     library = tmp_path / "library"
-    shelf = saved(tmp_path, "held", "back", "asked", "third", "replaced", ONE, TWO)
-    copy = shutil.copy2(library / "replaced.webm", tmp_path)
+    shelf = saved(tmp_path, "held", "back", "asked", "third", "copy", ONE, TWO)
+    copy = shutil.copy2(library / "copy.webm", tmp_path)
     run.save_shelf(SaveShelf(()), unheard)
-    os.replace(copy, library / "replaced.webm")
-    run.delete_audio(DeleteAudio("replaced", in_use=False), unheard)
+    os.replace(copy, library / "copy.webm")
+    run.delete_audio(DeleteAudio("copy", in_use=False), unheard)
     with patch.object(run, "_protected", side_effect=AssertionError):
         run.save_shelf(SaveShelf(shelf[5:]), unheard)
-    asked = (DownloadAsked("youtube:asked", "T"),)
-    wanted = SaveShelf((*shelf[:2], shelf[4]), asked=asked)
-    dated = Mock(wraps=os.utime, side_effect=(OSError("held"), DEFAULT, DEFAULT))
-    with patch.object(os, "utime", dated):
-        refused(wanted)
-    assert (library / "replaced.webm").stat().st_mtime == 1
-    one, two = run.opened(tmp_path, State())[0][LibraryState].shelf
-    assert there(library) == {ONE, TWO, "replaced", "asked", "back"}
+    one, two = shelf[5:]
+    if reopen:
+        asked = (DownloadAsked("youtube:asked", "T"),)
+        wanted = SaveShelf((*shelf[:2], shelf[4]), asked=asked)
+        with patch("os.utime", wraps=utime, side_effect=(OSError(), DEFAULT, DEFAULT)):
+            refused(wanted)
+        assert (library / "copy.webm").stat().st_mtime == 1
+        one, two = run.opened(tmp_path, State())[0][LibraryState].shelf
+        assert there(library) == {ONE, TWO, "copy", "asked", "back"}
     refused(SaveShelf((one, replace(two, title="renamed"))))
     assert (library / f"{ONE}.webm").stat().st_mtime == 1
     run.opened(tmp_path, State())
     run.save_shelf(SaveShelf((two,)), unheard)
     run.delete_audio(DeleteAudio(ONE, in_use=False), unheard)
-    assert there(library) == {TWO, "replaced", "asked", "back"}
+    assert there(library) == {TWO, "copy"} | ({"asked", "back"} if reopen else set())

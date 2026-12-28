@@ -6,6 +6,7 @@ from contextlib import suppress
 from dataclasses import asdict, dataclass, fields, replace
 from errno import ENOSPC
 from pathlib import Path, PureWindowsPath
+from tempfile import mkdtemp
 
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.kernel import Emit, State, message, runs
@@ -195,12 +196,21 @@ def _let_go(now: Opened, name: str, /) -> None:
     if path and (seen := _seen(path)):
         if seen != each:
             return
-        path.unlink()
+        private = Path(mkdtemp(dir=now.here)) / each.file
+        try:
+            path.rename(private)
+            if _seen(private) != each:
+                return
+            private.unlink()
+        finally:
+            if os.path.lexists(private):
+                path.hardlink_to(private)
+                os.unlink(private)
+            private.parent.rmdir()
     del now.waiting[name]
 
 
 def delete_waiting() -> tuple[str, ...]:
-    """As the app opens, and as it closes once the sound let go of each file."""
     now = _opened()
     if now.undeletable or now.refused:
         return ()
@@ -215,7 +225,6 @@ def delete_waiting() -> tuple[str, ...]:
 
 
 def _delete(now: Opened, path: Path, /) -> None:
-    """Only a full disk needs the space before the shelf can be saved."""
     name = ntpath.normcase(path.name)
     if now.refused in (None, ENOSPC) and name in now.waiting:
         if name not in _protected(now, now.shelf.downloads):
@@ -287,9 +296,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
         raise
     now.shelf = now.on_disk = replace(now.shelf, waiting=kept)
     now.refused = None
-    if not copies:
-        return
-    protected = _protected(now, now.shelf.downloads)
+    protected = _protected(now, now.shelf.downloads) if copies else set[str]()
     for each in copies:
         _delete_copy(now, now.here / each.name, protected)
 

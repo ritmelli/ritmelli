@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -10,7 +11,7 @@ from ritmelli.kernel import Event, State
 from ritmelli.storage import disk
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import run
-from ritmelli.storage.shelf.downloaded_again_test import SONG, plays
+from ritmelli.storage.shelf.downloaded_again_test import SONG, files, plays
 from ritmelli.storage.shelf.file import STARTS
 from ritmelli.storage.shelf.waiting_test import deleted, refused, unheard
 
@@ -71,9 +72,7 @@ def test_a_row_of_another_shape_is_left_out_and_the_shelf_opens(tmp_path: Path) 
 
 
 @pytest.mark.parametrize("replaced", [False, True])
-def test_only_the_original_copy_goes_when_a_download_ends(
-    tmp_path: Path, replaced: bool
-) -> None:
+def test_a_download_removes_only_the_original(tmp_path: Path, replaced: bool) -> None:
     old = deleted(tmp_path, SONG.id) / WEBM.name
     run.delete_audio(IN_USE, unheard)
     save(VIDEO, LINK)
@@ -83,24 +82,23 @@ def test_only_the_original_copy_goes_when_a_download_ends(
     saved = SaveShelf((SONG,), (AudioFile(SONG.id, other.name),), ended=(LINK.ref,))
     run.save_shelf(saved, unheard)
     assert old.read_text("utf-8") == SONG.id
-    write = disk.write
 
-    def swap(path: Path, data: Any) -> None:
-        write(path, data)
+    def swap(path: Path, target: Path) -> None:
+        assert target.parent.parent == old.parent
         if replaced:
-            old.write_bytes(b"replacement")
+            disk.write_bytes(path, b"replacement")
+        os.rename(path, target)
 
-    with patch.object(disk, "write", swap):
+    with patch.object(Path, "rename", swap):
         run.save_shelf(BACK, unheard)
-    assert (old.exists(), plays()) == (replaced, "audio")
+    assert (len(files(tmp_path)), plays()) == (2 if replaced else 1, "audio")
     for _ in range(2):
         run.save_shelf(SaveShelf((SONG,), asked=(LINK,)), unheard)
         if not replaced:
             old.write_bytes(b"extra")
         run.save_shelf(LIVE, unheard)
-        assert (opened(tmp_path), old.exists(), plays()) == ((), replaced, "audio")
-    if replaced:
-        assert old.read_bytes() == b"replacement"
+        assert (opened(tmp_path), plays()) == ((), "audio")
+        assert old.read_bytes() == b"replacement" if replaced else not old.exists()
 
 
 @pytest.mark.parametrize("refuse", [False, True])
@@ -112,9 +110,7 @@ def test_a_second_delete_keeps_a_replacement(tmp_path: Path, refuse: bool) -> No
     run.save_shelf(LIVE, unheard)
     save()
     run.delete_audio(IN_USE, unheard)
-    copy = tmp_path / "new"
-    copy.write_bytes(b"replacement")
-    copy.replace(old)
+    disk.write_bytes(old, b"replacement")
     if refuse:
         refused(BACK)
     else:
