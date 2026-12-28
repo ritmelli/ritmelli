@@ -116,7 +116,7 @@ def test_a_redirect_is_the_answer_and_https_takes_the_roots_of_the_port(
     assert asked == [(post.TIMEOUT, CONTEXT)]
 
 
-def test_a_post_reads_the_proxy_of_the_pc_good_or_bad_and_not_the_certificates_again(
+def test_a_post_reads_the_proxy_of_the_pc_and_not_the_certificates_again(
     dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server = Server("http://0123abcd@example.com/4512")

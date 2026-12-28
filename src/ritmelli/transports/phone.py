@@ -14,11 +14,13 @@ from ritmelli.transports.http_local import COOKIE, PHONE, REMOTE, Online, RoleOf
 
 SEEN_EVERY = Constant(300, "s", why="Each mark is a new rev that goes to every screen.")
 GONE_AFTER = Constant(
-    3, "s", why="A page back in view closes its stream and at once opens another."
+    3, "s", why="A reload, or a shorter look away, is not a phone that left."
 )
 
 clock = time.monotonic
 running_loop = asyncio.get_running_loop
+
+type CameBy = Callable[[set[str]], set[str]]
 
 
 def by_cookie(keeper: Keeper, /) -> RoleOf:
@@ -56,6 +58,27 @@ def by_address(keeper: Keeper, token: str, /) -> RoleOf:
         return Role.PC
 
     return role_of
+
+
+def noted(keeper: Keeper, role_of: RoleOf, /) -> tuple[RoleOf, CameBy]:
+    """Notes the host by which each phone comes, as its request arrives. A stream left
+    open notes nothing more: it can outlast the network it came by."""
+    visits: set[tuple[str, str]] = set()
+
+    def role_noted(request: web.Request, /) -> Role:
+        arrives = PHONE not in request
+        role = role_of(request)
+        if arrives and role is Role.PHONE:
+            visits.add((request[PHONE], request.host))
+        return role
+
+    def came_by(hosts: set[str], /) -> set[str]:
+        """The ones by which a phone still paired came. It forgets every other visit."""
+        paired = [each.id for each in keeper.snapshot().state[PairingState].phones]
+        visits.intersection_update((phone, host) for phone in paired for host in hosts)
+        return {host for _, host in visits}
+
+    return role_noted, came_by
 
 
 def online(keeper: Keeper, /) -> Online:

@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
-from ritmelli.storage.effects import AudioFile, SaveShelf
+from ritmelli.storage.effects import AudioFile, SaveShelf, SaveTurned
 from ritmelli.storage.shelf import run
 
 
@@ -138,13 +138,14 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
     untitled: dict[str, Json] = {"id": "fixture0002", "added": "2000"}
     records: list[Json] = [kept, "loose", untitled]
     theme: dict[str, Json] = {"dark": True}
+    left: list[dict[str, Json]] = [{"ref": e, "label": e, "starts": 0} for e in "abcd"]
     shelf_file: dict[str, Json] = {
         "version": 1,
         "records": records,
         "imported": [],
         "theme": theme,
     }
-    disk.write(target, shelf_file)
+    disk.write(target, {**shelf_file, "downloads": [*left[:3]]})
     events: list[Event] = []
     state, notes = run.opened(tmp_path, State())
     [record] = state[LibraryState].shelf
@@ -156,11 +157,13 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
         raise PermissionError(13, "held by another program")
 
     monkeypatch.setattr(disk, "write", held)
+    asked = SaveShelf((renamed, new), (audio,), (DownloadAsked("d", "d"),), ("b",))
     with pytest.raises(PermissionError):
-        run.save_shelf(SaveShelf((renamed, new), (audio,)), events.append)
+        run.save_shelf(asked, events.append)
     monkeypatch.undo()
     run.save_shelf(SaveShelf((renamed, new)), events.append)
 
+    assert events == [SaveTurned("library/shelf.json", e) for e in (True, False)]
     assert notes == (
         "library/shelf.json: record 2 (None) is kept in the file and not shown. It is not a JSON object.",
         "library/shelf.json: record 3 (fixture0002) is kept in the file and not shown. The argument title is missing.",
@@ -173,6 +176,7 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
             "loose",
             untitled,
         ],
+        "downloads": [{**left[0], "starts": 1}, {**left[2], "starts": 1}, left[3]],
     }
 
 
@@ -189,7 +193,7 @@ def test_a_shelf_file_that_does_not_open_is_never_saved_nor_anything_before_open
     with pytest.raises(RuntimeError, match=r"^storage is not opened: "):
         run.save_shelf(SaveShelf(()), events.append)
     reasons = {
-        '{"version": 2, "records": [], "imported": []}': "its version 2 is newer than 1",
+        '{"version": 2, "records": [], "imported": [], "downloads": [{"ref": "a", "label": "A", "starts": 0}]}': "its version 2 is newer than 1",
         '{"version": 1, "records": {}, "imported": []}': "its records is not a list",
         '{"version": 1, "records": []}': "it has no imported",
         '{"version": 1, "records": [], "imported": [["fixture0001"]]}': "its imported holds a list or an object",
@@ -201,7 +205,7 @@ def test_a_shelf_file_that_does_not_open_is_never_saved_nor_anything_before_open
         with pytest.raises(RuntimeError) as refused:
             run.save_shelf(SaveShelf(state[LibraryState].shelf), events.append)
         blocked = f"library/shelf.json does not open: {reasons[text]}. It is kept as it is, and the shelf is not saved in this run"
-        assert (notes, str(refused.value)) == ((blocked,), blocked)
+        assert (notes, str(refused.value), run.left()) == ((blocked,), blocked, ())
         assert [record.id for record in state[LibraryState].shelf] == ["fixture0001"]
         assert (here / "shelf.json").read_text(encoding="utf-8") == text
         assert (here / "library.json").read_bytes() == old

@@ -129,6 +129,7 @@ class Feed(NamedTuple):
     repeat: bool
     tag: str | None = None
     keep_waveform: bool = False
+    retry_before: float = 0.0
 
     def saved(self, stream: str) -> Self:
         return self._replace(stream=stream, measure=False, keep_waveform=False)
@@ -217,6 +218,11 @@ class Reading:
         self.shift = 0
         self.bent: tuple[int, Sequence[float]] | None = None
 
+    def failed_download(self, deck: Deck) -> None:
+        if self.feed.seconds + self.count * BLOCK / RATE < self.feed.retry_before:
+            deck.cut_generation = self.feed.generation
+            self.kept = None
+
     def second(self) -> float:
         bent, block = self.bent, self.count - len(self.waiting)
         if bent is None or block < bent[0]:
@@ -249,6 +255,7 @@ class Feeder:
         self._prepared: dict[int, int] = {}
         self._cued: tuple[int, float] | None = None
         self._swaps: dict[int, tuple[str, float]] = {}
+        self._saved: int | None = None
         self._measures = measures
         self._bending = Lock()
 
@@ -294,6 +301,7 @@ class Feeder:
         self.forget()
 
     def swap(self, feed: Feed, before: float) -> None:
+        self._saved = feed.generation
         self._swaps = {feed.generation: (feed.stream, before)}
 
     def bend(
@@ -381,7 +389,7 @@ class Feeder:
         finally:
             self._decoder = None
             decoder.close()
-        rewound = bool(frames) and self._until(feed, partial(self._rewound, reading))
+        rewound = reading.sent and self._until(feed, partial(self._rewound, reading))
         return reading.feed if rewound else None
 
     def _read(self, reading: Reading, decoder: Swappable) -> tuple[int, str]:
@@ -415,6 +423,7 @@ class Feeder:
             whole = False
             if isinstance(reading.feed.stream, Growing):
                 frames = 0
+                reading.failed_download(self._deck)
         finally:
             if accumulator is not None:
                 accumulator.flush()
@@ -492,11 +501,15 @@ class Feeder:
         self._serve(reading)
         if reading.waiting and self._drained(reading):
             self._deck.end(reading.feed.generation, reading.sent)
-        return self._deck.clear_end()
+        return self._deck.clear_end() and self._deck.failed is None
 
     def _serve(self, reading: Reading) -> None:
         reading.measuring.aim()
         generation = reading.feed.generation
+        if self._deck.cut_generation == generation:
+            if self._saved != generation:
+                return
+            self._deck.cut_generation = None
         if self._keeping != generation:
             reading.kept = None
         elif reading.kept is None:

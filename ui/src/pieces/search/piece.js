@@ -1,4 +1,5 @@
 import { notice, noticeDone } from "../../notice.js";
+import { alone, ofPress } from "../../presses.js";
 import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
@@ -8,9 +9,9 @@ import { LINK } from "../link.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
-import { quick, short as shortSound } from "../quick/piece.js";
+import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
-import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { downloadOf, paintSave, pressSave, saveButton, saveLook, videoOf } from "../save/button.js";
 import { seen } from "../seen.js";
 import "../sheen.js";
 import { askRecordMenu, HAS_MENU } from "../shelf/menu.js";
@@ -28,6 +29,7 @@ import { splitTitle } from "../title.js";
  *   dry: number, more: boolean, stuck: boolean, end: boolean}} Looked
  */
 
+const MOST_TAPS = 10;
 const PAUSE_MS = 600;
 const FEWEST = 3;
 const PAGE = 20;
@@ -36,7 +38,6 @@ const DRY = 2;
 const PASTED = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
 const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
-const NARROW = matchMedia("(max-width: 899.98px)");
 const COMPACT = matchMedia("(max-width: 999.98px)");
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
@@ -111,6 +112,50 @@ export function cancels(target) {
 }
 
 /**
+ * A tap can click a different result or button if the list moves before release. Match by ref and action so a
+ * redraw of the same result keeps its tap. WebKit reports a tap as a mouse click, so remember which pointer lifted.
+ * A real mouse needs no check and can click before pointerup while another mouse button is down.
+ * @param {HTMLElement} roll
+ */
+function guardTaps(roll) {
+  /** @param {EventTarget | null} target */
+  const named = (target) => {
+    const at = target instanceof Element ? target : null;
+    return { ref: at?.closest("li[data-ref]")?.getAttribute("data-ref"), button: at?.closest("button")?.classList[0] };
+  };
+  /** @type {Map<number, {event: PointerEvent, on: ReturnType<typeof named>}>} */
+  const taps = new Map();
+  /** @type {number | undefined} */
+  let lifted;
+  document.addEventListener("pointerdown", (event) => {
+    lifted = undefined;
+    if (event.pointerType === "mouse") return;
+    taps.set(event.pointerId, { event, on: named(event.target) });
+    // Clicks can lag behind later taps, and some gestures never click.
+    if (taps.size > MOST_TAPS) taps.delete([...taps.keys()][0]);
+  }, true);
+  document.addEventListener("pointerup", (event) => {
+    lifted = event.pointerId;
+  }, true);
+  document.addEventListener("pointercancel", (event) => taps.delete(event.pointerId), true);
+  document.addEventListener("click", (event) => {
+    const id = event.buttons || ["touch", "pen"].includes(event.pointerType) ? event.pointerId : lifted;
+    if (id === undefined || !event.detail) return;
+    const tap = taps.get(id);
+    if (!tap) return;
+    taps.delete(id);
+    const { target, clientX, clientY } = tap.event;
+    if (target === document.documentElement || !roll.contains(/** @type {Node} */ (event.target))) return;
+    const { ref, button } = tap.on;
+    const clicked = named(ref || button ? event.target : document.elementFromPoint(clientX, clientY));
+    const beside = ref && !(button && clicked.button);
+    if (clicked.ref === ref && (clicked.button === button || beside)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -142,7 +187,7 @@ export function mount(root, { send, mirror, t }) {
   const watchers = [false, true].map((early) => new IntersectionObserver(
     (entries) => {
       if (early && lit && !shelf.hidden) return;
-      if (entries.some((each) => each.isIntersecting)) next();
+      if (entries.some((each) => each.isIntersecting)) alone(next);
     },
     { scrollMargin: early ? "0px 0px 600px 0px" : "0px" },
   ));
@@ -198,11 +243,11 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * Whether open results hold an entry of history, so a back closes them before their pane: on a narrow screen, in the
-   * Shelf pane of the phone, where they lie over the shelf. In another pane a back closes the pane.
+   * Whether open results hold an entry of history, so a back closes them before their pane: in the Shelf pane of the
+   * phone, where they lie over the shelf. In another pane a back closes the pane.
    */
   function holdsEntry() {
-    return NARROW.matches && pane === "shelf";
+    return pane === "shelf";
   }
 
   /** @param {string} text */
@@ -398,8 +443,24 @@ export function mount(root, { send, mirror, t }) {
     return true;
   }
 
+  /**
+   * The song a ref plays, by one text for a row, the deck and the queue. A ref of the shelf names its record, whose id
+   * is the id of its video. Any other plays its resolved video, or with none the video or link it names, and one that
+   * was downloaded gives the id of the record it brought, also after the record is deleted.
+   * @param {string} ref
+   * @param {string | null} [video]
+   */
+  function songOf(ref, video) {
+    if (ref.startsWith("shelf:")) return ref.slice("shelf:".length);
+    const named = video || videoOf(ref);
+    return downloadOf(mirror.state, named)?.record_id ?? named;
+  }
+
+  /** A row is on the deck when the deck names its video or its link, or plays its song. */
   function mark() {
     const deck = mirror.state.playback;
+    const track = deck?.track;
+    const playing = track && songOf(track.ref, track.video);
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
       const { video = "", title = "" } = save.dataset;
       const { look: saveState, percent } = saveLook(mirror.state, video);
@@ -409,8 +470,9 @@ export function mount(root, { send, mirror, t }) {
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
-      const rowStatus =
-        deck?.track && (deck.track.video === video || deck.track.ref === `youtube:${video}`) ? deck.status : "ended";
+      const ref = `youtube:${video}`;
+      const same = track?.video === video || track?.ref === ref || songOf(ref) === playing;
+      const rowStatus = deck && same ? deck.status : "ended";
       const failed = saveState === "retry";
       li.toggleAttribute("data-on-deck", rowStatus !== "ended");
       li.toggleAttribute("data-loading", rowStatus === "loading");
@@ -432,7 +494,7 @@ export function mount(root, { send, mirror, t }) {
       const record = mirror.state.library?.shelf.find((each) => each.id === key.dataset.id);
       if (!record) continue;
       const on = quick(record);
-      key.disabled = shortSound(record);
+      key.disabled = short(record);
       key.setAttribute("aria-pressed", String(on));
       key.title = t(key.disabled ? "quick.title" : on ? "shelf.remove_quick" : "shelf.add_quick");
     }
@@ -443,9 +505,9 @@ export function mount(root, { send, mirror, t }) {
     const items = mirror.state.queue?.items ?? [];
     for (const queue of /** @type {NodeListOf<HTMLElement>} */ (roll.querySelectorAll(".queue"))) {
       const { ref = "", title = "" } = queue.dataset;
-      const video = videoOn(mirror.state, ref);
+      const song = songOf(ref);
       const same = (/** @type {(typeof items)[number]} */ each) =>
-        each.ref === ref || (video !== "" && videoOn(mirror.state, each.ref, each.video) === video);
+        each.ref === ref || songOf(each.ref, each.video) === song;
       const queued = items.some(same);
       queue.toggleAttribute("data-queued", queued);
       queue.setAttribute("aria-label", t(queued ? "search.result.queued_label" : "search.result.queue", { title }));
@@ -464,6 +526,7 @@ export function mount(root, { send, mirror, t }) {
     const video = videoOf(ref);
     const id = ref.startsWith("shelf:") ? ref.slice("shelf:".length) : "";
     const li = document.createElement("li");
+    li.dataset.ref = ref;
     const line = made(video || id ? "button" : "div", "line");
     const from = link ? t("search.pasted_link") : (channel ?? t("search.result.no_channel"));
     const words = made("span", "words");
@@ -471,10 +534,7 @@ export function mount(root, { send, mirror, t }) {
     sub.append(made("span", "lamp"), made("span", "from", from));
     words.append(Object.assign(made("span", "title", title), { title: name }), sub);
     line.append(cover({ ref, title: link && !thumb ? from : title, thumb }, false), words);
-    if (duration) {
-      sub.append(made("span", "time", `· ${clock(duration)}`));
-      line.append(made("span", "time", clock(duration)));
-    }
+    if (duration) sub.append(made("span", "time", `· ${clock(duration)}`));
     li.append(line);
     if (!video && !id) return li;
     if (lit) line.append(Object.assign(made("span", "play"), { innerHTML: icon("play") }));
@@ -558,7 +618,6 @@ export function mount(root, { send, mirror, t }) {
     return HAS_MENU ? [options, tick] : [tick];
   }
 
-  const short = lit ? COMPACT : NARROW;
   /** Writes the prompt of the pane, the width and YouTube down in the field, and names the field with the same text. */
   const showPrompt = () => {
     const key = youtubeDown
@@ -567,7 +626,7 @@ export function mount(root, { send, mirror, t }) {
         ? "search.prompt_song"
         : pane === "shelf"
           ? "search.prompt_shelf"
-          : short.matches
+          : COMPACT.matches
             ? "search.prompt_short"
             : "search.prompt";
     const words = t(key);
@@ -587,7 +646,7 @@ export function mount(root, { send, mirror, t }) {
     showPrompt();
   }
 
-  short.addEventListener("change", showPrompt);
+  COMPACT.addEventListener("change", showPrompt);
   pick(".pill .short").textContent = t("search.pill_short");
   pick(".pill .badge > span").textContent = t("search.youtube_down.badge");
   showDown();
@@ -612,7 +671,7 @@ export function mount(root, { send, mirror, t }) {
   show();
   const clear = pick(".clear");
   clear.title = t("search.clear");
-  short.addEventListener("change", () => {
+  COMPACT.addEventListener("change", () => {
     if (document.activeElement === clear && !seen(clear)) input.focus();
   });
   clear.addEventListener("click", () => {
@@ -628,9 +687,9 @@ export function mount(root, { send, mirror, t }) {
     const text = input.value.trim();
     if (PASTED.test(text)) look(text);
     else if (text.length >= FEWEST) {
-      timer = setTimeout(() => {
+      timer = setTimeout(ofPress(() => {
         if (fresh(text)) look(text);
-      }, PAUSE_MS);
+      }), PAUSE_MS);
     }
   });
   form.addEventListener("submit", (event) => {
@@ -645,6 +704,7 @@ export function mount(root, { send, mirror, t }) {
     if (event.pointerType !== "touch" || document.activeElement !== input) return;
     if (!form.contains(/** @type {Node} */ (event.target))) input.blur();
   }, true);
+  guardTaps(roll);
   retry.addEventListener("click", next);
   pill.addEventListener("click", open);
   esc.addEventListener("click", shut);

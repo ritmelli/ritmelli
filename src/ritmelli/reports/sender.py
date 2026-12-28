@@ -1,10 +1,9 @@
-"""The thread that sends the reports that wait in the spool, and that draws and forgets
-the installation code as the person chooses. A failure never reaches the person: the
-journal counts it, and a report the server may still take waits on disk."""
+"""The thread that sends the reports that wait in the spool. A failure never reaches the
+person: the journal counts it, and a report the server may still take waits on disk."""
 
 import math
 from collections.abc import Callable, Iterator
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from time import monotonic, sleep, time
 from typing import NamedTuple, override
 
@@ -17,6 +16,7 @@ from ritmelli.reports.installation import Installation
 from ritmelli.reports.post import Server, Withdrawn
 from ritmelli.reports.report import Report
 from ritmelli.reports.spool import PAUSE, Spool
+from ritmelli.storage import disk
 
 NAME = "ritmelli-reports"
 RETRIES = tuple(
@@ -33,14 +33,8 @@ LONGEST_ASKED = Constant(
 
 
 class LastChoice(NamedTuple):
-    """What the person chose last, and how many times in this run it was not a yes. Each
-    of them still counts after the yes that follows it."""
-
     made: TelemetryState
-    noes: int
-
-    def then(self, made: TelemetryState, /) -> "LastChoice":
-        return LastChoice(made, self.noes + (made.choice != "on"))
+    ended: int = 0
 
 
 class Resting(list[Json]):
@@ -62,8 +56,7 @@ def _resting(given: Json, /) -> Json:
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
     all that wait, right before the post once more about that one, and again on the open
-    connection. A report that may not leave goes from the disk. shown is the version of
-    the usage text the app shows."""
+    connection. A report that may not leave goes from the disk."""
 
     def __init__(
         self,
@@ -79,39 +72,41 @@ class Sender:
         self._installation = installation
         self._shown = shown
         self._may = may
-        self._choice = self._settled = LastChoice(TelemetryState(), 0)
+        self._choice = self._settled = self._drawn_for = LastChoice(TelemetryState())
+        self._drawing = Lock()
         self._woken = Event()
         self._stopped = False
         self._failures = 0
         self._try_at = 0.0
 
     def start(self, telemetry: TelemetryState, /) -> None:
-        """telemetry is the choice the app opens with. With no yes in it, the code that
-        another run left goes first, with the reports that carry it."""
-        self._settled = LastChoice(telemetry, 0)
-        self._choice = self._choice.then(telemetry)
+        self._choice = LastChoice(telemetry, int(telemetry.choice != "on"))
+        self._settled = self._drawn_for = LastChoice(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
 
     def follow(self, telemetry: TelemetryState, /) -> None:
-        """For each state of the app, on the kernel thread: it only keeps the choice and
-        wakes the thread, which does the rest."""
         if telemetry != self._choice.made:
-            self._choice = self._choice.then(telemetry)
-            self._woken.set()
+            ends = telemetry.choice != "on" or agreed(telemetry, self._shown)
+            self._choice = LastChoice(telemetry, self._choice.ended + ends)
+            self.wake()
 
     def wake(self) -> None:
-        """For a new report. A wait after a failure stays as long as it was."""
+        """For a new report or another choice of the person. A wait after a failure
+        stays as long as it was."""
         self._woken.set()
 
     def stop(self) -> None:
-        """Does not wait for the network: what did not leave stays on disk. The next run
-        knows only the last choice, so one that the thread, held in a post, did not see
-        takes the code back here. So does a code the disk refused to delete or to write.
-        After a yes, the app then asks the person again."""
+        """Wait up to the disk retry limit for cleanup, never for the network."""
         self._stopped = True
         self._woken.set()
-        if self._settled != self._choice or self._installation.id is None:
-            self._take_back()
+        closing = Thread(target=self._close, name=NAME, daemon=True)
+        closing.start()
+        closing.join(disk.TRIES * disk.STEP)
+
+    def _close(self) -> None:
+        with self._drawing:
+            if self._drawn_for != self._choice or self._installation.id is None:
+                self._take_back()
 
     def _run(self) -> None:
         """Never sleeps past the last of RETRIES: a report whose file the disk refused
@@ -128,10 +123,10 @@ class Sender:
 
     def _turn(self) -> float:
         """Sends one report, if there is one and its time came, and gives the seconds to
-        the next turn. A choice made since the turn began starts another one. The sound
-        runs between the read of the queue and the envelope."""
-        choice = self._choice
-        self._settle(choice)
+        the next turn. The sound runs between the queue and the envelope."""
+        self._settle(self._choice)
+        if self._stopped:
+            return 0.0
         report = self._oldest()
         if report is None:
             return math.inf
@@ -143,18 +138,17 @@ class Sender:
         return 0.0
 
     def _settle(self, choice: LastChoice, /) -> None:
-        """A yes of this run to the usage text the app shows draws another code, also
-        with no no before it: what happened while that text had no answer comes before
-        the code."""
-        if choice.noes > self._settled.noes:
+        if choice.ended > self._settled.ended:
             self._take_back()
-        due = self._installation.id is None or choice.made != self._settled.made
-        if due and agreed(choice.made, self._shown):
-            self._installation.draw()
+        if self._installation.id is None and agreed(choice.made, self._shown):
+            with self._drawing:
+                self._installation.draw(
+                    lambda: not self._stopped and self._choice == choice
+                )
+                self._drawn_for = choice
         self._settled = choice
 
     def _take_back(self) -> None:
-        """The code goes first: with it gone, no report that carries it may leave."""
         self._installation.forget()
         self._spool.clear()
 
@@ -169,20 +163,18 @@ class Sender:
         return oldest
 
     def _send(self, report: Report, /) -> None:
-        """A choice made since the turn began holds the report back, also on the open
-        connection, and the next turn says whether it leaves."""
         now = time()
         envelope = report.envelope(now)
 
         def may() -> bool:
-            return self._may(report) and self._choice == self._settled
+            return self._may(report) and self._choice is self._settled
 
         try:
             if not may():
                 raise Withdrawn
             status, asked = self._server.post(envelope, may)
         except Withdrawn:
-            if self._choice == self._settled:
+            if self._choice is self._settled:
                 self._spool.drop(report.id)
             return
         wait = min(asked, LONGEST_ASKED)

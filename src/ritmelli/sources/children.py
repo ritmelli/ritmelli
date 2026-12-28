@@ -212,15 +212,27 @@ def ask_reserve(name: str, request: Mapping[str, Any], timeout: float) -> Any:
             live.child.kill("late" if live.missed else "app")
 
 
+def _expire(child: Child, left: Callable[[], float], expired: list[Child]) -> None:
+    while (seconds := left()) > 0:
+        if child.wait(seconds) is not None:
+            return
+    expired.append(child)
+    child.kill("late")
+
+
 def once(
     name: str,
     request: Mapping[str, Any],
-    timeout: float | None,
+    timeout: float | Callable[[], float] | None,
     progress: Callable[[float], None],
     done: Callable[[Any], None],
 ) -> None:
+    """The child ends after `timeout` seconds. A function gives the seconds until it is
+    asked again, and the child ends once it gives none."""
     answering = Lock()
-    late = math.inf if timeout is None else clock() + timeout - LATE_MARGIN
+    expired: list[Child] = []
+    fixed = None if callable(timeout) else timeout
+    late = math.inf if fixed is None else clock() + fixed - LATE_MARGIN
 
     def finish(outcome: Any) -> None:
         if answering.acquire(blocking=False):
@@ -228,7 +240,8 @@ def once(
 
     def heard(line: str | None) -> None:
         if line is None:
-            gone = SourceLate if clock() >= late else SourceGone
+            killed = any(child.cause == "late" for child in expired)
+            gone = SourceLate if killed or clock() >= late else SourceGone
             finish(gone(f"the {name} source quit without an answer"))
             return
         answer: dict[str, Any] = json.loads(line)
@@ -238,7 +251,10 @@ def once(
             failed = "error" in answer
             finish(SourceFailed(answer["error"]) if failed else answer["result"])
 
-    child = _child(name, heard, timeout)
+    child = _child(name, heard, fixed)
+    if callable(timeout):
+        moving = (child, timeout, expired)
+        Thread(target=_expire, args=moving, daemon=True).start()
     try:
         child.send(json.dumps({"id": next(numbers), **request}))
     except OSError as error:

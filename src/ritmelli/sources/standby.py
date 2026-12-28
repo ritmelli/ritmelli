@@ -8,6 +8,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future, wait
 from dataclasses import dataclass
+from math import inf
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -17,6 +18,7 @@ from ritmelli import diagnostics
 from ritmelli.audio.growing import Growing
 from ritmelli.features.queue.ops.video_id import VIDEO
 from ritmelli.kernel import Constant
+from ritmelli.ports.ffmpeg.tuning import FREEZE_S
 from ritmelli.sources import children
 from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
@@ -24,9 +26,28 @@ KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the n
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
 RECHECK = Constant(
-    0.25, "s", why="Release a worker when the queue changes during a download."
+    0.25, "s", why="See soon that the queue or the deck changed during a download."
+)
+SEEK = Constant(
+    2, "s", why="A seek closes the file for 0.05 s. The old decoder has EXIT_S to end."
 )
 HANDLED = (OSError, KeyError, TypeError, children.SourceFailed)
+
+
+class Life:
+    """A recent reader and fresh bytes can extend the initial deadline."""
+
+    def __init__(self, seconds: float, ready: Future[Growing | None]) -> None:
+        self.piece = children.clock()
+        self._limit = self.piece + seconds
+        self._ready = ready
+
+    def left(self) -> float:
+        now = children.clock()
+        stream = self._ready.result() if self._ready.done() else None
+        read = stream.last_read if stream is not None else -inf
+        needed = min(read + SEEK, self.piece + FREEZE_S)
+        return min(max(self._limit, needed) - now, RECHECK)
 
 
 @dataclass
@@ -73,6 +94,7 @@ def _report(target: str, error: Exception) -> None:
 def _download(target: str, timeout: float) -> Pending:
     folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
     pending = Pending(folder, Future(), Future())
+    life = Life(timeout, pending.ready)
     file = Path(folder.name) / f"{target}.webm" if VIDEO.fullmatch(target) else None
     request = {
         "op": "download",
@@ -88,6 +110,7 @@ def _download(target: str, timeout: float) -> Pending:
                 if stat.S_ISREG(info.st_mode) and info.st_size:
                     pending.ready.set_result(Growing(str(file)))
         if pending.ready.done() and (stream := pending.ready.result()) is not None:
+            life.piece = children.clock()
             stream.notify()
 
     def finish(answer: Mapping[str, Any] | children.SourceFailed) -> None:
@@ -104,7 +127,7 @@ def _download(target: str, timeout: float) -> Pending:
         pending.answer.set_result(answer)
 
     try:
-        children.once("youtube", request, timeout, progress, finish)
+        children.once("youtube", request, life.left, progress, finish)
     except OSError as error:
         folder.cleanup()
         error.add_note("the child did not start")

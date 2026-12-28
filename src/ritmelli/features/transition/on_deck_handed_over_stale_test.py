@@ -8,6 +8,7 @@ from ritmelli.features.transition.on_deck_handed_over import deck_handed_over
 from ritmelli.features.transition.on_deck_handed_over_test import (
     HANDED,
     ONE,
+    SIMILAR,
     THREE,
     TWO,
 )
@@ -33,3 +34,16 @@ def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None
     assert handed[QueueState].items == (THREE,)
     video = TWO.ref.removeprefix("youtube:")
     assert handed[PlaybackState].track == Track(TWO.ref, "Two", video=video)
+    changed = dropped.state.put(QueueState((replace(SIMILAR, qid=TWO.qid), THREE)))
+    started = deck_handed_over(changed, HANDED).state
+    clip = Track(TWO.ref, "Two", video=video, similar=True)
+    assert started[PlaybackState].track == clip
+    assert started[QueueState].items == (THREE,)
+
+
+def test_a_moved_similar_entry_stays_between_two_chosen_as_the_first_comes_in() -> None:
+    moved = replace(SIMILAR, qid="q5", pinned=True)
+    queue = QueueState(items=(TWO, moved, THREE, SIMILAR))
+    armed = replace(ARMED, armed=Armed(TWO, PLAN))
+    handed = deck_handed_over(PLAYING.put(queue).put(armed), HANDED).state
+    assert handed[QueueState].items == (moved, THREE)
