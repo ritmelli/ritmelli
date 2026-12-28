@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/storage/shelf/run.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T16:04:26+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "4a6d76b3cb8519e27b3e772133db5a4e6257345f961fad636ed9b788dc33b717"
+  "fingerprint": "09aefebd658e2360ecd726e010aa3a5b3515455cd71dc946501aef7feea76f82"
 }

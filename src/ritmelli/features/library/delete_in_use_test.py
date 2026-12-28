@@ -43,6 +43,12 @@ def test_the_file_of_the_record_the_analysis_reads_waits_for_its_end() -> None:
     waiting = deleted.state[LibraryState]
     assert waiting.removed == (other, Removed(THREE, ("r1", "r2")))
     back = replace(waiting, shelf=(ONE, TWO, THREE))
+    again = run(deleted.state.put(back), Delete("r3"))
+    assert again.state[LibraryState].removed == waiting.removed
+    assert again.effects == (
+        SaveShelf((ONE, TWO)),
+        DeleteAudio("r3", in_use=False, analyzing=True),
+    )
     ended = analysis_ended(deleted.state.put(back), "r3")
     assert ended.effects == (DeleteAudio("r3", in_use=False),)
     assert ended.state[LibraryState].removed == (other,)

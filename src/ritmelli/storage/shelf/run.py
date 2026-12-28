@@ -36,6 +36,7 @@ class Opened:
     files: dict[str, str]
     cited: set[str]
     undeletable: str | None
+    analyzing: str | None = None
     removed: dict[str, set[Path]] = field(default_factory=dict[str, set[Path]])
     playing: dict[str, set[str]] = field(default_factory=dict[str, set[str]])
     pending: dict[str, Path] = field(default_factory=dict[str, Path])
@@ -170,7 +171,10 @@ def left(but: float | None = None, /) -> tuple[DownloadAsked, ...]:
 
 
 def _delete(now: Opened, path: Path, /) -> None:
-    if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records):
+    held = {
+        ntpath.normcase(each.name) for paths in now.removed.values() for each in paths
+    }
+    if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records) | held:
         path.unlink(missing_ok=True)
 
 
@@ -221,7 +225,9 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
 def find_audio(effect: FindAudio, emit: Emit, /) -> None:
     now = _opened()
     if path := _found(now, effect.record):
-        if effect.lane and effect.lane != "library.analyze":
+        if effect.lane == "library.analyze":
+            now.analyzing = ntpath.normcase(path)
+        elif effect.lane:
             now.playing.setdefault(effect.record, set()).add(ntpath.normcase(path))
         emit(AudioFound(effect, str(path)))
     else:
@@ -235,7 +241,9 @@ def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
         raise RuntimeError(f"no audio file is deleted in this run: {now.undeletable}")
     for path in now.removed.pop(effect.record, set()):
         key = ntpath.normcase(path)
-        if effect.in_use and key in now.playing.setdefault(effect.record, {key}):
+        if effect.analyzing and key == now.analyzing:
+            now.removed.setdefault(effect.record, set()).add(path)
+        elif effect.in_use and key in now.playing.setdefault(effect.record, {key}):
             now.pending[key] = path
         else:
             _delete(now, path)

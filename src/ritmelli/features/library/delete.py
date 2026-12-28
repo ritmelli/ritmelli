@@ -74,7 +74,10 @@ class Delete(Command):
         ref = f"shelf:{self.id}"
         record = next(each for each in library.shelf if each.id == self.id)
         analyzing = library.analyzing == self.id
-        if analyzing:
+        wait = analyzing and not any(
+            each.record.id == self.id for each in library.removed
+        )
+        if wait:
             earlier = library.shelf[: library.shelf.index(record)]
             removed = Removed(record, tuple(each.id for each in earlier))
             library = replace(library, removed=(*library.removed, removed))
@@ -85,8 +88,8 @@ class Delete(Command):
         ordered = order_by_tempo(handed.state)
         left = ordered.state
         saved = (SaveShelf(shelf), *handed.effects)
-        deleted = DeleteAudio(self.id, in_use(state, ref))
-        effects = saved if analyzing else (*saved, deleted)
+        deleted = DeleteAudio(self.id, in_use(state, ref), analyzing=analyzing)
+        effects = saved if wait else (*saved, deleted)
         if record.lufs is not None and record.youtube_id is not None:
             video = f"youtube:{record.youtube_id}"
             loudness = loudness_for(left, video, record.lufs)

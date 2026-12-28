@@ -81,6 +81,7 @@ def test_the_mock_keeps_each_delete_and_each_release_and_emits_nothing() -> None
     delete_audio(delete, events.append)
     audio_released(release, events.append)
     assert (deleted, released, events) == ([delete], [release], [])
+    assert not deleted[0].analyzing
 
 
 def test_the_mock_finds_the_audio_of_a_record_and_misses_mock_missing() -> None:

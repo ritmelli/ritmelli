@@ -10,6 +10,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Effect, Event, State
 from ritmelli.ports.analysis.effects import AnalyzeTrack, TrackAnalyzed
 from ritmelli.storage.effects import (
+    AudioFile,
     AudioFound,
     AudioReleased,
     DeleteAudio,
@@ -106,3 +107,32 @@ def test_a_save_during_analysis_keeps_only_the_new_file_after_both_readers_finis
     reopened, _ = run.opened(tmp_path, State())
     [record] = reopened[LibraryState].shelf
     assert (record.id, plays(), files(tmp_path)) == (SONG.id, "b.webm", {"b.webm"})
+
+
+def test_deleting_a_new_copy_does_not_wait_for_analysis_of_the_first(
+    tmp_path: Path,
+) -> None:
+    run.opened(tmp_path, State())
+    download(tmp_path, "a.webm")
+    job = AnalyzeTrack(SONG.id, _stream("library.analyze"), lane="library.analyze")
+    library = LibraryState(shelf=(SONG,), analyzing=SONG.id)
+    first = send(State().put(library), Delete(SONG.id))
+    _store(first.effects)
+    download(tmp_path, "b.webm")
+    back = replace(first.state[LibraryState], shelf=(SONG,))
+    second = send(first.state.put(back), Delete(SONG.id))
+    _store(second.effects)
+    assert files(tmp_path) == {"a.webm"}
+
+    download(tmp_path, "c.webm")
+    _store((SaveShelf((SONG,), (AudioFile(SONG.id, "a.webm"),)),))
+    assert files(tmp_path) == {"a.webm", "c.webm"}
+    playing = _stream("deck.load")
+    third = send(second.state.put(back).put(DECK), Delete(SONG.id))
+    _store(third.effects)
+    assert files(tmp_path) == {"a.webm", "c.webm"}
+    _release(playing)
+    assert files(tmp_path) == {"a.webm"}
+    _store(track_analyzed(third.state, TrackAnalyzed(job, None, None, None)).effects)
+    reopened, _ = run.opened(tmp_path, State())
+    assert (reopened[LibraryState].shelf, files(tmp_path)) == ((), set())
