@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.ops.order_by_tempo_test import similar
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.enqueue import Enqueue
@@ -32,11 +33,16 @@ def test_shuffle_off_keeps_the_built_order_across_a_trial(during: bool) -> None:
         off = run(state if during else recover(state), Shuffle(False)).state
         return recover(off) if during else off
 
+    on = run(trial(QueueState((SIMILAR, MINE, OTHER))), Shuffle(True)).state
+    check_next(unshuffle(on), MINE, OTHER, SIMILAR)
+    on = run(trial(QueueState((SIMILAR, MINE, NEAR))), Shuffle(True)).state
+    check_next(unshuffle(run(on, Remove(NEAR.qid)).state), MINE, SIMILAR)
+    pinned = run(trial(QueueState((PINNED, MINE))), Shuffle(True)).state
+    assert recover(pinned)[QueueState].built_order == ("q1", "q2")
     third = Entry("q3", "youtube:queued00003", "Third")
     queue = QueueState((PINNED, third, OTHER, MINE), (), True, ("q2", "q3", "q4", "q1"))
     tried = trial(queue)
-    back = recover(tried)
-    off = run(tried if during else back, Shuffle(False)).state
+    off = run(tried if during else recover(tried), Shuffle(False)).state
     check_next(recover(off) if during else off, MINE, third, OTHER, PINNED)
     left = run(run(off, Move(MINE.qid, 1)).state, Remove(third.qid)).state
     check_next(recover(left) if during else left, MINE, OTHER, PINNED)
@@ -69,17 +75,17 @@ def test_moving_to_the_top_changes_recovery_even_with_one_visible_entry() -> Non
 @pytest.mark.parametrize("first", (True, False))
 def test_recovery_keeps_new_choices_and_excludes_removed_entries(first: bool) -> None:
     tried = trial(QueueState((SIMILAR, MINE, OTHER), next_qid=6))
-    removed = run(tried, Remove(MINE.qid)).state
     enqueue = Enqueue(youtube_id=MINE.ref.removeprefix("youtube:"), next=first)
-    added = run(removed, enqueue).state
+    added = run(run(tried, Remove(MINE.qid)).state, enqueue).state
     new = added[QueueState].items[0 if first else -1]
     empty = trial(QueueState((SIMILAR,), next_qid=6))
     queued = run(empty, enqueue)
     assert queued.result
     gone = run(queued.state, Remove(queued.result.qid)).state
-    waiting = gone[QueueState].waiting
-    assert isinstance(waiting, TryingSimilar)
-    assert not waiting.ahead and not waiting.built
+    assert gone[QueueState].waiting == empty[QueueState].waiting
+    wait = order_by_tempo(forget(queued.state, SIMILAR.ref)).state[QueueState].waiting
+    assert isinstance(wait, TryingSimilar) and wait.entry is None
+    assert not wait.ahead and not wait.built
     back = recover(added)
     check_next(back, *((new, SIMILAR, OTHER) if first else (SIMILAR, OTHER, new)))
     remove = Remove(OTHER.qid)

@@ -77,7 +77,7 @@ def _put_back(state: State, waiting: TryingSimilar, /) -> State:
     history, played = waiting.before.history, waiting.before.played
     if (entry := waiting.entry) and state[AutoplayState].on:
         items, order = list(queue.items), list(queue.built_order)
-        items.insert(sum(e.qid in waiting.ahead for e in items), entry)
+        items.insert(waiting.preceding(queue.items), entry)
         if queue.shuffle:
             order.insert(sum(qid in waiting.built for qid in order), entry.qid)
         queue = replace(queue, items=tuple(items), built_order=tuple(order))

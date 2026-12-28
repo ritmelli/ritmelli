@@ -2,7 +2,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Final, Self
 
-from ritmelli.features.queue.state import QueueState, Waiting
+from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.kernel import State
 
 type Ahead = frozenset[str]
@@ -24,6 +24,9 @@ class TryingSimilar(Waiting):
     def ordered(self, ahead: Ahead, built: Ahead) -> Self:
         return type(self)(self, self.before, ahead, built)
 
+    def preceding(self, items: tuple[Entry, ...], /) -> int:
+        return sum(item.qid in self.ahead for item in items)
+
     def edited(self, state: State, edit: Callable[[State], State]) -> State:
         waiting = Waiting(self.track, self.seconds, entry=self.entry)
         live = edit(state.put(replace(state[QueueState], waiting=waiting)))
@@ -32,13 +35,6 @@ class TryingSimilar(Waiting):
         saved = edit(State().put(self.before))[QueueState]
         held = type(self)(queue.waiting, saved, self.ahead, self.built)
         return live.put(replace(queue, waiting=held))
-
-
-def pinned_prefix(queue: QueueState) -> int:
-    wait = queue.waiting
-    if isinstance(wait, TryingSimilar) and wait.entry and wait.entry.pinned:
-        return sum(e.qid in wait.ahead for e in queue.items)
-    return 0
 
 
 def in_tempo(queue: QueueState, order: Order, kept: Order) -> QueueState:
