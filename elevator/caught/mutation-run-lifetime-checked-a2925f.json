@@ -1,7 +1,26 @@
 {
   "caught": [
     {"file": "tools/mutation/mutate.py", "rule": "packed-module-constants", "time": "2026-12-28T00:06:17+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "tools/mutation/mutate_copied_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T09:34:00+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "tools/mutation/mutate_copied_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T09:34:00+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/mutation/mutate.py", "rule": "uv run ruff format --check", "time": "2026-12-28T10:22:49+00:00", "tool": "ruff format"},
+    {"file": "tools/mutation/mutate_copied_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T10:22:49+00:00", "tool": "ruff format"},
+    {"file": "tools/mutation/mutate_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T10:24:07+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/mutation/mutate_startup_test.py", "rule": "text-read-without-encoding", "time": "2026-12-28T10:50:06+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "lock-base/values_test.py", "rule": "F401", "time": "2026-12-28T10:54:32+00:00", "tool": "ruff check"},
+    {"file": "lock-head/values_test.py", "rule": "F401", "time": "2026-12-28T10:54:32+00:00", "tool": "ruff check"},
+    {"file": "lock-base/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T10:54:32+00:00", "tool": "ruff format"},
+    {"file": "lock-head/values_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T10:54:32+00:00", "tool": "ruff format"},
+    {"file": "tools/mutation/mutate_startup_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T10:54:32+00:00", "tool": "ruff format"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"},
+    {"file": "lock-base/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnusedImport", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"},
+    {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T10:55:54+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "ada1f80e3c2ef38de13122109f3033776da80d11eee996fdec2bee77d2bd70eb"
+  "fingerprint": "6e8e551cfafbd7c952189aba997e17e9ff38f61f03f936e6f6e6f5726527eb7f"
 }

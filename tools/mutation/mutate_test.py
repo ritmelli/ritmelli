@@ -1,12 +1,12 @@
 import io
 import runpy
-import socket
 import subprocess
 import sys
 import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+from socket import create_server
 from typing import Any
 
 import mutate
@@ -150,12 +150,9 @@ if not (ready := Path("ready")).exists():
     time.sleep(30)
 """
 LISTENER = f"""import faulthandler, os, signal, subprocess, sys
-from pathlib import Path
 def test_listen():
-    if Path("stall").exists():
-        os.kill(os.getpgrp(), signal.SIGSTOP)
-    if Path("kill").exists():
-        faulthandler.register(signal.SIGUSR1)
+    if os.path.exists("stall"): os.kill(os.getpgrp(), signal.SIGSTOP)
+    if os.path.exists("kill"): faulthandler.register(signal.SIGUSR1)
     subprocess.check_call([sys.executable, "-c", {HOLDER!r}], start_new_session=True)
 """
 SLOW = "import time\n\n\ndef test_slow():\n    time.sleep(0.3)\n"
@@ -313,8 +310,7 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
         (tmp_path / path).write_text(text, "utf-8")
     assert mutate.survivors(tmp_path, "slow.py", set(), set()) == []
 
-    test = tmp_path / "slow_test.py"
-    test.write_text(LISTENER, "utf-8")
+    (test := tmp_path / "slow_test.py").write_text(LISTENER, "utf-8")
     ready, wait = tmp_path / "ready", subprocess.Popen[bytes].wait
 
     def stalled(process: subprocess.Popen[bytes], timeout: float) -> None:
@@ -339,8 +335,7 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
                 patch.setattr(subprocess.Popen, "wait", stalled)
                 patch.setattr(mutate, "TESTS_TIMEOUT", 2)
                 mutate.failure(tmp_path, [test])
-            port = int((tmp_path / "port").read_bytes())
-            socket.create_server(("127.0.0.1", port)).close()
+            create_server(("127.0.0.1", int((tmp_path / "port").read_bytes()))).close()
             (tmp_path / mode).unlink()
         assert mutate.failure(tmp_path, [test]) is None
         hook = """import os, select, signal, sys
@@ -352,16 +347,22 @@ def interrupt(pid, sig):
     if status.si_code == os.CLD_KILLED and status.si_status == signal.SIGTERM:
         Path("terminated").touch()
     kill(pid, sig)
-if sys.argv[1:2] == ["--pytest"] and Path("slow.py").read_bytes().strip() == b"pass":
-    select.select = lambda *args, wake=iter((False, True)): (next(wake),)
-    kill, os.kill = os.kill, interrupt
+if Path("slow.py").read_bytes().strip() == b"pass":
+    if sys.argv[0] == "-m" and Path("terminated").exists():
+        Path("interrupted").touch()
+        os.kill(os.getpid(), signal.SIGINT)
+    if sys.argv[1:2] == ["--pytest"] and not Path("terminated").exists():
+        select.select = lambda *args, wake=iter((False, True)): (next(wake),)
+        kill, os.kill = os.kill, interrupt
 """
         (tmp_path / "sitecustomize.py").write_text(hook, "utf-8")
         monkeypatch.setenv("PYTHONPATH", str(tmp_path))
-        with pytest.raises(RuntimeError, match="pytest supervision failed"):
-            mutate.survivors(tmp_path, "slow.py", {1}, set())
-        assert (tmp_path / "terminated").exists()
-        assert (tmp_path / "slow.py").read_text("utf-8") == "pass\n"
+        for marker in ("terminated", "interrupted"):
+            (tmp_path / "slow.py").write_text(files["slow.py"], "utf-8")
+            with pytest.raises(RuntimeError, match="pytest supervision failed"):
+                mutate.survivors(tmp_path, "slow.py", {1}, set())
+            assert (tmp_path / marker).exists()
+            assert (tmp_path / "slow.py").read_bytes() == b"pass\n"
 
 
 @pytest.mark.timeout(10)

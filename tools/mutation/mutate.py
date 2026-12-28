@@ -19,6 +19,7 @@ from fnmatch import fnmatchcase
 from itertools import pairwise
 from pathlib import Path
 from typing import cast
+from xml.etree.ElementTree import parse
 
 from ritmelli.ports.process.child import CREATE_SUSPENDED, terminate
 from ritmelli.ports.process.windows_job import WindowsJob, let_run, windows_job
@@ -247,8 +248,8 @@ def supervise(argv: list[str], limit: float, guard: bool) -> int:
     try:
         if guard:
             worker = subprocess.Popen(argv, start_new_session=True)
-            print(worker.pid, flush=True)
         else:
+            print(os.getpid(), flush=True)
             worker = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=sys.stderr)
         ran_before_stop = False
         while worker.poll() is None and not select.select([sys.stdin], [], [], 0.01)[0]:
@@ -261,8 +262,12 @@ def supervise(argv: list[str], limit: float, guard: bool) -> int:
             code = worker.wait(timeout=limit / 2)
             if requested and code == -timeout_signal:
                 return TEST_TIMEOUT
-        result = code if guard or not code else TEST_FAILED
-        return 1 if code < 0 or code == 2 else result
+        if guard or not code:
+            return 1 if code < 0 else code
+        failed = code == 1 and any(
+            node.tag in ("failure", "error") for node in parse(argv[-1]).iter()
+        )
+        return TEST_FAILED if failed else 1
     finally:
         deadline = time.monotonic() + limit / 2
         while left := Path("/proc/thread-self/children").read_bytes().split():
@@ -274,8 +279,7 @@ def supervise(argv: list[str], limit: float, guard: bool) -> int:
 
 def isolate(process: subprocess.Popen[bytes]) -> WindowsJob:
     try:
-        job = windows_job(process.pid)
-        if job is None:
+        if (job := windows_job(process.pid)) is None:
             raise OSError("Windows refused the job for pytest")
         let_run(process.pid)
         return job
@@ -299,8 +303,7 @@ def finish(process: subprocess.Popen[bytes], job: WindowsJob | None) -> None:
             child = process.communicate(timeout=TESTS_TIMEOUT * 0.75)[0]
         except subprocess.TimeoutExpired:
             stalled = True
-            pid = process.pid
-            terminate(-pid)
+            terminate(-process.pid)
             child = process.communicate(timeout=max(0, deadline - time.monotonic()))[0]
         if process.returncode < 0 and child:
             with contextlib.suppress(ChildProcessError):
@@ -328,11 +331,11 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
         return None
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
     windows = sys.platform == "win32"
-    if not windows:
-        pytest.append("--continue-on-collection-errors")
-        runner, limit = [sys.executable, "-B", __file__], str(TESTS_TIMEOUT)
-        pytest = [*runner, "--guard", limit, *runner, "--pytest", limit, *pytest]
-    with tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryFile() as output, tempfile.NamedTemporaryFile() as report:
+        if not windows:
+            pytest += ["--continue-on-collection-errors", "--junitxml", report.name]
+            runner, limit = [sys.executable, "-B", __file__], str(TESTS_TIMEOUT)
+            pytest = [*runner, "--guard", limit, *runner, "--pytest", limit, *pytest]
         process = subprocess.Popen(
             pytest,
             cwd=root,
@@ -342,8 +345,7 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
             start_new_session=not windows,
             creationflags=CREATE_SUSPENDED if windows else 0,
         )
-        job = isolate(process) if windows else None
-        expired = False
+        job, expired = isolate(process) if windows else None, False
         try:
             process.wait(timeout=TESTS_TIMEOUT)
         except subprocess.TimeoutExpired:
