@@ -293,7 +293,7 @@ def test_the_tests_of_the_folder_above_run_and_those_of_a_sibling_folder_do_not(
     assert mutate.survivors(tmp_path, "pkg/demo/same.py", {2}, set()) == []
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(20)
 def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -335,29 +335,39 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
             create_server(("127.0.0.1", int((tmp_path / "port").read_bytes()))).close()
             (tmp_path / mode).unlink()
         assert mutate.failure(tmp_path, [test]) is None
-        hook = """import os, pathlib, select, signal, sys
+        hook = """import os, select, signal, subprocess, sys
+from pathlib import Path
+case = os.getenv("CASE")
 def interrupt(pid, sig):
-    os.kill = kill
-    kill(pid, signal.SIGTERM)
+    subprocess.run(["kill", "-"+case, str(pid)], check=True)
     status = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
-    if status.si_code == os.CLD_KILLED and status.si_status == signal.SIGTERM:
-        pathlib.Path("terminated").touch()
+    if status.si_code == os.CLD_KILLED and sig == signal.SIGUSR1:
+        Path(case).touch()
     kill(pid, sig)
-if pathlib.Path("slow.py").read_bytes().strip() == b"pass":
-    if sys.argv[0] == "-m" and pathlib.Path("terminated").exists():
-        pathlib.Path("interrupted").touch()
+if Path("slow.py").read_bytes().strip() == b"pass":
+    if sys.argv[0] == "-c" and case in ("INT", "pending"):
+        Path(case).touch()
         os.kill(os.getpid(), signal.SIGINT)
-    if sys.argv[1:2] == ["--pytest"] and not pathlib.Path("terminated").exists():
-        select.select = lambda *args, wake=iter((False, True)): (next(wake),)
-        kill, os.kill = os.kill, interrupt"""
+    if sys.argv[1:2] == ["--pytest"] and case != "INT":
+        if case == "early":
+            Path(case).write_text(str(subprocess.Popen(["sleep", "30"]).pid))
+            os.kill(os.getppid(), signal.SIGKILL)
+            os.kill(os.getpid(), signal.SIGSTOP)
+        else:
+            select.select = lambda *a, wake=iter((case == "pending", True)): (next(wake),)
+            kill, os.kill = os.kill, interrupt"""
         (tmp_path / "sitecustomize.py").write_text(hook, "utf-8")
         monkeypatch.setenv("PYTHONPATH", str(tmp_path))
-        for marker in ("terminated", "interrupted"):
+        monkeypatch.setattr(mutate, "TESTS_TIMEOUT", 2)
+        for marker in ("TERM", "USR1", "INT", "pending", "early"):
+            monkeypatch.setenv("CASE", marker)
             (tmp_path / "slow.py").write_text(files["slow.py"], "utf-8")
-            with pytest.raises(RuntimeError, match="pytest supervision failed"):
+            error = subprocess.TimeoutExpired if marker == "early" else RuntimeError
+            with pytest.raises(error, match="pytest"):
                 mutate.survivors(tmp_path, "slow.py", {1}, set())
-            assert (tmp_path / marker).exists()
+            assert (tmp_path / marker).exists() == (marker != "pending")
             assert (tmp_path / "slow.py").read_bytes() == b"pass\n"
+        assert not Path("/proc", (tmp_path / "early").read_text("utf-8")).exists()
 
 
 @pytest.mark.timeout(10)

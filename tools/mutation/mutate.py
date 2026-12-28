@@ -53,6 +53,17 @@ WNOHANG = 1
 TEST_FAILED = 255
 CLEANUP_TIMEOUT = errno.ETIMEDOUT
 TEST_TIMEOUT = errno.EINTR
+PYTEST = """import os, signal, sys, threading
+stop, report = {signal.SIGUSR1}, sys.argv[-1]
+def timeout():
+    if signal.sigwaitinfo(stop).si_pid == os.getppid():
+        with open(report, "wb") as out: out.write(b"timeout")
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, stop)
+    signal.raise_signal(signal.SIGUSR1)
+signal.pthread_sigmask(signal.SIG_BLOCK, stop)
+threading.Thread(target=timeout, daemon=True).start()
+import pytest
+sys.exit(pytest.console_main())"""
 
 
 def collected(root: Path) -> list[str]:
@@ -242,31 +253,19 @@ def mutant(source: bytes, node: Node, new: str) -> bytes:
 
 
 def supervise(argv: list[str], limit: float, guard: bool) -> int:
-    if ctypes.CDLL(None).prctl(SET_CHILD_SUBREAPER, 1, 0, 0, 0):
+    libc = ctypes.CDLL(None)
+    if libc.prctl(SET_CHILD_SUBREAPER, 1, 0, 0, 0):
         raise OSError("cannot adopt programs started by pytest")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         if guard:
-            worker = subprocess.Popen(argv, start_new_session=True)
+            worker = subprocess.Popen(argv)
         else:
-            print(os.getpid(), flush=True)
+            print(pid := os.getpid(), flush=True)
+            if libc.setsid() != pid or select.select([sys.stdin], [], [], 0)[0]:
+                return 1
             worker = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=sys.stderr)
-        ran_before_stop = False
-        while worker.poll() is None and not select.select([sys.stdin], [], [], 0.01)[0]:
-            ran_before_stop = not guard
-        if (code := worker.poll()) is None:
-            timeout_signal = signal.Signals["SIGUSR1"]
-            if not guard:
-                worker.send_signal(timeout_signal)
-            requested = ran_before_stop and worker.returncode is None
-            code = worker.wait(timeout=limit / 2)
-            if requested and code == -timeout_signal:
-                return TEST_TIMEOUT
-        if guard or not code:
-            return 1 if code < 0 else code
-        tags = ("failure", "error")
-        failed = code == 1 and any(n.tag in tags for n in parse(argv[-1]).iter())
-        return TEST_FAILED if failed else 1
+        return result(worker, limit / 2, None if guard else argv[-1])
     finally:
         deadline = time.monotonic() + limit / 2
         while left := Path("/proc/thread-self/children").read_bytes().split():
@@ -274,6 +273,23 @@ def supervise(argv: list[str], limit: float, guard: bool) -> int:
                 terminate(pid)
                 os.waitpid(pid, WNOHANG)
             pause(deadline - time.monotonic())
+
+
+def result(worker: subprocess.Popen[bytes], timeout: float, report: str | None) -> int:
+    while worker.poll() is None and not select.select([sys.stdin], [], [], 0.01)[0]:
+        pass
+    if (code := worker.poll()) is None:
+        timeout_signal = signal.Signals["SIGUSR1"]
+        if report:
+            worker.send_signal(timeout_signal)
+        code = worker.wait(timeout=timeout)
+        if report and code == -timeout_signal:
+            return TEST_TIMEOUT if Path(report).read_bytes() == b"timeout" else 1
+    if not report or not code:
+        return 1 if code < 0 else code
+    tags = ("failure", "error")
+    failed = code == 1 and any(n.tag in tags for n in parse(report).iter())
+    return TEST_FAILED if failed else 1
 
 
 def pause(remaining: float) -> None:
@@ -288,9 +304,13 @@ def finish(process: subprocess.Popen[bytes], job: WindowsJob | None) -> None:
         stalled = False
         try:
             child = process.communicate(timeout=TESTS_TIMEOUT * 0.75)[0]
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as late:
             stalled = True
-            terminate(-process.pid)
+            if process.poll() is None:
+                terminate(-process.pid)
+            else:
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(int(late.output or -process.pid), signal.Signals["SIGCONT"])
             child = process.communicate(timeout=max(0, deadline - time.monotonic()))[0]
         if process.returncode < 0 and child:
             with contextlib.suppress(ChildProcessError):
@@ -321,6 +341,7 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
     with tempfile.TemporaryFile() as output, contextlib.ExitStack() as cleanup:
         if not windows:
             report = cleanup.enter_context(tempfile.NamedTemporaryFile())
+            pytest[2:4] = ["-c", PYTEST]
             pytest += ["-o", "junit_family=legacy"]
             pytest += ["--continue-on-collection-errors", "--junitxml", report.name]
             runner, limit = [sys.executable, "-B", __file__], str(TESTS_TIMEOUT)
