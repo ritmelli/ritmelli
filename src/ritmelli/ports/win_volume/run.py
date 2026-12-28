@@ -139,7 +139,8 @@ def core_audio() -> SimpleNamespace:
             return (mutes + unmuted, False) if muted else (mutes, True)
 
         def OnNotify(self, notification: Any) -> None:
-            self.state = self.after(self.state, notification.contents.muted)
+            before = self.__dict__.setdefault("state", self.state)
+            self.state = self.after(before, notification.contents.muted)
 
     described = GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}")
     return SimpleNamespace(

@@ -15,7 +15,8 @@
     {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T17:07:33+00:00", "tool": "pyright"},
     {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T17:07:33+00:00", "tool": "pyright"},
     {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T17:07:33+00:00", "tool": "pyright"},
-    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T17:07:33+00:00", "tool": "pyright"}
+    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T17:07:33+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/win_volume/mute_notifications_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T17:43:45+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "313249c84543f71f68971a32f62c4f00dd4a004321b459cb189b7b00229c4c32"
+  "fingerprint": "85e5927d47c700991fa48b4acdbe9ba48becf412115330771f167c2e7feec569"
 }

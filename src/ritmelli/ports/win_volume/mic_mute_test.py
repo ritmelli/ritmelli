@@ -96,8 +96,7 @@ class Pc(NamedTuple):
 
 
 def in_a_thread(work: Callable[..., object], *args: object) -> int | None:
-    thread = threading.Thread(target=work, args=args)
-    thread.start()
+    (thread := threading.Thread(target=work, args=args)).start()
     thread.join()
     return thread.ident
 
@@ -133,14 +132,21 @@ def sdk_volume() -> type[Any]:
     from comtypes import GUID, STDMETHOD, IUnknown
 
     notify = STDMETHOD(HRESULT, "OnNotify", [POINTER(Notification)])
-    callback = type(
-        "Callback", (IUnknown,), {"_iid_": GUID(CALLBACK), "_methods_": [notify]}
-    )
+    note = type("Note", (IUnknown,), {"_iid_": GUID(CALLBACK), "_methods_": [notify]})
     takes: dict[str, Any] = dict.fromkeys(SDK_TABLE, c_void_p)
-    takes |= dict.fromkeys((REGISTER, UNREGISTER), POINTER(callback))
+    takes |= dict.fromkeys((REGISTER, UNREGISTER), POINTER(note))
     takes["GetMute"] = POINTER(c_int)
     methods = [STDMETHOD(HRESULT, name, [each]) for name, each in takes.items()]
     return type("Sdk", (IUnknown,), {"_iid_": GUID(VOLUME), "_methods_": methods})
+
+
+@pytest.fixture
+def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
+    made = fake_pc(monkeypatch)
+    gc.disable()
+    yield made
+    gc.enable()
+    assert made.alive() == 0
 
 
 def fake_pc(monkeypatch: pytest.MonkeyPatch) -> Pc:
@@ -188,15 +194,6 @@ def fake_pc(monkeypatch: pytest.MonkeyPatch) -> Pc:
 
     monkeypatch.setattr(comtypes, "CoCreateInstance", created)
     return Pc(mics, Plugged.alive)
-
-
-@pytest.fixture
-def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
-    made = fake_pc(monkeypatch)
-    gc.disable()
-    yield made
-    gc.enable()
-    assert made.alive() == 0
 
 
 def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> None:

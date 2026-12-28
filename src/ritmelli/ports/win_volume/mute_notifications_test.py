@@ -57,8 +57,11 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: fake.Pc) -> None:
 
 
 def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: fake.Pc) -> None:
+    def defer(*write: Any) -> None:
+        held.append(write)
+
     other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "HDAUDIO")
-    other.muted = True
+    listener, held = run.core_audio().MuteNotifications, list[Any]()
     assert (read := run.MicMute().of(target_of(FIRST))) is not None
     for delayed_unmute in (False, True):
         mic.mute(delayed_unmute, level=0.5 if delayed_unmute else 0.75)
@@ -66,7 +69,7 @@ def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: fake.Pc) -> None:
             assert read() is True
             mic.muted = False
         assert read() is False
-        mic.muted = True
+        mic.muted = other.muted = True
         assert read() is True
         mic.mute(False, True, False)
         assert read() is False
@@ -77,19 +80,25 @@ def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: fake.Pc) -> None:
             assert read() is False
         mic.mute(True, False, level=0.75)
         assert read() is False
-    mic.mute(True)
-    assert (fresh := run.MicMute().of(target_of(SECOND))) is not None
-    mic.meanwhile, other.meanwhile = [False], [False]
-    assert (read(), fresh(), fresh()) == (True, True, False)
-    mic.mute(True, False)
-    other.mute(True, False)
-    assert (read(), read()) == (True, False)
-    assert (fresh(), fresh()) == (True, False)
+        mic.mute(True)
+        assert (fresh := run.MicMute().of(target_of(SECOND))) is not None
+        mic.meanwhile, other.meanwhile = [False], [False]
+        assert read() is True
+        with pytest.MonkeyPatch.context() as patch:
+            if delayed_unmute:
+                patch.setattr(listener, "__setattr__", defer)
+            assert fresh() is True
+        if delayed_unmute:
+            setattr(*held.pop())
+        assert fresh() is False
+        mic.mute(True, False)
+        other.mute(True, False)
+        assert (read(), read()) == (True, False)
+        assert (fresh(), fresh()) == (True, False)
 
 
 def test_replacing_a_lookup(pc: fake.Pc, monkeypatch: pytest.MonkeyPatch) -> None:
-    volume = run.core_audio().IAudioEndpointVolume
-    end = volume.UnregisterControlChangeNotify
+    end = (api := run.core_audio().IAudioEndpointVolume).UnregisterControlChangeNotify
 
     def ended_with_an_error(endpoint: Any, listener: Any) -> None:
         if pc.alive() == 2:
@@ -109,7 +118,7 @@ def test_replacing_a_lookup(pc: fake.Pc, monkeypatch: pytest.MonkeyPatch) -> Non
     old.append(mute.of(target_of(SECOND)))
     assert (first.listeners, first.called[-1]) == ([], UNREGISTER)
     assert [read() for read in old if read] == [None, None, None, True]
-    monkeypatch.setattr(volume, UNREGISTER, ended_with_an_error)
+    monkeypatch.setattr(api, UNREGISTER, ended_with_an_error)
     assert mute.of(target_of(fake.NOWHERE)) is None
     assert (second.called[-1], pc.alive()) == (UNREGISTER, 0)
     old.append(mute.of(target_of(SECOND)))
@@ -124,8 +133,7 @@ def test_replacing_a_lookup(pc: fake.Pc, monkeypatch: pytest.MonkeyPatch) -> Non
         if collect is not gc.collect:
             assert (second.called[-2:], pc.alive()) == (LOOKED_UP, 2)
             assert [read() for read in old if read] == [None] * 4
-        assert (second.called[-1], pc.alive()) == (UNREGISTER, 0), collect
-        assert second.called[-3:-1] == LOOKED_UP
+        assert (second.called[-3:], pc.alive()) == ([*LOOKED_UP, UNREGISTER], 0)
         assert second.threads == {threading.get_ident()}
 
 
@@ -137,10 +145,9 @@ def leave_cycle() -> None:
 @pytest.mark.parametrize("fails", ["return", "raise", REGISTER])
 def test_thread_exit(fails: str, pc: fake.Pc, monkeypatch: pytest.MonkeyPatch) -> None:
     second, first = pc.plug(SECOND, "USB"), pc.plug(FIRST, "USB")
-    first.failing = fails
     mute, kept, raised = run.MicMute(), list[Any](), list[threading.ExceptHookArgs]()
     listener, frames = run.core_audio().MuteNotifications, list[Any]()
-    told, released_by = listener.OnNotify, set[int]()
+    first.failing, told, released_by = fails, listener.OnNotify, set[int]()
 
     def told_as_the_collector_runs(mutes: Any, notification: Any) -> None:
         gc.collect()
@@ -152,11 +159,8 @@ def test_thread_exit(fails: str, pc: fake.Pc, monkeypatch: pytest.MonkeyPatch) -
     def work() -> None:
         sys.setprofile(lambda frame, event, arg: frames.append(frame))
         kept.append(mute.of(target_of(FIRST)))
-        frames[:] = [
-            f
-            for f in frames[:]
-            if f.f_code.co_qualname.endswith(LOOKUP) and f.f_back.f_globals is vars(run)
-        ]
+        frames[:] = [f for f in frames[:] if f.f_code.co_qualname.endswith(LOOKUP)]
+        frames[:] = [f for f in frames[:] if f.f_back.f_globals is vars(run)]
         if kept[0] is not None:
             kept.append(kept[0]())
             sys.setprofile(None)
