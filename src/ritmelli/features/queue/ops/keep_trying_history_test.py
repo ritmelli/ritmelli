@@ -3,7 +3,6 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.audio import effects
-from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_ended import deck_ended
 from ritmelli.features.queue.on_deck_ended_test import DROPPED_LOAD
@@ -37,7 +36,7 @@ def trial(queue: QueueState) -> State:
 def recover(tried: State) -> State:
     failed = keep_trying(tried, retry.DOWN)
     assert failed and failed.effects == retry.AGAIN
-    asked = stream_asked(order_by_tempo(failed.state).state, StreamAsked())
+    asked = stream_asked(failed.state, StreamAsked())
     assert asked.effects == (RESOLVE,)
     return _started(asked.state, 32.0)
 

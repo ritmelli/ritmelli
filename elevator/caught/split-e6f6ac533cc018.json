@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/features/queue/ops/edit_history.py", "rule": "W505", "time": "2026-12-28T18:59:27+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "01b4a3416508db3379570374fcb1d9e9f61b96fa5f0a974a4d43818ad3f542e1"
+  "fingerprint": "dfe077429b2b6eb98b04776e0d8a49f498a179d94c188d280ac91ca1c21f0eff"
 }

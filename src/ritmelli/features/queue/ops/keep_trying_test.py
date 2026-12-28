@@ -51,6 +51,7 @@ def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
 def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None:
     link = Track("youtube:https://a.example/live", "Link", 300.0)
     history = (PLACED.track,) + (Track(OTHER.ref, OTHER.title),) * (int(HISTORY) - 1)
+    tail = tuple(replace(t, title=NEW["title"]) for t in history[1:])
     queue = QueueState((SIMILAR, NEAR), history, True, ("q1", "q5"), ("old",))
     for song in (DROPPED, link, replace(link, video="linked00001")):
         start = State().put(AutoplayState()).put(replace(LOADING, track=song))
@@ -60,7 +61,6 @@ def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None
         after = start.put(replace(queue, waiting=replace(WAITS, track=song)))
         was, now = (change_copies(each, lambda _: NEW) for each in (tried.state, after))
         deleted = keep_trying(forget(was, PLACED.track.ref), DOWN)
-        tail = tuple(replace(t, title=NEW["title"]) for t in history[1:])
         assert deleted and deleted.state[QueueState].history == tail
         for ref in (NEAR.ref, SIMILAR.ref, song.ref):
             done = keep_trying(forget(was, ref), DOWN)
