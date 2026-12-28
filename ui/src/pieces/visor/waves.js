@@ -41,10 +41,8 @@ const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** 
 const waves = new Map();
 /** @type {Map<string, Promise<Wave | null>>} */
 const waiting = new Map();
-/** @type {Set<string>} */
-const unanswered = new Set();
-/** @type {Set<string>} */
-const timedOut = new Set();
+/** @type {Map<string, "attempted" | "unanswered">} */
+const shelfVisits = new Map();
 /** @type {Set<() => void>} */
 const listeners = new Set();
 /** @type {Promise<unknown>} */
@@ -69,8 +67,7 @@ page.subscribe(() => {
   lastState = page.state;
   if (wasReconnecting && !reconnecting) {
     connection++;
-    for (const ref of unanswered) giveUp(ref);
-    unanswered.clear();
+    for (const [ref, state] of shelfVisits) if (state === "unanswered") giveUp(ref);
   }
 });
 
@@ -116,6 +113,7 @@ function wanted(ref) {
 
 /** @param {string} ref */
 function giveUp(ref) {
+  shelfVisits.delete(ref);
   named.delete(ref);
   asked &&= ref !== onDeck;
 }
@@ -127,16 +125,12 @@ function activeRecord(record) {
     if (record === "") localStorage.removeItem("waveform");
     else if (record) localStorage.setItem("waveform", record);
     return previous;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 /**
- * Hold the shared record lock even in the page's own queue. An exclusive request tells its current holders to skip
- * a duplicate read. If the sender closes, the next turn finds the unfinished read and announces it like a timeout.
- * A new visit with no holders left can discard that note before joining.
- * A page out of view tries only for a free turn. Hiding or leaving cancels a wait but lets a read finish.
+ * Queue a shared record lock right away. An exclusive request tells current holders to skip a duplicate read.
+ * If the sender closes, the next turn announces the skip unless all holders have left.
  * @param {string} ref
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
  * @returns {Promise<Reply>}
@@ -159,10 +153,7 @@ async function inTurn(ref, send, before = asking) {
       if (unfinished) skip(unfinished);
       const skipped = navigator.locks.query().then(({ pending }) =>
         pending?.some(({ name, mode }) => name === record && mode === "exclusive"));
-      if (await Promise.race([skipped, left])) {
-        if (wanted(ref)) timedOut.add(ref);
-        return noReply();
-      }
+      if (await Promise.race([skipped, left])) return noReply();
     }
     if (signal.aborted) return null;
     leave();
@@ -202,16 +193,19 @@ async function inTurn(ref, send, before = asking) {
  * @param {string} ref
  */
 function waveform(tools, ref) {
-  if (timedOut.has(ref)) return Promise.resolve(null);
   const pending = waiting.get(ref);
   if (pending) return pending;
+  if (shelfVisits.has(ref)) return Promise.resolve(null);
+  const shelf = ref.startsWith("shelf:");
+  if (shelf) shelfVisits.set(ref, "attempted");
   const { send, mirror } = tools;
   let sentOn = -1;
   const reply = inTurn(ref, (mine) => {
     const started = ref === onDeck && !mirror.state.playback?.starting;
     if (mine && !reconnecting && !mirror.away && mirror.current && (started || named.has(ref))) {
       sentOn = connection;
-      unanswered.delete(ref);
+      // A turn queued on an earlier visit can start the read for this one.
+      if (shelf) shelfVisits.set(ref, "attempted");
       return alone(() => send("waveform", { ref }));
     }
     giveUp(ref);
@@ -221,10 +215,13 @@ function waveform(tools, ref) {
   const wave = reply.then((got) => {
     waiting.delete(ref);
     if (!got.ok) {
-      if (sentOn < 0 || !ref.startsWith("shelf:") || !wanted(ref)) return null;
-      if (got.error.key === TIMEOUT) timedOut.add(ref);
-      if (got.error.key === NO_REPLY) {
-        if (sentOn === connection) unanswered.add(ref);
+      if (!shelf) return null;
+      if (!shelfVisits.has(ref)) {
+        if (named.has(ref) || (ref === onDeck && asked)) waveform(tools, ref);
+      } else if (sentOn >= 0 && got.error.key !== TIMEOUT) {
+        shelfVisits.delete(ref);
+        if (got.error.key !== NO_REPLY) return null;
+        if (sentOn === connection) shelfVisits.set(ref, "unanswered");
         else waveform(tools, ref);
       }
       return null;
@@ -277,13 +274,11 @@ export function ask(tools, ...refs) {
   named = new Set(refs.filter(Boolean));
   for (const each of named) if (!before.has(each) && !waves.has(each)) waveform(tools, each);
   for (const each of waves.keys()) if (!wanted(each)) waves.delete(each);
-  for (const each of unanswered) if (!wanted(each)) unanswered.delete(each);
-  for (const each of timedOut) if (!wanted(each)) timedOut.delete(each);
+  for (const each of shelfVisits.keys()) if (!wanted(each)) shelfVisits.delete(each);
 }
 
 export function hush() {
   clearTimeout(again);
-  unanswered.clear();
-  timedOut.clear();
+  shelfVisits.clear();
   [onDeck, ofStream, named] = ["", null, new Set()];
 }
