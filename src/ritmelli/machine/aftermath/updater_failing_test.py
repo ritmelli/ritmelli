@@ -28,9 +28,8 @@ DOWNLOAD = diagnostics.described(OSError(), "download")
 class Pc:
     def __init__(self, app: Path, recorded: Told, /) -> None:
         self.opening, self.recorded = Opening(app, Event()), recorded
-        self.folder = app / UPDATE_FOLDER
+        self.folder, self.version = app / UPDATE_FOLDER, "1.2.0"
         self.folder.mkdir()
-        self.version = "1.2.0"
         self.bookmark: Json = None
 
     def read(self, day: float | None, key: str = "days", /, **raw: object) -> list[int]:
@@ -69,8 +68,7 @@ def test_days_since_the_first_failure_after_a_good_round(pc: Pc) -> None:
     assert [pc.read(day, **WRONG) for day in (1, 3.5)] == [[0], [2]]
     assert pc.read(3.6, estado="baixando") == pc.read(3.7, estado="instalando") == []
     assert pc.read(3.9, estado="baixando", erro="x") == [2]
-    failed = {"1.10.0": 1}
-    ready = {"estado": "pronta", "nova": NEWER}
+    failed, ready = {"1.10.0": 1}, {"estado": "pronta", "nova": NEWER}
     assert [pc.read(d, **ready, falhas=failed) for d in (4.2, 4.4)] == [[3], []]
     assert pc.read(5, **WRONG, falhas=failed) == [4]
     assert pc.read(6, estado="pronta", nova=NEWEST, falhas=failed) == []
@@ -188,13 +186,11 @@ def test_each_failed_setup_is_told_once_even_if_the_offer_changes(pc: Pc) -> Non
     assert pc.read(11, estado="instalando", nova=NEWEST, falhas={}) == []
     assert ready(12, again) == [1]
     pc.version = "1.1.0"
-    assert ready(13, again) == [2]
-    assert pc.recorded[-1]["numbers"]["days"] == 1
+    assert (ready(13, again), pc.recorded[-1]["numbers"]["days"]) == ([2], 1)
     pc.version, pc.bookmark = VERSION, None
     assert pc.read(14, estado="instalando", nova=NEWER, falhas={"1.11.0": 1}) == []
     pc.version = "1.10.0"
-    assert pc.read(None, "setups_failed") == [1]
-    assert pc.recorded[-1]["numbers"]["days"] == 0
+    assert (pc.read(None), pc.recorded[-1]["numbers"]["setups_failed"]) == ([0], 1)
     assert isinstance(pc.bookmark, dict) and pc.bookmark["offer"] == [1, 11, 0]
 
 
@@ -215,9 +211,8 @@ def test_setups_without_a_fault(pc: Pc, monkeypatch: pytest.MonkeyPatch) -> None
     given_up, twice = pc.bookmark, run_state.read(pc.folder)
     publish(VERSION)
     assert pc.read(4, **run(pc.folder)[0]) == []
-    withdrawn = pc.bookmark
     publish(version)
-    abandoned = run(pc.folder)[0]
+    withdrawn, abandoned = pc.bookmark, run(pc.folder)[0]
     assert pc.read(5, **abandoned, fault=CHECK) == [0]
     assert isinstance(pc.bookmark, dict) and "offer" not in pc.bookmark
     for early in (False, True):

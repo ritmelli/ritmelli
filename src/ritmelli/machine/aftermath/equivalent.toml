@@ -3,3 +3,9 @@ file = "src/ritmelli/machine/aftermath/start.py"
 function = "_names"
 change = "encoding='utf-8' -> **{}"
 why = "Only a clone has a pytest.ini, and it is in ASCII, which reads the same in UTF-8 and in the code page of any PC."
+
+[[mutant]]
+file = "src/ritmelli/machine/aftermath/updater.py"
+function = "updater"
+change = "not same and any((counts.get(v, 0) < n for v, n in observed.items())) -> any((counts.get(v, 0) < n for v, n in observed.items()))"
+why = "When the file is unchanged, counts is observed. Every lookup finds the same integer n, so n < n is always false. The guard only saves a scan of the bookmark."

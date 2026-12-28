@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/machine/aftermath/updater.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-27T18:53:59+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/machine/aftermath/updater_failing_test.py", "rule": "reportPossiblyUnboundVariable", "time": "2026-12-27T23:51:07+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "24e52618b16cd2acbad2b25aee77a1ad313b831dcb4e83efe4929bd74a72abf2"
+  "fingerprint": "3360bbfc7dccde0ba2405e775657e48d1e3514a370404b0238d136fa15c30e36"
 }

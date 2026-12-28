@@ -159,7 +159,8 @@ def test_a_state_swapped_for_a_bigger_one_as_it_opens_is_held_to_the_limit(
     told: dict[str, object] = {"seen": seen, "since": 5, "setups": [], "observed": []}
     assert readers["updater"](app, None) == told
     assert steps == ["rb", (256 << 10) + 1, "rb", len(small), "decoded"]
-    assert [each["fault"]["type"] for each in recorded[::2]] == ["LookupError"]
+    recorded = recorded[::2]
+    assert [each["fault"]["type"] for each in recorded] == ["LookupError"]
 
 
 def test_a_damaged_or_huge_state_is_an_error_of_the_read_and_tells_nothing_of_it(
