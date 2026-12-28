@@ -26,25 +26,21 @@ class Unreadable:
 
 
 Snapshot = tuple[bytes, int, int, int]
-type Held = Snapshot | Unreadable | None
+type Held = Snapshot | os.stat_result | Unreadable | None
 Before = abc.Callable[[Snapshot], object]
 
 
-class Fallback(Snapshot): ...
-
-
-def _stamp(data: bytes, info: os.stat_result) -> Snapshot:
+def stamp(data: bytes, info: os.stat_result) -> Snapshot:
     return data, info.st_dev, info.st_ino, info.st_mtime_ns
 
 
-def contents(path: Path, previous: Snapshot | None = None, /) -> Held:
+def contents(path: Path, /) -> Held:
     try:
         with path.open("rb") as file:
-            return _stamp(file.read(), os.fstat(file.fileno()))
+            return stamp(file.read(), os.fstat(file.fileno()))
     except OSError as error:
-        if previous:
-            with suppress(OSError):
-                return Fallback(_stamp(previous[0], path.stat()))
+        with suppress(OSError):
+            return path.stat()
         return None if isinstance(error, FileNotFoundError) else Unreadable(str(error))
 
 
@@ -90,7 +86,7 @@ def write_bytes(path: Path, data: bytes, /, see: Before | None = None) -> None:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
-        before = partial(see, _stamp(data, os.stat(temporary))) if see else lambda: None
+        before = partial(see, stamp(data, os.stat(temporary))) if see else lambda: None
         for _ in range(int(TRIES) - 1):
             with suppress(PermissionError):
                 before()

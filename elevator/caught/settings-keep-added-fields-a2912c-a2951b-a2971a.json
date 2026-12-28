@@ -27,7 +27,8 @@
     {"file": "src/ritmelli/storage/saves_test.py", "rule": "packed-module-constants", "time": "2026-12-28T09:20:27+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/storage/saves_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T11:15:24+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/storage/saves_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T11:59:23+00:00", "tool": "pyright"},
-    {"file": "src/ritmelli/storage/saves_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T11:59:23+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/storage/saves_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T11:59:23+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/storage/settings/run_joined_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T13:44:06+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "dcabeabd2fc4b50fde098b5cb5adc1fba6b324598a76f11e58d9e83fbfa623f0"
+  "fingerprint": "f7b4803b55b94cee29a4af704977490d5787859ae583d88b6bd9e6fa618ceb70"
 }

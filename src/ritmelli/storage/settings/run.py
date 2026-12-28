@@ -1,3 +1,4 @@
+import os
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
@@ -26,10 +27,11 @@ class Opened(NamedTuple):
     fields: Fields
     values: dict[str, Json]
     unknown: dict[str, Json]
-    known: disk.Snapshot | None
     theirs: Settings
+    written: Settings
     legacy: list[Mapping[str, Json]]
     blocked: str | None
+    known: disk.Snapshot | None = None
 
 
 memory: list[Opened] = []
@@ -66,11 +68,13 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
     seen, theirs = now.known, now.theirs
     for held in looks:
+        if isinstance(held, os.stat_result):
+            if not seen or theirs is not now.theirs:
+                continue
+            held = disk.stamp(seen[0], held) if held.st_size == len(seen[0]) else None
         if held is None:
             seen, theirs = None, (dict[str, Json](), dict[str, Json]())
         elif isinstance(held, tuple) and held != seen:
-            if isinstance(held, disk.Fallback) and theirs is not now.theirs:
-                continue
             seen = held
             with suppress(ValueError):
                 doc = disk.versioned(loads(held[0].decode()), VERSION, {"values": dict})
@@ -126,9 +130,9 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    saves = Saves(path, values.copy())
+    log = Saves(path, values.copy())
     old: list[Mapping[str, Json]] = [old_pedal, choices]
-    memory[:] = [Opened(saves, fields, values, unknown, None, ({}, {}), old, blocked)]
+    memory[:] = [Opened(log, fields, values, unknown, ({}, {}), ({}, {}), old, blocked)]
     return state, tuple(notes)
 
 
@@ -167,18 +171,17 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    path, read, old = now.saves.path, disk.contents, now.known
-    held, sent = [read(path, old)], list[disk.Snapshot]()
+    path, read = now.saves.path, disk.contents
+    held, sent = [read(path)], list[disk.Snapshot]()
     theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data: Json = {**unknown, "version": VERSION, "values": values}
     try:
-        disk.write(path, data, lambda s: (sent.append(s), held.append(read(path, old))))
+        disk.write(path, data, lambda s: (sent.append(s), held.append(read(path))))
     except OSError:
-        seen = _theirs(now, [h for h in held if not isinstance(h, disk.Fallback)])
+        seen = _theirs(now, [h for h in held if not isinstance(h, os.stat_result)])
         if seen is not now.theirs:
-            now.saves.kept = seen[0]
-            sources = now.theirs, _theirs(now._replace(known=None), [old])
+            now.saves.kept, sources = seen[0], (now.theirs, now.written)
             kept, extra = (
                 dict(p for p in d.items() if any(p in s[i].items() for s in sources))
                 for i, d in enumerate(seen)
@@ -187,5 +190,5 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
         now.saves.turn(_unsaved(now), emit)
         raise
     now.saves.kept = values
-    memory[0] = now._replace(known=sent[-1], theirs=_theirs(now, held))
+    memory[0] = now._replace(known=sent[-1], written=theirs, theirs=_theirs(now, held))
     now.saves.turn(False, emit)

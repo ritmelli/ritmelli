@@ -167,23 +167,22 @@ class Disk:
 
 
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    io = Disk(tmp_path / SETTINGS, monkeypatch)
-    assert disk.contents(io.path) is None
+    io, read = Disk(path := tmp_path / SETTINGS, monkeypatch), disk.contents
+    assert read(path) is None
     see = Mock(side_effect=iter(lambda: REFUSED if io.now < 0.985 else None, ...))
-    disk.write_bytes(io.path, b"last", see)
+    disk.write_bytes(path, b"last", see)
     with pytest.raises(OSError, match=FULL.strerror):
-        disk.write_bytes(io.path, b"no", Mock(side_effect=FULL))
-    new = b"last", (info := io.path.stat()).st_dev, info.st_ino, info.st_mtime_ns
-    assert see.call_count == io.waits + 1 and disk.contents(io.path) == new
+        disk.write_bytes(path, b"no", Mock(side_effect=FULL))
+    new = b"last", (info := path.stat()).st_dev, info.st_ino, info.st_mtime_ns
+    assert see.call_count == io.waits + 1 and read(path) == new
     io.now = 0.0
     with pytest.raises(PermissionError):
-        disk.write_bytes(io.path, b"no", Mock(side_effect=REFUSED))
+        disk.write_bytes(path, b"no", Mock(side_effect=REFUSED))
     assert io.now < 1.0
     (tmp_path / "new").write_bytes(b"new")
-    with patch.object(Path, "open", return_value=io.path.open("rb")):
-        assert disk.contents(tmp_path / "new") == new
-    [io.denied] = io.path.parent.iterdir()
-    assert disk.contents(io.path) == (error := disk.Unreadable(str(REFUSED)))
-    assert disk.contents(io.path, new) == new
+    with patch.object(Path, "open", return_value=path.open("rb")):
+        assert read(tmp_path / "new") == new
+    [io.denied] = path.parent.iterdir()
+    assert read(path) == path.stat()
     with patch.object(Path, "stat", side_effect=[PermissionError, FileNotFoundError]):
-        assert [disk.contents(io.path, new) for _ in range(2)] == [error, error]
+        assert [read(path) for _ in range(2)] == [disk.Unreadable(str(REFUSED))] * 2
