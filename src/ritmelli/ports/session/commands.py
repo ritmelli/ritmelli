@@ -1,9 +1,6 @@
-"""What a session may ask of the app. The child does not trust the relay: it checks each
-command here, and refuses one that does not pass before the app hears of it. None waits
-for its turn: one that ran after the relay gave up on it would change the song late."""
-
 import asyncio
 import re
+from collections import deque
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from typing import Any
 
@@ -11,13 +8,13 @@ from aiohttp import ClientError
 
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant
+from ritmelli.ports.session.relink import LOST_S
 
 REQUESTS_AT_ONCE = Constant(4, "requests", why="Each one can wait long on a search.")
 OTHERS_AT_ONCE = Constant(8, "commands", why="The app answers most in milliseconds.")
 REPLIES_KEPT = Constant(500, "replies", why="More than run while the relay resends.")
 REQUEST = "request"
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
-
 type Reply = dict[str, object]
 type Post = Callable[[str, Mapping[str, object], str], Awaitable[Mapping[str, object]]]
 type Say = Callable[[Mapping[str, object]], Coroutine[Any, Any, None]]
@@ -42,7 +39,6 @@ def _refused(key: str, rev: object, params: Mapping[str, object], /) -> Reply:
 
 
 def _shown(answer: Mapping[str, Any], /) -> Reply:
-    """The text and the other params of an error can name a folder of the person."""
     if answer["ok"]:
         return {"ok": True, "rev": answer["rev"], "data": answer["data"]}
     error = answer["error"]
@@ -58,16 +54,11 @@ def _keep(replies: dict[str, Reply], id_: str, reply: Reply, /) -> Reply:
 
 
 class Commands:
-    """One for the whole child: it outlives a dropped link, so a command that the relay
-    sends again gets the reply it missed, and does not run twice. What ran and what was
-    refused here are kept apart, so no number of refusals makes a command run again."""
-
     def __init__(self, post: Post, say: Say, rev: Rev, allows: Allows) -> None:
         self._post, self._say, self._rev, self._allows = post, say, rev, allows
-        self._offered: frozenset[str] = frozenset()
-        self._running: dict[str, str] = {}
-        self._ran: dict[str, Reply] = {}
-        self._refusals: dict[str, Reply] = {}
+        self._offered, self._running = frozenset[str](), dict[str, str]()
+        self._ran, self._refusals = dict[str, Reply](), dict[str, Reply]()
+        self._protected = deque[float](maxlen=int(REPLIES_KEPT))
         self._tasks: set[asyncio.Task[None]] = set()
         self._closed = False
 
@@ -75,19 +66,22 @@ class Commands:
         self._offered = frozenset(names)
 
     def take(self, message: Mapping[str, object]) -> None:
-        """The reply goes out by say. The id comes before the limits, or a command sent
-        again after a drop would be refused as one too many. The task starts here, not
-        in the next turn of the loop, so the next command finds this one in progress."""
+        """When refusals fill the history, protect even unrecorded ids until quiet."""
         if self._closed:
             return
         id_, name, args = _read(message)
         if id_ in self._running:
             return
         reply = self._ran.get(id_, self._refusals.get(id_))
+        loop, due = asyncio.get_running_loop(), self._protected
+        if reply is None and due and len(due) == due.maxlen and loop.time() <= due[0]:
+            due[0] = loop.time() + LOST_S
+            reply = _keep({}, id_, _refused("session.too_many", self._rev(), {}))
         if reply is None and (key := self._refusal(name)) is not None:
             reply = _keep(self._refusals, id_, _refused(key, self._rev(), {}))
+            due.append(loop.time() + LOST_S)
         work = self._ask(id_, name, args) if reply is None else self._say(reply)
-        task = asyncio.Task(work, loop=asyncio.get_running_loop(), eager_start=True)
+        task = asyncio.Task(work, loop=loop, eager_start=True)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
@@ -98,7 +92,6 @@ class Commands:
         await asyncio.gather(*self._tasks, return_exceptions=True)
 
     def _refusal(self, name: str) -> str | None:
-        """The pace comes last: to ask it spends it, and a refusal must spend none."""
         if name not in self._offered:
             return "session.not_offered"
         request = name == REQUEST

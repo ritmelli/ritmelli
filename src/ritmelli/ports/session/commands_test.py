@@ -1,7 +1,7 @@
 import asyncio
 from copy import deepcopy
 from typing import Any
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 from aiohttp import ClientPayloadError, ServerDisconnectedError
@@ -45,18 +45,16 @@ ASKED: Any = (
 
 @pytest.fixture
 def heard(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> list[Any]:
-    """What can come from the app, next to the part of it that may go out."""
     monkeypatch.setattr("ritmelli.sources.mock.Resolved", Mock(side_effect=FAILED[0]))
     refs = ("mock:one", "mock:refuse", "mock:refuse", "shelf:mock:missing")
     titles = ("One", " Two\nÉ 歌🎵 \t<\"&'%41?/>1 ", "", "goNe" * 999)
-    queue = QueueState(tuple(map(Entry, "abcd", refs, titles)))
-    run = executors("mock", EFFECT_PACKAGES)
-    keeper = started(request, Keeper(REGISTRY, run, State().put(queue)))
+    state = State().put(QueueState(tuple(map(Entry, "abcd", refs, titles))))
+    app = started(request, Keeper(REGISTRY, executors("mock", EFFECT_PACKAGES), state))
     full = {"title": "goNe" * 999, "b": {"c": {"d": 1}}} | {str(v): v for v in JSON}
     real: list[Any] = [(DONE | {"data": deepcopy(d)}, {"data": d}) for d in ({}, full)]
     for name, args, part in ASKED:
         monkeypatch.setattr(REGISTRY.commands[name], "EXAMPLE", args)
-        answer = sent(keeper, name, [(Role.REMOTE, "")])[0][1]
+        answer = sent(app, name, [(Role.REMOTE, "")])[0][1]
         real.append((answer | {"rev": 9 * answer["rev"]}, part))
     return [*real, *((e, AWAY) for e in (*FAILED, *CUT))]
 
@@ -65,11 +63,12 @@ def reply(id_: str, rev: int, part: dict[str, Any]) -> dict[str, Any]:
     return {"type": "reply", "id": id_, "ok": "data" in part, "rev": rev, **part}
 
 
-async def taken(post: Mock, say: AsyncMock, *commands: tuple[str, str]) -> None:
-    child = Commands(post, say, lambda: 7, lambda _: True)
+async def taken(post: Mock, say: AsyncMock, *commands: tuple[str, str]) -> Commands:
+    child = Commands(post, say, lambda: say.call_count, lambda _: True)
     child.allow({name for _, name in commands if name != "stop"})
     for id_, name in commands:
         child.take({"id": id_, "name": name, "args": {"text": FOLDER}})
+    return child
 
 
 def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded(
@@ -81,8 +80,8 @@ def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded
     names = ("duck pause volume request skip".split() * 5)[: len(heard)]
     asyncio.run(taken(post, say, *((f"a{n}", name) for n, name in enumerate(names))))
     assert {*capfd.readouterr(), *(r.name for r in caplog.records)} <= {"", "asyncio"}
-    assert [call.args[0] for call in say.call_args_list] == [
-        reply(f"a{n}", 7 if part == AWAY else answer["rev"], part)
+    assert [c.args[0] for c in say.call_args_list] == [
+        reply(f"a{n}", n if part == AWAY else answer["rev"], part)
         for n, (answer, part) in enumerate(heard)
     ]
     assert [each["where"] for each in recorded if each["fault"]["frames"]] == names[-9:]
@@ -98,17 +97,29 @@ def test_an_id_has_1_to_64_of_the_characters_allowed(recorded: Any, capfd: Any) 
     assert (recorded, *capfd.readouterr()) == ([], "", "")
     ids = [*ALLOWED, ALLOWED, ALLOWED[:32]]
     asyncio.run(taken(post, say, *((id_, "skip") for id_ in ids)))
-    assert [call.args[2] for call in post.call_args_list] == ids
-    assert [call.args[0]["id"] for call in say.call_args_list] == ids
+    assert [c.args[2] for c in post.call_args_list] == ids
+    assert [c.args[0]["id"] for c in say.call_args_list] == ids
 
 
-def test_4_requests_and_8_other_commands_run_at_once() -> None:
-    post = Mock(side_effect=[asyncio.Event().wait() for _ in range(12)])
-    commands = [(f"a{n}", "request" if n < 5 else "skip") for n in range(14)]
-    asyncio.run(taken(post, AsyncMock(), *commands))
-    assert [call.args[0] for call in post.mock_calls] == ["request"] * 4 + ["skip"] * 8
+@patch("time.monotonic", return_value=0)
+def test_a_refused_skip_stays_refused_after_a_burst(now: Mock) -> None:
+    names = ["request"] * 5 + ["volume"] * 8 + ["skip"] + ["volume"] * 569
+    post, say = Mock(side_effect=(asyncio.sleep(0, DONE) for _ in names)), AsyncMock()
+
+    async def burst() -> None:
+        child = await taken(post, say, *((str(i), n) for i, n in enumerate(names)))
+        await asyncio.sleep(0)
+        for now.return_value, id_ in ((13.5, "13"), (120, "x"), (240, "x"), (361, "y")):
+            name = "volume" if id_ == "y" else "skip"
+            child.take({"id": id_, "name": name, "args": {"text": FOLDER}})
+
+    asyncio.run(burst())
+    assert [c.args[0] for c in post.mock_calls] == ["request"] * 4 + ["volume"] * 9
+    assert say.mock_calls.count(call(reply("13", 1, error("session.too_many")))) == 2
+    say.assert_any_call(reply("x", len(names) + 2, error("session.too_many")))
 
 
+@patch("time.monotonic", iter(range(0, 10**9, 3600)).__next__)
 def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
     done = AsyncMock(return_value=DONE)
     post = Mock(side_effect=[asyncio.sleep(9), *(done() for _ in range(503))])
@@ -116,4 +127,4 @@ def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
     refused = [(f"no{n}", "stop") for n in range(501)]
     again = [(id_, "skip") for id_ in ("held", "ran1", "no1", "ran0", "no0")]
     asyncio.run(taken(post, AsyncMock(), *ran, *again[:2], *refused, *again))
-    assert [call.args[2] for call in post.call_args_list[502:]] == ["ran0", "no0"]
+    assert [c.args[2] for c in post.call_args_list[502:]] == ["ran0", "no0"]

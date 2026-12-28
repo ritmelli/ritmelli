@@ -58,8 +58,7 @@ class Session:
         self.running[id_] = name
         await self.until(lambda: id_ in self.ending)
         answer, part = self.ending.pop(id_)
-        rev = self.now["rev"] if part == AWAY else answer["rev"]
-        self.ran.append(reply(id_, rev, part))
+        self.ran.append(reply(id_, (self.now if part == AWAY else answer)["rev"], part))
         self.expected.append(call.said(self.ran[-1]))
         del self.running[id_]
         if isinstance(answer, Exception):
@@ -76,18 +75,16 @@ class Session:
         self.ended.add(asyncio.current_task())
 
     def step(self) -> tuple[str, object]:
-        if (kind := self.draw.choice(STEPS)) in ("take", "torn"):
-            return self.take(kind == "torn")
-        if kind == "end":
-            id_ = self.draw.choice([*self.running, IDS[self.newest + 1]])
-            self.ending[id_] = self.draw.choice(self.answers)
-            return kind, (id_, self.ending[id_])
-        self.now[kind] = self.draw.choice(CHANGES[kind])
-        self.commands.allow(iter(self.now["offered"]))
-        return kind, self.now[kind]
-
-    def take(self, torn: bool) -> tuple[str, object]:
         draw, now = self.draw, self.now
+        if (kind := draw.choice(STEPS)) == "end":
+            id_ = draw.choice([*self.running, IDS[self.newest + 1]])
+            self.ending[id_] = draw.choice(self.answers)
+            return kind, (id_, self.ending[id_])
+        if kind in CHANGES:
+            now[kind] = draw.choice(CHANGES[kind])
+            self.commands.allow(iter(now["offered"]))
+            return kind, now[kind]
+        torn = kind == "torn"
         self.newest += draw.random() < 0.6
         id_ = IDS[self.newest - draw.choice((0, draw.randrange(16)))]
         name, args = draw.choice(NAMES), dict(draw.sample(ARGS, draw.randrange(16)))
@@ -136,8 +133,7 @@ async def sequence(seed: int, kept: int, answers: list[Any]) -> list[str]:
         await session.until(lambda: True)
         where = f"seed {seed}, step {len(steps)}, after {steps[:-6:-1]}"[:3000]
         assert str([*session.got.mock_calls]) == str(session.expected), where
-        alive = 1 + len(session.running) + session.waiting
-        assert len(asyncio.all_tasks()) == alive, where
+        assert len(asyncio.all_tasks()) == 1 + len(session.running) + session.waiting
         assert len(session.ended) < 60, where
         session.got.reset_mock()
         session.expected.clear()
