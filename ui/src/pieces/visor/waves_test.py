@@ -167,6 +167,7 @@ await pass(1);
 if (how !== "together") globalThis.caches = Object.assign(new Set(), { open: Set.prototype.add });
 const close = how === "close", leave = () => request("waveform", { steal: true }, () => tabs.shift());
 const duration = { "shelf:long": 16000, [first]: 16000 }; let free = now;
+function delayCleanup() { caches.keys = () => { delete caches.keys; return gate.promise; }; }
 function read(_, { ref }) {
   calls.push(ref); free = Math.max(free, now) + (duration[ref] ?? 0);
   if (close && ref === first) return new Promise(() => {});
@@ -175,29 +176,28 @@ function read(_, { ref }) {
 }
 """
     script = """
-const preview = { preview: 2, late: 9.9 }[how];
+const preview = { preview: 2, late: 9.9 }[how], cleanup = how === "cleanup";
 if (preview) for (const ref of ["", first]) { await play("shelf:old", false, ref); await pass(1); }
 if (close) await play(first);
+if (cleanup) delayCleanup();
 tabs.push(await tab(2));
-if (preview) {
-  await play("shelf:old", false, first); await pass(preview - 1);
-  await play(first, true); await pass(0.2);
-}
+if (preview) { await play("shelf:old", false, first); await pass(preview - 1); await play(first, true); await pass(0.2); }
 await play(first);
 if (close) { await pass(8); await leave(); }
-if (how === "hide") {
+if (cleanup) {
+  document.hidden = true; heard.visibilitychange.at(-1)(); await settled(); document.hidden = false;
+  gate.resolve([]); await settled(); await pass(10.55); await play(first);
+} else if (how === "hide") {
   show(false); await pass(1); await play(first, false, "shelf:withdrawn"); await pass(1); await play(first);
   await pass(8.5); await play(first); show(true); await pass(0.1); await play(first);
 }
-await pass(preview ? 10.8 - preview : ({ close: 3, early: 9, hide: 0.4 }[how] ?? 11)); await play(second); await pass(22);
+await pass(preview ? 10.8 - preview : ({ close: 3, early: 9, hide: 0.4, cleanup: 0.45 }[how] ?? 11)); await play(second); await pass(22);
 if (how !== "early") await play(second); say(tabs.map(tab => tab.waveOf(second)?.count)); await play(first); if (how === "late") { await pass(11); tabs[0].hush(); await play(first); }
-if (close) {
-  await leave(); await pass(20); say((await locks()).held.length); tabs.push(await tab(3)); await play(first);
-}
+if (close) { await leave(); await pass(20); say((await locks()).held.length); tabs.push(await tab(3)); await play(first); }
 say(calls);
 """
     one, two = "shelf:one", "shelf:two"
-    for case in ("together", "early", "preview", "late", "close", "hide"):
+    for case in ("together", "early", "preview", "late", "close", "hide", "cleanup"):
         result = ran(PAGE + DECK + f'const how = "{case}";' + worker + script)
         if case == "close":
             assert result == [[[1]], [0], [[one, two, one, one]]]
@@ -222,7 +222,7 @@ say(calls, tabs.map(tab => tab.waveOf(first)?.count));
     interrupted = """
 duration[second] = 5000; await play(first); await pass(1); await play(second);
 await pass(19.5); await play(""); await pass(1); say([...caches].some(k => k.startsWith("waveform " + second + " ")));
-caches.keys = () => { delete caches.keys; return gate.promise; };
+delayCleanup();
 await play(second); const interrupt = heard[how]?.at(-1);
 if (how === "solo") { show(false); await pass(0.2); gate.resolve([...caches]); await pass(0.2); show(true); await play(second); }
 else { tabs.push(await tab(2)); await play(second); document.hidden = how === "visibilitychange"; interrupt(); document.hidden = false; }

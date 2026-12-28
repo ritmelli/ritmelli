@@ -2,16 +2,14 @@
  * The waveforms of the page, kept by ref. The page sends one waveform request at a time, and it never sends a second
  * request for a waveform still on the way. A waveform kept for one of the refs a piece names serves the deck when that
  * track goes on air.
- * Tabs with Web Locks take turns and skip tracks no longer on screen. Tabs waiting for the same shelf record skip
- * a second read if the sender closes or times out. A hidden page gives up its place and tries only for a free turn.
- * After a missing reply, the first state of a new connection lets the page ask again.
+ * With Web Locks, tabs take turns for tracks still on screen. Waiters skip a shelf read if the sender closes or
+ * times out. Hidden pages only take free turns. A fresh state after reconnect lets an unanswered request retry.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
  *   from its file, is asked once, and not at all when the page kept its waveform when it came on the deck. Any other
- *   track is asked again on a schedule for as long as it stays on the deck, whether its waveform grew or not: the deck
- *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it retries on that schedule for
- *   a limited number of attempts, and then no more while it stays on the deck.
+ *   track is asked again on a schedule while on the deck, as a jump back can fill gaps in the stream. After
+ *   repeated failures the page stops asking until the track leaves the deck.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
@@ -42,7 +40,7 @@ const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** 
 const waves = new Map();
 /** @type {Map<string, Promise<Wave | null>>} */
 const waiting = new Map();
-/** @type {Map<string, "attempted" | "unanswered" | "hidden" | "interrupted" | `waveform ${string}`>} */
+/** @type {Map<string, "attempted" | "unanswered" | `waveform ${string}` | {stale?: Promise<string[]>}>} */
 const shelfVisits = new Map();
 /** @type {Set<() => void>} */
 const listeners = new Set();
@@ -111,14 +109,14 @@ const wanted = (ref) => ref === onDeck || named.has(ref);
 
 /** @param {string} ref */
 function giveUp(ref) {
-  if (shelfVisits.get(ref) !== "hidden") shelfVisits.delete(ref);
+  if (typeof shelfVisits.get(ref) === "string") shelfVisits.delete(ref);
   named.delete(ref);
   asked &&= ref !== onDeck;
 }
 
 /**
  * Serialize cleanup until the tab joins the shared record lock. An exclusive request tells holders to skip the read.
- * A separate cache per read lets a cancelled cleanup finish without erasing the next sender's marker.
+ * An interrupted cleanup can only delete markers that already existed when the tab hid.
  * @param {string} ref
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
  * @returns {Promise<Reply>}
@@ -132,14 +130,16 @@ async function inTurn(ref, send, before = asking) {
   addEventListener("pagehide", leave, { signal });
   const options = away ? { ifAvailable: true } : { signal };
   const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
-  const fresh = !shelfVisits.has(ref);
+  const prior = shelfVisits.get(ref);
+  const stale = typeof prior === "object" && prior.stale;
+  const fresh = !prior || stale;
   const active = () => !signal.aborted && wanted(ref);
   const left = new Promise((done) => signal.addEventListener("abort", () => done(false)));
   const skip = (/** @type {string} */ name, marker = "") => navigator.locks.request(name, () =>
     marker && shelfVisits.get(ref) !== marker ? caches.delete(marker) : null).catch(noReply);
   const marked = async (clear = false) => {
     if (!active()) return;
-    for (const name of await caches.keys()) {
+    for (const name of await (clear && stale ? stale : caches.keys())) {
       if (!active()) return;
       if (!name.startsWith("waveform shelf:")) continue;
       const key = name.slice(0, name.lastIndexOf(" "));
@@ -198,20 +198,22 @@ async function inTurn(ref, send, before = asking) {
 function waveform(tools, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
-  if (shelfVisits.has(ref) && (document.hidden || shelfVisits.get(ref) !== "hidden")) return Promise.resolve(null);
+  if (shelfVisits.has(ref) && (document.hidden || typeof shelfVisits.get(ref) === "string")) return Promise.resolve(null);
   const shelf = ref.startsWith("shelf:");
-  const { send, mirror } = tools;
   let sentOn = -1;
   const reply = inTurn(ref, (mine) => {
-    const started = ref === onDeck && !mirror.state.playback?.starting;
-    if (mine && !reconnecting && !mirror.away && mirror.current && (started || named.has(ref))) {
+    const started = ref === onDeck && !tools.mirror.state.playback?.starting;
+    if (mine && !reconnecting && !tools.mirror.away && tools.mirror.current && (started || named.has(ref))) {
       sentOn = connection;
-      // A turn queued on an earlier visit can start the read for this one.
-      if (shelf) shelfVisits.set(ref, "attempted");
-      return alone(() => send("waveform", { ref }));
+      if (shelf) shelfVisits.set(ref, "attempted"); // A queued turn can serve a later visit.
+      return alone(() => tools.send("waveform", { ref }));
     }
-    if (!mine && document.hidden && shelf && wanted(ref)) shelfVisits.set(ref, shelfVisits.has(ref) ? "hidden" : "interrupted");
-    else giveUp(ref);
+    if (!mine && document.hidden && shelf && wanted(ref)) {
+      const snapshot = async () => Promise.all([navigator.locks.query(), caches.keys()]).then(([{ held }, keys]) =>
+        held?.some(lock => lock.name === `waveform ${ref}` && lock.mode === "shared") ? [] : [...keys]);
+      if (shelfVisits.get(ref) === "attempted") shelfVisits.set(ref, {});
+      else if (!shelfVisits.has(ref)) shelfVisits.set(ref, { stale: snapshot().catch(() => []) });
+    } else giveUp(ref);
     return noReply();
   });
   asking = Promise.all([asking, reply]).then(() => {});
@@ -248,9 +250,9 @@ function follow(tools, ref) {
   asked = true;
   if (ref.startsWith("shelf:") && waves.has(ref)) return;
   waveform(tools, ref).then((wave) => {
-    if (atStart !== visit || ref !== onDeck || ref.startsWith("shelf:")) return;
+    if (ref !== onDeck || ref.startsWith("shelf:")) return;
     // A hidden PC page can miss a free turn without getting another state before the download replaces the stream.
-    if (!asked && (!document.hidden || tools.mirror.away)) return;
+    if (atStart !== visit || (!asked && (!document.hidden || tools.mirror.away))) return;
     if (wave) retries = 0;
     else if (++retries > RETRIES) return;
     again = setTimeout(follow, AGAIN_MS, tools, ref);
@@ -263,7 +265,7 @@ function follow(tools, ref) {
  */
 export function ask(tools, ...refs) {
   if (!tools.mirror.online || reconnecting) return;
-  if (!document.hidden) for (const [each, state] of shelfVisits) if (state === "hidden" || state === "interrupted") giveUp(each);
+  if (!document.hidden) for (const [each, state] of shelfVisits) if (typeof state === "object") giveUp(each);
   const { playback: deck, library } = tools.mirror.state;
   const ref = deck?.track?.ref ?? "";
   if (ref !== onDeck) {
