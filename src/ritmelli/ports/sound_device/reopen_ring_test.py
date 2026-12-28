@@ -12,7 +12,7 @@ from ritmelli.audio.ring_test import NOW
 from ritmelli.audio.run import meter, mute_voice, send_test_tone, send_voice_preset
 from ritmelli.kernel import Event
 from ritmelli.ports.sound_device import run, start
-from ritmelli.ports.sound_device.effects import OpenDevices
+from ritmelli.ports.sound_device.effects import DevicesFailed, OpenDevices
 from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Mapping, Pc, voiced
 from ritmelli.ports.sound_device.start_test import layout as layout
 from ritmelli.ports.sound_device.tuning import PRESET_AGAIN_MS, PRESET_ASKS
@@ -72,15 +72,17 @@ class Game(Mapping):
         self.owners[: len(reading)] = reading
         return self.sounds[0].lap()
 
-    def reopen(self, scan: Callable[[], object], target: int | None = 123) -> None:
+    def reopen(self, scan: Callable[[], object], mic: int | None = 123) -> list[Event]:
         def rescan(sd: object) -> None:
             scan()
 
-        outcome = OSError(REFUSED) if target is None else self.opened
+        outcome = OSError(REFUSED) if mic is None else self.opened
         self.pc.open_devices.side_effect = [outcome]
-        self.pc.target_of_mic.side_effect = [target]
+        self.pc.target_of_mic.side_effect = [mic]
+        replies = list[Event]()
         with patch.object(start, "rescan", rescan):
-            run.open_devices(self.request, list[Event]().append)
+            run.open_devices(self.request, replies.append)
+        return replies
 
     def told(self, *reading: int) -> list[Event]:
         if reading:
@@ -96,8 +98,8 @@ def game(monkeypatch: pytest.MonkeyPatch, layout: Path) -> Iterator[Game]:
     made = Game(monkeypatch, layout)
     yield made
     made.stop()
-    assert made.sounds[0].snapshot is None
-    assert made.closed == 1 and made.record["alvo"][0] == 0
+    assert made.sounds[0].snapshot is None and made.closed == 1
+    assert made.record["alvo"][0] == 0
 
 
 @pytest.mark.parametrize("during", [False, True])
@@ -128,8 +130,7 @@ def test_only_readers_active_after_opening_start_recovery(game: Game) -> None:
         game.owners[0] = 2
 
     with patch.object(Ring, "heartbeat", joins):
-        assert game.lap() == 1
-    assert game.told() == [BACK]
+        assert game.lap() == 1 and game.told() == [BACK]
     game.lap(0)
     game.reopen(game.lap)
     assert game.told() == []
@@ -147,18 +148,22 @@ def test_only_readers_active_after_opening_start_recovery(game: Game) -> None:
 
     with patch.object(Ring, "_alive", release):
         assert game.lap() == 1
-    game.lap()
-    assert game.told() == []
+    assert game.told(0) == []
     assert game.lap(5) == 1
     tone = fx.SendTestTone()
     send_test_tone(tone, game.posted.append)
     game.lap(0)
-    game.lap()
-    assert game.told() == [BACK, LOST, fx.ToneSent(tone, 0)]
+    assert game.told(0) == [BACK, LOST, fx.ToneSent(tone, 0)]
     assert game.told(6) == [BACK]
     game.request = OpenDevices(UMC, None, lane="devices.reader_reopen")
-    game.reopen(game.lap, None)
-    assert game.told(0) == [LOST]
+    refused = [DevicesFailed(game.request, REFUSED)]
+    assert game.reopen(game.lap, None) == refused
+    assert game.told() == [LOST] and game.told(0) == []
+    for reader, expected in ((0, []), (0, []), (7, [BACK, LOST]), (7, [])):
+        assert game.told(reader) == []
+        assert game.reopen(game.lap, None) == refused
+        assert game.told() == expected
+    assert game.told(0) == []
 
 
 def test_a_block_after_opening_counts_once_even_with_a_tone(game: Game) -> None:
@@ -168,8 +173,7 @@ def test_a_block_after_opening_counts_once_even_with_a_tone(game: Game) -> None:
     assert game.told() == [BACK, LOST]
     game.reopen(lambda: game.lap(1))
     game.slots["batida"][1:] += 1
-    game.lap()
-    assert game.told() == []
+    assert game.told(1) == []
     tone, queued = fx.SendTestTone(), Ring.queued
 
     def join(ring: Ring) -> int:
@@ -180,14 +184,12 @@ def test_a_block_after_opening_counts_once_even_with_a_tone(game: Game) -> None:
     game.slots["batida"][0] += 1
     send_test_tone(tone, game.posted.append)
     with patch.object(Ring, "queued", join):
-        game.lap()
-    assert game.told() == [BACK, fx.ToneSent(tone, 1)]
+        assert game.told(1) == [BACK, fx.ToneSent(tone, 1)]
 
 
 def test_a_move_tells_only_the_loss_on_the_new_mic(game: Game) -> None:
-    game.begin(0)
-    sound = game.sounds[0]
-    snapshot = sound.snapshot
+    game.begin()
+    sound, snapshot = game.sounds[0], game.sounds[0].snapshot
     assert snapshot is not None
 
     def checked() -> None:
@@ -195,20 +197,23 @@ def test_a_move_tells_only_the_loss_on_the_new_mic(game: Game) -> None:
         snapshot()
 
     sound.snapshot = checked
-    game.slots["ep"][0] = 0
-    assert game.told(1, 1) == [] and game.closed == 0
-    game.slots["ep"][0] = 123
-    game.reopen(game.lap, 1)
+    assert game.told(1, 1) == [BACK]
+
+    def switch(*_: object) -> None:
+        game.reopen(lambda: None, 1)
+        game.slots["batida"][0] += 10
+
+    with patch.object(Ring, "heartbeat", switch):
+        assert game.lap() == 1
     game.slots["batida"][2:] += 1
-    game.lap()
-    assert game.told() == []
+    assert game.told(1, 1) == []
     assert game.told(1, 1, 2) == [BACK]
     assert game.told(1, 0, 0) == [LOST]
     assert game.told(1, 1) == [BACK]
     sound.snapshot = pytest.fail
     game.reopen(game.lap, 0)
-    game.lap()
-    assert game.told() == []
+    game.slots["ep"][0] = 0
+    assert game.told(1, 1) == [] and game.closed == 0
 
 
 def test_an_effect_retries_and_monitoring_survives_a_move(game: Game) -> None:
@@ -244,5 +249,4 @@ def test_an_effect_retries_and_monitoring_survives_a_move(game: Game) -> None:
     assert asked == [0xFFFFFFFE, 0xFFFFFFFE, *range(2, last + 1, 2), last]
     assert ring["preset"][0][: ring["preset_n"][0]].tobytes() == b"echo"
     ring["preset_erro"], ring["preset_feito"] = 3, ring["preset_seq"]
-    game.lap()
-    assert game.told() == [fx.VoicePresetTaken(echo, 3, "none")]
+    assert game.told(0) == [fx.VoicePresetTaken(echo, 3, "none")]

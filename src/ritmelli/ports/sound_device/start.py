@@ -50,15 +50,22 @@ class Sound(BaseSound):
     mapping = threading.Lock()
     snapshot: Callable[[], None] | None = None
     _reading: int | None = None
+    returned: int | None = None
 
     def use(self, device: Device, target: int) -> None:
         if not isinstance(device, Nothing):
             self.opening = target and next(self._openings)
             self.last_target = target
+            with self.mapping:
+                if target and self.snapshot is not None:
+                    self.snapshot()
         super().use(device, self.opening)
 
-    def reading(self, opening: int, active: bool) -> None:
-        if active != (opening == self._reading):
+    def reading(self, opening: int, active: bool, *, closed: bool = False) -> None:
+        if closed:
+            if active and not self._lap.readers:
+                self.returned = opening
+        elif active != (opening == self._reading):
             self._reading = opening if active else None
             event = FilterReaderBack() if active else FilterReaderLost()
             self._outbox.append(_Reader(opening, event))
@@ -131,58 +138,61 @@ def chain_of() -> Callable[[bytes], Chain | str]:
     return chain
 
 
-class _FilterRing(Ring):
-    _request: tuple[int, ...] = ()
+class _ReaderRing(Ring):
+    _there: set[object] | None = None
 
-    def active(self) -> tuple[tuple[int, ...], list[Any]]:
+    def snapshot(self) -> None:
+        self._there = set(self._slots.tolist())
+
+    def active(self, sound: Sound, opening: int) -> tuple[int, ...]:
         self._slots = self._slots.copy()
         rows = self._slots[self._alive()]
-        return tuple(map(int, rows["dono"])), rows.tolist()
-
-    def preset(self, data: bytes) -> int:
-        self._request = super().preset(data), tick_ms(), 1
-        return self._request[0]
-
-    def preset_state(self) -> tuple[int, int]:
-        done, error = super().preset_state()
-        first, sent, asks = self._request
-        if done == self._seq[0]:
-            return first, error
-        now = tick_ms()
-        if asks < PRESET_ASKS and now - sent >= PRESET_AGAIN_MS:
-            self._request = first, now, asks + 1
-            super().preset(bytes(self._preset[: self._preset_size[0]]))
-        return done, error
+        seen = tuple(map(int, rows["dono"]))
+        if opening and opening == sound.opening:
+            if self._there:
+                if self._there.issuperset(rows.tolist()):
+                    return seen
+                self._there.clear()
+            sound.reading(opening, bool(seen), closed=_opened is None)
+        return seen
 
 
 def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | None:
-    class _RingOfEachOpening(_FilterRing):
-        _seen: tuple[int, ...] | None = None
-        _there: set[object] | None = None
+    request: tuple[int, int, int]
+    opening: int
+    seen: tuple[int, ...] | None
 
-        def snapshot(self) -> None:
-            self._there = set(self._slots.tolist())
+    class FilterRing(_ReaderRing):
+        def preset(self, data: bytes) -> int:
+            nonlocal request
+            request = super().preset(data), tick_ms(), 1
+            return request[0]
+
+        def preset_state(self) -> tuple[int, int]:
+            nonlocal request
+            done, error = super().preset_state()
+            first, sent, asks = request
+            if done == self._seq[0]:
+                return first, error
+            now = tick_ms()
+            if asks < PRESET_ASKS and now - sent >= PRESET_AGAIN_MS:
+                request = first, now, asks + 1
+                super().preset(bytes(self._preset[: self._preset_size[0]]))
+            return done, error
 
         def target(self, value: int) -> None:
+            nonlocal opening, seen
+            opening, seen = value, None
             super().target(sound.last_target if value else 0)
-            self._seen = None
 
         def readers(self) -> tuple[int, ...]:
-            if self._seen is None:
-                opening, before = sound.opening, self._there
-                self._seen, rows = copy(self).active()
-                if _opened is not None and opening:
-                    if before:
-                        if before.issuperset(rows):
-                            return self._seen
-                        before.clear()
-                    sound.reading(opening, bool(self._seen))
-            return self._seen
+            nonlocal seen
+            if seen is None:
+                seen = copy(self).active(sound, opening)
+            return seen
 
     mapped = open_mapped(
-        layout.map,
-        layout.size,
-        lambda memory: _RingOfEachOpening(memory, layout, tick_ms),
+        layout.map, layout.size, lambda memory: FilterRing(memory, layout, tick_ms)
     )
     if mapped is None:
         return None
@@ -277,10 +287,6 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
 
     rescan(sd)
     opened, target = _open(sd, mic, headphones)
-    if target:
-        with _sound.mapping:
-            if _sound.snapshot is not None:
-                _sound.snapshot()
     _opened = opened
     _sound.use(opened.device, target)
     return opened, target
