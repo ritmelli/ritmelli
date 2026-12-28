@@ -1,3 +1,4 @@
+import contextlib
 import ctypes
 import os
 import subprocess
@@ -22,7 +23,7 @@ FILES = {
 
 
 def test_pytest_supervision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    system, worker, report = Mock(), Mock(returncode=None), tmp_path / "result.xml"
+    system, worker, report = Mock(), Mock(), tmp_path / "result.xml"
     for key in "ctypes Path time select terminate os signal print".split():
         monkeypatch.setattr(mutate, key, getattr(system, key), raising=key != "print")
     monkeypatch.setattr(subprocess, "Popen", run := Mock(return_value=worker))
@@ -52,7 +53,7 @@ def test_pytest_supervision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         call("/proc/thread-self/children"),
         call("/proc/thread-self/children"),
     ]
-    run.assert_called_once_with(args[3:], stdin=subprocess.DEVNULL, stdout=sys.stderr)
+    run.assert_called_once_with(args[3:], stdout=sys.stderr)
     sig.signal.assert_called_once_with(sig.SIGTERM, sig.default_int_handler)
     assert wake.call_args_list == [call([sys.stdin], [], [], 0), check, check]
     worker.wait.assert_called_once_with(timeout=4)
@@ -75,20 +76,20 @@ def test_pytest_supervision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_the_limit_on_failed_pytest_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
-    process = Mock(pid=123, returncode=-9, poll=Mock(side_effect=[None, -9, -9]))
+    process = Mock(pid=123, returncode=-9)
     monkeypatch.setattr(mutate, "time", clock := Mock())
-    monkeypatch.setattr(mutate, "terminate", kill := Mock())
     monkeypatch.setattr(mutate, "os", system := Mock())
     monkeypatch.setattr(mutate, "signal", Mock(Signals={"SIGCONT": 18}))
     system.waitpid.side_effect = [(0, 0), ChildProcessError, (789, 0)]
-    system.kill.side_effect = [None, ProcessLookupError]
+    system.kill.side_effect = [None, ProcessLookupError, None]
     clock.monotonic.side_effect = [0] + [(limit := mutate.TESTS_TIMEOUT) - 0.5] * 12
     late, exchange = TimeoutExpired("", limit), process.communicate
     exchange.side_effect = [late] + [(b"456",)] * 5 + [(b"789",), (b"",)]
     with pytest.raises(TimeoutExpired):
         mutate.finish(process, None)
     assert exchange.call_args_list == [call(timeout=limit * 0.75), call(timeout=0.5)]
-    kill.assert_called_once_with(-123)
+    process.kill.assert_called_once_with()
+    system.kill.assert_called_once_with(-123, 18)
     clock.sleep.assert_called_once_with(0.01)
     process.returncode, test = mutate.TEST_FAILED, [Path("test.py")]
     monkeypatch.setattr(sys, "platform", "linux")
@@ -121,7 +122,7 @@ def test_the_limit_on_failed_pytest_cleanup(monkeypatch: pytest.MonkeyPatch) -> 
         exchange.side_effect = [TimeoutExpired("", limit, output=pid), (b"",)]
         with pytest.raises(TimeoutExpired):
             mutate.finish(process, None)
-    assert system.kill.call_args_list == [call(-123, 18), call(456, 18)]
+    assert system.kill.call_args_list == [call(-123, 18)] * 2 + [call(456, 18)]
 
 
 @pytest.mark.timeout(10)
@@ -142,7 +143,9 @@ def test_a_built_dll_goes_to_the_copy_and_another_ignored_file_does_not(
 
 @pytest.mark.timeout(10)
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux subreaper")
-def test_only_pytest_descendants_are_reaped(tmp_path: Path) -> None:
+def test_only_pytest_descendants_are_reaped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     prctl, before, after = ctypes.CDLL(None).prctl, ctypes.c_int(), ctypes.c_int()
     assert prctl(37, ctypes.byref(before), 0, 0, 0) == 0
     test, child = tmp_path / "values_test.py", tmp_path / "child"
@@ -161,6 +164,7 @@ def test_run():
             assert earlier.wait(timeout=2) == 0
             pid, reply = earlier.communicate(b"alive", timeout=2)[0].split()
             assert reply == b"alive" and os.waitpid(int(pid), 0)[1] == 0
+        stopped_group(tmp_path, test, monkeypatch)
         assert prctl(37, ctypes.byref(after), 0, 0, 0) == 0 and after.value == 1
         assert prctl(36, 0, 0, 0, 0) == 0
         for who in ("os.getppid()", "0", "os.getpid()"):
@@ -172,6 +176,37 @@ def test_run():
         assert prctl(37, ctypes.byref(after), 0, 0, 0) == 0 and after.value == 0
     finally:
         assert prctl(36, before.value, 0, 0, 0) == 0
+        assert prctl(37, ctypes.byref(after), 0, 0, 0) == 0
+        assert after.value == before.value
+
+
+def stopped_group(tmp_path: Path, test: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    hook = """import os, signal, subprocess, sys
+from pathlib import Path
+if sys.argv[1:2] == ["--pytest"] and os.getpgrp() == os.getppid():
+    child = subprocess.Popen(["sleep", "30"], start_new_session=True, stdout=subprocess.DEVNULL)
+    Path("pids").write_text(f"{os.getpid()} {child.pid}")
+    os.killpg(os.getpgrp(), signal.SIGSTOP)"""
+    (tmp_path / "sitecustomize.py").write_text(hook, "utf-8")
+    pids = tmp_path / "pids"
+    try:
+        with (
+            monkeypatch.context() as patch,
+            pytest.raises(TimeoutExpired, match="pytest cleanup"),
+        ):
+            patch.setenv("PYTHONPATH", str(tmp_path))
+            patch.setattr(mutate, "TESTS_TIMEOUT", 2)
+            mutate.failure(tmp_path, [test])
+        reaper, helper = pids.read_text("utf-8").split()
+        assert not Path("/proc", reaper).exists()
+        assert not Path("/proc", helper).exists()
+    finally:
+        if pids.exists():
+            for pid in map(int, pids.read_bytes().split()):
+                with contextlib.suppress(ChildProcessError):
+                    if os.waitpid(pid, 1) == (0, 0):
+                        mutate.terminate(pid)
+                        os.waitpid(pid, 0)
 
 
 def test_the_windows_job_deadline(monkeypatch: pytest.MonkeyPatch) -> None:

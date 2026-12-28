@@ -53,7 +53,7 @@ WNOHANG = 1
 TEST_FAILED = 255
 CLEANUP_TIMEOUT = errno.ETIMEDOUT
 TEST_TIMEOUT = errno.EINTR
-PYTEST = """import os, signal, sys, threading
+PYTEST = """import os, select, signal, sys, threading
 stop, report = {signal.SIGUSR1}, sys.argv[-1]
 def timeout():
     if signal.sigwaitinfo(stop).si_pid == os.getppid():
@@ -61,6 +61,10 @@ def timeout():
     signal.pthread_sigmask(signal.SIG_UNBLOCK, stop)
     signal.raise_signal(signal.SIGUSR1)
 signal.pthread_sigmask(signal.SIG_BLOCK, stop)
+if select.select([0], [], [], 0)[0]:
+    sys.exit(2)
+with open(os.devnull) as empty:
+    os.dup2(empty.fileno(), 0)
 threading.Thread(target=timeout, daemon=True).start()
 import pytest
 sys.exit(pytest.console_main())"""
@@ -264,7 +268,7 @@ def supervise(argv: list[str], limit: float, guard: bool) -> int:
             print(pid := os.getpid(), flush=True)
             if libc.setsid() != pid or select.select([sys.stdin], [], [], 0)[0]:
                 return 1
-            worker = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=sys.stderr)
+            worker = subprocess.Popen(argv, stdout=sys.stderr)
         return result(worker, limit / 2, None if guard else argv[-1])
     finally:
         deadline = time.monotonic() + limit / 2
@@ -306,11 +310,9 @@ def finish(process: subprocess.Popen[bytes], job: WindowsJob | None) -> None:
             child = process.communicate(timeout=TESTS_TIMEOUT * 0.75)[0]
         except subprocess.TimeoutExpired as late:
             stalled = True
-            if process.poll() is None:
-                terminate(-process.pid)
-            else:
-                with contextlib.suppress(ProcessLookupError):
-                    os.kill(int(late.output or -process.pid), signal.Signals["SIGCONT"])
+            process.kill()
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(int(late.output or -process.pid), signal.Signals["SIGCONT"])
             child = process.communicate(timeout=max(0, deadline - time.monotonic()))[0]
         if process.returncode < 0 and child:
             with contextlib.suppress(ChildProcessError):
