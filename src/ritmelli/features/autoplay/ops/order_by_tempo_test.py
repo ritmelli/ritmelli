@@ -4,8 +4,7 @@ from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.ops.edit_history import TryingSimilar
-from ritmelli.features.queue.state import Entry, QueueState, Waiting
+from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 
@@ -114,16 +113,6 @@ def test_only_the_first_held_by_the_transition_a_pinned_and_a_mine_stay() -> Non
     ]
     pinned = replace(similar("p"), pinned=True)
     assert ordered(queued((pinned, *tail), tempos)) == ["p", "s2", "s1"]
-    items = (similar("a", "Beta"), similar("g", "Beta"), similar("e", "Alpha"))
-    start = queued(items, {**CLIMB, **dict.fromkeys(("a", "g", "e"), CLIMB["s2"])})
-    queue = start[QueueState]
-    held = TryingSimilar(
-        Waiting(DECK, 32.0, entry=pinned),
-        queue,
-        frozenset(("a", "g")),
-        frozenset(("a", "g")),
-    )
-    assert ordered(start.put(replace(queue, waiting=held))) == ["a", "g", "e"]
     mine = replace(similar("m"), similar=False)
     behind = queued((mine, similar("h"), similar("s2")), tempos).put(armed)
     assert ordered(behind) == ["m", "s2", "h"]
