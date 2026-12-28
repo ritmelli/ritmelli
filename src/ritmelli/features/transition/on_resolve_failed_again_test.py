@@ -64,16 +64,23 @@ def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
     ahead = _finding(SIMILAR).put(QueueState(items=(MOVED_AFTER, SIMILAR)))
     state = ahead.put(BACK)
     waiting = deck_changed(state, MOVED).state
-    for failure in (CANCELLED, RETRYING):
+    for failure in (CANCELLED, RETRYING, replace(CANCELLED, of=SECOND)):
         pending = resolve_failed(ahead, failure)
+        assert len(pending.events) == 1
         notice = pending.events[0]
         assert isinstance(notice, NextChanged) and notice.of is failure.of
         edited = renamed(pending.state.put(BACK), EDITED)
-        expected = () if failure.again else (RECOMMENDED,)
+        expected = () if failure.again else (failure.of,)
         retry = next_changed(edited, notice)
         assert retry == Outcome(edited, expected, reply_on=failure.again)
-        for fresh in (ahead, waiting, _finding(CHOSEN)):
+        assert resolve_failed(edited, failure) == retry
+        if expected:
+            assert retry.effects[0] is not failure.of
+        for fresh in (ahead, waiting):
             assert next_changed(fresh, notice) == Outcome(fresh)
+    third = replace(SECOND, attempt=3)
+    assert resolve_failed(state, ResolveFailed(SECOND, GONE, third)).reply_on == third
+    assert resolve_failed(state, ResolveFailed(third, GONE)).effects == (AGAIN,)
     other = state.put(PlaybackState(replace(ONE, ref=AFTER.ref), "playing"))
     repeat = state.put(PlaybackState(ONE, "playing", repeat=True))
     for left in (state.put(PlaybackState()), other, repeat):
@@ -93,10 +100,10 @@ def test_failures_before_and_after_restoring_the_order_wait_through_pause() -> N
         if early:
             fresh = next_changed(failed.state, NextChanged())
             assert fresh.effects == (replace(RECOMMENDED, ref=AFTER.ref),)
-        due = failed.state.put(back)
-        assert next_changed(due, NextChanged()) == Outcome(due)
         waits = () if failure == REFUSED or (pinned and failure == DENIED) else (AGAIN,)
         assert failed.effects == waits
+        due = failed.state.put(back)
+        assert next_changed(due, NextChanged()) == Outcome(due)
         expired = waited(due, ENDED)
         assert expired == Outcome(due, waits)
         if failure in (CANCELLED, OFFLINE, lost):

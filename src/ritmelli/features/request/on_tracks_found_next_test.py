@@ -114,6 +114,9 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     retry = TransitionState(stage="due", qid=chosen.qid, burst="asked")
     requested = found(PLAYING.put(second).put(retry), (NEW,), "queue")
     assert requested.state[TransitionState] == TransitionState(stage="due")
+    finding = TransitionState(stage="finding", qid=chosen.qid)
+    requested = found(PLAYING.put(first).put(finding), (NEW,), "queue")
+    assert requested.state[TransitionState] == TransitionState(stage="finding")
     more = tuple(
         Similar(Hit(f"mock:more{at}", "More", None, None, None), "song")
         for at in range(20)

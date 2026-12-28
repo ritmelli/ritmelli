@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_audio_missing import audio_missing
 from ritmelli.features.transition.on_deck_changed_test import ONE
@@ -28,6 +29,10 @@ def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
 ) -> None:
     head = replace(HEAD, similar=similar)
     start = PLAYING.put(QueueState(items=(head, OTHER), shuffle=True)).put(FINDING)
+    play = went_ahead(start, OTHER.qid)
+    assert play
+    idle = play.state.put(TransitionState())
+    assert audio_missing(play.state, MISSING) == Outcome(idle)
     streamed = QueueState(items=(replace(head, ref=VIDEO), OTHER), shuffle=True)
     asked = Resolve(VIDEO, lane="transition.next", similar=similar, on_air=on_air)
     missed = audio_missing(start, MISSING)

@@ -1,3 +1,4 @@
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.as_stream import as_stream
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.ops.find_next import find_as
@@ -14,6 +15,8 @@ def audio_missing(state: State, event: AudioMissing, /) -> Outcome[Result]:
         case (Entry(transition.qid, ref) as head, *_) if (
             ref == gone and transition.stage == "finding"
         ):
+            if state[PlaybackState].starting:
+                return Outcome(state.put(TransitionState()))
             if streamed := as_stream(state, head):
                 return find_as(state, streamed)
             return given_up(state, "finding")

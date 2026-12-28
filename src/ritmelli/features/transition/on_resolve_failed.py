@@ -2,7 +2,6 @@ from dataclasses import replace
 
 from ritmelli.features.playback.ops.stream_again import stream_again
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.features.transition.ops.find_next import find_next
 from ritmelli.features.transition.ops.given_up import given_up
 from ritmelli.features.transition.ops.possible import possible
 from ritmelli.features.transition.ops.try_again import finding_entry, try_again
@@ -32,7 +31,7 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
             return given_up(state, "finding", again=True)
         if finding_entry(state) is None:
             return Outcome(state, events=(NextChanged(event.of, event),))
-        return stream_again(state, event) or find_next(state)
+        return stream_again(state, event) or Outcome(state, (replace(event.of),))
     pipe = reason.startswith(("[Errno 32] ", "[Errno 22] "))
     if pipe or offline(reason) or reason.endswith(" source quit without an answer"):
         return given_up(state, "finding", again=True)
