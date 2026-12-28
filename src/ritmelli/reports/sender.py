@@ -32,8 +32,8 @@ LONGEST_ASKED = Constant(
 
 
 class LastChoice(NamedTuple):
-    """Count each refusal or missing answer, including at startup, and each new
-    agreement to the text shown. A yes after a withdrawal has a new count."""
+    """Each change gets a new object. Only a refusal, missing answer or new
+    agreement to the text shown ends the previous code."""
 
     made: TelemetryState
     ended: int = 0
@@ -156,14 +156,14 @@ class Sender:
         envelope = report.envelope(now)
 
         def may() -> bool:
-            return self._may(report) and self._choice == self._settled
+            return self._may(report) and self._choice is self._settled
 
         try:
             if not may():
                 raise Withdrawn
             status, asked = self._server.post(envelope, may)
         except Withdrawn:
-            if self._choice == self._settled:
+            if self._choice is self._settled:
                 self._spool.drop(report.id)
             return
         wait = min(asked, LONGEST_ASKED)

@@ -229,8 +229,8 @@ def test_each_call_reads_and_changes_the_folder_only_in_its_turn(
     full = [report(each, installation="a1") for each in IDS[:20]]
     seeded(tmp_path / "waiting", full)
     seeded(tmp_path / "sent", full, first=1)
-    for name in ("torn", "torn too"):
-        (tmp_path / "waiting" / f"{name}.json").write_bytes(b"[]")
+    (tmp_path / "waiting" / "torn.json").write_bytes(b"[]")
+    (tmp_path / "waiting" / "unreadable.json").mkdir()
 
     def watched(real: Callable[..., object]) -> Callable[..., object]:
         def call(path: Path, *args: object, **more: object) -> object:
