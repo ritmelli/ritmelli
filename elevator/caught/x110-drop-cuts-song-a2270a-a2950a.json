@@ -19,5 +19,5 @@
     {"file": "src/ritmelli/audio/sound_download_test.py", "rule": "PLR0915", "time": "2026-12-28T08:30:48+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/audio/run_deck_cases_test.py", "rule": "reportIncompatibleMethodOverride", "time": "2026-12-28T08:32:03+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "6f55eaa33095fe45e250fca50c680ceb765acd671d3ea82232305bf615ec0906"
+  "fingerprint": "48da0894a13147518bee09041757318612c5c7e609662a5776259cf4b0cd0b7b"
 }

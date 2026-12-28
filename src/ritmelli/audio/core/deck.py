@@ -66,6 +66,8 @@ class Deck:
         self._tags[slot] = generation
         self._from_zero[slot] = self._again == generation
         self._at[slot] = at
+        if self._from_zero[slot]:
+            self.decoded = None, None
         self._again = None
         self._head += 1
         return True
@@ -77,7 +79,6 @@ class Deck:
         self._fail = (generation, reason)
 
     def again(self, generation: int) -> None:
-        self.decoded = None, None
         self._again = generation
 
     def clear_end(self) -> bool:

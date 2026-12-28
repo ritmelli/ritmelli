@@ -43,6 +43,7 @@ def check_transition(
             sound.send(Continue(6, 0))
             advance(play)
             assert told.wait(Started)[0].seconds == 60.0
-            sound.prepare(next_track(2, "b.webm"), (None, None), told, before)
+            cutoff = () if before is None else (before,)
+            sound.prepare(next_track(2, "b.webm"), (None, None), told, *cutoff)
             assert told.wait(Plan if dropped else Planned)
     assert told.of(Plan) == [replace(VOLUME, reason="no_end")] * dropped
