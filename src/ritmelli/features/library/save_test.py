@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 from ritmelli.features.library.on_download_asked import download_asked
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.on_tracks_found import tracks_found
@@ -35,25 +33,23 @@ def test_an_id_or_a_link_downloads_once_and_a_video_on_the_shelf_does_not() -> N
     search = SearchTracks("Two", 1, 0, tag="save")
     link = "https://www.youtube.com/live/bbbbbbbbbbb?si=MixedCase"
     pasted = Save(url=link.replace("https", "HTTPS"))
-    started = run(START, pasted)
     audio = DownloadAudio(f"youtube:{link}", f"youtube:{link}")
-    assert started.effects[-1] == audio
-    active = replace(started.state[LibraryState].downloads[0], progress=0.3, play=True)
+    assert run(START, pasted).effects[-1] == audio
+    active = Download(audio.ref, "download", link, "running", 0.3, None, None, True, 0)
     live = START.put(LibraryState((ONE,), (active,)))
-    same = SaveShelf((ONE,), asked=(Asked(f"youtube:{link}", link),))
+    same = SaveShelf((ONE,), asked=(Asked(audio.ref, link),))
     reused = run(live, pasted)
     hit = effects.Hit(TWO, "Two", 180.0, "Channel", None)
     assert reused == Outcome(live, effects=(same,))
     assert run(live, Save(youtube_id="bbbbbbbbbbb")) == reused
     assert tracks_found(live, effects.TracksFound(search, (hit,))) == reused
-    assert download_asked(live, Asked(TWO, "Two")) == reused
-    short = Asked("youtube:https://youtu.be/bbbbbbbbbbb", "Two")
-    assert download_asked(live, short) == reused
+    for ref in (TWO, "youtube:https://youtu.be/bbbbbbbbbbb"):
+        assert download_asked(live, Asked(ref, "Two")) == reused
     assert run(saving, pasted) == Outcome(saving, effects=(saved,))
     done = downloaded(live, effects.Downloaded(audio, "two.webm", hit, ONE.added)).state
     assert run(done, Save(url=link)) == Outcome(done)
-    failed = live.put(LibraryState(downloads=(replace(active, status="error"),)))
-    assert run(failed, pasted).effects[-1] == audio
+    error = Download(audio.ref, "download", link, "error", 0, None, None, False, 0)
+    assert run(LibraryState(downloads=(error,)), pasted).effects[-1] == audio
     watch = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
     assert run(START, Save(url=watch)) == Outcome(START)
 

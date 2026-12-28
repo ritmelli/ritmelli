@@ -82,9 +82,8 @@ class Enqueue(Command):
         state, asked = ordered.state, (*asked, *ask_album_tracks(ordered))
         if played is None:
             queued = Queued(entry.qid, at + 1, playing=False)
-            changed = next_changed(before, state)
-            if at == 0 and not changed:
-                changed = (NextChanged(swapped=True),)
+            swapped = (NextChanged(swapped=True),) if at == 0 else ()
+            changed = next_changed(before, state) or swapped
             events = (*asked, *changed, TempoAsked())
             return Outcome(state, events=events, result=queued)
         queued = Queued(entry.qid, at + 1, playing=True)
@@ -102,20 +101,21 @@ class Enqueue(Command):
             return Rejected("queue.bad_duration")
         if too_long(self.duration):
             return Rejected("queue.too_long")
-        return self._video(state, normalize_scheme(target))
+        return self._video(state, target)
 
     def _video(self, state: State, target: str, /) -> Entry | Rejected:
+        target = normalize_scheme(target)
         video, direct = video_target(target)
-        known = direct or video
-        record = shelved(state, known) if known else None
+        record = shelved(state, known) if (known := direct or video) else None
         if record:
             return _entry_of(record)
         if not (video or target.startswith(("http://", "https://"))):
             return Rejected("queue.bad_video")
         ref = f"youtube:{video or target}"
         title = self.title or target
+        identity = video if title == video else direct
         cover = self.thumb or thumb(video)
         job = None if read_only(state) else ref
         return Entry(
-            "", ref, title, self.duration, self.channel, cover, job, video=direct
+            "", ref, title, self.duration, self.channel, cover, job, video=identity
         )

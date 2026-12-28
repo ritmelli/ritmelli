@@ -31,6 +31,9 @@ def radio_to_ask(state: State, /) -> str | None:
 
 def ask_similar(state: State, /) -> Outcome[Result]:
     autoplay, video = state[AutoplayState], radio_to_ask(state)
+    deck = state[PlaybackState]
+    if deck.track and deck.track.ref == f"youtube:{deck.track.title}" and deck.starting:
+        return Outcome(state)
     queued = sum(each.similar for each in state[QueueState].items)
     if not autoplay.on or autoplay.asking_similar or video is None:
         return Outcome(state)

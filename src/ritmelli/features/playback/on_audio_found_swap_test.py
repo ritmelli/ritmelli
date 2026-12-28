@@ -6,6 +6,8 @@ import pytest
 from ritmelli.audio.effects import SwapStream
 from ritmelli.features.library.state import Download, LibraryState, Record, Tempo
 from ritmelli.features.playback.on_audio_found import audio_found
+from ritmelli.features.playback.on_deck_paused import deck_paused
+from ritmelli.features.playback.on_deck_paused_test import PAUSED
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.kernel import Outcome, State
@@ -55,6 +57,13 @@ def test_the_deck_on_the_stream_goes_on_from_the_file_with_its_anchor(
         effects=(SwapStream("memory:shelf:two", 180.0),),
         events=(DeckChanged(moved=False),),
     )
+    waiting = PlaybackState(Track("youtube:aaaaaaaaaaa", "Two"), "paused", anchor=AT)
+    job = replace(DOWNLOADS[1], id="youtube:https://youtube.com/live/aaaaaaaaaaa")
+    saved = start.put(waiting).put(LibraryState((TWO,), (job,)))
+    held = deck_paused(saved, replace(PAUSED, frame=1440000, seconds=30.0))
+    deck = audio_found(held.state, FOUND).state[PlaybackState]
+    assert deck.track and deck.track.ref == "shelf:two"
+    assert deck.status == "paused" and deck.anchor == Anchor(1440000, 30.0)
 
 
 @pytest.mark.parametrize(

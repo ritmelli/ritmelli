@@ -18,6 +18,8 @@ def deck_asked(state: State, event: DeckAsked, /) -> Outcome[Result]:
     if state[WindowState].closing:
         return Outcome(state)
     leaving, asked = state[PlaybackState].track, event.track.ref
+    if event.pending and event.pending is not leaving:
+        return Outcome(state)
     downloads = state[LibraryState].downloads
     fetched = {f"shelf:{each.record_id}": each.id for each in downloads}
     same = {asked, video_of(state, asked), fetched.get(asked)}

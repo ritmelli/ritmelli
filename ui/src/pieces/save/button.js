@@ -46,14 +46,13 @@ export function videoOf(ref) {
 }
 
 /**
- * Prefer an active download, then the latest attempt for the same video.
+ * Given the video ID or an unrecognized link, prefer an active download, then the latest attempt.
  * @param {State} state
  * @param {string | undefined} video
  */
 export function downloadOf(state, video) {
   if (!video) return;
-  const target = pastedVideo(video) ?? video;
-  const jobs = state.library?.downloads.filter(({ id }) => (pastedVideo(videoOf(id)) ?? videoOf(id)) === target);
+  const jobs = state.library?.downloads.filter(({ id }) => id === `youtube:${video}` || pastedVideo(videoOf(id)) === video);
   return jobs?.find((job) => job.status === "running") ?? jobs?.at(-1);
 }
 

@@ -4,12 +4,14 @@ from ritmelli.features.autoplay.state import AutoplayState, TempoAsked, VideoTem
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record, Tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.enqueue import Enqueue, Queued
+from ritmelli.features.queue.ops.failed_in_a_row_test import LIVE
 from ritmelli.features.queue.ops.went_ahead import went_ahead
+from ritmelli.features.queue.similar_list_test import listed
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Rejected, State
-from ritmelli.sources.effects import Hit, Resolve, Similar
+from ritmelli.sources.effects import Resolve
 from ritmelli.testing import run, sent
 
 BPM = Tempo(127.46, None)
@@ -46,12 +48,10 @@ def test_the_example_and_each_bad_target_or_duration_refuse_with_no_change() -> 
 def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() -> None:
     deck = PlaybackState(ZERO, "playing")
     start = State().put(LibraryState(shelf=(R0, replace(R1, **ALBUM)))).put(deck)
-    live = "youtube:https://www.youtube.com/live/dQw4w9WgXcQ"
-    similar = Entry("q3", live, "One", similar=True, pinned=True, video=R1.youtube_id)
-    queued = start.put(QueueState(items=(SHELVED, similar, S2), next_qid=5))
+    queued = start.put(QueueState(items=(Q1, S2), next_qid=5))
     entry = replace(SHELVED, qid="q5", **ALBUM)
     assert run(queued, Enqueue(id="r1")) == Outcome(
-        queued.put(QueueState(items=(SHELVED, entry, S2), next_qid=6)),
+        queued.put(QueueState(items=(Q1, entry, S2), next_qid=6)),
         events=(TempoAsked(),),
         result=Queued("q5", 2, playing=False),
     )
@@ -68,42 +68,35 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         Enqueue(url=HTTPS, duration=86400.0),
     )
     heard = start.put(AutoplayState(analyzed=(VideoTempo(VIDEO, BPM),)))
-    pinned = Entry("q1", VIDEO, "Live", similar=True, pinned=True)
-    other = replace(pinned, qid="q2", ref="youtube:dQw4w9WgXcQ")
-    hit = Hit(VIDEO, "Live", 180.0, None, None)
-    listed = start.put(AutoplayState(found=(Similar(hit, "song"),)))
-    moved = listed.put(QueueState((pinned, other), next_qid=3))
-    both = LibraryState(shelf=(replace(R0, youtube_id="abcdefghijk"), R1))
-    live = "https://youtube.com/live/abcdefghijk"
-    for route in "?v= v/ watch?v= watch/?v= watch.php?v= watch_popup?v=".split():
-        link = f"{live}?next=HTTP://Mixed#/{route}{R1.youtube_id}"
-        pasted = Enqueue(url=link.replace("https", "HTTPS"))
-        saved = run(moved.put(both), pasted)
-        assert saved.state[QueueState].items == (pinned, replace(SHELVED, qid="q3"))
-        one = went_ahead(run(moved.put(LibraryState()), pasted).state)
-        assert one and one.reply_on == Resolve(VIDEO, similar=True, lane="deck.load")
-        second = went_ahead(one.state)
-        ref = f"youtube:{link}" if route == "v/" else other.ref
-        assert second and second.reply_on == Resolve(ref, lane="deck.load")
-    shelf = moved.put(LibraryState(shelf=(replace(R1, youtube_id="abcdefghijk"),)))
-    for path in (
-        "watch#t=60&v=abcdefghijk watch?feature=share#t=60&v=abcdefghijk "
+    other = Entry("q2", "youtube:dQw4w9WgXcQ", "One", similar=True, pinned=True)
+    pin = replace(other, qid="q1", ref=LIVE, video="abcdefghijk")
+    moved = State().put(deck).put(QueueState((pin, other), next_qid=3))
+    moved = moved.put(AutoplayState(found=(listed("abcdefghijk"),)))
+    both = replace(R1, youtube_id="abcdefghijk"), replace(R0, youtube_id=R1.youtube_id)
+    shelf = moved.put(LibraryState(both))
+    routes = "?v= v/ watch?v= watch/?v= watch.php?v= watch_popup?v=".split()
+    paths = (
+        "watch#t=60&v=abcdefghijk watch?feature=share#t=60&v=abcdefghijk live/dQw4w9WgXcQ#/watch?rv=bbbbbbbbbbb&v=abcdefghijk "
         "watch?rv=dQw4w9WgXcQ&v=abcdefghijk watch?rv=https://youtu.be/dQw4w9WgXcQ&v=abcdefghijk "
-        "live/abcdefghijk?si=share live/abcdefghijk?rv=dQw4w9WgXcQ e/abcdefghijk?si=share "
+        "live/abcdefghijk#/watch?rv=bbbbbbbbbbb live/abcdefghijk?si=share live/abcdefghijk?rv=dQw4w9WgXcQ e/abcdefghijk?si=share "
         "v/abcdefghijk&hl=en&fs=1 v/abcdefghijk;hl=en_US;fs=1 live/abcdefghijk#/playlist?v=dQw4w9WgXcQ "
+        "shorts/abcdefghijk?version=3 embed/bbbbbbbbbbb#/watch?v=abcdefghijk "
         "#/e/abcdefghijk ?app=desktop#/v/abcdefghijk?rv=dQw4w9WgXcQ embed/abcdefghijk?rv=dQw4w9WgXcQ v/abcdefghijk?version=3"
-    ).split():
-        for site in ("www.youtube.com", "youtube.googleapis.com"):
+    ).split()
+    paths += [f"live/dQw4w9WgXcQ?next=HTTP://Mixed#/{r}abcdefghijk" for r in routes]
+    first = Resolve(other.ref, similar=True, lane="deck.load")
+    for site in ("www.youtube.com", "youtube.googleapis.com"):
+        for path in paths:
             url = f"https://{site}/{path}"
-            if path.startswith("watch") or "www.youtube.com/embed" in url:
-                entry = Entry("q3", VIDEO, url, thumb=THUMB, job=VIDEO)
-            else:
-                ref = f"youtube:{url}"
-                entry = Entry("q3", ref, url, job=ref, video="abcdefghijk")
-            got = run(moved, Enqueue(url=url)).state[QueueState]
-            assert got.items == (other, entry)
-            saved = run(shelf, Enqueue(url=url))
-            assert saved.state[QueueState].items == (other, replace(SHELVED, qid="q3"))
+            paste = Enqueue(url=url.replace("https:", "HTTPS:", 1))
+            short = site == "www.youtube.com" and path.startswith(("embed", "shorts"))
+            ref = VIDEO if short or "v=abcdefghijk" in url else f"youtube:{url}"
+            one = went_ahead(run(moved, paste).state)
+            assert one and one.reply_on == first
+            two = went_ahead(one.state)
+            assert two and two.reply_on == Resolve(ref, lane="deck.load")
+            saved = run(shelf, paste).state[QueueState]
+            assert saved.items == (other, replace(SHELVED, qid="q3"))
     assert [run(heard, each).state[QueueState].items for each in asked] == [
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),

@@ -55,7 +55,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
             state = follow(state, track)
     changed = next_changed(before, state)
     on_air = positioned(state)
-    if on_air is not None and on_air.ref == event.of.ref:
+    if on_air is not None and same_video(on_air.ref, event.of.ref):
         return Outcome(state, effects=(saved,), events=(SwapAsked(video), *changed))
     match state[PlaybackState]:
         case PlaybackState(
@@ -69,6 +69,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
                 at,
                 repeat,
                 paused=status == "paused",
+                pending=deck,
             )
             return Outcome(state, effects=(saved,), events=(asked, *changed))
         case _:

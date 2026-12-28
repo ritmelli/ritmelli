@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.library.state import Download, LibraryState, Record
+from ritmelli.features.playback.ops.stopped import stopped as stop_deck
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_asked import deck_asked
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
@@ -53,9 +54,13 @@ def test_the_song_on_the_deck_asked_again_stays_out_of_the_history(ref: str) -> 
     asked = deck_asked(start, DeckAsked(one, 5.0, False))
     read = ReadPosition(f"save:{ref}")
     assert asked == Outcome(start.put(deck), effects=(read, FIND), events=MOVED)
-    shared = replace(fetched, id="youtube:aaaaaaaaaaa")
-    by_id = start.put(replace(library, downloads=(shared,)))
-    assert not deck_asked(by_id, DeckAsked(one, 5.0, False)).state[QueueState].history
+    track = Track(ref, "One")
+    pending = DeckAsked(one, 5.0, False, pending=track)
+    waiting = start.put(replace(deck, track=track))
+    assert deck_asked(waiting, pending) == Outcome(start.put(deck), (FIND,), MOVED)
+    idle, _ = stop_deck(waiting)
+    for now in (idle, start):
+        assert deck_asked(now, pending) == Outcome(now)
 
 
 def test_a_new_video_takes_the_similar_out_and_the_last_video_or_a_link_not() -> None:

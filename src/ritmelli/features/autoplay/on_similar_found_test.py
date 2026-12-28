@@ -4,6 +4,7 @@ from ritmelli.features.autoplay.on_similar_found import similar_found
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack, VideoTempo
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
@@ -53,6 +54,19 @@ def test_only_the_room_left_in_the_queue_of_now_goes_in_and_no_left_out_one() ->
     later = (entry("q5", "fits0000002"), entry("q6", "past0000003"))
     after = QueueState(items=(MINE, *TAIL, *later), played=played, next_qid=7)
     assert similar_found(deck, FOUND) == Outcome(deck.put(after))
+    pending = AutoplayState(found_of=ASKED.ref, asking_similar=True)
+    url = "https://youtube.com/live/fits0000001"
+    link = Entry("q1", f"youtube:{url}", url, video="fits0000001")
+    moved = advance(State().put(pending).put(QueueState((link,))))
+    assert moved
+    loading = moved[0]
+    deck = loading[PlaybackState]
+    assert deck.track and deck.track.video == "fits0000001"
+    seed = AutoplayState(found_of="youtube:fits0000001", seed_title=url)
+    assert similar_found(loading, FOUND) == Outcome(loading.put(seed))
+    named = replace(deck, track=replace(deck.track, title="Named"))
+    for ready in (named, replace(deck, starting=False)):
+        assert similar_found(loading.put(ready), FOUND).effects
 
 
 def test_a_clip_that_came_in_or_waits_in_the_next_hour_asks_its_album_track() -> None:

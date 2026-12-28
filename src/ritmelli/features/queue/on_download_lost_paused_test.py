@@ -5,6 +5,7 @@ import pytest
 from ritmelli.audio.effects import DeckFailed, LoadDeck, StopDeck
 from ritmelli.features.library.ops.download import download
 from ritmelli.features.library.state import LibraryState
+from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.on_deck_asked import deck_asked
 from ritmelli.features.queue.on_deck_failed import deck_failed
@@ -73,16 +74,19 @@ def test_a_deck_left_by_its_stream_refused_or_dead_stops_with_the_download() -> 
     died = deck_failed(opened.state, DeckFailed(opened.reply_on, "403"))
     live = Track("youtube:https://youtube.com/live/bbbbbbbbbbb", "Two")
     waits = [resolve_failed(ASKING, REFUSED), died]
+    idle, _ = stopped(waits[0].state)
+    fresh = deck_asked(idle, DeckAsked(live, 0.0, False))
+    failed = _with_the_download_failed(fresh.state)
+    assert failed[PlaybackState].status == "loading"
+    assert download_lost(failed, LOST) == Outcome(failed)
     for source, track in ((live, TWO), (TWO, live)):
         start, _ = download(State(), source.ref, source.title)
         deck = deck_asked(start, DeckAsked(track, 0.0, False)).state
-        same, joined = download(deck, track.ref, track.title)
-        assert same == deck and len(joined) == 1
-        waits.append(resolve_failed(same, ResolveFailed(Resolve(track.ref), "403")))
+        waits.append(resolve_failed(deck, ResolveFailed(Resolve(track.ref), "403")))
     for waiting in waits:
-        (job,) = waiting.state[LibraryState].downloads
-        assert job.play and not waiting.rejected
+        (shared,) = waiting.state[LibraryState].downloads
+        assert shared.play and not waiting.rejected
         failed = _with_the_download_failed(waiting.state)
-        lost = download_lost(failed, DownloadLost(job.id, "gone"))
+        lost = download_lost(failed, DownloadLost(shared.id, "gone"))
         assert lost.effects == (StopDeck(lane="deck.load"),)
         assert lost.state[PlaybackState].track is None

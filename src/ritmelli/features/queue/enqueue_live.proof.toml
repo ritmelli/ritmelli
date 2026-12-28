@@ -1,12 +1,7 @@
 seed.playback = {track = {ref = "mock:deck", title = "Deck"}, status = "playing"}
-seed.queue.next_qid = 3
-seed.queue.items = [
-    {qid = "q1", ref = "youtube:aaaaaaaaaaa", title = "One", similar = true, pinned = true},
-    {qid = "q2", ref = "youtube:bbbbbbbbbbb", title = "Two", similar = true, pinned = true},
-]
+seed.queue = {next_qid = 3, items = [{qid = "q1", ref = "youtube:aaaaaaaaaaa", title = "One", similar = true, pinned = true}, {qid = "q2", ref = "youtube:bbbbbbbbbbb", title = "Two", similar = true, pinned = true}]}
 step = [
-    {role = "pc", command = "enqueue", args = {url = "https://www.youtube.com/live/aaaaaaaaaaa?rv=bbbbbbbbbbb"}, reply = {ok = true, data = {qid = "q3", position = 2, playing = false}}, state = {"playback.track" = {ref = "mock:deck"}, "queue.items" = [{qid = "q2", pinned = true},
-        {qid = "q3", video = "aaaaaaaaaaa", similar = false}]}},
+    {role = "pc", command = "enqueue", args = {url = "https://www.youtube.com/live/aaaaaaaaaaa?rv=bbbbbbbbbbb"}, reply = {ok = true, data = {qid = "q3", position = 2, playing = false}}, state = {"playback.track" = {ref = "mock:deck"}, "queue.items" = [{qid = "q2", pinned = true}, {qid = "q3", video = "aaaaaaaaaaa", similar = false}]}},
     {role = "pc", command = "skip", args = {}, reply = {ok = true, data = {ref = "youtube:bbbbbbbbbbb"}}},
     {role = "pc", command = "skip", args = {}, reply = {ok = true, data = {ref = "youtube:https://www.youtube.com/live/aaaaaaaaaaa?rv=bbbbbbbbbbb"}}},
 ]

@@ -4,13 +4,16 @@ from ritmelli.features.autoplay.ops.next_hour import left_to_add
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
+from ritmelli.features.library.ops.download import download
 from ritmelli.features.library.state import Download, LibraryState, Record
+from ritmelli.features.playback.ops.load import load
+from ritmelli.features.playback.ops.paused import paused
 from ritmelli.features.playback.ops.play_stream import play_stream
-from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
-from ritmelli.sources import effects
+from ritmelli.sources import effects as src
 from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
 from ritmelli.storage.effects import AudioFile, SaveShelf
 
@@ -34,7 +37,7 @@ def test_a_deck_paused_while_it_waits_for_the_file_asks_for_its_record_paused() 
     assert downloaded(start, TWO) == Outcome(
         start.put(LibraryState(shelf=(RECORD,))),
         effects=(SAVED,),
-        events=(DeckAsked(record, 30.0, False, paused=True),),
+        events=(DeckAsked(record, 30.0, False, True, track),),
     )
 
 
@@ -56,7 +59,7 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
         .put(deck)
         .put(replace(seed, seed_title="Mine")),
         effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),), ended=(ref,)),),
-        events=(DeckAsked(track, 0.0, False),),
+        events=(DeckAsked(track, 0.0, False, pending=deck.track),),
     )
 
 
@@ -93,24 +96,21 @@ def test_a_download_updates_a_chosen_seed_or_starts_an_unresolved_live_radio() -
     got = [(o.state[AutoplayState].seed_title, NextChanged() in o.events) for o in out]
     want = [("Two", False), *[("Old", False)] * 4, *[("Two", True)] * 3, ("Old", False)]
     assert got == want
+    same = replace(hit, ref="youtube:aaaaaaaaaaa")
+    next_hit = replace(hit, ref="youtube:ccccccccccc", title="Other Track")
+    songs = tuple(src.Similar(each, "song") for each in (same, next_hit))
     for event, ref in ((ev, live), (lv, vid)):
-        deck = replace(loading, track=Track(ref, ref[8:]))
-        done = downloaded(State().put(deck).put(seed), event)
-        assert done.state[AutoplayState].seed_title == hit.title
-        assert isinstance(done.events[0], DeckAsked)
-        assert done.events[0].track.ref == "shelf:bbbbbbbbbbb"
-    start = State().put(replace(loading, track=Track(live, live[8:])))
-    song = replace(hit, title="Song Title")
-    ask = effects.Resolve(live)
-    stream = effects.Resolved(ask, "s", vid[8:], 180.0, song.title, song.channel)
-    saved = downloaded(start, replace(lv, hit=song))
-    (asked,) = saved.events
-    assert isinstance(asked, DeckAsked)
-    local = saved.state.put(replace(loading, track=asked.track))
-    same = replace(song, ref="youtube:aaaaaaaaaaa")
-    other = replace(song, ref="youtube:ccccccccccc", title="Other Track")
-    songs = tuple(effects.Similar(each, "song") for each in (same, other))
-    for state in (play_stream(start, stream).state, local):
-        listed = state.put(replace(state[AutoplayState], found=songs))
-        (first,) = left_to_add(listed)
-        assert (first.ref, first.seed_title) == (other.ref, song.title)
+        deck = replace(loading, track=Track(ref, ref[8:], video=vid[8:]))
+        start, _ = download(State().put(deck).put(seed), event.of.ref, hit.title)
+        done = downloaded(start, event)
+        (asked,) = done.events
+        assert isinstance(asked, DeckAsked) and asked.track.ref == "shelf:bbbbbbbbbbb"
+        assert asked.pending is deck.track
+        stream = src.Resolved(src.Resolve(ref), "s", vid[8:], 180.0, "Two", "Channel")
+        local, _ = load(done.state, asked.track, asked.start, asked.repeat)
+        for s in (play_stream(start, stream).state, local):
+            (first,) = left_to_add(s.put(replace(s[AutoplayState], found=songs)))
+            assert (first.ref, first.seed_title) == (next_hit.ref, hit.title)
+        playing = start.put(replace(deck, status="playing", starting=False))
+        saved = downloaded(paused(playing)[0], event)
+        assert saved.events[0] == SwapAsked(vid[8:])
