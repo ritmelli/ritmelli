@@ -6,12 +6,6 @@ why = "Only a clone has a pytest.ini, and it is in ASCII, which reads the same i
 
 [[mutant]]
 file = "src/ritmelli/machine/aftermath/crashes.py"
-function = "<module>"
-change = "200 -> 201"
-why = "The limit only parts a long list between reads: with one crash more in a read, none is lost or told twice."
-
-[[mutant]]
-file = "src/ritmelli/machine/aftermath/crashes.py"
 function = "_lives"
 change = """b'"pid"' in line and (life := _life(line)) -> (life := _life(line))"""
 why = "A line with no pid names no process either way: to parse it only takes longer beside the sound."

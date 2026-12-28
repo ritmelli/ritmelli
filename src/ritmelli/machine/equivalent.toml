@@ -17,6 +17,12 @@ change = "'ascii' -> *()"
 why = "installer/ritmelli.spec writes version.txt and commit.txt in ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
+file = "src/ritmelli/machine/error_dialog.py"
+function = "<module>"
+change = "50 -> 51"
+why = "EVERY_MS is only how long the dialog waits between two turns: the other threads get the same turns, and only how long it takes changes."
+
+[[mutant]]
 file = "src/ritmelli/machine/windows_log.py"
 function = "<module>"
 change = "30000 -> 30001"

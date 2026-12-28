@@ -2,7 +2,9 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from queue import SimpleQueue
 from types import SimpleNamespace
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -13,10 +15,13 @@ from ritmelli.diagnostics.calls_test import Told
 from ritmelli.diagnostics.uncaught_test import outside_pytest
 from ritmelli.features.mix.state import MixState
 from ritmelli.health import rule, rules, watch
+from ritmelli.health.ends import DeckEnd
+from ritmelli.health.ends_test import ended, left
 from ritmelli.health.episode_test import look
 from ritmelli.health.rule import Check, Look, Rule, Wrong
 from ritmelli.kernel import State
 from ritmelli.kernel.keeper import Snapshot
+from ritmelli.machine.watch.start_test import held_watch
 
 NOW = Snapshot(7, State())
 FOLDER = Path("data")
@@ -37,7 +42,7 @@ def paced(monkeypatch: pytest.MonkeyPatch, laps: int, /) -> list[float | None]:
 
 
 def only(monkeypatch: pytest.MonkeyPatch, check: Check, /) -> None:
-    monkeypatch.setattr(watch, "shipped", lambda: [Rule("deck.odd", 0.0, check)])
+    monkeypatch.setattr(watch, "shipped", lambda: [Rule("deck.odd", 0.0, check, 0)])
 
 
 def started(
@@ -60,11 +65,15 @@ def test_it_looks_at_a_steady_pace_when_there_is_a_meter_and_the_first_look_has_
     monkeypatch.setattr(watch, "time", clock)
     states = [State().put(MixState(volume=each)) for each in (0.1, 0.2, 0.3)]
     shown = iter([Snapshot(7, each) for each in states])
+    left()
+    ends = [DeckEnd(states[2], 20.0), DeckEnd(states[0], 30.0)]
+    for end in ends:
+        ended(*end)
     watch.start(shown.__next__, iter(heard).__next__, FOLDER)()
     [(first, itself), (second, before), (_, last)] = pairs
     assert (first is itself, first is before, second is last) == (True, True, True)
-    assert first == (1.0, states[0], heard[1], FOLDER)
-    assert second == (2.0, states[1], heard[3], FOLDER)
+    assert first == (1.0, states[0], heard[1], FOLDER, ends[0])
+    assert second == (2.0, states[1], heard[3], FOLDER, ends[1])
     assert waits == [watch.LOOK_S] * len(heard)
 
 
@@ -108,7 +117,8 @@ def test_a_rule_that_raises_leaves_one_fault_and_the_others_go_on(
     def odd(now: Look, _before: Look, /) -> Wrong:
         return Wrong("busca secreta", {"seconds": now.at})
 
-    seen = watch.Watch([Rule("deck.broken", 0.0, broken), Rule("deck.odd", 3.0, odd)])
+    both = Rule("deck.broken", 0.0, broken, 0), Rule("deck.odd", 3.0, odd, 0)
+    seen = watch.Watch(both)
     for second in range(5):
         seen.see(look(float(second), State()))
     [fault, told] = recorded
@@ -128,22 +138,25 @@ def test_stop_ends_the_thread_in_the_middle_of_its_wait() -> None:
 
 @pytest.mark.timeout(10)
 def test_stop_gives_up_on_a_rule_that_hangs(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
-    hung, freed = threading.Event(), threading.Event()
+    hung, freed = SimpleQueue[None](), threading.Event()
 
     def slow(_now: Look, _before: Look, /) -> Wrong | None:
-        hung.set()
-        freed.wait(5)
+        hung.put(None)
+        freed.wait()
         return None
 
     only(monkeypatch, slow)
-    thread, stop = started(lambda: meter(0, 0.0))
-    assert hung.wait(5)
-    began = time.monotonic()
-    stop()
-    took = time.monotonic() - began
-    freed.set()
-    thread.join(5)
-    in_time = watch.STOP_S - 0.1 < took < 2
-    assert (in_time, thread.is_alive()) == (True, False)
+    stopped = threading.Event()
+    monkeypatch.setattr(watch, "Event", lambda: stopped)
+    with held_watch(request, monkeypatch, watch, stopped, freed) as workers:
+        stop = watch.start(lambda: NOW, lambda: meter(0, 0.0), FOLDER)
+        [thread] = workers
+        join = Mock(wraps=thread.join)
+        monkeypatch.setattr(thread, "join", join)
+        hung.get()
+        stop()
+        asked = join.mock_calls[:]
+        assert stopped.is_set()
+    assert (asked, watch.STOP_S < 2) == ([call(watch.STOP_S)], True)

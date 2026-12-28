@@ -9,8 +9,9 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 from typing import Any, LiteralString
+from weakref import WeakSet
 
 from ritmelli.kernel import Constant
 from ritmelli.kernel.effect import THREADS
@@ -74,6 +75,9 @@ reserves: defaultdict[str, queue.SimpleQueue[LiveChild]] = defaultdict(
     queue.SimpleQueue
 )
 reserving = Lock()
+living: WeakSet[Child] = WeakSet()
+opening = Lock()
+stopped = Event()
 
 
 def split(ref: str) -> tuple[str, str]:
@@ -91,13 +95,26 @@ def hit(data: Mapping[str, Any]) -> Hit:
     return Hit(**data)
 
 
+def _leave_if_stopped() -> None:
+    if stopped.is_set():
+        raise SystemExit
+
+
 def _child(
     name: str, heard: Callable[[str | None], None], timeout: float | None
 ) -> Child:
     def told(line: str) -> None:
         print(f"{name}: {line}", file=sys.stderr)
 
-    return open_child(argv(name), heard, told, timeout)
+    def answered(line: str | None) -> None:
+        if not stopped.is_set():
+            heard(line)
+
+    with opening:
+        _leave_if_stopped()
+        child = open_child(argv(name), answered, told, timeout)
+        living.add(child)
+    return child
 
 
 def _opened(name: str, now: float) -> LiveChild:
@@ -123,6 +140,7 @@ def _send(live: LiveChild, request: Mapping[str, Any], now: float) -> int:
     try:
         live.child.send(json.dumps({"id": number, **request}))
     except OSError as error:
+        _leave_if_stopped()
         error.add_note("the child quit")
         raise
     return number
@@ -194,15 +212,27 @@ def ask_reserve(name: str, request: Mapping[str, Any], timeout: float) -> Any:
             live.child.kill("late" if live.missed else "app")
 
 
+def _expire(child: Child, left: Callable[[], float], expired: list[Child]) -> None:
+    while (seconds := left()) > 0:
+        if child.wait(seconds) is not None:
+            return
+    expired.append(child)
+    child.kill("late")
+
+
 def once(
     name: str,
     request: Mapping[str, Any],
-    timeout: float | None,
+    timeout: float | Callable[[], float] | None,
     progress: Callable[[float], None],
     done: Callable[[Any], None],
 ) -> None:
+    """The child ends after `timeout` seconds. A function gives the seconds until it is
+    asked again, and the child ends once it gives none."""
     answering = Lock()
-    late = math.inf if timeout is None else clock() + timeout - LATE_MARGIN
+    expired: list[Child] = []
+    fixed = None if callable(timeout) else timeout
+    late = math.inf if fixed is None else clock() + fixed - LATE_MARGIN
 
     def finish(outcome: Any) -> None:
         if answering.acquire(blocking=False):
@@ -210,7 +240,8 @@ def once(
 
     def heard(line: str | None) -> None:
         if line is None:
-            gone = SourceLate if clock() >= late else SourceGone
+            killed = any(child.cause == "late" for child in expired)
+            gone = SourceLate if killed or clock() >= late else SourceGone
             finish(gone(f"the {name} source quit without an answer"))
             return
         answer: dict[str, Any] = json.loads(line)
@@ -220,10 +251,14 @@ def once(
             failed = "error" in answer
             finish(SourceFailed(answer["error"]) if failed else answer["result"])
 
-    child = _child(name, heard, timeout)
+    child = _child(name, heard, fixed)
+    if callable(timeout):
+        moving = (child, timeout, expired)
+        Thread(target=_expire, args=moving, daemon=True).start()
     try:
         child.send(json.dumps({"id": next(numbers), **request}))
     except OSError as error:
+        _leave_if_stopped()
         finish(SourceGone(str(error)))
     finally:
         child.close()
@@ -253,12 +288,10 @@ def warm(name: str) -> None:
 
 
 def close() -> None:
-    for place in _free():
-        for live in place.values():
-            live.child.close()
-        place.clear()
-        places.put(place)
-    for kept in reserves.values():
-        with contextlib.suppress(queue.Empty):
-            while True:
-                kept.get_nowait().child.close()
+    """Ends every child as the app closes, one that still answers too. A request it cuts
+    is told nothing, and a later one opens no child: SystemExit ends its thread in
+    silence."""
+    stopped.set()
+    with opening:
+        for child in living:
+            child.kill()

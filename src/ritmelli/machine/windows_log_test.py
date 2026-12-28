@@ -3,20 +3,22 @@ import os
 import secrets
 import sys
 import time
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from threading import Event
 from typing import Any, override
-from unittest.mock import Mock, call
+from unittest.mock import Mock
 
 import pytest
 
 from ritmelli.machine.aftermath.readers import Stopped
+from ritmelli.machine.protected_folder_test import SY
 from ritmelli.machine.windows_log import Logged, events
 
 AT = datetime(2026, 12, 26, 5, 40, 0, 123456, UTC).timestamp()
 QUERY = "*[System[Provider[@Name='Application Error'] and EventID=1000]]"
 RESULTS = 1 << 40
-LOADED = call("wevtapi", use_last_error=True)
+WINDOWS_RUNNER = sys.platform == "win32" and os.getenv("GITHUB_ACTIONS") == "true"
 
 
 def xml(record: int, texts: str = "", account: str = "") -> str:
@@ -30,8 +32,9 @@ def xml(record: int, texts: str = "", account: str = "") -> str:
 
 
 class Wevtapi:
-    """The part of wevtapi.dll that reads a log: its events as XML, the oldest first, or
-    None for one that Windows cannot write so. It keeps which handles are open."""
+    """Events oldest first. None fails the second render call."""
+
+    size_error = 122
 
     def __init__(self, *told: str | None, refuses: int = 0, ends: int = 259) -> None:
         self.told, self.left = dict(enumerate(told, 1)), list[int]()
@@ -64,6 +67,7 @@ class Wevtapi:
         told = self.told[event.value]
         used.contents.value, n.contents.value = 2 * len(told or "") + 2, 0
         if told is None or text is None or room.value < used.contents.value:
+            self.error = self.size_error if text is None else 5
             return False
         text.value = told
         return True
@@ -72,8 +76,7 @@ class Wevtapi:
         self.open.remove(handle.value)
 
 
-def read(log: Wevtapi, stopped: Event | None = None) -> list[Logged]:
-    """The events that a PC with Windows gives. None may stay open."""
+def read(log: Wevtapi, stopped: Event | None = None) -> Iterator[Logged]:
     load = Mock(return_value=log)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(sys, "platform", "win32")
@@ -81,31 +84,28 @@ def read(log: Wevtapi, stopped: Event | None = None) -> list[Logged]:
         patch.setattr(ctypes, "WinError", OSError, raising=False)
         patch.setattr(ctypes, "get_last_error", lambda: log.error, raising=False)
         try:
-            return list(events("Application Error", 1000, stopped or Event()))
+            yield from events("Application Error", 1000, stopped or Event())
         finally:
-            assert (log.open, load.mock_calls[0]) == (set(), LOADED)
+            assert not log.open
+            load.assert_called_once_with("wevtapi", use_last_error=True)
 
 
 def test_an_event_reads_the_same_with_names_for_its_texts_and_with_none() -> None:
     texts = ("ritmelli.exe", "", "Descrição &lt;&amp;&gt;")
     bare = "".join(f"<Data>{each}</Data>" for each in texts)
     named = "".join(f"<Data Name='A{n}'>{each}</Data>" for n, each in enumerate(texts))
-    log = Wevtapi(xml(7, bare), xml(8, named, " UserID='S-1-5-18'"))
+    log = Wevtapi(xml(7, bare), xml(8, named, f" UserID='{SY}'"))
     told = ("ritmelli.exe", "", "Descrição <&>")
-    assert read(log) == [Logged(8, AT, "S-1-5-18", told), Logged(7, AT, None, told)]
+    assert list(read(log)) == [Logged(8, AT, SY, told), Logged(7, AT, None, told)]
 
 
 def test_an_event_out_of_form_keeps_no_other_from_being_read() -> None:
-    refused = xml(2, "<Data>\x01</Data>")
-    parts = ("SystemTime", "EventRecordID")
-    lacking = [xml(3).replace(part, "Other") for part in parts]
-    found = read(Wevtapi(xml(1), refused, *lacking, None, xml(9)))
+    lacking = [xml(3).replace(key, "Other") for key in ("SystemTime", "EventRecordID")]
+    found = read(Wevtapi(xml(1), xml(2, "<Data>\x01</Data>"), *lacking, xml(9)))
     assert [each.record for each in found] == [9, 1]
 
 
-def test_the_sound_has_its_turn_after_each_event_and_the_app_that_closes_stops() -> (
-    None
-):
+def test_each_event_yields_to_the_sound_and_stops_if_the_app_closes() -> None:
     waits = list[bool]()
 
     class Closing(Event):
@@ -116,17 +116,18 @@ def test_the_sound_has_its_turn_after_each_event_and_the_app_that_closes_stops()
 
     log = Wevtapi(xml(1), xml(2), "torn", xml(4))
     with pytest.raises(Stopped):
-        read(log, Closing())
+        list(read(log, Closing()))
     assert (waits, log.left) == ([True, True], [1, 2])
 
 
 def test_an_error_of_windows_is_no_end_of_the_log() -> None:
-    raised = list[tuple[object, ...]]()
-    for log in (Wevtapi(xml(1), refuses=5), Wevtapi(xml(1), ends=1460)):
+    sizing = Wevtapi(xml(1))
+    sizing.size_error = 13
+    query, end = Wevtapi(xml(1), refuses=5), Wevtapi(xml(1), ends=1460)
+    for log in (query, end, sizing, Wevtapi(None)):
         with pytest.raises(OSError) as error:
-            read(log)
-        raised.append(error.value.args)
-    assert raised == [(5,), (1460,)]
+            list(read(log))
+        assert error.value.args == (log.error,)
 
 
 def test_a_pc_with_no_windows_has_no_event(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -136,21 +137,21 @@ def test_a_pc_with_no_windows_has_no_event(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 @pytest.mark.timeout(20)
-@pytest.mark.skipif(
-    sys.platform != "win32" or os.environ.get("GITHUB_ACTIONS") != "true",
-    reason="leaves three events in the log of the PC",
-)
+@pytest.mark.skipif(not WINDOWS_RUNNER, reason="leaves three events in the Windows log")
 def test_the_log_of_a_real_windows_gives_what_a_program_wrote() -> None:
     advapi = ctypes.WinDLL("advapi32", use_last_error=True)
     advapi.RegisterEventSourceW.restype = ctypes.c_void_p
     name, texts = f"ritmelli-test-{secrets.token_hex(8)}", ("ritmelli.exe", "", "é <&>")
     began = time.time()
-    source = ctypes.c_void_p(advapi.RegisterEventSourceW(None, name))
     strings = (ctypes.c_wchar_p * len(texts))(*texts)
-    for number in (1000, 1000, 1001):
-        told = (source, 1, 0, number, None, len(texts), 0, strings, None)
-        assert advapi.ReportEventW(*told)
-    advapi.DeregisterEventSource(source)
+    source = ctypes.c_void_p(advapi.RegisterEventSourceW(None, name))
+    assert source
+    try:
+        for number in (1000, 1000, 1001):
+            told = (source, 1, 0, number, None, len(texts), 0, strings, None)
+            assert advapi.ReportEventW(*told)
+    finally:
+        advapi.DeregisterEventSource(source)
     found = list[Logged]()
     while len(found) < 2:
         time.sleep(0.1)

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import shutil
@@ -23,6 +24,7 @@ from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.aftermath import start as aftermath
 from ritmelli.machine.setup_choice import Refusal
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
 from ritmelli.reports.installation import Installation
@@ -37,10 +39,14 @@ from ritmelli.transports.run_test import first as first
 V070 = Path(__file__).parents[1] / "storage" / "legacy" / "fixtures" / "v0.7.0"
 
 
-def posted(address: str, name: str, args: dict[str, str]) -> None:
+def sent(address: str, name: str, args: dict[str, str]) -> HTTPConnection:
     connection = HTTPConnection(address, timeout=1)
     connection.request("POST", f"/api/command/{name}", json.dumps(args))
-    connection.getresponse().read()
+    return connection
+
+
+def posted(address: str, name: str, args: dict[str, str]) -> None:
+    sent(address, name, args).getresponse().read()
 
 
 def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to_errors(
@@ -95,7 +101,7 @@ def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refus
 
     assert opened(None) is None
     assert opened(Refusal("3", None)) == "off"
-    Installation(tmp_path / "Ritmelli" / "reports").draw()
+    Installation(tmp_path / "Ritmelli" / "reports").draw(lambda: True)
     assert opened(None) == "on"
 
 
@@ -146,7 +152,7 @@ def test_a_window_closed_by_hand_or_by_shutdown_saves_the_position_before_the_st
             posted(address, "shutdown", {})
 
     monkeypatch.setattr(run, "PORT", 0)
-    monkeypatch.setattr(run, "home_address", lambda: None)
+    monkeypatch.setattr(run, "routed_address", lambda: None)
     monkeypatch.setattr(run, "mixed_executors", mixed)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
@@ -184,6 +190,11 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append("aftermath started")
         return lambda: happened.append("aftermath stopped")
 
+    def stall_watched(loop: asyncio.AbstractEventLoop, /) -> Callable[[], None]:
+        threads = str(threading.enumerate())
+        happened.append(("stall watch started", "run_until_complete" in threads))
+        return lambda: happened.append(("stall watch stopped", loop.is_closed()))
+
     def watched(
         snapshot: object, read: object, data_folder: Path, /
     ) -> Callable[[], None]:
@@ -207,6 +218,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(Keeper, "stop", stop)
     monkeypatch.setattr(Keeper, "post", post)
     monkeypatch.setattr(aftermath, "start", read)
+    monkeypatch.setattr(stall_watch, "start", stall_watched)
     monkeypatch.setattr(watch, "start", watched)
     run.served(0).close()
     shown = LibraryState(unread=("library/library.json",))
@@ -221,7 +233,9 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         "aftermath started",
         ("watch started", Keeper.snapshot, meter, tmp_path / "Ritmelli"),
         CoversDue(),
+        ("stall watch started", True),
         "keeper stopped",
+        ("stall watch stopped", True),
         "watch stopped",
         "aftermath stopped",
         "sound stopped",

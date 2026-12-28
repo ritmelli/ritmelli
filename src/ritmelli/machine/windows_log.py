@@ -14,6 +14,7 @@ from ritmelli.machine.aftermath.readers import PAUSE_S, Stopped
 
 QUERY_LOG_NEWEST_FIRST = 0x201
 RENDER_XML = 1
+ERROR_INSUFFICIENT_BUFFER = 122
 ERROR_NO_MORE_ITEMS = 259
 ANSWER_MS = 30_000
 
@@ -46,12 +47,16 @@ def _logged(xml: str, /) -> Logged | None:
 
 
 def _rendered(api: ctypes.CDLL, event: ctypes.c_void_p, /) -> str:
-    """Empty when Windows cannot write the event as XML."""
+    """Only the size probe may fail, and only for lack of buffer space."""
     size, count = ctypes.c_ulong(), ctypes.c_ulong()
     told = (ctypes.pointer(size), ctypes.pointer(count))
-    api.EvtRender(None, event, RENDER_XML, 0, None, *told)
+    result = api.EvtRender(None, event, RENDER_XML, 0, None, *told)
+    error = ctypes.get_last_error()
+    if (result, error) != (0, ERROR_INSUFFICIENT_BUFFER):
+        raise ctypes.WinError(error)
     text = ctypes.create_unicode_buffer(size.value // 2)
-    api.EvtRender(None, event, RENDER_XML, size, text, *told)
+    if not api.EvtRender(None, event, RENDER_XML, size, text, *told):
+        raise ctypes.WinError(ctypes.get_last_error())
     return text.value
 
 

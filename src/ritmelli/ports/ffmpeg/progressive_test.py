@@ -21,14 +21,19 @@ def test_a_temporary_end_waits_for_the_writer_or_a_stop(
     file.write_bytes(b"first")
     stream = Growing(str(file))
     heard, closed = Event(), Event()
-    background: list[bool] = []
+    background, ended_first = list[bool](), list[bool]()
     child = Mock(spec=Child)
 
     def written(_data: bytes) -> None:
         background.append(current_thread().daemon)
         heard.set()
 
+    def killed() -> None:
+        stream.notify()
+        ended_first.append(closed.wait(0.1))
+
     child.write.side_effect = written
+    child.kill.side_effect = killed
     child.close.side_effect = closed.set
     spawn = Mock(return_value=child)
     monkeypatch.setattr(run, "spawn", spawn)
@@ -53,7 +58,7 @@ def test_a_temporary_end_waits_for_the_writer_or_a_stop(
             assert closed.wait(1)
         sent = [call.args[0] for call in child.write.call_args_list]
         assert sent == ([b"first", b"second"] if end == "finish" else [b"first"])
-        assert child.kill.called == (end != "finish")
+        assert ended_first == ([] if end == "finish" else [False])
     finally:
         reader.close()
 
@@ -96,6 +101,6 @@ def test_only_the_first_read_waits_for_the_seek_with_a_deadline(
             block = reader.read(count)
             assert block is not None and len(block) == count
             timer.return_value.cancel.assert_called_once_with()
-        timer.assert_called_once_with(FREEZE_S, child.kill)
+        timer.assert_called_once_with(FREEZE_S, child.kill, ["frozen"])
     finally:
         reader.close()

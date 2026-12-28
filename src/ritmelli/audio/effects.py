@@ -24,7 +24,7 @@ class LoadDeck(Effect):
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
     them by it. `keep_waveform` also keeps the columns when a recommendation
     arrives as a complete file. With `paused`, the deck plays nothing until a
-    ResumeDeck."""
+    ResumeDeck. Only cuts before `retry_before` defer the handover for a retry."""
 
     stream: str
     start: float
@@ -33,6 +33,7 @@ class LoadDeck(Effect):
     tag: str | None = None
     keep_waveform: bool = False
     paused: bool = False
+    retry_before: float = 0.0
 
     @property
     def streaming(self) -> bool:
@@ -414,6 +415,14 @@ class MuteVoice(Effect):
 
 
 @dataclass(frozen=True)
+class ShareRawVoice(Effect):
+    """On, the raw voice of the microphone may go to the session while the voice is not
+    muted. Off, none of it goes."""
+
+    on: bool
+
+
+@dataclass(frozen=True)
 class SetVoiceMonitor(Effect):
     """On, one's own voice plays in the headphones with the voice effect, also with
     SetMonitor off, at the level it already has."""
@@ -526,13 +535,16 @@ class ArmTransition(Effect):
 class DeckHandedOver(Event, feature="transition"):
     """The next track went on air at `frame` of the sound, at its second `seconds`, with
     the track going out at second `out_seconds`. The one going out plays on under it
-    to the end of the transition, and gives no DeckEnded. It comes also after a
-    DropTransition that reached the sound too late."""
+    to the end of the transition, and gives no DeckEnded. Its audio was read to its
+    second `file_end`, which is before its length when the stream was given up; None
+    when nothing says it. It comes also after a DropTransition that reached the sound
+    too late."""
 
     of: ArmTransition
     frame: int
     seconds: float
     out_seconds: float
+    file_end: float | None = None
 
 
 @dataclass(frozen=True)
