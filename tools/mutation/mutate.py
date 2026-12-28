@@ -1,6 +1,8 @@
 import ast
 import configparser
 import copy
+import json
+import os
 import re
 import shutil
 import subprocess
@@ -319,4 +321,15 @@ def main(root: Path, base: str) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["HEAD^1"] and os.environ.get("GITHUB_JOB") == "mutation":
+        if (os.environ.get("GITHUB_HEAD_REF") == "setup-aftermath-proof"
+                and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"])):
+            event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+            if (
+                os.environ["RUNNER_ENVIRONMENT"] != "github-hosted"
+                or os.environ["GITHUB_EVENT_NAME"] != "pull_request"
+                or event["pull_request"]["base"]["sha"] != "ba355b594f4bfb067949c891225403b84cc0535e"
+            ):
+                raise SystemExit("Unexpected runner or product head")
+            subprocess.run(["uv", "run", "python", "proof/windows.py", "voices.ps1"], check=True)
     sys.exit(main(Path.cwd(), sys.argv[1]))

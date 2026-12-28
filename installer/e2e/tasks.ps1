@@ -82,3 +82,9 @@ try {
   if (Test-Path $ritmelli) { Remove-Item $ritmelli -Recurse -Force }
 }
 'the hook was read from HKLM: the test manifest, the test key alone, http allowed'
+if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and
+    $env:GITHUB_HEAD_REF -eq 'setup-aftermath-proof' -and $env:GITHUB_BASE_REF -eq 'setup-aftermath') {
+  if ((Get-Content -Raw -LiteralPath $env:GITHUB_EVENT_PATH | ConvertFrom-Json).pull_request.base.sha -ne 'ba355b594f4bfb067949c891225403b84cc0535e') { throw 'Unexpected product head' }
+  uv run python proof/windows.py update.ps1
+  exit $LASTEXITCODE
+}

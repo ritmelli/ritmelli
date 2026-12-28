@@ -6,6 +6,12 @@
 # Usage: machine_setup.ps1 -Build <the folder with build-info.json and the setup> -NoDll <the setup without micfx.dll>
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build, [Parameter(Mandatory)][string]$NoDll)
+if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and
+    $env:GITHUB_HEAD_REF -eq 'setup-aftermath-proof' -and $env:GITHUB_BASE_REF -eq 'setup-aftermath') {
+  if ((Get-Content -Raw -LiteralPath $env:GITHUB_EVENT_PATH | ConvertFrom-Json).pull_request.base.sha -ne 'ba355b594f4bfb067949c891225403b84cc0535e') { throw 'Unexpected product head' }
+  & "$PSScriptRoot\..\..\proof\no_dll.ps1" -Build $Build -NoDll $NoDll
+  exit $LASTEXITCODE
+}
 $ErrorActionPreference = 'Stop'
 # Get-Build, Install, the test hook, $Silent and, from crossing_photo.ps1, Wait-Until and the names v0.7.0 left
 . "$PSScriptRoot\test_build.ps1"

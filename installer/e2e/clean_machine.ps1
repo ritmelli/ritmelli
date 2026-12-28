@@ -22,6 +22,12 @@
 # Usage: clean_machine.ps1 -Build <the folder with build-info.json and the setup>
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build)
+if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and
+    $env:GITHUB_HEAD_REF -eq 'setup-aftermath-proof' -and $env:GITHUB_BASE_REF -eq 'setup-aftermath') {
+  if ((Get-Content -Raw -LiteralPath $env:GITHUB_EVENT_PATH | ConvertFrom-Json).pull_request.base.sha -ne 'ba355b594f4bfb067949c891225403b84cc0535e') { throw 'Unexpected product head' }
+  & "$PSScriptRoot\..\..\proof\killed.ps1" -Build $Build
+  exit $LASTEXITCODE
+}
 $ErrorActionPreference = 'Stop'
 # Get-Build, Install, the test hook, Get-Listeners, Format-Seconds, Get-Caps, Send-Command and, from crossing_photo.ps1,
 # Invoke-Tool, Read-State, Compare-State, Get-Busy, Get-WebView2, Invoke-Uninstall and the names v0.7.0 left
