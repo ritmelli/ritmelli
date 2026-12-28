@@ -253,20 +253,21 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
             if data == PART:
                 raise BrokenPipeError
 
+    @patch.object(Writer, "send_frame", delayed)
     async def said(link: AudioLink, relay: Slow) -> None:
         voices = Voice(wrong := ValueError()), Voice(ConnectionError()), Voice(TIME)
         failing, lost, ending = [v.start(link, relay.resume) for v in voices]
         while any(v.left for v in voices):
             await asyncio.sleep(0)
-        ending.cancel()
         relay.audio_answer = 503
         opening = Voice().start(link, relay.resume)
         for seconds, over in ((0.5, 0), (0.7, 3), (8.2, 3), (0.7, 4)):
+            ending.cancel()
             await later(seconds)
-            assert failing.done() + lost.done() + ending.done() + opening.done() == over
+            done, _ = await asyncio.wait((failing, lost, ending, opening), timeout=0.05)
+            assert len(done) == over
             if over or not blocked:
                 release.set()
-            ending.cancel()
         assert (ending.cancelled(), opening.result()) == (True, "again")
         assert failing.exception() is wrong
         assert lost.result() == "again" and not running_tasks()
@@ -276,5 +277,4 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
                 await asyncio.sleep(0)
 
     release, send = asyncio.Event(), Writer.send_frame
-    with patch.object(Writer, "send_frame", delayed):
-        played(said, 15)
+    played(said, 15)
