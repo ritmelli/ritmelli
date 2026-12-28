@@ -56,8 +56,10 @@ class Told(list[object]):
 
 
 class Gate(Tape):
-    def __init__(self, audio: NDArray[np.float32], until: int) -> None:
-        super().__init__(audio, None)
+    def __init__(
+        self, audio: NDArray[np.float32], until: int, error: Exception | None = None
+    ) -> None:
+        super().__init__(audio, error)
         self.until, self.given, self.moved = until, 0, threading.Condition()
 
     def allow(self, blocks: int) -> bool:

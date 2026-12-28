@@ -185,12 +185,18 @@ def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records
 ) -> None:
     told, broken = Told(), Growing("broken.webm")
-    a = Tape(music(*[0.25] * 50), OSError("the download failed during playback"))
+    error = OSError("the download failed during playback")
+    a = Gate(music(*[0.25] * 50), 50, error)
     polls, b = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 101)
     tapes = {"a.webm": Tape(music(0.25), None), broken: a, TITLE: b}
     with rigged(text, told, named(tapes)) as (sound, _):
         sound.feed(0, Feed(3, broken, 60.0, False, False))
         sound.send(messages.Load(3, 0, 3, 60.0))
+        with told.changed:
+            told.changed.wait_for(
+                lambda: any(each.token == 3 for each in told.of(messages.Started))
+            )
+        a.allow(51)
         assert told.wait(messages.Ended) and a.closed.wait(1)
         polls.rested(1)
         sound.prepare(next_track(4, TITLE), (None, None), told)
