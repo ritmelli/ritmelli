@@ -18,6 +18,7 @@ from ritmelli.transports import run
 from ritmelli.transports.run_test import cold, quiet
 
 LOCAL = {"127.0.0.1:8799", "localhost:8799"}
+DISCONNECT = "disconnect"
 
 
 class Ended(BaseException):
@@ -32,12 +33,15 @@ class Network:
         falls: set[int],
         error: type[Exception] = OSError,
         adapters: Sequence[list[HomeAdapter]] = (),
+        visits: Sequence[str | None] = (),
     ) -> None:
         self.addresses = addresses
         self.refused = refused
         self.falls = falls
         self.error = error
         self.adapters = adapters
+        self.visits = visits
+        self.came: set[str] = set()
         self.round = 0
         self.allowed = set(LOCAL)
         self.done: list[str] = []
@@ -66,9 +70,18 @@ class Network:
 
         return run.Home(address, lambda: self.round in self.falls, close)
 
+    def came_by(self, hosts: set[str], /) -> set[str]:
+        self.came &= hosts
+        return self.came
+
     async def sleep(self, seconds: float, /) -> None:
         self.waited.append(seconds)
         self.hosts.append(set(self.allowed))
+        visit = self.visits[self.round - 1] if self.visits else None
+        if visit == DISCONNECT:
+            self.came.clear()
+        elif visit:
+            self.came.add(f"{visit}:8799")
 
 
 def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
@@ -80,10 +93,8 @@ def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
 
     async def going() -> None:
         loop, runner = asyncio.get_running_loop(), web.AppRunner(web.Application())
-        posted = network.posted.append
-        await run.at_home(
-            run.Served(8799, network.allowed, runner, loop, loop.stop, posted)
-        )
+        hosts, posted = (network.allowed, network.came_by), network.posted.append
+        await run.at_home(run.Served(8799, *hosts, runner, loop, loop.stop, posted))
 
     with pytest.raises(Ended):
         asyncio.run(going())
