@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.features.devices.on_devices_failed import devices_failed
-from ritmelli.features.devices.ops.answer_waiting import OPENING
+from ritmelli.features.devices.ops.track_open import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, Outcome, Rejected, State

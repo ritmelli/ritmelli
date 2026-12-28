@@ -7,7 +7,7 @@ from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_device_list_changed_test import NONE_YET
 from ritmelli.features.devices.on_devices_failed import devices_failed
 from ritmelli.features.devices.on_devices_opened import devices_opened
-from ritmelli.features.devices.ops.answer_waiting import OPENING
+from ritmelli.features.devices.ops.track_open import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Effect, Outcome, Result, State
 from ritmelli.ports.sound_device.effects import (

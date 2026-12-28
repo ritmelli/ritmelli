@@ -7,7 +7,7 @@ from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_filter_reader_back import filter_reader_back
 from ritmelli.features.devices.on_filter_reader_lost import filter_reader_lost
 from ritmelli.features.devices.on_waited import waited
-from ritmelli.features.devices.ops.answer_waiting import OPENING
+from ritmelli.features.devices.ops.track_open import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait, Waited

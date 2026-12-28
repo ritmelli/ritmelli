@@ -1,9 +1,10 @@
 from dataclasses import asdict, replace
 
-from ritmelli.features.devices.ops.answer_waiting import answer_waiting, opening
+from ritmelli.features.devices.ops.answer_waiting import answer_waiting
 from ritmelli.features.devices.ops.default_mic import default_mic
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
+from ritmelli.features.devices.ops.track_open import track_open
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, Result, State, on
@@ -40,6 +41,6 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
     else:
         moved = moved_since_start(after, asked)
     if not event.inputs or (asked == wanted(state) and not moved):
-        return Outcome(after) if before.inputs else answer_waiting(after)
+        return answer_waiting(after)
     counted = replace(listed, reader_lost=False, reader_reopens=0, list_reopens=1)
-    return Outcome(state.put(opening(counted)), effects=(asked,))
+    return Outcome(state.put(track_open(counted)), effects=(asked,))

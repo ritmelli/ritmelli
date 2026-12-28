@@ -1,6 +1,8 @@
 {
   "caught": [
-    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T20:54:55+00:00", "tool": "python tools/proof/prove.py"}
+    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T20:54:55+00:00", "tool": "python tools/proof/prove.py"},
+    {"file": "src/ritmelli/features/devices/ops/track_open.py", "rule": "packed-module-constants", "time": "2026-12-28T02:43:31+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/devices/on_device_list_waiting_test.py", "rule": "uv run pytest", "time": "2026-12-28T03:27:50+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "706bf2d60fa1ad2c900c48b708a4a89b720b3bbb508651424c41a1c0adf64509"
+  "fingerprint": "fc098bbfa6d34127d1b8867e170fcfa6c90240afa6fd7424d18585387a2c2c87"
 }
