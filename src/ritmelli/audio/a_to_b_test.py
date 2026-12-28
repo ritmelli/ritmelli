@@ -183,7 +183,7 @@ def rigged(
     [planner] = [thread for thread in new if thread.name == "ritmelli-planner"]
     try:
         sound.feed(0, Feed(1, "a.webm", 60.0, False, False))
-        load = messages.Load(1, 0, 1, 60.0)
+        load = messages.Load(1, 0, 1, 60.0, paused=True)
         for command in (messages.MonitorMusic(True, 1.0), load, *commands):
             sound.send(command)
         sound.send(messages.Hold(2, 0))
@@ -341,13 +341,14 @@ def test_a_late_arm_lets_b_go_and_a_prepare_that_waited_plans(text: str) -> None
     a, c = Tape(music(*[0.25] * 400), None), Tape(music(0.0, *[0.25] * 99), None)
     with rigged(text, told, tracks(a, b, c)) as (sound, _):
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
-        [planned] = told.wait(Planned)
+        [planned] = told.plans()
         sound.send(messages.NotifyAt(5, 0, 63.6))
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.ReachedMark)
         sound.arm(started(planned, 2))
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
-        [_, following] = told.wait(Planned, 2)
+        [_, following] = told.plans(2)
+        told.wait(messages.Released)
     assert told.index(messages.TransitionLate(3)) < told.index(following)
     assert told.of(messages.Released) == [messages.Released("b.webm")]
 
