@@ -40,7 +40,8 @@ def planned(text: str, journal: Path, *on_air: NDArray[np.float32]) -> Told:
             sound.send(messages.Load(2 * each + 1, 0, 2 * each + 1, 60.0))
             sound.send(messages.Hold(2 * each + 2, 0))
             told.wait(messages.Held, each + 1)
-            sound.prepare(next_track(2 * each + 2, "b.webm"), (None, None), answers)
+            feed = next_track(2 * each + 2, "b.webm")
+            sound.prepare(feed, (None, None), answers, None)
             answers.wait(object, each + 1)
     finally:
         sound.stop()

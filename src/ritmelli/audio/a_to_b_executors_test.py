@@ -48,7 +48,7 @@ HANDED = HandedOver(token=2, frame=48000, seconds=7.0, out_seconds=58.5)
 def armed_with(load: LoadDeck) -> tuple[Recorded, list[Event], ArmTransition]:
     sound, posted = attached()
     run.load_deck(A, posted.append)
-    run.prepare_transition(PrepareTransition(load), posted.append)
+    run.prepare_transition(PrepareTransition(load, None), posted.append)
     sound.dones[-1](PLANNED)
     run.arm_transition(arm := ArmTransition("q1"), posted.append)
     posted.clear()
@@ -85,11 +85,11 @@ def test_the_next_track_is_fed_and_planned_then_armed_from_the_deck_on_air() -> 
 def test_with_no_track_on_air_no_lufs_goes_out_and_a_refused_plan_lets_go() -> None:
     sound, posted = attached()
     run.arm_transition(ArmTransition("q0"), posted.append)
-    run.prepare_transition(PrepareTransition(C), posted.append)
+    run.prepare_transition(PrepareTransition(C, None), posted.append)
     sound.asked[0][1](None)
     run.load_deck(A, posted.append)
     run.stop_deck(StopDeck(), posted.append)
-    run.prepare_transition(prepare := PrepareTransition(SHELF_B), posted.append)
+    run.prepare_transition(prepare := PrepareTransition(SHELF_B, None), posted.append)
     sound.dones[-1](replace(VOLUME, reason="short_start"))
     assert sound.calls[0] == (Feed(1, "c.webm", 0.0, False, False), (None, None))
     assert sound.calls[-2:] == [
@@ -97,6 +97,12 @@ def test_with_no_track_on_air_no_lufs_goes_out_and_a_refused_plan_lets_go() -> N
         "drop",
     ]
     assert posted == [TransitionFailed(prepare, "short_start")]
+    run.load_deck(replace(B, start=60.5), posted.append)
+    run.prepare_transition(prepare, posted.append)
+    sound.dones[0](replace(VOLUME, reason="no_end"))
+    sound.dones[-1](PLANNED)
+    assert sound.calls.count("drop") == 1
+    assert posted[1:] == [TransitionPlanned(prepare, VOLUME)]
 
 
 @pytest.mark.parametrize(
@@ -139,7 +145,7 @@ def test_the_shelf_track_on_air_is_aimed_and_planned_at_its_lufs() -> None:
     run.on_event(HANDED)
     run.on_event(SpliceDone(token=2, frame=96000, seconds=15.0, whole=True))
     run.adopt_deck(AdoptDeck(), posted.append)
-    run.prepare_transition(prepare := PrepareTransition(C), posted.append)
+    run.prepare_transition(prepare := PrepareTransition(C, None), posted.append)
     sound.asked[0][1](None)
     sound.dones[-1](PLANNED)
     run.arm_transition(late := ArmTransition("q2"), posted.append)

@@ -12,6 +12,7 @@ from ritmelli.audio.effects import (
     DeckStarted,
     LoadDeck,
     PauseDeck,
+    Plan,
     PrepareTransition,
     RepeatDeck,
     ResumeDeck,
@@ -74,8 +75,8 @@ class HandsOverAtOnce(Sound):
         self,
         feed: Feed,
         lufs: tuple[float | None, float | None],
-        done: Callable[..., None],
-        before: float | None = None,
+        done: Callable[[Planned | Plan], None],
+        before: float | None,
     ) -> None:
         done(Planned(900, 850, 700, 7.0, 3.0, VOLUME, 60.0))
 
@@ -181,7 +182,7 @@ def test_repeat_on_and_off_reach_the_feeder_and_the_mixer() -> None:
     )
     run.attach(sound, post, lambda _stream, _done: lambda: None)
     following = LoadDeck("c.webm", 0.0, False, -14.0)
-    run.prepare_transition(PrepareTransition(following), post)
+    run.prepare_transition(PrepareTransition(following, None), post)
     run.arm_transition(ArmTransition("q1"), post)
     run.load_deck(LoadDeck("a.webm", 0.0, False, None), post)
     run.repeat_deck(RepeatDeck(True), post)

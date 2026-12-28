@@ -52,12 +52,12 @@ def test_a_plan_tells_why_it_gave_up_or_left_the_beat_and_nothing_on_the_beat(
     )
     tapes = {"a.webm": a, TITLE: short, "c.webm": long, LINK: on_beat}
     with rigged(text, told, named(tapes), advance=advance) as (sound, _):
-        sound.prepare(next_track(2, TITLE), (None, None), told)
+        sound.prepare(next_track(2, TITLE), (None, None), told, None)
         assert told.wait(Plan)
-        sound.prepare(next_track(3, "c.webm"), (None, None), told)
+        sound.prepare(next_track(3, "c.webm"), (None, None), told, None)
         assert told.wait(Planned)
         bending(monkeypatch, 300, lambda: None)
-        sound.prepare(next_track(4, LINK), (None, None), told)
+        sound.prepare(next_track(4, LINK), (None, None), told, None)
         assert [each.plan.beat for each in told.wait(Planned, 2)] == [False, True]
     part = {"ready_whole": False, "ready_seconds": 12.5, "near_end": False}
     assert reasons(recorded) == [
@@ -73,12 +73,12 @@ def test_a_plan_armed_after_the_end_is_too_late_and_a_cancelled_one_is_not(
     b, c = (Tape(music(*[0.25] * 100), None) for _ in range(2))
     tapes = {"a.webm": a, "b.webm": b, TITLE: c}
     with rigged(text, told, named(tapes)) as (sound, _):
-        sound.prepare(next_track(2, "b.webm"), (None, None), told)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
         [first] = told.wait(Planned)
         sound.arm(started(first, 2))
         sound.drop()
         assert told.wait(messages.SpliceDone)
-        sound.prepare(next_track(3, TITLE), (None, None), told)
+        sound.prepare(next_track(3, TITLE), (None, None), told, None)
         [_, late] = told.wait(Planned, 2)
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.Ended)
@@ -96,20 +96,20 @@ def test_a_track_that_ends_before_the_next_is_ready_tells_how_much_of_it_was(
     slow = Gate(music(*[0.25] * 500), 500)
     tapes = {"a.webm": a, "b.webm": b, TITLE: slow}
     with rigged(text, told, named(tapes)) as (sound, _):
-        sound.prepare(next_track(2, "b.webm"), (None, None), told)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
         assert told.wait(Planned)
         sound.drop()
-        sound.prepare(next_track(3, TITLE), (None, None), told)
+        sound.prepare(next_track(3, TITLE), (None, None), told, None)
         assert slow.allow(500)
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.Ended)
         sound.drop()
         assert polls.rested(3)
-        sound.prepare(next_track(4, "gone.webm"), (None, None), told)
+        sound.prepare(next_track(4, "gone.webm"), (None, None), told, None)
         assert polls.quiet()
         sound.drop()
         assert polls.rested(4)
-        sound.prepare(next_track(5, "gone.webm"), (None, None), told)
+        sound.prepare(next_track(5, "gone.webm"), (None, None), told, None)
         assert polls.quiet()
     [_, *ends] = reasons(recorded, "feeder.open")
     assert ends == [
@@ -137,21 +137,21 @@ def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_noth
             return replace(VOLUME, reason="no_end")
 
         monkeypatch.setattr("ritmelli.audio.sound.plan", dropped)
-        sound.prepare(next_track(2, "b.webm"), (None, None), told)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
         assert polls.rested(2)
-        sound.prepare(next_track(3, TITLE), (None, None), told)
+        sound.prepare(next_track(3, TITLE), (None, None), told, None)
         assert polls.quiet() and skipped(3)
         sound.feed(0, Feed(4, "frozen.webm", 60.0, False, False))
         sound.send(messages.Load(3, 0, 4, 60.0))
         assert told.wait(messages.Starved)
-        sound.prepare(next_track(5, LINK), (None, None), told)
+        sound.prepare(next_track(5, LINK), (None, None), told, None)
         assert polls.quiet() and frozen.allow(100)
         assert told.wait(messages.Starved, 2)[1:] and polls.quiet() and skipped(4)
         sound.halt(0)
         sound.send(messages.Unload(4, 0))
         sound.send(messages.Hold(5, 0))
         assert told.wait(messages.Held, 2)[1:]
-        sound.prepare(next_track(6, "stuck.webm"), (None, None), told)
+        sound.prepare(next_track(6, "stuck.webm"), (None, None), told, None)
         assert polls.quiet() and skipped(5)
     assert recorded == []
 
@@ -167,7 +167,7 @@ def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
         sound.feed(0, Feed(3, broken, 60.0, False, False))
         sound.send(messages.Load(3, 0, 3, 60.0))
         assert told.wait(messages.Ended) and a.closed.wait(1)
-        sound.prepare(next_track(4, TITLE), (None, None), told)
+        sound.prepare(next_track(4, TITLE), (None, None), told, None)
         assert b.allow(101) and polls.quiet()
         sound.send(messages.Load(5, 0, 5, 0.0))
         sound.send(messages.Hold(6, 0))

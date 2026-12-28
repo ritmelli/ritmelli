@@ -42,7 +42,7 @@ FADE = Plan(
 
 
 def asked(stream: str) -> PrepareTransition:
-    return PrepareTransition(LoadDeck(stream, 0.0, False, None))
+    return PrepareTransition(LoadDeck(stream, 0.0, False, None), None)
 
 
 def test_the_mock_plans_a_fade_a_beat_both_speeds_or_fails_a_broken_stream() -> None:

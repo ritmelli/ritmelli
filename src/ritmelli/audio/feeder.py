@@ -511,7 +511,10 @@ class Feeder:
         if self._keeping != generation:
             reading.kept = None
         elif reading.kept is None:
-            blocks = [*self._deck.pending(generation), *reading.waiting]
+            blocks = self._deck.pending(generation)
+            if blocks and (tail := reading.sent % BLOCK):
+                blocks.append(blocks.pop()[:tail])
+            blocks.extend(reading.waiting)
             reading.kept = (reading.count - len(blocks), blocks)
 
     def _put(self, reading: Reading, block: NDArray[np.float32], limit: int) -> bool:

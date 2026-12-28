@@ -20,7 +20,7 @@ REFUSED = ResolveFailed(Resolve("mock:refuse", lane="transition.next"), "refused
 ORIGINAL = replace(TWO, ref=REFUSED.of.ref)
 QUEUED = ON_AIR.put(QueueState(items=(ORIGINAL,)))
 MISSING = AudioMissing(FindAudio("r2", lane="transition.next"))
-BROKEN = PrepareTransition(LoadDeck("memory:broken", 0.0, False, None))
+BROKEN = PrepareTransition(LoadDeck("memory:broken", 0.0, False, None), None)
 
 
 @pytest.mark.parametrize(

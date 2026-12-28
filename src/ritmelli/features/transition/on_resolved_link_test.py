@@ -47,7 +47,8 @@ def test_a_next_link_of_another_site_prepares_with_the_loudness_of_its_record_or
     state = State().put(library).put(QUEUE).put(FINDING)
     load = LoadDeck("memory:three", 0.0, False, lufs, "youtube:1234567890")
     assert resolved(state, FOUND) == Outcome(
-        state.put(PLANNING), effects=(PrepareTransition(load, lane="transition.plan"),)
+        state.put(PLANNING),
+        effects=(PrepareTransition(load, None, lane="transition.plan"),),
     )
 
 

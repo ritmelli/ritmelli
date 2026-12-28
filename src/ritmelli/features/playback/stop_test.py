@@ -5,6 +5,7 @@ from ritmelli.features.playback.ops.stopped_test import STOP
 from ritmelli.features.playback.play import Play
 from ritmelli.features.playback.state import PlaybackState, QuickSound, Track
 from ritmelli.features.playback.stop import Stop
+from ritmelli.features.queue.ops.keep_trying_test import LOADING, RETRYING, SAVED
 from ritmelli.features.queue.ops.stream_failed import stream_failed
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
@@ -43,3 +44,6 @@ def test_the_stop_takes_the_lanes_of_a_quick_sound_and_a_next_try_before_it() ->
     *_, again = waiting.effects
     lanes = {effect.lane for effect in run(waiting.state, Stop()).effects}
     assert {find.lane, again.lane} <= lanes - {None}
+    queue = QueueState(items=(SAVED,), retrying=RETRYING.retrying, retries=1)
+    left = run(State().put(LOADING).put(queue), Stop()).state[QueueState]
+    assert (left.items, left.retrying, left.retries) == ((SAVED,), None, 0)

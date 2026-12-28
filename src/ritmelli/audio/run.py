@@ -192,12 +192,16 @@ class Attached:
         self.goals: dict[int, float] = {}
         self.started_token = 0
         self.lufs: float | None = None
-        self.prepared: tuple[LoadDeck, Feed, Planned] | None = None
+        self.prepared: Feed | tuple[LoadDeck, Feed, Planned] | None = None
         self.armed: dict[int, Armed] = {}
         self.splicing: dict[int, ArmTransition] = {}
         self.held: list[Ended | Measured | Starved | Fed] | None = None
         self.awaited: dict[int, tuple[Effect, float]] = {}
         self.lock = RLock()
+
+    def drop(self) -> None:
+        self.waiting = self.prepared = None
+        self.sound.drop()
 
     def ask(self, answer: Callable[[int, float], Event]) -> int:
         token = next(self.tokens)
@@ -629,7 +633,7 @@ def silence_quick_sounds(_effect: SilenceQuickSounds, _emit: Emit, /) -> None:
 @_locked
 def prepare_transition(effect: PrepareTransition, emit: Emit, /) -> None:
     attached = _sound()
-    attached.waiting = (effect, emit)
+    attached.waiting, attached.prepared = (effect, emit), None
     _measure(attached, effect.load.stream, effect.load.lufs, effect.load.tag)
     _prepare(attached)
 
@@ -643,6 +647,7 @@ def _prepare(attached: Attached) -> None:
             kept = attached.measured.get(load.stream)
             lufs = kept if load.lufs is None else load.lufs
             feed = _feed(attached, load)
+            attached.prepared = feed
             done = partial(_planned, attached, effect, feed, emit)
             before = effect.dropped_before
             attached.sound.prepare(feed, (attached.lufs, lufs), done, before)
@@ -656,9 +661,11 @@ def _planned(
     emit: Emit,
     planned: Planned | Plan,
 ) -> None:
+    if attached.prepared is not feed:
+        return
     match planned:
         case Plan():
-            attached.sound.drop()
+            attached.drop()
             emit(TransitionFailed(effect, str(planned.reason)))
         case Planned():
             attached.prepared = (effect.load, feed, planned)
@@ -687,16 +694,14 @@ def arm_transition(effect: ArmTransition, _emit: Emit, /) -> None:
             armed = Armed(start, effect, load, feed, planned.file_end)
             attached.armed[start.token] = armed
             attached.sound.arm(start)
-        case None:
+        case _:
             pass
 
 
 @runs(DropTransition, rail="sound")
 @_locked
 def drop_transition(_effect: DropTransition, _emit: Emit, /) -> None:
-    attached = _sound()
-    attached.waiting = None
-    attached.sound.drop()
+    _sound().drop()
 
 
 @runs(AdoptDeck, rail="sound")

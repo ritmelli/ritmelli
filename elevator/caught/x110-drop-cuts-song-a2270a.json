@@ -9,7 +9,8 @@
     {"file": "src/ritmelli/health/report_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:15:44+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/health/rules/ended_early_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:15:44+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/health/rules/ended_early_transition_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:15:44+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/health/rules/gave_up_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:15:44+00:00", "tool": "pytest"}
+    {"file": "src/ritmelli/health/rules/gave_up_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:15:44+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/queue/skip_test.py", "rule": "uv run pytest", "time": "2026-12-28T02:35:21+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "236d0ef96be4019946e57b1a70efbd01eedea6166b5316846c0f1126ca454dcd"
+  "fingerprint": "d2b35a54239b8ba1ba26271af39830e922b192d0ffc13c6e0c6c782d62637c40"
 }

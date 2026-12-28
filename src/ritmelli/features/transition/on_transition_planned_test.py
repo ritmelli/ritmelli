@@ -14,7 +14,7 @@ from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, State
 
 LOAD = LoadDeck("memory:two", 0.0, False, None)
-PLANNED = TransitionPlanned(PrepareTransition(LOAD, lane="transition.plan"), PLAN)
+PLANNED = TransitionPlanned(PrepareTransition(LOAD, None, lane="transition.plan"), PLAN)
 TWO = Entry("q2", "mock:two", "Two")
 THREE = Entry("q3", "mock:three", "Three")
 PLANNING = TransitionState(stage="planning", qid="q2")

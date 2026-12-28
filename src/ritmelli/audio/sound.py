@@ -314,7 +314,7 @@ class Sound:
         feed: Feed,
         lufs: tuple[float | None, float | None],
         done: Callable[[Planned | Plan], None],
-        before: float | None = None,
+        before: float | None,
     ) -> None:
         with self._planning:
             self._preparing = (feed, lufs, done, before)
@@ -534,9 +534,11 @@ class Sound:
     def _planned(
         self, prepare: Prepare, feeder: Feeder, out: Kept, into: Kept
     ) -> Planned | Plan:
-        before, end = prepare[3], second(out, len(out.blocks))
-        if before is not None and end < before and not complete(out.stream):
-            return replace(VOLUME, reason="no_end")
+        before = prepare[3]
+        if before is not None and not complete(out.stream):
+            frames = out.first * BLOCK + sum(map(len, out.blocks))
+            if out.seconds + frames / RATE < before:
+                return replace(VOLUME, reason="no_end")
         out_db, in_db = map(self._db, prepare[1], (out, into))
         splice, generation = self._mixer.splice, prepare[0].generation
         now, bend = (

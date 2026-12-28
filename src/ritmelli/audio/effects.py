@@ -490,13 +490,12 @@ class Plan:
 @dataclass(frozen=True)
 class PrepareTransition(Effect):
     """The sound opens the stream of `load` for the deck not on air, without playing
-    it, and plans off the sound thread the transition from the track on air to it. A
-    stream on air read to an end before second `dropped_before` of its track dropped:
-    no transition is planned from it, and TransitionFailed says `no_end`. With None,
-    and for a complete file, any end is the end of the track."""
+    it, and plans off the sound thread the transition from the track on air to it.
+    A stream ending before `dropped_before` gets TransitionFailed with `no_end`.
+    With None or a complete file, any end counts as the end of the track."""
 
     load: LoadDeck
-    dropped_before: float | None = None
+    dropped_before: float | None
 
 
 @dataclass(frozen=True)

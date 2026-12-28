@@ -19,7 +19,8 @@ QUEUE = QueueState(items=(Entry("q2", "youtube:abcdefghijk", "Two"),))
 
 
 def prepared(stream: str, lufs: float | None) -> PrepareTransition:
-    return PrepareTransition(LoadDeck(stream, 0.0, False, lufs), lane="transition.plan")
+    load = LoadDeck(stream, 0.0, False, lufs)
+    return PrepareTransition(load, None, lane="transition.plan")
 
 
 def test_a_downloaded_recommendation_keeps_its_waveform_for_the_handover() -> None:

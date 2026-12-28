@@ -290,6 +290,6 @@ def test_a_skip_forgets_a_dropped_stream_and_a_second_one_keeps_what_loads() -> 
     alone = replace(queue, items=())
     gone = run(State().put(alone).put(deck), Skip())
     assert gone.result == Stopped(stopped=True)
-    left = replace(left, retrying=dropped.ref, retries=1, stopped_empty=True)
+    left = replace(left, stopped_empty=True)
     assert gone.state[QueueState] == left
     assert gone.events == (*MOVED, SimilarAsked())
