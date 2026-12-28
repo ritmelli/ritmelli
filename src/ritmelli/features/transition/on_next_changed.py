@@ -13,7 +13,10 @@ def next_changed(state: State, event: NextChanged, /) -> Outcome[Result]:
     transition = state[TransitionState]
     if transition.stage not in ("due", "finding", "planning", "armed"):
         return Outcome(state, effects=upcoming(state))
-    found = find_next(state.put(replace(transition, coming=None, qid=None)))
+    found = find_next(
+        state.put(replace(transition, coming=None, qid=None)),
+        retry=transition.stage == "due",
+    )
     if found.state[TransitionState].qid == transition.qid and not event.swapped:
         return Outcome(state)
     drop = (DropTransition(),) if prepared(state) else ()

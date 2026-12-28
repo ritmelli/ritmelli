@@ -27,14 +27,16 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
         same = deck.track and deck.track.ref == event.of.on_air
         if not same or possible(state) is None:
             return Outcome(state.put(replace(transition, stage="idle", qid=None)))
-        if reason == "no longer requested" or (
-            event.again and deck.status != "playing"
-        ):
-            return find_next(state)
+        if reason == "no longer requested":
+            due = state.put(replace(transition, stage="due"))
+            return find_next(due, retry=True, unmoved=True)
+        if event.again and deck.status != "playing":
+            due = state.put(replace(transition, stage="due"))
+            return find_next(due, retry=True)
     if retry := stream_again(state, event):
         return retry
     pipe = reason.startswith(("[Errno 32] ", "[Errno 22] "))
     if pipe or offline(reason) or reason.endswith(" source quit without an answer"):
         return given_up(state, "finding", again=True)
     due = given_up(state, "finding").state
-    return Outcome(due, effects=try_again(due, refused=True))
+    return Outcome(due, effects=try_again(due, unmoved=True))

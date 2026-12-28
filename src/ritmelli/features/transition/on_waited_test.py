@@ -1,19 +1,25 @@
 from dataclasses import replace
 
+from ritmelli.features.playback.ops.paused import paused
+from ritmelli.features.playback.ops.resumed import resumed
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
+from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_resolve_failed_again_test import (
     AFTER,
+    CANCELLED,
     CHOSEN,
+    DENIED,
     LOOKUP,
     OFFLINE,
     ON_AIR,
+    SIMILAR,
 )
 from ritmelli.features.transition.on_waited import waited
-from ritmelli.features.transition.state import TransitionState
+from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Outcome, Result
 from ritmelli.ports.clock.effects import Wait, Waited
 
@@ -60,3 +66,27 @@ def test_a_wait_that_ends_in_another_stage_asks_nothing() -> None:
     for stage in ("idle", "waiting", "finding", "planning", "armed", "overlap"):
         state = PLAYING.put(TransitionState(stage=stage, qid="q20"))
         assert waited(state, ENDED) == Outcome(state)
+
+
+def test_a_replaced_lookup_invalidates_a_wait_from_a_cancelled_lookup() -> None:
+    state = ON_AIR.put(QueueState(items=(SIMILAR, AFTER))).put(
+        TransitionState(stage="finding", qid=SIMILAR.qid)
+    )
+    held, _ = paused(state)
+    for _ in range(2):
+        held = next_changed(held, NextChanged()).state
+    cancelled = resolve_failed(held, CANCELLED)
+    (timer,) = cancelled.effects
+    assert isinstance(timer, Wait)
+    playing = resumed(cancelled.state).state
+    state = playing.put(
+        QueueState(items=(replace(AFTER, pinned=True), replace(SIMILAR, pinned=True)))
+    )
+    state = next_changed(state, NextChanged()).state
+    state = state.put(
+        QueueState(items=(replace(SIMILAR, pinned=True), replace(AFTER, pinned=True)))
+    )
+    state = next_changed(state, NextChanged()).state
+    refused = resolve_failed(state, DENIED)
+    assert refused.effects == ()
+    assert waited(refused.state, Waited(timer, "now")) == Outcome(refused.state)

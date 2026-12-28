@@ -67,3 +67,16 @@ def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
     assert next_changed(manual, NextChanged()).effects == (LOOKUP,)
     paused = manual.put(PlaybackState(now, "paused"))
     assert next_changed(paused, NextChanged()).effects == (LOOKUP,)
+    q20 = Entry("q20", "youtube:similar0002", "Two", similar=True)
+    q21 = Entry("q21", "youtube:similar0003", "Three", similar=True, pinned=True)
+    armed = TransitionState(stage="armed", qid=q20.qid, armed=Armed(q20, PLAN))
+    moved = (
+        State()
+        .put(PlaybackState(now, "paused"))
+        .put(QueueState(items=(q21, q20)))
+        .put(armed)
+    )
+    assert next_changed(moved, NextChanged()).effects == (
+        DropTransition(),
+        Resolve(q21.ref, lane="transition.next", similar=True, on_air=now.ref),
+    )

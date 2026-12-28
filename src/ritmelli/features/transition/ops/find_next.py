@@ -8,13 +8,19 @@ from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
 
 
-def find_next(state: State, /) -> Outcome[Result]:
+def find_next(
+    state: State, /, retry: bool = False, unmoved: bool = False
+) -> Outcome[Result]:
     transition, items = state[TransitionState], state[QueueState].items
     if not items:
         return Outcome(state.put(replace(transition, stage="due")))
-    if items[0].similar and state[PlaybackState].status in ("paused", "loading"):
+    if (
+        retry
+        and items[0].similar
+        and state[PlaybackState].status in ("paused", "loading")
+    ):
         held = replace(transition, stage="due", qid=items[0].qid)
-        return Outcome(state.put(held), effects=try_again(state))
+        return Outcome(state.put(held), effects=try_again(state, unmoved=unmoved))
     return find_as(state, items[0])
 
 
