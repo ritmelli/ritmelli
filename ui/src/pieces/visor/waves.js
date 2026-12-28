@@ -31,6 +31,7 @@ export const STEP_S = 1 / 30;
 const AGAIN_MS = 2000;
 const RETRIES = 5;
 const TIMEOUT = "kernel.timeout";
+const instant = () => performance.timeOrigin + performance.now();
 const LOUD_SHARE = 0.05;
 const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** (byte / 85 - 3) : 0));
 
@@ -116,25 +117,24 @@ function giveUp(ref) {
 
 /**
  * Serialize cleanup until the tab joins the shared record lock. An exclusive request tells holders to skip the read.
- * An interrupted cleanup can only delete markers that already existed when the tab hid.
+ * A busy tab's first lock and cache checks can run late. Only clear timeouts older than its request.
  * @param {string} ref
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
  * @returns {Promise<Reply>}
  */
 async function inTurn(ref, send, before = asking) {
   const away = document.hidden;
-  const turn = new AbortController();
-  const { signal } = turn;
+  const turn = new AbortController(), { signal } = turn;
   const options = away ? { ifAvailable: true } : { signal };
   const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
   const prior = shelfVisits.get(ref);
-  const stale = typeof prior === "object" && prior.stale;
-  const fresh = !prior || stale;
   const active = () => !signal.aborted && wanted(ref);
-  const snapshot = async () => Promise.all([navigator.locks.query(), caches.keys()]).then(([{ held }, keys]) =>
-    held?.some(lock => lock.name === record && lock.mode === "shared") ? [] : [...keys]);
+  const snapshot = async (at = instant()) => Promise.all([navigator.locks.query(), caches.keys()]).then(([{ held }, keys]) =>
+    held?.some(lock => lock.name === record && lock.mode === "shared") ? [] :
+      [...keys].filter(name => (Number(name.slice(record.length + 1)) || 0) <= at));
+  const stale = prior ? typeof prior === "object" && prior.stale : record && snapshot().catch(() => []);
   const leave = () => {
-    if (record && document.hidden && active() && !shelfVisits.has(ref)) shelfVisits.set(ref, { stale: snapshot().catch(() => []) });
+    if (stale && document.hidden && active() && !shelfVisits.has(ref)) shelfVisits.set(ref, { stale });
     turn.abort(connection);
   };
   document.addEventListener("visibilitychange", () => document.hidden && leave(), { signal });
@@ -165,12 +165,15 @@ async function inTurn(ref, send, before = asking) {
     const reply = send(true);
     turn.abort(connection);
     if (!shelfVisits.has(ref)) return reply;
-    const marker = /** @type {const} */ (`waveform ${ref} ${crypto.getRandomValues(new Uint32Array(4)).join("-")}`);
-    shelfVisits.set(ref, marker);
-    try { await caches.open(marker); } catch { /* Web Locks still notify waiters. */ }
-    const got = await reply;
-    if (!got.ok && got.error.key === TIMEOUT && shelfVisits.get(ref) === marker) skip(record, marker);
-    else try { await caches.delete(marker); } catch { return got; }
+    const mark = async (id = crypto.getRandomValues(new Uint32Array(4)).join("-")) => {
+      const name = /** @type {const} */ (`waveform ${ref} ${id}`);
+      shelfVisits.set(ref, name);
+      try { await caches.open(name); } catch { /* Web Locks still notify waiters. */ }
+      return name;
+    };
+    const marker = await mark(), got = await reply;
+    if (!got.ok && got.error.key === TIMEOUT && shelfVisits.get(ref) === marker) skip(record, await mark(String(instant())));
+    try { await caches.delete(marker); } catch { return got; }
     return got;
   });
   try {
@@ -185,7 +188,7 @@ async function inTurn(ref, send, before = asking) {
         (free) => free && Promise.race([marked(true), left])).catch(noReply);
       return active() ? { reply: join() } : null;
     }).then((entry) => entry?.reply);
-    const got = await (!record ? next() : fresh ? start() : join());
+    const got = await (!record ? next() : stale ? start() : join());
     if (got) return got;
     leave();
   } catch {
