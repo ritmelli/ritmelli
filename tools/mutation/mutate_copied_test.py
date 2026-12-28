@@ -22,7 +22,7 @@ FILES = {
 
 
 def test_the_reaper_waits_for_each_child(monkeypatch: pytest.MonkeyPatch) -> None:
-    system, worker, clock = Mock(), Mock(), Mock()
+    system, worker, clock = Mock(), Mock(returncode=None), Mock()
     monkeypatch.setattr(ctypes, "CDLL", system.load)
     monkeypatch.setattr(mutate, "Path", system.path)
     monkeypatch.setattr(mutate, "time", clock)
@@ -31,13 +31,13 @@ def test_the_reaper_waits_for_each_child(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(signal, "signal", trap := Mock())
     monkeypatch.setattr(mutate, "terminate", system.kill)
     monkeypatch.setattr(os, "waitpid", system.wait)
-    (prctl := system.load.return_value.prctl).return_value = 0
-    system.path.return_value.read_bytes.side_effect = [b"12 34 ", *([b""] * 11)]
-    failed, term = mutate.TEST_FAILED, -signal.SIGTERM
-    worker.poll.side_effect = [None, None, 0, 2, term, *([None] * 5), failed]
-    system.select.side_effect = [([], [], []), *([([sys.stdin], [], [])] * 6)]
-    worker.wait.side_effect = [term, -9, TimeoutExpired("", 4), TimeoutError, term, 1]
-    clock.monotonic.side_effect = [5, 8.995]
+    (prctl := system.load.return_value.prctl).side_effect = [0] * 12 + [-1]
+    system.path.return_value.read_bytes.side_effect = [b"12 34 ", *([b""] * 12)]
+    failed, term, late = mutate.TEST_FAILED, -signal.SIGTERM, TimeoutExpired("", 4)
+    worker.poll.side_effect = [None] * 4 + [0, 2, None, term] + [None] * 14 + [failed]
+    system.select.side_effect = [([], [], []), *([([sys.stdin], [], [])] * 10)]
+    worker.wait.side_effect = [term, 0, -9, late, TimeoutError, term, term, 1]
+    clock.monotonic.side_effect = [5, 8.995, *([0] * 11)]
     args = ["mutate.py", "--pytest", "8", "python", "-m", "pytest", "a test.py"]
     assert mutate.run(args) == mutate.TEST_TIMEOUT
     system.load.assert_called_once_with(None)
@@ -50,30 +50,27 @@ def test_the_reaper_waits_for_each_child(monkeypatch: pytest.MonkeyPatch) -> Non
     assert system.kill.call_args_list == [call(12), call(34)]
     assert system.wait.call_args_list == [call(12, 1), call(34, 1)]
     clock.sleep.assert_called_once_with(pytest.approx(0.005))
-    clock.monotonic = Mock(return_value=0)
-    assert [mutate.run(args) for _ in range(4)] == [0, failed, 1, 1]
+    assert [mutate.run(args) for _ in range(5)] == [0, failed, 1, 0, 1]
     assert [mutate.run(args) for _ in range(2)] == [mutate.CLEANUP_TIMEOUT] * 2
-    args[1] = "--guard"
+    worker.terminate.side_effect = lambda: setattr(worker, "returncode", term)
+    assert mutate.run(args) == 1
+    args[1], worker.returncode = "--guard", None
     assert [mutate.run(args) for _ in range(3)] == [1, 1, failed]
     run.assert_called_with(args[3:], stdin=None, start_new_session=True)
-    assert worker.terminate.call_count == 4
-    prctl.return_value = -1
+    assert worker.terminate.call_count == 6
     with pytest.raises(OSError, match="cannot adopt"):
         mutate.run(args)
 
 
 def test_the_limit_on_a_stalled_reaper(monkeypatch: pytest.MonkeyPatch) -> None:
-    process, clock = Mock(pid=123, returncode=mutate.TEST_FAILED), Mock()
-    monkeypatch.setattr(mutate, "time", clock)
+    process, limit = Mock(pid=123, returncode=mutate.TEST_FAILED), mutate.TESTS_TIMEOUT
+    monkeypatch.setattr(mutate, "time", clock := Mock())
     monkeypatch.setattr(mutate, "terminate", kill := Mock())
     monkeypatch.setattr(mutate, "Path", path := Mock())
     path.return_value.read_bytes.return_value = b"456 "
     monkeypatch.setattr(os, "waitpid", reap := Mock(side_effect=ChildProcessError))
-    limit, failed = mutate.TESTS_TIMEOUT, mutate.TEST_FAILED
-    clock.monotonic.side_effect = [5, 5 + limit, *([0] * 6)]
-    late = TimeoutExpired("pytest", limit)
-    timed, cleanup = mutate.TEST_TIMEOUT, mutate.CLEANUP_TIMEOUT
-    process.communicate.side_effect = [late, None, None, None, None, None]
+    clock.monotonic.side_effect = [5, 5 + limit, *([0] * 5)]
+    process.communicate.side_effect = [late := TimeoutExpired("", limit), *([None] * 5)]
     with pytest.raises(TimeoutExpired):
         mutate.finish(process, None)
     process.communicate.assert_called_once_with(timeout=limit * 0.75)
@@ -83,7 +80,7 @@ def test_the_limit_on_a_stalled_reaper(monkeypatch: pytest.MonkeyPatch) -> None:
     process.wait.assert_called_once_with(timeout=0)
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(subprocess, "Popen", start := Mock(return_value=process))
-    assert 0 < failed < 256
+    assert 0 < process.returncode < 256
     assert mutate.failure(Path(), [Path("test.py")]) == b""
     args, options = start.call_args
     runner, seconds = [sys.executable, "-B", mutate.__file__], str(limit)
@@ -93,12 +90,12 @@ def test_the_limit_on_a_stalled_reaper(monkeypatch: pytest.MonkeyPatch) -> None:
     process.wait.side_effect = [late, late]
     process.returncode = 0
     assert mutate.failure(Path(), [Path("test.py")]) is None
-    process.returncode = timed
+    process.returncode = mutate.TEST_TIMEOUT
     assert mutate.failure(Path(), [Path("test.py")]) == b"the tests ran past 120 s\n"
     process.returncode = 1
     with pytest.raises(RuntimeError, match="pytest supervision failed"):
         mutate.finish(process, None)
-    process.returncode = cleanup
+    process.returncode = mutate.CLEANUP_TIMEOUT
     with pytest.raises(TimeoutExpired):
         mutate.finish(process, None)
 
@@ -135,10 +132,9 @@ def test_run():
 """
     test.write_text(scenario, "utf-8")
     launcher = "exec 3<&0; cat <&3 & echo $!; while [ ! -e child ]; do sleep .01; done"
-    pipe = subprocess.PIPE
+    cmd, pipe = ["sh", "-c", launcher], subprocess.PIPE
     try:
         assert prctl(36, 1, 0, 0, 0) == 0
-        cmd = ["sh", "-c", launcher]
         with subprocess.Popen(cmd, cwd=tmp_path, stdin=pipe, stdout=pipe) as earlier:
             assert earlier.stdout
             pid = int(earlier.stdout.readline())
@@ -154,8 +150,7 @@ def test_run():
         assert prctl(36, 0, 0, 0, 0) == 0
         for target in ("os.getppid()", "0", "os.getpid()"):
             child.unlink()
-            stop = f"    os.kill({target}, signal.SIGTERM)"
-            test.write_text(scenario + stop, "utf-8")
+            test.write_text(f"{scenario}    os.kill({target}, signal.SIGTERM)", "utf-8")
             with pytest.raises(RuntimeError, match="pytest supervision failed"):
                 mutate.failure(tmp_path, [test])
             assert not Path("/proc", child.read_text("utf-8")).exists()

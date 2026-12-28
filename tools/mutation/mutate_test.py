@@ -280,9 +280,7 @@ def test_the_tests_of_the_folder_above_run_and_those_of_a_sibling_folder_do_not(
 
 
 @pytest.mark.timeout(10)
-def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_test_slower_than_pytest_ini_passes(tmp_path: Path) -> None:
     files = {
         "pytest.ini": "[pytest]\npython_files = *_test.py\ntimeout = 0.1\n",
         "kinds.toml": KINDS.read_text("utf-8"),
@@ -292,16 +290,6 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
     for path, text in files.items():
         (tmp_path / path).write_text(text, "utf-8")
     assert mutate.survivors(tmp_path, "slow.py", set(), set()) == []
-
-    def stalled(process: subprocess.Popen[bytes], timeout: float) -> None:
-        monkeypatch.setattr(subprocess.Popen, "wait", wait)
-        command = process.args
-        raise subprocess.TimeoutExpired(command, timeout)
-
-    wait = subprocess.Popen[bytes].wait
-    monkeypatch.setattr(subprocess.Popen, "wait", stalled)
-    caught = mutate.failure(tmp_path, [tmp_path / "slow_test.py"])
-    assert caught == b"the tests ran past 120 s\n"
 
 
 @pytest.mark.timeout(10)

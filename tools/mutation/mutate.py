@@ -249,10 +249,13 @@ def supervise(command: list[str], limit: float, guard: bool) -> int:
         worker = subprocess.Popen(command, stdin=control, start_new_session=guard)
         while (code := worker.poll()) is None:
             if select.select([sys.stdin], [], [], 0.01)[0]:
+                if (code := worker.poll()) is not None:
+                    break
                 if not guard:
                     worker.terminate()
+                requested = not guard and worker.returncode is None
                 code = worker.wait(timeout=limit / 2)
-                if not guard and code == -signal.SIGTERM:
+                if requested and code == -signal.SIGTERM:
                     return TEST_TIMEOUT
                 break
         if code < 0:
@@ -322,12 +325,12 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
         return None
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
     windows = sys.platform == "win32"
-    runner = [sys.executable, "-B", __file__]
-    limit = str(TESTS_TIMEOUT)
-    reaper = [*runner, "--guard", limit, *runner, "--pytest", limit]
+    if not windows:
+        runner, limit = [sys.executable, "-B", __file__], str(TESTS_TIMEOUT)
+        pytest = [*runner, "--guard", limit, *runner, "--pytest", limit, *pytest]
     with tempfile.TemporaryFile() as output:
         process = subprocess.Popen(
-            pytest if windows else [*reaper, *pytest],
+            pytest,
             cwd=root,
             stdin=None if windows else subprocess.PIPE,
             stdout=output,
