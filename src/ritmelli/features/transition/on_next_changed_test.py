@@ -63,8 +63,7 @@ def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
     found = next_changed(start.put(PlaybackState(now, "playing")), NextChanged())
     lookup = Resolve(head.ref, lane="transition.next", similar=True, on_air=now.ref)
     assert found.effects == (lookup, WAIT)
-    wait = found.effects[-1]
-    assert isinstance(wait, Wait) and 0.98 < wait.seconds < 1.1
+    assert 0.98 < WAIT.seconds < 1.1
     assert next_changed(start, NextChanged()).effects == (
         Resolve(head.ref, lane="transition.next", similar=True),
         WAIT,

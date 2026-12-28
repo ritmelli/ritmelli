@@ -1,3 +1,9 @@
+step = [
+    {role = "remote", command = "remove", args = {qid = "q1"}, reply = {ok = true}, state = {"transition.stage" = "armed", "transition.qid" = "q2", "transition.burst" = "asked"}},
+    {role = "phone", command = "remove", args = {qid = "q2"}, reply = {ok = true}, state = {"transition.stage" = "due", "transition.burst" = "changed", "queue.items" = [{qid = "q3"}, {qid = "q4"}]}},
+    {role = "pc", command = "remove", args = {qid = "q3"}, reply = {ok = true}, state = {"transition.stage" = "due", "transition.burst" = "changed", "queue.items" = [{qid = "q4"}]}},
+]
+
 [seed]
 playback = {track = {ref = "mock:one", title = "One", duration = 200.0}, status = "playing"}
 transition = {stage = "due"}
@@ -7,24 +13,3 @@ queue.items = [
     {qid = "q3", ref = "mock:three", title = "Three"},
     {qid = "q4", ref = "mock:four", title = "Four"},
 ]
-
-[[step]]
-role = "remote"
-command = "remove"
-args = {qid = "q1"}
-reply = {ok = true}
-state = {"transition.stage" = "armed", "transition.qid" = "q2", "transition.burst" = "asked"}
-
-[[step]]
-role = "phone"
-command = "remove"
-args = {qid = "q2"}
-reply = {ok = true}
-state = {"transition.stage" = "due", "transition.burst" = "changed", "queue.items" = [{qid = "q3"}, {qid = "q4"}]}
-
-[[step]]
-role = "pc"
-command = "remove"
-args = {qid = "q3"}
-reply = {ok = true}
-state = {"transition.stage" = "due", "transition.burst" = "changed", "queue.items" = [{qid = "q4"}]}

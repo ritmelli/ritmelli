@@ -14,3 +14,10 @@ def given_up(state: State, stage: str, /, again: bool = False) -> Outcome[Result
     first = [each.qid for each in state[QueueState].items[:1]]
     waits = try_again(state) if again and first == [transition.qid] else ()
     return Outcome(left, effects=waits)
+
+
+def failed_lookup(state: State, /, moved: bool = False) -> Outcome[Result] | None:
+    burst = state[TransitionState].burst
+    if not burst or (burst == "asked" and not moved):
+        return None
+    return given_up(state, "finding")

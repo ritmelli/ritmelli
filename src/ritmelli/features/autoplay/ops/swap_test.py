@@ -3,14 +3,14 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.features.autoplay.on_album_track_found_test import OTHER, TEMPO, VIDEO
-from ritmelli.features.autoplay.ops.swap import swap, swapped
+from ritmelli.features.autoplay.ops.swap import replaced, swap, swapped
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.renamed import renamed
 from ritmelli.features.queue.ops.renamed_test import EDITED
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.state import TransitionState
+from ritmelli.features.transition.ops.no_burst_test import CHANGED
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
 
@@ -77,8 +77,10 @@ def test_the_fifth_similar_song_after_twenty_chosen_becomes_its_album_track() ->
     placed = replace(album, similar=True, seed_title="Seed", kind="song")
     start, after = (State().put(QueueState(items=(*before, e))) for e in (clip, placed))
     assert swap(start, clip.ref, TRACK) == after
-    active = TransitionState(stage="finding", qid=clip.qid, burst="changed")
-    due = TransitionState(stage="due", burst="changed")
-    assert swap(start.put(active), clip.ref, TRACK) == after.put(due)
-    for other in (replace(active, qid="o0"), replace(active, burst="asked")):
+    active = replace(CHANGED, stage="finding", qid=clip.qid)
+    for due in (CHANGED, replace(CHANGED, burst="asked")):
+        pending = start.put(replace(active, burst=due.burst))
+        assert swap(pending, clip.ref, TRACK) == after.put(due)
+        assert replaced(pending, clip, clip.ref) == pending
+    for other in (replace(active, qid="o0"), replace(active, burst=None)):
         assert swap(start.put(other), clip.ref, TRACK) == after.put(other)

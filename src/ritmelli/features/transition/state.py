@@ -46,4 +46,4 @@ class NextChanged(Event, feature="transition"):
 @dataclass(frozen=True)
 class BurstEnded(Event, feature="transition"):
     of: Wait
-    first: tuple[tuple[str, str], ...]
+    first: tuple[str, str] | None

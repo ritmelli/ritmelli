@@ -12,8 +12,5 @@ TRY_AGAIN_AFTER = Constant(
     " the next song. Much less asks again and again while the drop lasts.",
 )
 BURST_S = Constant(
-    1.0,
-    "s",
-    why="Presses in a row come closer than this, and near the end of a track the"
-    " second one and each one after it lose this much of the time to prepare the next.",
+    1.0, "s", why="Longer waits leave too little time for a mix near the end of a song."
 )

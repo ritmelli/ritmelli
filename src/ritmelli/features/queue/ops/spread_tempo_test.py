@@ -47,9 +47,7 @@ def test_a_measured_tempo_reaches_each_copy_of_its_video(
     assert spread_tempo(KNOWN.put(copy)) == KNOWN.put(spread)
 
     def held(state: State) -> State:
-        return state.put(
-            replace(state[TransitionState], stage="finding", qid="q2", burst="changed")
-        )
+        return state.put(replace(state[TransitionState], burst="changed"))
 
     assert spread_tempo(held(KNOWN.put(copy))) == held(KNOWN.put(spread))
 

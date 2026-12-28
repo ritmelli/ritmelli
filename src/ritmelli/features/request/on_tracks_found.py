@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 
 from ritmelli.features.autoplay.ops.ask_album_tracks import ask_album_tracks
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
+from ritmelli.features.autoplay.ops.swap import replaced
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.playback.ops.record_track import record_track
@@ -99,6 +100,7 @@ def _placed(state: State, entry: Entry, old: Entry | None, /) -> tuple[State, in
     if old is None:
         return place(*numbered(state, entry), False)
     before, entry = state[QueueState], replace(entry, qid=old.qid)
+    state = replaced(state, old, entry.ref)
     placed, at = place(state, entry, False)
     queue, was = placed[QueueState], before.items.index(old)
     items = tuple(each for each in queue.items if each != old)

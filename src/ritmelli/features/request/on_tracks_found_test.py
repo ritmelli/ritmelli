@@ -6,6 +6,8 @@ from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState, StreamAsked
 from ritmelli.features.request.on_tracks_found import Requested, tracks_found
+from ritmelli.features.transition.ops.no_burst_test import CHANGED
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Hit, SearchTracks, TracksFound
 
@@ -102,6 +104,14 @@ def test_a_queued_video_is_never_added_twice_and_a_paused_deck_takes_it_now() ->
     left = paused.put(replace(queue, items=(Q1,), built_order=("q1",)))
     taken = Track("shelf:r2", "Two", 200.0, video="abcdefghijk")
     assert found(paused, (TWO,), "queue") == asked(left, taken, "Two")
+    behind = playing.put(QueueState((Q1, replace(two, similar=True))))
+    for due in (CHANGED, replace(CHANGED, burst="asked")):
+        pending = replace(due, stage="finding", qid=two.qid)
+        chosen = found(behind.put(pending), (TWO,), "queue")
+        assert chosen.events == (TempoAsked(),)
+        assert chosen.state[TransitionState] == due
+        entry = chosen.state[QueueState].items[1]
+        assert (entry.qid, entry.ref) == (two.qid, taken.ref)
 
 
 def test_an_idle_deck_plays_a_new_hit_now_even_for_the_queue() -> None:

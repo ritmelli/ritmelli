@@ -9,6 +9,13 @@ from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
 
 
+def replaced(state: State, old: Entry, ref: str, /) -> State:
+    transition = state[TransitionState]
+    if transition.burst and transition.qid == old.qid and old.ref != ref:
+        return given_up(state, "finding").state
+    return state
+
+
 def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
     queue = state[QueueState]
     entry = next(
@@ -16,9 +23,7 @@ def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
     )
     if track is None or entry is None or track.ref in left_out(state):
         return state
-    transition = state[TransitionState]
-    if transition.burst == "changed" and transition.qid == entry.qid:
-        state = given_up(state, "finding").state
+    state = replaced(state, entry, track.ref)
     items = tuple(
         swapped(state, each, track) if each is entry else each for each in queue.items
     )

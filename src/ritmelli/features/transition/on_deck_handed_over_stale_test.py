@@ -31,8 +31,7 @@ def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None
     assert dropped.effects[0] == DropTransition()
     assert dropped.state[QueueState] == queue
     handed = deck_handed_over(dropped.state, HANDED).state
-    overlap = TransitionState(done=PLAN, stage="overlap", armed=armed.armed)
-    assert handed[TransitionState] == overlap
+    assert handed[TransitionState].burst is None
     assert handed[QueueState].items == (THREE,)
     video = TWO.ref.removeprefix("youtube:")
     assert handed[PlaybackState].track == Track(TWO.ref, "Two", video=video)

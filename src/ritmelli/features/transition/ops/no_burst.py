@@ -5,8 +5,7 @@ from ritmelli.kernel import State
 
 
 def no_burst(state: State, /) -> State:
-    transition = state[TransitionState]
-    if transition.stage in ("idle", "overlap") and transition.burst is None:
+    mix = state[TransitionState]
+    if mix.stage in ("idle", "overlap") and mix.burst is None:
         return state
-    left = replace(transition, stage="idle", qid=None, coming=None, burst=None)
-    return state.put(left)
+    return state.put(replace(mix, stage="idle", qid=None, coming=None, burst=None))

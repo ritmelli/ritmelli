@@ -11,6 +11,10 @@ from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.clock.effects import Wait
 
 
+def _wait() -> Wait:
+    return Wait(BURST_S, lane="transition.burst")
+
+
 @on(NextChanged)
 def next_changed(state: State, event: NextChanged, /) -> Outcome[Result]:
     transition = state[TransitionState]
@@ -18,14 +22,14 @@ def next_changed(state: State, event: NextChanged, /) -> Outcome[Result]:
         return Outcome(state, effects=upcoming(state))
     items = state[QueueState].items
     same = items and items[0].qid == transition.qid
-    if same and not event.swapped and transition.burst != "changed":
-        return Outcome(state)
+    if same and not event.swapped:
+        return Outcome(state, effects=(_wait(),) if transition.burst else ())
     drop = (DropTransition(),) if prepared(state) else ()
-    if not items or transition.stage != "finding" or (same and event.swapped):
+    if not items or transition.stage != "finding" or same:
         transition = replace(transition, coming=None, stage="due", qid=None)
     if not items and transition.burst is None:
         return Outcome(state.put(transition), effects=drop)
-    wait = Wait(BURST_S, lane="transition.burst")
+    wait = _wait()
     if transition.burst is not None:
         return Outcome(state.put(replace(transition, burst="changed")), (*drop, wait))
     found = find_next(state.put(replace(transition, burst="asked")))

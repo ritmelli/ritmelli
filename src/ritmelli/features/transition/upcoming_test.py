@@ -21,7 +21,6 @@ from ritmelli.sources.effects import PrepareAudio
 FIRST = State().put(QueueState(items=(SIMILAR,)))
 PLAYING = FIRST.put(PlaybackState(ONE, "playing"))
 EARLY = PrepareAudio(SIMILAR.ref, ONE.ref)
-SHELF = PLAYING.put(QueueState(items=(replace(TWO, qid="q20", ref="shelf:r5"), TWO)))
 
 
 def test_the_recommendation_can_arrive_before_or_after_playback_starts() -> None:
