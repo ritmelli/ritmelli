@@ -276,11 +276,14 @@ class _Registration:
             del self._listener, self.endpoint
 
     def muted(self) -> bool:
-        last, before = self._seen, self._mutes.state
-        now = bool(self.endpoint.GetMute())
-        polled = self._mutes.after(max(last, before) if last else before, now)
-        self._seen = max(polled, self._mutes.state)
-        self._mutes.__dict__.setdefault("state", polled)
+        last, mutes = self._seen, self._mutes
+        before = mutes.__dict__.get("state")
+        now, told = bool(self.endpoint.GetMute()), mutes.state
+        if before is None:
+            polled = mutes.__dict__.setdefault("state", mutes.after(told, now))
+        else:
+            polled = mutes.after(max(last, before) if last else before, now)
+        self._seen = max(polled, told)
         return now or self._seen[0] > (last[0] if last else 0)
 
 

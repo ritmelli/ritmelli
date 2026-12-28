@@ -81,12 +81,9 @@ class Mic:
     def mute(self, *states: bool, level: float = 0.5) -> None:
         for state in states:
             self.muted = state
-            in_a_thread(self.notify, state, level)
-
-    def notify(self, state: bool, level: float = 0.5) -> None:
-        told = Notification(tuple(self.context), state, level, 1, (level,))
-        for _, listener in self.listeners:
-            listener.OnNotify(ctypes.byref(told))
+            told = Notification(tuple(self.context), state, level, 1, (level,))
+            for _, listener in self.listeners:
+                in_a_thread(listener.OnNotify, ctypes.byref(told))
 
 
 class Pc(NamedTuple):
@@ -210,7 +207,7 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     mic.muted = True
     assert read() is True
     assert mic.called == ["Activate", REGISTER, "GetMute", "GetMute"]
-    in_a_thread(mic.notify, True)
+    mic.mute(True)
     mic.muted = False
     assert read() is False
     mic.unplugged = True

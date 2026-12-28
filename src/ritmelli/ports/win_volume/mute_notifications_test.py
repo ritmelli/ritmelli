@@ -24,8 +24,7 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: fake.Pc) -> None:
             return super().__gt__(other)
 
     other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "BTHENUM")
-    read = run.MicMute().of(target_of(FIRST))
-    assert read is not None
+    assert (read := run.MicMute().of(target_of(FIRST))) is not None
     listener = run.core_audio().MuteNotifications
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(listener, "state", Snapshot(listener.state))
@@ -33,8 +32,7 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: fake.Pc) -> None:
     mic.mute(True, False, True, False)
     assert (read(), read()) == (True, False)
     other.meanwhile = [True, False]
-    told = run.MicMute().of(target_of(SECOND))
-    assert told is not None
+    assert (told := run.MicMute().of(target_of(SECOND))) is not None
     assert (told(), read()) == (True, False)
     mic.meanwhile = [True, False]
     late, answers = run.MicMute().of(target_of(FIRST)), list[bool | None]()
@@ -59,10 +57,9 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: fake.Pc) -> None:
 
 
 def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: fake.Pc) -> None:
-    pc.plug(SECOND, "USB").muted = True
-    mic = pc.plug(FIRST, "HDAUDIO")
-    read = run.MicMute().of(target_of(FIRST))
-    assert read is not None
+    other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "HDAUDIO")
+    other.muted = True
+    assert (read := run.MicMute().of(target_of(FIRST))) is not None
     for delayed_unmute in (False, True):
         mic.mute(delayed_unmute, level=0.5 if delayed_unmute else 0.75)
         if delayed_unmute:
@@ -81,10 +78,13 @@ def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: fake.Pc) -> None:
         mic.mute(True, False, level=0.75)
         assert read() is False
     mic.mute(True)
-    mic.meanwhile = [False]
-    assert read() is True
+    assert (fresh := run.MicMute().of(target_of(SECOND))) is not None
+    mic.meanwhile, other.meanwhile = [False], [False]
+    assert (read(), fresh(), fresh()) == (True, True, False)
     mic.mute(True, False)
+    other.mute(True, False)
     assert (read(), read()) == (True, False)
+    assert (fresh(), fresh()) == (True, False)
 
 
 def test_replacing_a_lookup(pc: fake.Pc, monkeypatch: pytest.MonkeyPatch) -> None:
