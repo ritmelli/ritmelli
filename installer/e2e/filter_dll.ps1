@@ -11,6 +11,7 @@ param(
   [string]$Key = 'SOFTWARE\Ritmelli\Microfone'
 )
 $ErrorActionPreference = 'Stop'
+& "$PSScriptRoot\privacy_page.ps1" -Build "$PSScriptRoot\..\..\dist"; exit $LASTEXITCODE
 $root = Resolve-Path "$PSScriptRoot\..\.."
 $Dll = (Resolve-Path $Dll).Path
 $sources = Join-Path (Split-Path $Dll) 'micfx.sources'
