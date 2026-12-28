@@ -8,15 +8,17 @@ from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 
 
-def _drop(state: State, similar: set[str], /) -> State:
-    queue = state[QueueState]
-    items = tuple(item for item in queue.items if item.qid not in similar)
-    order = tuple(qid for qid in queue.built_order if qid not in similar)
-    return state.put(replace(queue, items=items, built_order=order))
-
-
 def drop_similar(state: State, /) -> State:
-    return _drop(state, {item.qid for item in state[QueueState].items if item.similar})
+    queue = state[QueueState]
+    similar = {item.qid for item in queue.items if item.similar}
+    return drop_entries(state, similar)
+
+
+def drop_entries(state: State, qids: set[str], /) -> State:
+    queue = state[QueueState]
+    items = tuple(item for item in queue.items if item.qid not in qids)
+    order = tuple(qid for qid in queue.built_order if qid not in qids)
+    return state.put(replace(queue, items=items, built_order=order))
 
 
 def replace_similar(state: State, entry: Entry, /) -> tuple[State, Entry]:
@@ -26,14 +28,12 @@ def replace_similar(state: State, entry: Entry, /) -> tuple[State, Entry]:
         for item in state[QueueState].items
         if item.similar and video_of(state, item.ref, item.video) == video
     }
-    left = _drop(state, similar)
+    left = drop_entries(state, similar)
     armed = state[TransitionState].armed
-    if (
-        armed
-        and armed.entry.qid in similar
-        and video_of(state, armed.entry.ref, armed.entry.video) == video
-    ):
-        return left, replace(entry, qid=armed.entry.qid)
+    if armed and armed.entry.qid in similar:
+        old = armed.entry
+        if video_of(state, old.ref, old.video) == video:
+            return left, replace(entry, qid=old.qid)
     return numbered(left, entry)
 
 

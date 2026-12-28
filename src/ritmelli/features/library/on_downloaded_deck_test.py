@@ -4,12 +4,14 @@ from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
 from ritmelli.features.library.state import Download, LibraryState, Record
+from ritmelli.features.playback.ops.load import load
+from ritmelli.features.playback.ops.play_stream import play_stream
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
-from ritmelli.storage.effects import AudioFile, SaveShelf
+from ritmelli.storage.effects import AudioFile, AudioFound, FindAudio, SaveShelf
 
 SAVED = SaveShelf((RECORD,), (AudioFile("two", "two.mock"),), ended=("mock:two",))
 
@@ -41,20 +43,30 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
     mine = Record(vid, "Mine", 180.0, vid, None, "Channel", ADDED)
     asked = Download(ref, "download", live, "running", 0.5, None, None, True, 0.0)
     at = Anchor(0, 0.0)
-    deck = PlaybackState(Track(ref, live), "loading", anchor=at, starting=True)
+    deck = PlaybackState(
+        Track(ref, live, video=vid), "loading", anchor=at, starting=True
+    )
     seed = AutoplayState(found_of=f"youtube:{vid}", seed_title=live)
     start = State().put(LibraryState(shelf=(mine,), downloads=(asked,)))
     hit = Hit(f"youtube:{vid}", "Two", 180.0, "Channel", None)
     event = Downloaded(DownloadAudio(ref, ref), "b.webm", hit, ADDED)
     done = replace(asked, status="done", progress=1.0, record_id=vid, label="Mine")
     track = Track(f"shelf:{vid}", "Mine", 180.0, "Channel", video=live)
-    assert downloaded(start.put(deck).put(seed), event) == Outcome(
+    early = Entry("q1", "mock:one", "One", similar=True, seed_title=live)
+    saved = downloaded(start.put(deck).put(seed).put(QueueState((early,))), event)
+    assert saved == Outcome(
         start.put(LibraryState(shelf=(mine,), downloads=(done,)))
         .put(deck)
+        .put(QueueState((replace(early, seed_title="Mine"),)))
         .put(replace(seed, seed_title="Mine")),
         effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),), ended=(ref,)),),
         events=(DeckAsked(track, 0.0, False),),
     )
+    loading, find = load(saved.state, track, 0.0, False)
+    assert isinstance(find, FindAudio)
+    ready = play_stream(loading, AudioFound(find, "memory:b")).state
+    assert ready[PlaybackState].track == track
+    assert ready[QueueState].items[0].seed_title == "Mine"
 
 
 def test_a_download_that_ended_says_youtube_is_up_again() -> None:

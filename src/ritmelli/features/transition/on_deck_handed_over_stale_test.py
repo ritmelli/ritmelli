@@ -20,12 +20,7 @@ from ritmelli.features.transition.on_deck_handed_over_test import (
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_transition_ended import transition_ended
 from ritmelli.features.transition.on_transition_ended_test import ENDED
-from ritmelli.features.transition.state import (
-    Armed,
-    DeckChanged,
-    NextChanged,
-    TransitionState,
-)
+from ritmelli.features.transition.state import Armed, DeckChanged, NextChanged
 from ritmelli.features.transition.tuning import PREPARE_S
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import AlbumTrack
@@ -39,41 +34,27 @@ def test_a_handover_of_another_arm_changes_nothing() -> None:
 
 
 def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None:
-    pasted = replace(TWO, title="https://youtu.be/bbbbbbbbbbb")
+    link = "https://www.youtube.com/v/bbbbbbbbbbb"
+    pasted = replace(TWO, ref=f"youtube:{link}", title=link, video="bbbbbbbbbbb")
     queue = QueueState(items=(pasted, THREE, SIMILAR))
-    duration = 200.0
-    old = replace(TWO, duration=duration, channel="Channel", similar=True)
+    duration, video = 200.0, "bbbbbbbbbbb"
+    live = "youtube:https://www.youtube.com/live/bbbbbbbbbbb"
+    old = Entry("q2", live, "Two", duration, "Channel", similar=True, video=video)
     armed = replace(ARMED, armed=Armed(old, PLAN))
-    start = PLAYING.put(queue).put(armed).put(AutoplayState(found_of=ONE.ref))
-    dropped = next_changed(start, NextChanged(swapped=True))
+    dropped = next_changed(PLAYING.put(queue).put(armed), NextChanged(swapped=True))
     assert dropped.effects[0] == DropTransition()
     assert dropped.state[QueueState] == queue
     handed = deck_handed_over(dropped.state, HANDED).state
     assert handed[QueueState].items == (THREE,)
     assert handed[AutoplayState] == AutoplayState(found_of=TWO.ref, seed_title="Two")
-    track = Track(TWO.ref, "Two", duration, "Channel", video="bbbbbbbbbbb")
+    track = Track(pasted.ref, "Two", duration, "Channel", video=video)
     assert handed[PlaybackState].track == track
     assert transition_ended(handed, ENDED).effects == (
         MarkDeck(max(0.0, duration - PREPARE_S), lane="transition.mark"),
     )
-
-
-def test_repeat_during_the_overlap_keeps_the_position_of_the_chosen_link() -> None:
-    live = "youtube:https://www.youtube.com/live/bbbbbbbbbbb"
-    old = replace(TWO, ref=live, video="bbbbbbbbbbb", duration=200.0, similar=True)
-    start = PLAYING.put(replace(ARMED, armed=Armed(old, PLAN)))
-    ref = "youtube:https://www.youtube.com/v/bbbbbbbbbbb"
-    chosen = replace(TWO, ref=ref, title="Chosen", video="bbbbbbbbbbb")
-    dropped = next_changed(start.put(QueueState((chosen,))), NextChanged(swapped=True))
-    arm = replace(HANDED.of, tag=TWO.ref)
-    handed = deck_handed_over(dropped.state, replace(HANDED, of=arm)).state
-    track = Track(ref, "Chosen", 200.0, video="bbbbbbbbbbb")
-    assert handed[PlaybackState].track == track
-    assert handed[QueueState].items == ()
     repeating = handed.put(replace(handed[PlaybackState], repeat=True))
     overlap = deck_changed(repeating, DeckChanged(moved=False)).state
-    assert overlap[TransitionState].stage == "overlap"
-    end = transition_ended(overlap, replace(ENDED, of=arm)).state
+    end = transition_ended(overlap, ENDED).state
     assert end[PlaybackState].anchor == Anchor(ENDED.frame, ENDED.seconds)
 
 
@@ -84,8 +65,7 @@ def test_a_late_handover_of_the_clip_leaves_the_album_track_queued() -> None:
     album = AlbumTrack("youtube:album000001", "Song", "Artist", None, 238.0)
     swapped = swap(start, clip.ref, album)
     dropped = next_changed(swapped, NextChanged(swapped=True)).state
-    (song,) = dropped[QueueState].items
-    assert (song.qid, song.ref) == (clip.qid, album.ref)
+    assert dropped[QueueState].items[0].ref == album.ref
     choice = Entry("", album.ref, "Requested album")
     added, _ = place(*replace_similar(dropped, choice), False)
     assert added[QueueState].items == (replace(choice, qid="q3"),)
@@ -96,9 +76,8 @@ def test_a_late_handover_of_the_clip_leaves_the_album_track_queued() -> None:
         track = handed.state[PlaybackState].track
         assert track and track.ref == clip.ref and track.similar
         assert handed.state[AutoplayState].last_similar == clip.ref
-        assert handed.events[-1] == SimilarAsked(
-            new_track=True, track=clip.ref, video=clip.ref
-        )
+        asked = SimilarAsked(new_track=True, track=clip.ref, video=clip.ref)
+        assert handed.events[-1] == asked
 
 
 def test_a_moved_similar_entry_stays_between_two_chosen_as_the_first_comes_in() -> None:

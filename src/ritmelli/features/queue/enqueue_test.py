@@ -4,6 +4,7 @@ from ritmelli.features.autoplay.state import AutoplayState, TempoAsked, VideoTem
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record, Tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.enqueue import Enqueue, Queued
+from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.features.window.state import WindowState
@@ -73,8 +74,19 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
     hit = Hit(VIDEO, "Live", 180.0, None, None)
     listed = start.put(AutoplayState(found=(Similar(hit, "song"),)))
     moved = listed.put(QueueState((pinned, other), next_qid=3))
+    link = "https://www.youtube.com/live/abcdefghijk#/v/dQw4w9WgXcQ"
+    both = LibraryState(shelf=(replace(R0, youtube_id="abcdefghijk"), R1))
+    saved = run(moved.put(both), Enqueue(url=link))
+    assert saved.state[QueueState].items == (pinned, replace(SHELVED, qid="q3"))
+    first = went_ahead(run(moved.put(LibraryState()), Enqueue(url=link)).state)
+    assert first and first.reply_on == Resolve(VIDEO, similar=True, lane="deck.load")
+    second = went_ahead(first.state)
+    assert second and second.reply_on == Resolve(f"youtube:{link}", lane="deck.load")
     watch = "https://www.youtube.com/watch?rv=dQw4w9WgXcQ&v=abcdefghijk"
-    links = (
+    cases = [(heard, each) for each in asked]
+    cases.append((moved, Enqueue(url=watch)))
+    chosen = [(other, Entry("q3", VIDEO, watch, thumb=THUMB, job=VIDEO))]
+    for link in (
         "https://www.youtube.com/live/abcdefghijk?si=share",
         "https://www.youtube.com/live/abcdefghijk?rv=dQw4w9WgXcQ",
         "https://www.youtube.com/e/abcdefghijk?si=share",
@@ -83,11 +95,7 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         "https://www.youtube.com/#/e/abcdefghijk",
         "https://www.youtube.com/?app=desktop#/v/abcdefghijk?rv=dQw4w9WgXcQ",
         "https://youtube.googleapis.com/embed/abcdefghijk?rv=dQw4w9WgXcQ",
-    )
-    cases = [(heard, each) for each in asked]
-    cases.append((moved, Enqueue(url=watch)))
-    chosen = [(other, Entry("q3", VIDEO, watch, thumb=THUMB, job=VIDEO))]
-    for link in links:
+    ):
         cases.append((moved, Enqueue(url=link)))
         ref = f"youtube:{link}"
         chosen.append((other, Entry("q3", ref, link, job=ref, video="abcdefghijk")))

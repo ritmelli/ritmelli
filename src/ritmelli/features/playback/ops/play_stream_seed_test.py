@@ -5,7 +5,7 @@ from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.play_stream import play_stream
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.features.queue.ops.advance import advance
+from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import Resolve, Resolved
@@ -13,20 +13,28 @@ from ritmelli.sources.effects import Resolve, Resolved
 
 def test_the_first_suggestion_gets_the_stream_title_of_a_queued_live_link() -> None:
     off = State().put(AutoplayState(on=False))
-    for query in ("", "?rv=bbbbbbbbbbb"):
+    for query, refill in (("", None), ("?rv=bbbbbbbbbbb", "youtube:zzzzzzzzzzz")):
         link = f"https://www.youtube.com/live/aaaaaaaaaaa{query}"
         entry = Entry("q1", f"youtube:{link}", link, video="aaaaaaaaaaa")
-        taken = advance(off.put(QueueState((entry,), next_qid=2)))
-        assert taken
-        loading, _, resolve = taken
-        assert isinstance(resolve, Resolve)
-        found = Resolved(resolve, "memory:one", "aaaaaaaaaaa", title="Song Title")
-        on = loading.put(replace(loading[AutoplayState], on=True, found=(CAND,)))
+        taken = went_ahead(off.put(QueueState((entry,), next_qid=2)))
+        assert taken and isinstance(taken.reply_on, Resolve)
+        loading, resolve = taken.state, taken.reply_on
+        found = Resolved(resolve, "memory:a", entry.video, 180, "Song Title", "Artist")
+        copy = replace(CAND, hit=replace(CAND.hit, title="Song Title"))
+        hit = replace(CAND.hit, ref="youtube:ccccccccccc", title="Other Track")
+        tracks = (copy, replace(CAND, hit=hit))
+        seed = replace(loading[AutoplayState], on=True, found=tracks)
+        if refill:
+            seed = replace(seed, last_similar=refill, found_of=refill)
+        on = loading.put(seed)
         early = order_by_tempo(on).state[QueueState]
-        other = Entry("q3", "mock:other", "Other", similar=True, pinned=True)
-        chosen = Entry("q4", "mock:chosen", "Chosen", seed_title=link)
+        assert [e.title for e in early.items] == ["Song Title", "Other Track"]
+        other = Entry("q4", "mock:other", "Song Title", similar=True, pinned=True)
+        chosen = Entry("q5", "mock:chosen", "Song Title", seed_title=link)
         mixed = replace(early, items=(*early.items, other, chosen))
         ready = play_stream(on.put(mixed), found).state
+        skip = went_ahead(ready)
+        assert skip and skip.reply_on == replace(resolve, ref=hit.ref, similar=True)
         assert ready[QueueState].items[1:] == (other, chosen)
         for state in (ready, order_by_tempo(play_stream(on, found).state).state):
             track = state[PlaybackState].track
