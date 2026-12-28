@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_device_list_changed_test import BOTH_MOVED
+from ritmelli.features.devices.ops.answer_waiting import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.sound_device.effects import DeviceListChanged, OpenDevices
@@ -41,6 +42,7 @@ def test_the_first_list_opens_again_only_when_a_default_followed_is_not_what_is_
 ) -> None:
     started = DevicesState(*chosen, *opened)
     after = replace(started, **asdict(listed), list_read=True, list_reopens=len(asked))
+    after = replace(after, mics_waiting=(OPENING,) * len(asked))
     assert device_list_changed(State().put(started), listed) == Outcome(
         State().put(after), effects=asked
     )

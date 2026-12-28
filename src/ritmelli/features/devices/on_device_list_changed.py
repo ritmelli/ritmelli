@@ -1,6 +1,6 @@
 from dataclasses import asdict, replace
 
-from ritmelli.features.devices.ops.answer_waiting import answer_waiting
+from ritmelli.features.devices.ops.answer_waiting import answer_waiting, opening
 from ritmelli.features.devices.ops.default_mic import default_mic
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
@@ -12,19 +12,12 @@ from ritmelli.ports.sound_device.effects import DeviceListChanged
 
 @on(DeviceListChanged)
 def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Result]:
-    done = _listed(state, event)
-    if done.effects or state[DevicesState].inputs:
-        return done
-    return answer_waiting(done)
-
-
-def _listed(state: State, event: DeviceListChanged, /) -> Outcome[Result]:
     before = state[DevicesState]
     listed = replace(before, **asdict(event), list_read=True)
     after = state.put(listed)
     if before.choosing is not None:
         since_choice = min(before.list_reopens, 0)
-        return Outcome(state.put(replace(listed, list_reopens=since_choice)))
+        return answer_waiting(state.put(replace(listed, list_reopens=since_choice)))
     asked = wanted(after)
     if before.list_read:
         named = asked.mic != DEFAULT
@@ -47,6 +40,6 @@ def _listed(state: State, event: DeviceListChanged, /) -> Outcome[Result]:
     else:
         moved = moved_since_start(after, asked)
     if not event.inputs or (asked == wanted(state) and not moved):
-        return Outcome(after)
+        return Outcome(after) if before.inputs else answer_waiting(after)
     counted = replace(listed, reader_lost=False, reader_reopens=0, list_reopens=1)
-    return Outcome(state.put(counted), effects=(asked,))
+    return Outcome(state.put(opening(counted)), effects=(asked,))

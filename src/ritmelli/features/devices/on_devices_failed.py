@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from ritmelli.features.devices.ops.answer_waiting import answer_waiting
+from ritmelli.features.devices.ops import answer_waiting as waiting
 from ritmelli.features.devices.ops.unopened import unopened
 from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.state import DevicesState
@@ -16,8 +16,10 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     if event.of.lane == "devices.reader_reopen":
         return Outcome(errored(unopened(state).state, said))
     devices = replace(state[DevicesState], reader_lost=False, reader_reopens=0)
+    if event.of.lane is None:
+        devices = waiting.answered(devices)
     if devices.choosing is not None and event.of.lane == devices.choosing:
-        devices = replace(devices, choosing=None, list_reopens=0)
+        devices = replace(waiting.opening(devices), choosing=None, list_reopens=0)
     closed = unopened(state.put(devices))
     match event.of.lane:
         case "devices.choose" | "devices.choose_mic" | "devices.choose_headphones":
@@ -25,6 +27,6 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
             back = () if devices.choosing else (wanted(state),)
             return Outcome(closed.state, effects=back, rejected=refused)
         case _ if devices.list_reopens >= LIST_TRIES:
-            return answer_waiting(Outcome(errored(closed.state, said)))
+            return waiting.answer_waiting(errored(closed.state, said))
         case _:
             return Outcome(errored(closed.state, said), closed.effects)

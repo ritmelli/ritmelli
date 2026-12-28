@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.answer_waiting import answered, opening
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
@@ -60,6 +61,8 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     elif asked.lane == "devices.choose_headphones":
         mic = devices.chosen_mic
     elif asked.lane != "devices.choose":
+        if asked.lane is None:
+            opened = answered(opened)
         return Outcome(warned(state.put(opened), event.mic, event.headphones))
     chosen = replace(opened, chosen_mic=mic, chosen_headphones=headphones)
     saved = (
@@ -69,6 +72,8 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     again: tuple[OpenDevices, ...] = ()
     if asked.lane == devices.choosing:
         again = _again(state.put(chosen), asked)
+        if again:
+            chosen = opening(chosen)
         chosen = replace(chosen, choosing=None, list_reopens=len(again))
     return Outcome(
         warned(state.put(chosen), event.mic, event.headphones),

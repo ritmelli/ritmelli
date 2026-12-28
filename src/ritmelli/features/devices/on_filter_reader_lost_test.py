@@ -7,6 +7,7 @@ from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_filter_reader_back import filter_reader_back
 from ritmelli.features.devices.on_filter_reader_lost import filter_reader_lost
 from ritmelli.features.devices.on_waited import waited
+from ritmelli.features.devices.ops.answer_waiting import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait, Waited
@@ -70,7 +71,7 @@ def test_only_a_list_change_that_opens_the_devices_ends_the_count() -> None:
         no_mic.state, DeviceListChanged(("Usb",), (), "Usb", None)
     )
     listed = replace(OPEN[DevicesState], inputs=("Usb",), default_input="Usb")
-    after = replace(listed, list_read=True, list_reopens=1)
+    after = replace(listed, list_read=True, list_reopens=1, mics_waiting=(OPENING,))
     assert (no_mic.effects, no_mic.state[DevicesState].reader_reopens) == ((), 1)
     assert usb == Outcome(
         State().put(after), effects=(OpenDevices("default", "default"),)

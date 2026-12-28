@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.features.devices.on_devices_failed import devices_failed
+from ritmelli.features.devices.ops.answer_waiting import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, Outcome, Rejected, State
@@ -12,7 +13,7 @@ from ritmelli.ports.sound_device.effects import DevicesFailed, OpenDevices
 OPEN = DevicesState(
     "Mic", "Phones", "Mic", "Phones", reader_lost=True, reader_reopens=1, list_reopens=1
 )
-CLOSED = State().put(DevicesState("Mic", "Phones"))
+CLOSED = State().put(DevicesState("Mic", "Phones", mics_waiting=(OPENING,)))
 
 
 @pytest.mark.parametrize(

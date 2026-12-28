@@ -1,94 +1,86 @@
 from dataclasses import replace
 
-from ritmelli.features.devices.on_device_list_changed import device_list_changed
-from ritmelli.features.devices.on_device_list_changed_test import NO_MIC
-from ritmelli.features.devices.on_device_list_waiting_test import (
-    BACK,
-    FAILED,
-    FILTERED,
-    NO_INPUT,
-    UNFILTERED,
-    said,
-)
+from ritmelli.features.devices import on_device_list_waiting_test as w
 from ritmelli.features.devices.on_devices_failed import devices_failed
-from ritmelli.features.devices.on_devices_opened import devices_opened
-from ritmelli.features.devices.on_mic_checked import mic_checked
-from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.on_waited import waited
-from ritmelli.features.devices.state import DevicesState
+from ritmelli.features.devices.tuning import LIST_TRIES
 from ritmelli.features.voice.state import VoiceState
-from ritmelli.kernel import State
 from ritmelli.ports.clock.effects import Wait, Waited
-from ritmelli.ports.sound_device.effects import (
-    CheckDevices,
-    DevicesFailed,
-    DevicesOpened,
-    MicChecked,
-    OpenDevices,
-    RunMicSetup,
-)
+from ritmelli.ports.sound_device.effects import CheckDevices, DevicesFailed, OpenDevices
+
+PHONES = replace(w.HEADPHONES, headphones="Phones")
+REOPEN = OpenDevices("default", "Phones")
+RECORDED = CheckDevices(only_recorded=True)
 
 
-def _returned(chosen: str) -> tuple[State, OpenDevices]:
-    phones = OpenDevices("default", "Phones", lane="devices.choose_headphones")
-    changing = replace(
-        NO_INPUT, inputs=("Usb",), chosen_mic=chosen, choosing=phones.lane
-    )
-    muted = State().put(VoiceState(muted=True)).put(changing)
-    away = device_list_changed(muted, NO_MIC)
-    opened = devices_opened(away.state, DevicesOpened(phones, "Usb", "Phones"))
-    waits = mic_checked(opened.state, UNFILTERED)
-    back = device_list_changed(waits.state, BACK)
-    assert waits.effects == ()
-    assert back.effects == (OpenDevices("default", "Phones"),)
-    (asked,) = back.effects
-    assert isinstance(asked, OpenDevices)
-    return back.state, asked
+def _away(chosen: str = "default") -> w.State:
+    changing = replace(w.NO_INPUT, chosen_mic=chosen, choosing=PHONES.lane)
+    muted = w.State().put(VoiceState(muted=True)).put(changing)
+    return w.devices_opened(muted, w.sound.DevicesOpened(PHONES, "Usb", "Phones")).state
+
+
+def _opened(state: w.State, mic: str = "Usb") -> w.State:
+    done = w.devices_opened(state, w.sound.DevicesOpened(REOPEN, mic, "Phones"))
+    assert not done.effects
+    return done.state
 
 
 def test_a_working_filter_on_return_keeps_the_one_open_with_voice_muted() -> None:
-    back, asked = _returned("default")
-    later = device_list_changed(back, replace(BACK, outputs=("Phones", "Buds")))
-    opened = devices_opened(later.state, DevicesOpened(asked, "Usb", "Phones"))
-    checked = mic_checked(opened.state, FILTERED)
-    assert later.effects == opened.effects == ()
-    assert checked.effects == (CheckDevices(only_recorded=True),)
-    devices = checked.state[DevicesState]
-    assert (devices.active_mic, devices.mics_waiting) == ("Usb", ())
-    assert checked.state[VoiceState].muted and said(checked.state) is None
+    back = w.device_list_changed(_away(), w.BACK)
+    late = w.mic_checked(back.state, w.UNFILTERED)
+    opened = _opened(late.state)
+    later = w.device_list_changed(opened, replace(w.BACK, outputs=("Phones", "Buds")))
+    assert back.effects == (REOPEN,) and late.effects == later.effects == ()
+    checked = w.mic_checked(later.state, w.FILTERED)
+    assert checked.effects == (RECORDED,) and w.said(checked.state) is None
+    devices = checked.state[w.DevicesState]
+    assert devices.active_mic == "Usb" and checked.state[VoiceState].muted
+    assert not devices.mics_waiting and not devices.mic_setup_for
 
 
 def test_a_missing_choice_and_a_missing_filter_ask_for_setup_once() -> None:
-    back, asked = _returned("Desk")
-    opened = devices_opened(back, DevicesOpened(asked, "Usb", "Phones"))
-    checked = mic_checked(opened.state, UNFILTERED)
-    assert said(opened.state) == (
-        "devices.missing_mic",
-        {"name": "Desk", "given": "Usb"},
-    )
-    assert checked.effects == (FAILED.of,)
-    assert checked.state[DevicesState].mics_waiting == ()
-    failed = mic_setup_ended(checked.state, FAILED)
-    assert said(failed.state) == ("devices.mic_not_ready", {"name": "Usb"})
+    waits = w.mic_checked(_away("Desk"), w.UNFILTERED)
+    back = w.device_list_changed(waits.state, w.BACK)
+    assert waits.effects == () and back.effects == (REOPEN,)
+    opened = _opened(back.state)
+    assert w.said(opened) == ("devices.missing_mic", {"name": "Desk", "given": "Usb"})
+    checked = w.mic_checked(opened, w.UNFILTERED)
+    assert checked.effects == (w.FAILED.of,)
+    assert not checked.state[w.DevicesState].mics_waiting
+    failed = w.mic_setup_ended(checked.state, w.FAILED)
+    assert w.said(failed.state) == ("devices.mic_not_ready", {"name": "Usb"})
 
 
-def test_another_mic_opening_with_its_filter_still_leaves_usb_to_prepare() -> None:
-    back, asked = _returned("default")
-    opened = devices_opened(back, DevicesOpened(asked, "Desk", "Phones"))
-    checked = mic_checked(opened.state, MicChecked("Desk", True))
-    assert checked.effects == (CheckDevices(only_recorded=True), RunMicSetup("Usb"))
-    assert said(checked.state) == ("devices.mic_setup_running", {"name": "Usb"})
+def test_only_the_last_open_answers_the_waiting_mic() -> None:
+    waits = w.mic_checked(_away(), w.UNFILTERED).state
+    desk = replace(w.BACK, inputs=("Desk",), default_input="Desk")
+    first = w.device_list_changed(waits, desk)
+    filtered = w.sound.MicChecked("Desk", True)
+    last = w.mic_checked(_opened(first.state, "Desk"), filtered)
+    assert last.effects == (RECORDED, w.FAILED.of)
+    buds = replace(waits[w.DevicesState], choosing=w.HEADPHONES.lane)
+    refused = devices_failed(waits.put(buds), DevicesFailed(w.HEADPHONES, "busy"))
+    both = replace(w.BACK, inputs=("Desk", "Usb"))
+    for older in first, refused:
+        back = w.device_list_changed(older.state, both)
+        assert older.effects == back.effects == (REOPEN,)
+        ready = w.mic_checked(_opened(back.state, "Desk"), filtered)
+        assert ready.effects == (RECORDED,)
+        assert w.mic_checked(_opened(ready.state), w.FILTERED).effects == ()
 
 
 def test_a_return_that_runs_out_of_tries_still_prepares_the_mic() -> None:
-    back, asked = _returned("default")
-    failed = devices_failed(back, DevicesFailed(asked, "busy"))
-    for _ in range(2):
+    waits = w.mic_checked(_away(), w.UNFILTERED)
+    back = w.device_list_changed(waits.state, w.BACK)
+    failed = devices_failed(back.state, DevicesFailed(REOPEN, "busy"))
+    for _ in range(1, int(LIST_TRIES)):
         (wait,) = failed.effects
         assert isinstance(wait, Wait)
         retry = waited(failed.state, Waited(wait, ""))
         (again,) = retry.effects
         assert isinstance(again, OpenDevices)
+        opened = w.devices_opened(retry.state, replace(w.REOPENED, of=again))
+        assert opened.state[w.DevicesState].mics_waiting == ("Usb",)
         failed = devices_failed(retry.state, DevicesFailed(again, "busy"))
-    assert failed.effects == (RunMicSetup("Usb"),)
-    assert failed.state[DevicesState].mics_waiting == ()
+    assert failed.effects == (w.FAILED.of,)
+    assert not failed.state[w.DevicesState].mics_waiting

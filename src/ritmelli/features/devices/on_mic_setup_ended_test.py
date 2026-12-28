@@ -6,6 +6,7 @@ from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_mic_checked_test import NOT_READY
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
+from ritmelli.features.devices.ops.answer_waiting import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, Outcome, State
@@ -27,9 +28,9 @@ def test_a_mic_setup_that_ended_opens_the_devices_then_checks_every_device() -> 
     ended = MicSetupEnded(RunMicSetup(USB), None)
     reopen, every = OpenDevices(USB, "Phones"), CheckDevices(only_recorded=False)
     once = DevicesState(USB, "Phones", mic_setup_for=(USB,), silent_checked=True)
-    checked = State().put(once)
+    checked = State().put(replace(once, mics_waiting=(OPENING,)))
     first = mic_setup_ended(CHOSEN, ended)
-    again = mic_setup_ended(first.state, ended)
+    again = mic_setup_ended(State().put(once), ended)
     assert (first, again) == (Outcome(checked, effects=(reopen, every)),) * 2
 
 
