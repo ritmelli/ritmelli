@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.autoplay import on_album_track_found_test as lookup
 from ritmelli.features.autoplay.on_album_track_found_test import OTHER, TEMPO, VIDEO
 from ritmelli.features.autoplay.ops.swap import swap, swapped
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
@@ -10,6 +11,7 @@ from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.renamed import renamed
 from ritmelli.features.queue.ops.renamed_test import EDITED
 from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
 
@@ -33,6 +35,14 @@ NEAR = (
 PAST = QueueState(
     history=(Track("mock:past", "Past"),), played=("youtube:ALBUM", "youtube:Album2")
 )
+
+
+def album_change(state: State) -> tuple[State, NextChanged]:
+    start = state.put(QueueState((VIDEO,)))
+    changed = lookup.swap_for_album_track(start, lookup.found(None))
+    [event] = changed.events
+    assert isinstance(event, NextChanged) and event.swapped
+    return changed.state, event
 
 
 @pytest.mark.parametrize(
@@ -78,3 +88,10 @@ def test_the_fifth_similar_song_after_twenty_chosen_becomes_its_album_track() ->
     placed = replace(album, similar=True, seed_title="Seed", kind="song")
     start, after = (State().put(QueueState(items=(*before, e))) for e in (clip, placed))
     assert swap(start, clip.ref, TRACK) == after
+    pending = TransitionState(stage="finding", qid=clip.qid)
+    active = start.put(pending)
+    assert swap(active, "youtube:gone", TRACK) == active
+    due = after.put(TransitionState(stage="due"))
+    assert swap(active, clip.ref, TRACK) == due
+    other = replace(pending, qid="o0")
+    assert swap(start.put(other), clip.ref, TRACK) == after.put(other)

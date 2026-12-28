@@ -1,0 +1,11 @@
+step = [
+    {role = "remote", command = "request", args = {text = "two", mode = "queue"}, reply = {ok = true, data = {outcome = "queued", position = 2}}, state = {"queue.items" = [{qid = "q1"}, {qid = "q2", ref = "shelf:r2", similar = false}], "transition.stage" = "due"}},
+    {role = "phone", command = "move", args = {qid = "q2", to = 0}, reply = {ok = true}, state = {"transition.stage" = "armed", "transition.armed" = {entry = {qid = "q2", ref = "shelf:r2"}}}},
+]
+seed.playback = {track = {ref = "mock:zero", title = "Zero", duration = 200.0}, status = "playing"}
+seed.library.shelf = [{id = "r2", title = "Two", duration = 200.0, youtube_id = "mock:two", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"}]
+seed.queue.items = [
+    {qid = "q1", ref = "mock:one", title = "One"},
+    {qid = "q2", ref = "youtube:mock:two", title = "Two", similar = true},
+]
+seed.transition = {stage = "finding", qid = "q2"}

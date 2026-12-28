@@ -1,0 +1,13 @@
+step = [
+    {role = "pc", command = "play_queued", args = {qid = "q1"}, reply = {ok = true}, state = {"transition.stage" = "armed", "transition.qid" = "q2"}},
+    {role = "phone", command = "seek", args = {seconds = 30.0}, reply = {ok = true}, state = {"playback.anchor" = {seconds = 30.0}, "transition.stage" = "armed", "transition.qid" = "q2"}},
+    {role = "remote", command = "previous", args = {}, reply = {ok = true, data = {did = "start"}}, state = {"playback.anchor" = {seconds = 0.0}, "transition.stage" = "armed", "transition.qid" = "q2"}},
+    {role = "pc", command = "remove", args = {qid = "q2"}, reply = {ok = true}, state = {"transition.stage" = "due", "transition.armed" = {entry = {ref = "shelf:r2"}}}},
+    {role = "phone", command = "stop", args = {}, reply = {ok = true}, state = {"playback.status" = "idle", "transition.stage" = "idle"}},
+    {role = "pc", command = "delete", args = {id = "r2"}, reply = {ok = true}, state = {"library.shelf" = []}},
+]
+seed.library.shelf = [{id = "r2", title = "Two", duration = 200.0, youtube_id = "mockvideo02", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"}]
+seed.queue.items = [
+    {qid = "q1", ref = "mock:one", title = "One", duration = 200.0},
+    {qid = "q2", ref = "shelf:r2", title = "Two"},
+]

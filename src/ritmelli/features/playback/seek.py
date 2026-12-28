@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from ritmelli.audio.effects import SeekDeck
 from ritmelli.features.playback.ops.clamped import clamped
 from ritmelli.features.playback.state import Anchor, PlaybackState
+from ritmelli.features.transition.ops.cancel_preparation import cancel_preparation
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
 
 
@@ -29,9 +30,9 @@ class Seek(Command):
         seconds = clamped(self.seconds, track.duration)
         if deck.starting:
             seek = (SeekDeck(seconds),) if deck.load_sent else ()
-            return Outcome(
-                state.put(replace(deck, anchor=Anchor(0, seconds))), effects=seek
-            )
+            state = state.put(replace(deck, anchor=Anchor(0, seconds)))
+            return Outcome(*cancel_preparation(state, *seek))
         status = "playing" if deck.status == "ended" else deck.status
         seek = SeekDeck(seconds)
-        return Outcome(state.put(replace(deck, status=status)), effects=(seek,))
+        state = state.put(replace(deck, status=status))
+        return Outcome(*cancel_preparation(state, seek))

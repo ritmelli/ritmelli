@@ -1,7 +1,7 @@
 from ritmelli.features.queue.ops.as_stream import as_stream
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.ops.find_next import find_as
-from ritmelli.features.transition.ops.given_up import given_up
+from ritmelli.features.transition.ops.given_up import given_up, moved_lookup
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.storage.effects import AudioMissing
@@ -18,4 +18,4 @@ def audio_missing(state: State, event: AudioMissing, /) -> Outcome[Result]:
                 return find_as(state, streamed)
             return given_up(state, "finding")
         case _:
-            return Outcome(state)
+            return moved_lookup(state, gone)

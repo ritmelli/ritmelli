@@ -11,15 +11,14 @@ from ritmelli.features.transition.on_next_changed_test import TWO
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_resolve_failed_again_test import ON_AIR
 from ritmelli.features.transition.on_transition_failed import transition_failed
+from ritmelli.features.transition.ops.source_changed_test import MISSING
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Event, Outcome, Result, State
 from ritmelli.sources.effects import Resolve, ResolveFailed
-from ritmelli.storage.effects import AudioMissing, FindAudio
 
 REFUSED = ResolveFailed(Resolve("mock:refuse", lane="transition.next"), "refused")
 ORIGINAL = replace(TWO, ref=REFUSED.of.ref)
 QUEUED = ON_AIR.put(QueueState(items=(ORIGINAL,)))
-MISSING = AudioMissing(FindAudio("r2", lane="transition.next"))
 BROKEN = PrepareTransition(LoadDeck("memory:broken", 0.0, False, None))
 
 
@@ -57,6 +56,8 @@ def test_a_failed_try_with_another_left_asks_it_and_the_transition_keeps_finding
     again = replace(REFUSED.of, attempt=2, until=15.0)
     tried = replace(REFUSED, again=again)
     assert resolve_failed(state, tried) == Outcome(state, reply_on=again)
+    planning = QUEUED.put(TransitionState(stage="planning", qid="q2"))
+    assert resolve_failed(planning, tried) == Outcome(planning)
 
 
 def test_a_failure_before_the_queue_change_leaves_the_lookup_active() -> None:
@@ -64,3 +65,8 @@ def test_a_failure_before_the_queue_change_leaves_the_lookup_active() -> None:
         queue = State().put(QueueState(items=items))
         state = queue.put(TransitionState(stage="finding", qid="q2"))
         assert resolve_failed(state, REFUSED) == Outcome(state)
+    other = replace(ORIGINAL, qid="q3")
+    moved = QUEUED.put(QueueState((other, ORIGINAL)))
+    active = moved.put(TransitionState(stage="finding", qid="q2"))
+    due = moved.put(TransitionState(stage="due"))
+    assert resolve_failed(active, REFUSED) == Outcome(due)

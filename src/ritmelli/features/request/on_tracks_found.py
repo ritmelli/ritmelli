@@ -19,6 +19,7 @@ from ritmelli.features.queue.ops.too_long import too_long
 from ritmelli.features.queue.ops.track_video import track_video
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
+from ritmelli.features.transition.ops.source_changed import source_changed
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Constant, Outcome, Rejected, Result, State, on
 from ritmelli.sources.effects import Hit, SongsFound, TracksFound
@@ -99,6 +100,7 @@ def _placed(state: State, entry: Entry, old: Entry | None, /) -> tuple[State, in
     if old is None:
         return place(*numbered(state, entry), False)
     before, entry = state[QueueState], replace(entry, qid=old.qid)
+    state = source_changed(state, old, entry.ref)
     placed, at = place(state, entry, False)
     queue, was = placed[QueueState], before.items.index(old)
     items = tuple(each for each in queue.items if each != old)

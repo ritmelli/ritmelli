@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.queue.ops.retire import retire
+from ritmelli.features.transition.ops.cancel_preparation import cancel_preparation
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Command, Outcome, Result, Role, State, command
 
@@ -18,4 +19,4 @@ class Stop(Command):
         state, read = retire(state)
         state, effects = stopped(state)
         changed = (DeckChanged(moved=True),)
-        return Outcome(state, effects=(*read, *effects), events=changed)
+        return Outcome(*cancel_preparation(state, *read, *effects), events=changed)

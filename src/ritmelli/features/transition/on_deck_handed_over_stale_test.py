@@ -30,6 +30,8 @@ def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None
     dropped = next_changed(PLAYING.put(queue).put(armed), NextChanged(swapped=True))
     assert dropped.effects[0] == DropTransition()
     assert dropped.state[QueueState] == queue
+    late = next_changed(dropped.state, NextChanged(swapped=True))
+    assert late == Outcome(dropped.state)
     handed = deck_handed_over(dropped.state, HANDED).state
     assert handed[QueueState].items == (THREE,)
     video = TWO.ref.removeprefix("youtube:")

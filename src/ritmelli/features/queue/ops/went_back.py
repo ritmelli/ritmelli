@@ -9,6 +9,7 @@ from ritmelli.features.queue.ops.deleted import deleted
 from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
+from ritmelli.features.transition.ops.cancel_preparation import cancel_preparation
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Result, State
@@ -25,7 +26,7 @@ def went_back(state: State, restart: bool, /) -> Outcome[WentBack]:
     last = None if restart else back(state)
     if last is None:
         state, seek = rewound(state)
-        return Outcome(state, effects=(seek,), result=WentBack("start"))
+        return Outcome(*cancel_preparation(state, seek), result=WentBack("start"))
     state, track = last
     leaving = state[PlaybackState].track
     if leaving is not None and not deleted(state, leaving.ref):
@@ -33,8 +34,7 @@ def went_back(state: State, restart: bool, /) -> Outcome[WentBack]:
         state, _ = place(state, entry, True)
     state, resolve = load(state, track, 0.0, False)
     return Outcome(
-        state,
-        effects=(resolve,),
+        *cancel_preparation(state, resolve),
         events=(DeckChanged(moved=True),),
         result=WentBack("previous"),
     )

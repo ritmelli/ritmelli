@@ -2,13 +2,14 @@ from dataclasses import replace
 
 import pytest
 
-from ritmelli.audio.effects import PositionRead, ReadPosition, SeekDeck
+from ritmelli.audio.effects import DropTransition, PositionRead, ReadPosition, SeekDeck
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_position_read import position_read
 from ritmelli.features.queue.ops.went_back import WentBack
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.state import DeckChanged
+from ritmelli.features.transition.ops.cancel_preparation_test import ARMED
+from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import SaveShelf
@@ -50,6 +51,9 @@ def test_up_to_3_s_the_record_queued_again_keeps_its_second_unless_it_ended() ->
     assert went == Outcome(
         after, effects=(SaveShelf(shelf), resolve), events=moved, result=back
     )
+    held = position_read(start.put(playing).put(ARMED), PositionRead(READ, 3.0))
+    assert held.state == after.put(TransitionState())
+    assert held.effects == (SaveShelf(shelf), DropTransition(), resolve)
     ended = start.put(replace(playing, status="ended"))
     went = position_read(ended, PositionRead(READ, 3.0))
     assert went == Outcome(

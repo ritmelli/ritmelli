@@ -35,7 +35,8 @@ def test_a_plan_for_an_entry_that_is_no_longer_first_is_dropped(
     items: tuple[Entry, ...],
 ) -> None:
     state = State().put(QueueState(items=items)).put(PLANNING)
-    assert transition_planned(state, PLANNED) == Outcome(state, effects=DROPPED)
+    due = state.put(TransitionState(stage="due"))
+    assert transition_planned(state, PLANNED) == Outcome(due, effects=DROPPED)
 
 
 def test_a_plan_that_comes_after_the_transition_left_planning_is_dropped() -> None:
