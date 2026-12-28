@@ -1,18 +1,17 @@
 /**
  * The waveforms of the page, kept by ref. The page sends one waveform request at a time, and it never sends a second
- * request for a waveform still on the way. The tabs of one browser take turns, so they have one request on the way
- * between them, except where the browser gives the page no locks: at the network address, as on a phone, or with its
- * site data blocked. A request whose turn comes with its track neither on the deck nor named is not sent. A waveform
- * kept for one of the refs a piece names serves the deck when that track goes on air.
+ * request for a waveform still on the way. A waveform kept for one of the refs a piece names serves the deck when that
+ * track goes on air.
+ * Tabs with Web Locks take turns and skip tracks no longer on screen. Tabs waiting for the same shelf record skip
+ * a second read if the sender closes or times out. A hidden page gives up its place and tries only for a free turn.
+ * After a missing reply, the first state of a new connection lets the page ask again.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
- *   from its file, is asked once unless the page already has its waveform. Tabs already waiting for the same
- *   record share a timeout, since the worker can still be reading it. If there is no reply, the page can try
- *   again on the first state of a new connection. Any other track is asked again after AGAIN_MS even when its waveform
- *   did not grow. The deck reads its stream, and a jump back fills what a jump ahead skipped. After a failure the
- *   page tries up to RETRIES more times in a row while the track stays on the deck.
- *   A page out of view gives up its place in line, keeps the waveforms it has and can try again on the next ask.
+ *   from its file, is asked once, and not at all when the page kept its waveform when it came on the deck. Any other
+ *   track is asked again every 2 s for as long as it stays on the deck, whether its waveform grew or not: the deck
+ *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
+ *   to five times in a row, and then no more while it stays on the deck.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
@@ -108,10 +107,7 @@ export function onWave(fn) {
   listeners.add(fn);
 }
 
-/**
- * Whether ref is on the deck or named.
- * @param {string} ref
- */
+/** @param {string} ref */
 function wanted(ref) {
   return ref === onDeck || named.has(ref);
 }
@@ -123,54 +119,92 @@ function giveUp(ref) {
 }
 
 /**
- * A tab holds a shared lock for a shelf record while waiting for and taking its turn. A timeout queues an exclusive
- * lock for that record. The other holders see it pending and skip the same read. Once they leave, it clears itself.
+ * Return the shelf read in progress before this turn. Only a sender that disappears leaves its name behind.
+ * @param {string} [record] Write the name, or clear it with an empty string.
+ * @returns {string | null}
+ */
+function activeRecord(record) {
+  try {
+    const previous = localStorage.getItem("waveform");
+    if (record === "") localStorage.removeItem("waveform");
+    else if (record) localStorage.setItem("waveform", record);
+    return previous;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hold the shared record lock even in the page's own queue. An exclusive request tells its current holders to skip
+ * a duplicate read. If the sender closes, the next turn finds the unfinished read and announces it like a timeout.
+ * A new visit with no holders left can discard that note before joining.
  * A page out of view tries only for a free turn. Hiding or leaving cancels a wait but lets a read finish.
  * @param {string} ref
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
  * @returns {Promise<Reply>}
  */
-async function inTurn(ref, send) {
+async function inTurn(ref, send, before = asking) {
   const away = document.hidden;
   const turn = new AbortController();
   const { signal } = turn;
+  let leftOn = connection;
+  const leave = () => {
+    leftOn = connection;
+    turn.abort();
+  };
   if (!away) {
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) turn.abort();
+      if (document.hidden) leave();
     }, { signal });
-    addEventListener("pagehide", () => turn.abort(), { signal });
   }
+  addEventListener("pagehide", leave, { signal });
   const options = away ? { ifAvailable: true } : { signal };
   const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
+  const left = new Promise((done) => signal.addEventListener("abort", () => done(false)));
+  const skip = (/** @type {string} */ name) => navigator.locks.request(name, () => {}).catch(noReply);
   const take = () => navigator.locks.request("waveform", options, async (lock) => {
     if (!lock) return null;
     if (record) {
-      const { pending } = await navigator.locks.query();
-      if (pending?.some(({ name, mode }) => name === record && mode === "exclusive")) return noReply();
+      const unfinished = activeRecord("");
+      if (unfinished) skip(unfinished);
+      const skipped = navigator.locks.query().then(({ pending }) =>
+        pending?.some(({ name, mode }) => name === record && mode === "exclusive"));
+      if (await Promise.race([skipped, left])) return noReply();
     }
-    const mine = away || (!signal.aborted && !document.hidden);
+    if (signal.aborted) return null;
     turn.abort();
-    const got = await send(mine);
-    if (record && !got.ok && got.error.key === "kernel.timeout") {
-      navigator.locks.request(record, () => {}).catch(noReply);
+    if (record) activeRecord(record);
+    const got = await send(true);
+    if (record) {
+      if (!got.ok && got.error.key === "kernel.timeout") skip(record);
+      activeRecord("");
     }
     return got;
   });
   try {
+    if (record && activeRecord() === record) {
+      const cleanup = navigator.locks.request(record, { ifAvailable: true }, (lock) => {
+        if (lock && activeRecord() === record) activeRecord("");
+      }).catch(noReply);
+      if (away) await cleanup;
+    }
+    const next = () => Promise.race([before, left]).then(() => signal.aborted ? null : take());
     const got = record
-      ? await navigator.locks.request(record, { ...options, mode: "shared" }, (lock) => lock && take())
-      : await take();
-    return got ?? (document.hidden ? send(false) : inTurn(ref, send));
+      ? await navigator.locks.request(record, { ...options, mode: "shared" }, (lock) => lock && next())
+      : await next();
+    if (got) return got;
   } catch {
-    return send(!signal.aborted);
+    await Promise.race([before, left]);
+    if (!signal.aborted) return send(true);
   } finally {
     turn.abort();
   }
+  const back = !document.hidden && (away || leftOn !== connection);
+  return back && wanted(ref) ? inTurn(ref, send, before) : send(false);
 }
 
 /**
- * The waveform of ref, or null when its request was not sent, was refused or had no reply. It is kept while ref is on
- * the deck or named.
+ * The waveform of ref, or null when it was refused or had no reply. It is kept while ref is on the deck or named.
  * @param {Tools} tools
  * @param {string} ref
  */
@@ -179,7 +213,7 @@ function waveform(tools, ref) {
   if (pending) return pending;
   const { send, mirror } = tools;
   let sentOn = -1;
-  const reply = asking.then(() => inTurn(ref, (mine) => {
+  const reply = inTurn(ref, (mine) => {
     const started = ref === onDeck && !mirror.state.playback?.starting;
     if (mine && !reconnecting && !mirror.away && mirror.current && (started || named.has(ref))) {
       sentOn = connection;
@@ -188,8 +222,8 @@ function waveform(tools, ref) {
     }
     giveUp(ref);
     return noReply();
-  }));
-  asking = reply;
+  });
+  asking = Promise.all([asking, reply]).then(() => {});
   const wave = reply.then((got) => {
     waiting.delete(ref);
     if (!got.ok) {
@@ -229,9 +263,8 @@ function follow(tools, ref) {
  * @param {...string} refs
  */
 export function ask(tools, ...refs) {
-  const { online, state } = tools.mirror;
-  if (!online || reconnecting) return;
-  const { playback: deck, library } = state;
+  if (!tools.mirror.online || reconnecting) return;
+  const { playback: deck, library } = tools.mirror.state;
   const ref = deck?.track?.ref ?? "";
   if (ref !== onDeck) {
     visit++;

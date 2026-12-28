@@ -4,104 +4,127 @@ from tools.ui_mirror_test import ran
 
 pytestmark = pytest.mark.timeout(20)
 
-
-def test_back_on_the_same_stream_while_another_tab_has_the_turn() -> None:
-    told = ran("""
-const { ask, waveOf } = await import(process.argv[1] + "/pieces/visor/waves.js");
-const gate = Promise.withResolvers();
-const other = navigator.locks.request("waveform", () => gate.promise);
-const stream = "youtube:one";
-const requests = [];
-let ready = Infinity;
-async function waveform(_, { ref }) {
-  requests.push(ref);
-  if (now < ready) return { ok: false };
-  return { ok: true, data: { columns: "AQID" } };
-}
+PAGE = """
+role = "pc";
+const tab = id => import(process.argv[1] + "/pieces/visor/waves.js?" + id);
+const gate = Promise.withResolvers(), hold = () => navigator.locks.request("waveform", () => gate.promise);
+const first = "shelf:one", second = "shelf:two", stream = "youtube:one";
+const bars = (n = 1) => ({ ok: true, data: { columns: "AQID".repeat(n) } });
+const timeout = { ok: false, error: { key: "kernel.timeout" } };
+const calls = [];
+"""
+DECK = """
 const screen = { current: true, online: true };
-function play(ref) {
-  screen.state = { playback: { track: { ref } } };
-  ask({ mirror: screen, send: waveform });
-}
-play(stream);
-await pass(0.65);
-play("shelf:two");
-await pass(0.65);
-play(stream);
-await pass(0.3);
-say(requests.length);
-ready = now + 7000;
-gate.resolve();
-await other;
-await pass(9);
-say(requests, waveOf(stream)?.count);
-""")
-    assert told == [[0], [["youtube:one"] * 5, 1]]
-
-
-def test_three_tabs_take_turns_and_one_that_leaves_loses_its_place() -> None:
-    told = ran("""
-role = "pc";
-await pass(1);
-for (const leave of ["stay", "hide", "pagehide"]) {
-  const gate = Promise.withResolvers();
-  const calls = [];
-  async function tab(id) {
-    const { ask } = await import(process.argv[1] + "/pieces/visor/waves.js?" + leave + id);
-    const draw = () => ask({ mirror, send() { calls.push(id); return gate.promise; } });
-    draw();
-    await settled();
-    return draw;
-  }
-  await tab(1);
-  const second = await tab(2);
-  if (leave === "hide") show(false);
-  if (leave === "pagehide") does("pagehide");
+const tabs = [await tab(1)];
+async function play(ref, starting = false, ...named) {
+  screen.state = { playback: { track: { ref }, starting } };
+  for (const page of tabs) page.ask({ mirror: screen, send: read }, ...named);
   await settled();
-  if (leave === "hide") show(true);
-  await tab(3);
-  second();
-  await settled();
-  const before = [...calls];
-  gate.resolve({ ok: false });
-  await navigator.locks.request("waveform", () => {});
-  say(leave, before, calls);
 }
-""")
-    assert told == [
-        ["stay", [1], [1, 2, 3]],
-        ["hide", [1], [1, 3, 2]],
-        ["pagehide", [1], [1, 3, 2]],
-    ]
-
-
-def test_the_first_state_after_an_outage_recovers_a_missed_turn() -> None:
-    scenario = """
-role = "pc";
-const { ask, waveOf } = await import(process.argv[1] + "/pieces/visor/waves.js");
-const gate = Promise.withResolvers();
-const fresh = Promise.withResolvers();
-const hold = () => navigator.locks.request("waveform", () => gate.promise);
-const next = release === "queued" ? "shelf:next" : "";
-let other = next ? null : hold();
-let ref = "shelf:one";
+"""
+PAUSED = """
+let ref = first;
 const tell = EventSource.prototype.tell;
 EventSource.prototype.tell = function(name, data) {
   if (name === "state") {
-    data.rev = ref === "shelf:one" ? 1 : 2;
-    data.state.playback = { track: { ref }, starting: false };
+    data.rev = ref === first ? 1 : 2;
+    data.state.playback = { track: { ref }, starting: false, status: "paused" };
   }
   tell.call(this, name, data);
 };
+const { ask, waveOf } = await tab(1);
+"""
+
+
+def test_back_on_the_same_stream_while_another_tab_has_the_turn() -> None:
+    script = """
+const other = hold();
+let ready = Infinity;
+async function read(_, { ref }) {
+  calls.push(ref);
+  return now < ready ? { ok: false } : bars();
+}
+await play(stream); await pass(0.65);
+await play(second); await pass(0.65);
+await play(stream); await pass(0.3);
+say(calls.length);
+ready = now + 7000;
+gate.resolve(); await other; await pass(9);
+say(calls, tabs[0].waveOf(stream)?.count);
+"""
+    assert ran(PAGE + DECK + script) == [[0], [["youtube:one"] * 5, 1]]
+
+
+def test_three_tabs_take_turns_and_one_that_leaves_loses_its_place() -> None:
+    script = """
+await pass(1);
+async function open(id) {
+  const { ask } = await tab(id);
+  const draw = () => ask({ mirror, send() { calls.push(id); return gate.promise; } });
+  draw(); await settled();
+  return draw;
+}
+await open(1);
+const draw = await open(2);
+if (leave === "hide") show(false);
+if (leave === "pagehide") does("pagehide");
+await settled();
+if (leave === "hide") show(true);
+await open(3);
+draw(); await settled();
+say([...calls]);
+gate.resolve(bars());
+await navigator.locks.request("waveform", () => {});
+say(calls);
+"""
+    for leave in ("stay", "hide", "pagehide"):
+        order = [1, 2, 3] if leave == "stay" else [1, 3, 2]
+        assert ran(PAGE + f'const leave = "{leave}";' + script) == [[[1]], [order]]
+
+
+def test_a_paused_record_on_return_before_or_after_the_lock_answer() -> None:
+    script = """
+await pass(1);
+const request = navigator.locks.request.bind(navigator.locks);
+const query = navigator.locks.query.bind(navigator.locks);
+const late = Promise.withResolvers(), hidden = order === "refused";
+const other = hidden && hold();
+navigator.locks.request = (n, o, f) => request(n, o, async lock => {
+  if (!lock) await late.promise;
+  return f(lock);
+});
+navigator.locks.query = async () => { const snapshot = await query(); await late.promise; return snapshot; };
+const draw = () => ask({ mirror, send });
+mirror.subscribe(draw);
+if (hidden) show(false);
+draw(); await settled();
+if (!hidden) show(false);
+if (order === "before") late.resolve();
+await pass(0.1);
+if (!hidden) say((await query()).held.length);
+show(true); await pass(0.2);
+late.resolve(); await pass(0.2);
+gate.resolve(); await other; await pass(2);
+say(mirror.rev, sent, waveOf(first)?.count);
+"""
+    for order in ("before", "after", "refused"):
+        held = [] if order == "refused" else [[0]]
+        actual = ran(PAGE + PAUSED + f'const order = "{order}";' + script)
+        assert actual == [*held, [1, 1, 1]]
+
+
+def test_the_first_state_after_an_outage_recovers_a_missed_turn() -> None:
+    script = """
+const fresh = Promise.withResolvers(), next = release === "queued" ? "shelf:next" : "";
+let before, other = next ? null : hold();
 async function read(cmd, args) {
   say(args.ref, !!before && mirror.state !== before);
   const got = await send(cmd, args);
-  if (release === "timeout") return { ok: false, error: { key: "kernel.timeout" } };
+  if (release === "timeout") return timeout;
   if (next && args.ref === ref) other = hold();
   if (!got.ok && release === "late") await fresh.promise;
   return got;
 }
-let before;
 mirror.subscribe(() => {
   if (before && release === (mirror.online ? "open" : "offline")) gate.resolve();
   if (before && mirror.state !== before) fresh.resolve();
@@ -117,120 +140,95 @@ say(mirror.online, sent);
 ref = back;
 slow = 200;
 closed = false;
-await pass(5);
-await other;
+await pass(5); await other;
 say(mirror.online, sent, waveOf(ref)?.count);
 if (next) say(waveOf(next)?.count);
 """
+
+    def during(
+        release: str, back: str = "shelf:one", outage: float = 0.6
+    ) -> list[object]:
+        setup = f'const back = "{back}", outage = {outage}, release = "{release}";'
+        return ran(PAGE + PAUSED + setup + script)
+
+    one, next_up = ["shelf:one", False], ["shelf:next", False]
     for back in ("shelf:one", "shelf:two"):
         for outage, release in ((4, "offline"), (4, "open"), (0.5, "open")):
-            setup = f'const back = "{back}", outage = {outage}, release = "{release}";'
-            assert ran(setup + scenario) == [
-                [outage == 0.5, 0],
-                [back, True],
-                [True, 1, 1],
-            ]
+            expected = [[outage == 0.5, 0], [back, True], [True, 1, 1]]
+            assert during(release, back, outage) == expected
         for release in ("drop", "late"):
-            setup = f'const back = "{back}", outage = 0.6, release = "{release}";'
-            assert ran(setup + scenario) == [
-                ["shelf:one", False],
-                [True, 1],
-                [back, True],
-                [True, 2, 1],
-            ]
-    setup = 'const back = "shelf:one", outage = 0.6;'
-    assert ran(setup + 'const release = "timeout";' + scenario) == [
-        ["shelf:one", False],
-        [True, 1],
-        [True, 1, None],
-    ]
-    assert ran(setup + 'const release = "queued";' + scenario) == [
-        ["shelf:one", False],
-        ["shelf:next", False],
-        [True, 2],
-        ["shelf:next", True],
-        [True, 3, 1],
-        [1],
-    ]
+            assert during(release, back) == [one, [True, 1], [back, True], [True, 2, 1]]
+    assert during("timeout") == [one, [True, 1], [True, 1, None]]
+    queued = [one, next_up, [True, 2], ["shelf:next", True], [True, 3, 1], [1]]
+    assert during("queued") == queued
 
 
 def test_a_returning_record_needs_one_read_and_a_queued_stream_keeps_growing() -> None:
-    told = ran("""
-const first = "shelf:one";
-const stream = "youtube:two";
-for (const when of ["starting", "started", "named"]) {
-  const { ask, isKept, waveOf } = await import(process.argv[1] + "/pieces/visor/waves.js?" + when);
-  const gate = Promise.withResolvers();
-  const other = navigator.locks.request("waveform", () => gate.promise);
-  const screen = { online: true, current: true };
-  const calls = [];
-  let reads = 0;
-  async function draw(_, { ref }) {
-    if (ref !== stream) calls.push([ref, screen.state.playback.starting]);
-    const columns = ref === stream ? "AQID".repeat(++reads) : "AQID";
-    return { ok: true, data: { columns } };
-  }
-  async function play(ref, starting = false, ...named) {
-    screen.state = { playback: { track: { ref }, starting } };
-    ask({ mirror: screen, send: draw }, ...named);
-    await settled();
-  }
-  await play(first);
-  await play("shelf:two");
-  await play(first, true, when === "named" ? first : "");
-  if (when === "started") await play(first);
-  gate.resolve();
-  await other;
-  await pass(0.4);
-  await play(first, false, stream);
-  await pass(1);
-  const queued = waveOf(stream)?.count;
-  await play(stream, false, first);
-  await pass(5);
-  say(when, calls, isKept(first), queued, waveOf(stream)?.count);
+    script = """
+const other = hold(), { waveOf, isKept } = tabs[0];
+let reads = 0;
+async function read(_, { ref }) {
+  if (ref === stream) return bars(++reads);
+  calls.push([ref, screen.state.playback.starting]);
+  return bars();
 }
-""")
-    assert told == [
-        ["starting", [["shelf:one", False]], True, 1, 4],
-        ["started", [["shelf:one", False]], True, 1, 4],
-        ["named", [["shelf:one", True]], True, 1, 4],
-    ]
+await play(first);
+await play(second);
+await play(first, true, when === "named" ? first : "");
+if (when === "started") await play(first);
+gate.resolve(); await other; await settled();
+await play(first, false, stream); await pass(1);
+const queued = waveOf(stream)?.count;
+await play(stream, false, first); await pass(5);
+say(calls, isKept(first), queued, waveOf(stream)?.count);
+"""
+    for when in ("starting", "started", "named"):
+        assert ran(PAGE + DECK + f'const when = "{when}";' + script) == [
+            [[["shelf:one", when == "named"]], True, 1, 4]
+        ]
 
 
 def test_both_tabs_get_the_next_record_when_the_first_read_outlasts_its_reply() -> None:
-    told = ran("""
-role = "pc";
+    script = """
 await pass(1);
-const tabs = await Promise.all([1, 2].map(id => import(process.argv[1] + "/pieces/visor/waves.js?" + id)));
-const long = "shelf:long", short = "shelf:short";
-const screen = { current: true, online: true };
-const calls = [];
-const timeout = 10000;
+const storage = new Map();
+Object.defineProperty(globalThis, "localStorage", { value: {
+  getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k)
+} });
+const close = how === "close", preview = how === "preview";
 let free = now;
 function read(_, { ref }) {
   calls.push(ref);
-  free = Math.max(free, now) + (ref === long ? 16000 : 0);
+  free = Math.max(free, now) + (ref === first ? 16000 : 0);
+  if (close && calls.length === 1) return new Promise(() => {});
   const wait = free - now;
-  const reply = wait > timeout
-    ? { ok: false, error: { key: "kernel.timeout" } }
-    : { ok: true, data: { columns: "AQID" } };
-  return new Promise(resolve => setTimeout(resolve, Math.min(wait, timeout), reply));
+  return new Promise(done => setTimeout(done, Math.min(wait, 10000), wait > 10000 ? timeout : bars()));
 }
-async function play(ref) {
-  screen.state = { playback: { track: { ref } } };
-  for (const tab of tabs) tab.ask({ mirror: screen, send: read });
-  await settled();
+if (preview) {
+  await play("shelf:old");
+  await pass(1); await play("shelf:old", false, first); await pass(1);
+  tabs.push(await tab(2));
+  await play("shelf:old", false, first); await pass(1);
+  await play(first, true); await pass(0.2);
+} else {
+  if (close) await play(first);
+  tabs.push(await tab(2));
 }
-await play(long);
-await pass(11);
-await play(short);
-await pass(22);
-await play(short);
-say(tabs.map(tab => tab.waveOf(short)?.count));
-await play(long);
+await play(first);
+if (close) {
+  await pass(8);
+  tabs.shift();
+  await navigator.locks.request("waveform", { steal: true }, () => {});
+}
+await pass(close ? 3 : preview ? 8.8 : 11);
+await play(second); await pass(22); await play(second);
+say(tabs.map(tab => tab.waveOf(second)?.count));
+await play(first);
 say(calls);
-""")
-    assert told == [
-        [[1, 1]],
-        [["shelf:long", "shelf:short", "shelf:short", "shelf:long"]],
-    ]
+"""
+    for case in ("together", "preview", "close"):
+        setup = f'const how = "{case}";'
+        short = ["shelf:two"] * (1 if case == "close" else 2)
+        prior = ["shelf:old"] if case == "preview" else []
+        calls = [*prior, "shelf:one", *short, "shelf:one"]
+        assert ran(PAGE + DECK + setup + script) == [[[1] * len(short)], [calls]]
