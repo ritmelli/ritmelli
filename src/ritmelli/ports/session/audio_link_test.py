@@ -22,8 +22,7 @@ REFUSAL = b"\x88\2" + (4400).to_bytes(2)
 
 class Voice:
     def __init__(self, *messages: bytes | Exception) -> None:
-        self.left = [*messages]
-        self.steps: list[object] = []
+        self.left, self.steps = list(messages), list[object]()
 
     def start(self, link: AudioLink, resume: str) -> asyncio.Task[After]:
         run = link.run(resume, self, lambda: self.steps.append("opened"))
@@ -80,10 +79,10 @@ def running_tasks() -> list[asyncio.Task[Any]]:
 
 
 async def later(seconds: float) -> None:
-    await asyncio.sleep(0.02)
     clock = (loop := asyncio.get_running_loop()).time
     loop.time = lambda: clock() + seconds
-    await asyncio.sleep(0.01)
+    for _ in range(20):
+        await asyncio.sleep(0)
 
 
 @pytest.fixture(autouse=True)
@@ -102,7 +101,7 @@ def test_each_message_leaves_whole_on_its_turn(waited: list[object]) -> None:
             if ws.use_mask:
                 voice.steps.append(data or opcode)
 
-        send = Writer.send_frame
+        send, wait = Writer.send_frame, audio_link.SEND_EVERY_S
         relay.reads.set()
         whole = b"".join(block(2400 * i, 2400) for i in range(13)) + block(31_200, 1442)
         assert len(whole) == LIMITS["audio_message_bytes"]
@@ -114,7 +113,6 @@ def test_each_message_leaves_whole_on_its_turn(waited: list[object]) -> None:
                 await asyncio.sleep(0)
             running.cancel()
             await asyncio.wait((running,))
-        wait = audio_link.SEND_EVERY_S
         steps = [s for data in sent for s in (wait, "turn", data) if s != b""]
         assert voice.steps == ["opened", *steps, wait, "part", PART, (1000).to_bytes(2)]
         assert running.cancelled() and b"".join(relay.frames) == b"".join(sent) + PART
@@ -136,7 +134,7 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
             return after, voice.steps
 
         relay.reads.set()
-        http = 401, 403, 404, 429, 500, 502, 503
+        given, http = set[After](), (401, 403, 404, 429, 500, 502, 503)
         for code in (*http, 1000, 1001, 1011, 1012, 1013, 4400, 4401):
             relay.audio_answer = code
             after = {401: "next_link", 4400: "never"}.get(code, "again")
@@ -153,7 +151,6 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
         assert tried.kwargs["ssl"] is TLS and given == set(get_args(After))
         assert relay.resume not in "".join([caplog.text, *capfd.readouterr()])
 
-    given = set[After]()
     caplog.set_level("DEBUG")
     played(said, 8)
 
@@ -207,21 +204,19 @@ def test_refusal_during_a_write_and_other_drops() -> None:
                 if not ready:
                     raise ClientError
                 voice.left[:] = [ready]
+                await asyncio.sleep(0.02)
                 await later(1.1)
                 await asyncio.Event().wait()
 
-        send, ping = Writer.send_frame, b"\x89\4ping"
+        send, ping, at = Writer.send_frame, b"\x89\4ping", stamp(0)
         for sound, last, after, ready, pending_ping in (
-            (TimeoutError(), REFUSAL, "never", None, True),
-            (TimeoutError(), REFUSAL, "never", None, False),
+            *((TimeoutError(), REFUSAL, "never", None, p) for p in (True, False)),
             (TimeoutError(), b"\x8a\0" + REFUSAL, "never", SOUND, False),
-            (stamp(0), REFUSAL, "never", TimeoutError(), False),
-            (stamp(0), REFUSAL, "never", SOUND, False),
-            (stamp(0), ping, "never", SOUND, False),
-            (stamp(0), ping + REFUSAL, "never", SOUND, False),
-            (stamp(0), REFUSAL, "never", None, False),
-            (stamp(0), b"\x82\x7e\4\1" + bytes(1025), "again", None, False),
-            (stamp(0), b"", "again", None, False),
+            (at, REFUSAL, "never", TimeoutError(), False),
+            *((at, m, "never", SOUND, False) for m in (REFUSAL, ping, ping + REFUSAL)),
+            (at, REFUSAL, "never", None, False),
+            (at, b"\x82\x7e\4\1" + bytes(1025), "again", None, False),
+            (at, b"", "again", None, False),
             (bytes(9_000_000), REFUSAL, "never", None, False),
         ):
             running = (voice := Voice(*[sound] * 9000)).start(link, relay.resume)
@@ -249,6 +244,7 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
     async def delayed(ws: Writer, data: bytes, opcode: int, compress: int = 0) -> None:
         await send(ws, data, opcode, compress)
         if ws.use_mask and (data == PART or opcode == WSMsgType.CLOSE):
+            writes.append(data)
             await release.wait()
             if data == PART:
                 ws.protocol.data_received(b"\x89\x04ping")
@@ -256,19 +252,23 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
 
     @patch.object(Writer, "send_frame", delayed)
     async def said(link: AudioLink, relay: Slow) -> None:
-        voices = Voice(wrong := ValueError()), Voice(ConnectionError()), Voice(TIME)
+        bad, drop, stop = voices = Voice(), Voice(), Voice(TIME)
         failing, lost, ending = [v.start(link, relay.resume) for v in voices]
-        while any(v.left for v in voices):
+        while not (bad.steps and drop.steps) or stop.left:
             await asyncio.sleep(0)
+        bad.left[:], drop.left[:] = [wrong := ValueError()], [ConnectionError()]
         relay.audio_answer = 503
         opening = Voice().start(link, relay.resume)
-        for seconds, over in ((0.5, 0), (0.1, 0), (0.6, 3), (8.2, 3), (0.7, 4)):
-            ending.cancel()
-            await later(seconds)
-            done, _ = await asyncio.wait((failing, lost, ending, opening), timeout=0.05)
-            assert len(done) == over
-            if over or not blocked:
-                release.set()
+        now = (loop := asyncio.get_running_loop()).time()
+        with patch.object(loop, "time", lambda: now):
+            loop.call_later(2 if blocked else 0.5, release.set)
+            for seconds, over in ((0.5, 0), (0.1, 0), (0.6, 3), (8.2, 3), (0.7, 4)):
+                ending.cancel()
+                while len(writes) < (3 if blocked or not release.is_set() else 6):
+                    await asyncio.sleep(0)
+                await later(seconds)
+                done = [t for t in (failing, lost, ending, opening) if t.done()]
+                assert len(done) == over
         assert failing.exception() is wrong and ending.cancelled()
         assert lost.result() == opening.result() == "again" and not running_tasks()
         for _, wire in [await relay.taken.get() for _ in voices]:
@@ -276,5 +276,5 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
             while not wire.is_closing():
                 await asyncio.sleep(0)
 
-    release, send = asyncio.Event(), Writer.send_frame
+    writes, release, send = list[bytes](), asyncio.Event(), Writer.send_frame
     played(said, 15)
