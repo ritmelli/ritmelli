@@ -2,7 +2,6 @@ import json
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
-from itertools import pairwise
 from pathlib import Path
 from typing import Any, NamedTuple, cast, get_type_hints
 
@@ -66,16 +65,21 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
 
 
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
+    seen = now.known
     theirs: Settings = now.theirs
-    read = (held for held in looks if not isinstance(held, disk.Unreadable))
-    for seen, held in pairwise((now.known, *read)):
+    for held in looks:
         if held is None:
             theirs = {}, {}
-        elif held != seen:
+        elif isinstance(held, disk.Unreadable) or held == seen:
+            continue
+        elif isinstance(held, disk.Fallback) and theirs is not now.theirs:
+            continue
+        else:
             with suppress(ValueError):
                 extra = disk.versioned(json.loads(held[0].decode()), VERSION, SHAPE)
                 if isinstance(extra, dict):
                     theirs = cast(dict[str, Json], extra.pop("values")), extra
+        seen = held
     return theirs
 
 
@@ -167,19 +171,20 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    path, read = now.saves.path, disk.contents
-    held, sent = [read(path, now.known)], list[disk.Snapshot]()
+    path, read, old = now.saves.path, disk.contents, now.known
+    held, sent = [read(path, old)], list[disk.Snapshot]()
     theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data: Json = {**unknown, "version": VERSION, "values": values}
     try:
-        disk.write(path, data, lambda s: (sent.append(s), held.append(read(path))))
+        disk.write(path, data, lambda s: (sent.append(s), held.append(read(path, old))))
     except OSError:
         seen = _theirs(now, [h for h in held if not isinstance(h, disk.Fallback)])
         if seen is not now.theirs:
             now.saves.kept = seen[0]
+            sources = now.theirs, _theirs(now._replace(known=None), [old])
             kept, extra = (
-                {k: d[k] for k, v in now.theirs[i].items() if k in d and d[k] == v}
+                dict(p for p in d.items() if any(p in s[i].items() for s in sources))
                 for i, d in enumerate(seen)
             )
             memory[0] = now._replace(known=None, theirs=(kept, extra))

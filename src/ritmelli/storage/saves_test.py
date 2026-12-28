@@ -167,16 +167,23 @@ class Disk:
 
 
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    io, waits = Disk(tmp_path / SETTINGS, monkeypatch), int(disk.TRIES) - 1
+    io = Disk(tmp_path / SETTINGS, monkeypatch)
     assert disk.contents(io.path) is None
-    see = Mock(side_effect=[REFUSED] * waits + [None])
+    see = Mock(side_effect=[REFUSED] * 99 + [None])
     disk.write_bytes(io.path, b"last", see)
     with pytest.raises(OSError, match=FULL.strerror):
         disk.write_bytes(io.path, b"no", Mock(side_effect=FULL))
     info = io.path.stat()
     new = b"last", info.st_dev, info.st_ino, info.st_mtime_ns
     see.assert_called_with(new)
-    assert (see.call_count, io.waits, disk.contents(io.path)) == (waits + 1, waits, new)
+    assert (see.call_count, io.waits, disk.contents(io.path)) == (100, 99, new)
+    refused = Mock(side_effect=REFUSED)
+    with pytest.raises(PermissionError):
+        disk.write_bytes(io.path, b"no", refused)
+    assert refused.call_count == 100
+    (tmp_path / "new").write_bytes(b"new")
+    with patch.object(Path, "open", return_value=io.path.open("rb")):
+        assert disk.contents(tmp_path / "new") == new
     [io.denied] = io.path.parent.iterdir()
     assert disk.contents(io.path) == disk.Unreadable(str(REFUSED))
     assert disk.contents(io.path, new) == new

@@ -45,8 +45,8 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> 
     choose("mix.volume", 0.3)
     values["mix.volume"] = 0.3
     assert disk.read(path) == json.loads(whole(values | ON, later=7, other=2))
-    for data in (whole({}), b"{\n", b'{"version":1,"extra":1}', whole(OFF, version=2)):
-        path.write_bytes(data)
+    for raw in (None, whole({}), b"{\n", b'{"version":1,"x":1}', whole(OFF, version=2)):
+        path.unlink() if raw is None else path.write_bytes(raw)
         choose("mix.volume", 0.3)
         assert disk.read(path) == json.loads(whole(values, later=7))
 
@@ -139,7 +139,9 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
     path, root, off = io.path, io.path.parent.parent, whole(CHOSEN | OFF, later=7)
     path.with_name("config.json").write_text('{"auto":false}')
     for last, refused, between, denied, end in (
-        *((off, False, op, d, ON) for op in ("replace", "mtime") for d in (None, path)),
+        *((off, False, op, d, ON) for op in ("retry", "mtime") for d in (None, path)),
+        (off, False, "replace", None, ON),
+        (off, False, "during", None, ON),
         (whole(ON), False, "bytes", None, OFF),
         *((off, False, None, deny, OFF) for deny in (None, path)),
         (None, False, None, None, OFF),
@@ -150,23 +152,29 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
         edit = last or path.replace(path.with_suffix(".old"))
         io.fsync.side_effect = partial(io.write, edit, refused, 0)
         path.write_bytes(whole(ON))
-        for n, theirs in enumerate((ON, end, end)):
-            choose("mix.volume", 0.2)
+        for n, theirs in enumerate((ON, OFF if between == "during" else end, end)):
+            turns = (False,) if n == 1 and between == "retry" else ()
+            choose("mix.volume", 0.2, *turns)
             io.denied = io.fsync.side_effect = None
             assert disk.read(path) == json.loads(whole(CHOSEN | theirs, later=7))
             if n == 0 and between:
                 info = path.stat()
-                write = disk.write_bytes if between == "replace" else Path.write_bytes
-                write(path, off if between == "bytes" else path.read_bytes())
+                new = path if between in ("mtime", "bytes") else path.with_name("new")
+                new.write_bytes(off if between == "bytes" else path.read_bytes())
                 stamp = info.st_mtime_ns + (2_000_000_000 if between == "mtime" else 0)
-                os.utime(path, ns=(stamp, stamp))
-                now = path.stat()
-                assert (now.st_ino != info.st_ino) == (between == "replace")
+                os.utime(new, ns=(stamp, stamp))
+                now = new.stat()
+                assert (now.st_ino != info.st_ino) == (new != path)
                 assert (now.st_size, now.st_mtime_ns) == (info.st_size, stamp)
+                if between == "during":
+                    io.fsync.side_effect = partial(io.write, new, True, 0)
+                elif new != path:
+                    new.replace(path)
             io.denied = denied if n == 0 else None
-            if io.denied and between == "replace":
+            if n == 0 and between == "retry":
                 io.fsync.side_effect = [FULL, None]
-                choose("mix.volume", 0.2, fail=FULL)
+                choose("mix.volume", 0.25, True, fail=FULL)
+                io.denied = path
         with patch.object(run, "memory", []):
             assert run.opened(root, SLICES, State())[0][AutoplayState].on == (end == ON)
     io.until, io.at[1] = 2 * disk.STEP, partial(path.write_bytes, off)
@@ -179,9 +187,6 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
     choose("mix.volume", 0.2, False)
     choose("mix.volume", 0.2)
     assert (io.waits, disk.read(path)) == (3, json.loads(whole(CHOSEN | OFF, later=7)))
-    path.unlink()
-    choose("mix.volume", 0.2)
-    assert disk.read(path) == json.loads(whole(CHOSEN, later=7))
 
 
 def test_all_swap_attempts(io: Disk, monkeypatch: pytest.MonkeyPatch) -> None:
