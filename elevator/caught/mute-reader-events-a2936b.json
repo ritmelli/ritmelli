@@ -3,7 +3,8 @@
     {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "packed-module-constants", "time": "2026-12-27T19:32:31+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/audio/voice_changer/converter_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:13:17+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/diagnostics/box_test.py", "rule": "uv run pytest", "time": "2026-12-27T21:13:17+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T22:31:42+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T22:31:42+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/sound_device/start.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T07:13:01+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "074b5060fd2d64bfa26068c5006d26db2b096040e0ef855a9707c99c8fd0d8ad"
+  "fingerprint": "e5326b87bb2d60513cb0f91bd87878e18979a920a2d59b853533bc3986e9c283"
 }
