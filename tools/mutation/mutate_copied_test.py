@@ -31,18 +31,19 @@ def test_the_reaper_waits_for_each_child(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(signal, "signal", trap := Mock())
     monkeypatch.setattr(mutate, "terminate", system.kill)
     monkeypatch.setattr(os, "waitpid", system.wait)
-    (prctl := system.load.return_value.prctl).side_effect = [0] * 12 + [-1]
-    system.path.return_value.read_bytes.side_effect = [b"12 34 ", *([b""] * 12)]
-    failed, term, late = mutate.TEST_FAILED, -signal.SIGTERM, TimeoutExpired("", 4)
-    worker.poll.side_effect = [None] * 4 + [0, 2, None, term] + [None] * 14 + [failed]
-    system.select.side_effect = [([], [], []), *([([sys.stdin], [], [])] * 10)]
-    worker.wait.side_effect = [term, 0, -9, late, TimeoutError, term, term, 1]
-    clock.monotonic.side_effect = [5, 8.995, *([0] * 11)]
+    system.load.return_value.prctl.side_effect = [0] * 13 + [-1]
+    system.path.return_value.read_bytes.side_effect = [b"12 34 ", *([b""] * 13)]
+    failed, term, stop = mutate.TEST_FAILED, -signal.SIGTERM, 10
+    monkeypatch.setattr(signal, "Signals", {"SIGUSR1": stop})
+    late = TimeoutExpired("", 4)
+    worker.wait.side_effect = [-stop, 0, -9, term, late, TimeoutError, -stop, -stop, 1]
+    worker.poll.side_effect = [None] * 4 + [0, 2, None, term] + [None] * 16 + [failed]
+    system.select.side_effect = [([], [], []), *([([sys.stdin], [], [])] * 11)]
+    clock.monotonic.side_effect = [5, 8.995, *([0] * 12)]
     args = ["mutate.py", "--pytest", "8", "python", "-m", "pytest", "a test.py"]
     assert mutate.run(args) == mutate.TEST_TIMEOUT
-    system.load.assert_called_once_with(None)
+    assert system.load.mock_calls == [call(None), call().prctl(36, 1, 0, 0, 0)]
     system.path.assert_called_with("/proc/thread-self/children")
-    prctl.assert_called_once_with(36, 1, 0, 0, 0)
     run.assert_called_with(args[3:], stdin=subprocess.DEVNULL, start_new_session=False)
     trap.assert_called_once_with(signal.SIGTERM, signal.default_int_handler)
     assert system.select.call_args_list == [call([sys.stdin], [], [], 0.01)] * 2
@@ -50,20 +51,24 @@ def test_the_reaper_waits_for_each_child(monkeypatch: pytest.MonkeyPatch) -> Non
     assert system.kill.call_args_list == [call(12), call(34)]
     assert system.wait.call_args_list == [call(12, 1), call(34, 1)]
     clock.sleep.assert_called_once_with(pytest.approx(0.005))
-    assert [mutate.run(args) for _ in range(5)] == [0, failed, 1, 0, 1]
+    assert [mutate.run(args) for _ in range(6)] == [0, failed, 1, 0, 1, 1]
     assert [mutate.run(args) for _ in range(2)] == [mutate.CLEANUP_TIMEOUT] * 2
-    worker.terminate.side_effect = lambda: setattr(worker, "returncode", term)
+    worker.send_signal.side_effect = lambda s=stop: setattr(worker, "returncode", -s)
     assert mutate.run(args) == 1
     args[1], worker.returncode = "--guard", None
     assert [mutate.run(args) for _ in range(3)] == [1, 1, failed]
     run.assert_called_with(args[3:], stdin=None, start_new_session=True)
-    assert worker.terminate.call_count == 6
+    assert worker.send_signal.call_args_list == [call(stop)] * 7
     with pytest.raises(OSError, match="cannot adopt"):
         mutate.run(args)
 
 
-def test_the_limit_on_a_stalled_reaper(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_limit_on_failed_pytest_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     process, limit = Mock(pid=123, returncode=mutate.TEST_FAILED), mutate.TESTS_TIMEOUT
+    monkeypatch.setattr(mutate, "windows_job", Mock(return_value=None))
+    with pytest.raises(OSError, match="Windows refused the job for pytest"):
+        mutate.isolate(process)
+    assert process.mock_calls == [call.kill(), call.wait(timeout=limit)]
     monkeypatch.setattr(mutate, "time", clock := Mock())
     monkeypatch.setattr(mutate, "terminate", kill := Mock())
     monkeypatch.setattr(mutate, "Path", path := Mock())
@@ -77,7 +82,7 @@ def test_the_limit_on_a_stalled_reaper(monkeypatch: pytest.MonkeyPatch) -> None:
     kill.assert_called_once_with(-123)
     path.assert_called_once_with("/proc/123/task/123/children")
     reap.assert_called_once_with(456, 1)
-    process.wait.assert_called_once_with(timeout=0)
+    assert process.wait.call_args_list == [call(timeout=limit), call(timeout=0)]
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(subprocess, "Popen", start := Mock(return_value=process))
     assert 0 < process.returncode < 256
@@ -87,8 +92,7 @@ def test_the_limit_on_a_stalled_reaper(monkeypatch: pytest.MonkeyPatch) -> None:
     assert args[0][:10] == [*runner, "--guard", seconds, *runner, "--pytest", seconds]
     assert options["start_new_session"] and options["stdin"] == subprocess.PIPE
     assert options["creationflags"] == 0
-    process.wait.side_effect = [late, late]
-    process.returncode = 0
+    process.wait.side_effect, process.returncode = [late, late], 0
     assert mutate.failure(Path(), [Path("test.py")]) is None
     process.returncode = mutate.TEST_TIMEOUT
     assert mutate.failure(Path(), [Path("test.py")]) == b"the tests ran past 120 s\n"

@@ -251,11 +251,12 @@ def supervise(command: list[str], limit: float, guard: bool) -> int:
             if select.select([sys.stdin], [], [], 0.01)[0]:
                 if (code := worker.poll()) is not None:
                     break
+                timeout_signal = signal.Signals["SIGUSR1"]
                 if not guard:
-                    worker.terminate()
+                    worker.send_signal(timeout_signal)
                 requested = not guard and worker.returncode is None
                 code = worker.wait(timeout=limit / 2)
-                if requested and code == -signal.SIGTERM:
+                if requested and code == -timeout_signal:
                     return TEST_TIMEOUT
                 break
         if code < 0:
