@@ -60,6 +60,9 @@ class Sound(BaseSound):
             self.capture()
         super().use(device, self.opening)
 
+    def muted(self) -> bool:
+        return self._lap.sharing.muted
+
     def capture(self) -> None:
         with self.mapping:
             self.before = self.snapshot() if self.opening and self.snapshot else set()
@@ -168,6 +171,9 @@ def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | Non
     opening: int | None
 
     class FilterRing(_ReaderRing):
+        def heartbeat(self, mute: bool, at: int | None = None) -> None:
+            super().heartbeat(mute or (at is not None and sound.muted()), at)
+
         def preset(self, data: bytes) -> int:
             nonlocal request
             request = super().preset(data), tick_ms(), 1
