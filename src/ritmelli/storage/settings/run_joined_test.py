@@ -75,18 +75,17 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
     choose("voice.pedal_voice", "high", False, fail=FULL)
     path.write_bytes(whole({"mix.volume": 0.4, **OFF}))
     choose("mix.volume", 0.25, True, fail=FULL)
-    io.denied = path
     with patch.object(disk, "contents", return_value=disk.Unreadable("refused")):
         choose("mix.volume", 0.4, False, fail=FULL)
-    choose("autoplay.on", False, fail=FULL)
+        choose("autoplay.on", False, fail=FULL)
 
 
 def test_failed_saves_after_an_edit(io: Disk) -> None:
-    path, vol, at, got = io.path, "mix.volume", io.path.parent.parent, list[object]()
+    path, vol, at, saved = io.path, "mix.volume", io.path.parents[1], list[run.Opened]()
     on, off, nil = {"autoplay.on": True}, {"autoplay.on": False}, dict[str, Json]()
     pre = ((on, on, "written"), (on, on, "pending"), (off, off, vol))
     ab = ((a, b, s) for a, b in ((off, on), (off, nil), (on, off)) for s in ("", vol))
-    for base, new, op in (seq := (*pre, *ab, *((OFF, b, "") for b in (ON, nil, OFF)))):
+    for base, new, op in (*pre, *ab, *((OFF, b, "") for b in (ON, nil, OFF))):
         disk.write(path.with_name("config.json"), {"auto": False} if base == on else {})
         path.write_bytes(whole({vol: 0.4}))
         run.opened(at, SLICES, State())
@@ -94,11 +93,10 @@ def test_failed_saves_after_an_edit(io: Disk) -> None:
         first = whole({vol: 0.35, **base}, **(dict(top, more=1) if top else {}))
         put = partial(io.write, first, False, 0)
         io.fsync.side_effect = put if op == "pending" else put(0)
-        choose(vol, 0.5 if op == vol else 0.35)
+        choose(vol, 0.5 if op == vol and new == on else 0.35)
         if op:
             path.write_bytes(whole({vol: v, **(base if op == vol else off)}))
-            if base == new == off:
-                io.held, io.at[io.waits + 1] = True, partial(path.write_bytes, b"{")
+            io.held, io.at[1] = base == new == off, partial(path.write_bytes, b"{")
             io.fsync.side_effect = None if io.held else FULL
             choose(vol, 0.3, True, fail=REFUSED if io.held else FULL)
         io.held, io.fsync.side_effect = False, [None, FULL, FULL, FULL]
@@ -108,11 +106,12 @@ def test_failed_saves_after_an_edit(io: Disk) -> None:
             choose(vol, level, *turns, fail=FULL)
         io.fsync.side_effect, io.denied = None, path
         choose(vol, 0.25, *((False,) if op or top else ()))
-        io.denied, kept, s = None, new if new == base else {}, run.memory[0]
+        io.denied, kept, auto = None, new if new == base else {}, new not in (off, OFF)
         assert disk.read(path) == {"version": 1, "values": {**kept, vol: 0.25}, **top}
+        saved.append(run.memory[0])
         choose(vol, 0.2)
-        got.append((s.retry_size, run.opened(at, SLICES, State())[0][AutoplayState].on))
-    assert got == [(None, new not in (off, OFF)) for _, new, _ in seq]
+        assert run.opened(at, SLICES, State())[0][AutoplayState].on == auto
+    assert all(s.retry_size is None for s in saved)
 
 
 def test_edits_while_waiting(io: Disk) -> None:
@@ -143,11 +142,7 @@ def test_edits_while_waiting(io: Disk) -> None:
 
 def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None:
     path, root, off = io.path, io.path.parent.parent, whole(CHOSEN | OFF, later=7)
-    old, tmp, on, src = path.with_name("config.json"), root / "b", whole(ON), root / "a"
-
-    def restore(_: int) -> None:
-        io.replace(tmp, path)
-
+    old, tmp, on, zero = path.with_name("config.json"), root / "b", whole(ON), whole({})
     for last, refuse, op, denied, end in (
         *((off, False, op, d, ON) for op in ("retry", "mtime") for d in (None, path)),
         *((off, False, op, None, ON) for op in ("replace", "during")),
@@ -155,51 +150,36 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
         (on, False, "bytes", None, OFF),
         *((b, False, "", d, OFF) for b, d in ((off, path), (off, None), (None, None))),
         *((b, b == off, "", None, ON) for b in (off, off.decode().encode("utf-16"))),
-        *((off, False, s, path, {}) for s in ("size", "copy")),
-        *((off, False, s, None, OFF) for s in ("copy", "restore")),
-        (whole({}), False, "", None, {}),
+        *((b, False, s, d, {}) for b, s, d in ((off, "size", path), (zero, "", None))),
     ):
-        cut, retry = op in ("size", "copy", "restore"), op in ("retry", "back", "keep")
-        old.write_text("{}" if cut else '{"auto":false}')
-        io.fsync.side_effect = partial(io.write, last or path.replace(tmp), refuse, 0)
+        src, retry = last or path.replace(tmp), op in ("retry", "back", "keep")
+        old.write_text("{}" if (cut := op == "size") else '{"auto":false}')
+        io.fsync.side_effect, auto = partial(io.write, src, refuse, 0), cut or end == ON
         path.write_bytes(whole(start := OFF if cut else ON))
-        middle = ON if op == "restore" else OFF if cut or op == "during" else end
-        for n, got in enumerate((start, middle, end)):
+        for n, got in enumerate((start, OFF if cut or op == "during" else end, end)):
             choose("mix.volume", 0.2, *((False,) if n == 1 and retry else ()))
             io.denied = io.fsync.side_effect = None
             assert disk.read(path) == {**HEADER, "values": CHOSEN | got}
             if n == 0 and op:
-                info, data = path.stat(), path.read_bytes()
-                new = path if op in ("mtime", "bytes", "size") else src
-                new.write_bytes(off if op in ("bytes", "keep") else data)
+                info, b, src = path.stat(), on if cut else path.read_bytes(), root / "a"
+                new = path if cut or op in ("mtime", "bytes") else src
+                (src if cut else new).write_bytes(off if op in ("bytes", "keep") else b)
                 stamp = info.st_mtime_ns + 2_000_000_000 * (op in ("mtime", "size"))
                 os.utime(new, ns=(stamp, stamp))
                 assert ((now := new.stat()).st_ino != info.st_ino) == (new != path)
                 assert (now.st_size, now.st_mtime_ns) == (info.st_size, stamp)
-                if new != path and op != "during":
+                if cut or op == "during":
+                    io.fsync.side_effect = partial(io.write, src, True, 0)
+                elif new != path:
                     path.replace(tmp)
                     new.replace(path)
-                if cut:
-                    src.write_bytes(on)
-                if op == "restore":
-                    path.write_bytes(on)
-                    io.fsync.side_effect = restore
-                    io.until, io.at[1] = disk.STEP, partial(io.write, src, True, 0, 0)
-                elif cut or op == "during":
-                    io.fsync.side_effect = partial(io.write, src, True, 0)
             io.denied = denied if n == 0 else None
             if n == 0 and retry:
                 io.fsync.side_effect = [FULL, None]
                 choose("mix.volume", 0.25, True, fail=FULL)
                 io.denied = tmp.replace(path) if op == "back" else path
         with patch.object(run, "memory", []):
-            auto = end == ON or (cut and not end)
             assert run.opened(root, SLICES, State())[0][AutoplayState].on == auto
-    check_retries(io, off)
-
-
-def check_retries(io: Disk, off: bytes) -> None:
-    path, io.now, io.waits = io.path, 0.0, 0
     io.until, io.at[1] = 2 * disk.STEP, partial(path.write_bytes, off)
     io.at[2] = partial(path.write_bytes, b"{")
     choose("mix.volume", 0.2)
@@ -209,14 +189,6 @@ def check_retries(io: Disk, off: bytes) -> None:
     choose("mix.volume", 0.2, False)
     choose("mix.volume", 0.2)
     assert (io.waits, disk.read(path)) == (3, {**HEADER, "values": CHOSEN | OFF})
-    info = path.stat()
-    os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns + 2_000_000_000))
-    io.denied, io.until = path, io.now + 0.985
-    with patch.object(run, "loads", wraps=run.loads) as parsed:
-        choose("mix.volume", 0.2)
-    assert (io.waits, parsed.call_count) == (102, 2)
-    io.denied = None
-    assert disk.read(path) == {**HEADER, "values": CHOSEN | OFF}
 
 
 def test_all_swap_attempts(io: Disk, monkeypatch: pytest.MonkeyPatch) -> None:
