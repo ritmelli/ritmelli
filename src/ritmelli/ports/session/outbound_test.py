@@ -6,7 +6,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import RawTestServer
 
-from ritmelli.ports.session.outbound import Outbound
+from ritmelli.ports.session.outbound import Outbound, Socket
 
 TLS = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
@@ -52,6 +52,9 @@ def test_with_no_redirect_a_get_and_a_websocket_go_through() -> None:
             async with session.get(relay.make_url("/get")) as response:
                 got = await response.text()
             async with session.ws_connect(relay.make_url("/socket")) as socket:
+                assert isinstance(socket, Socket)
+                async with asyncio.timeout(0.1):
+                    assert await socket.queued_goodbye() is None
                 await socket.send_str("said")
                 return got, await socket.receive_str()
 

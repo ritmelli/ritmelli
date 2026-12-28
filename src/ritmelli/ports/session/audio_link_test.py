@@ -1,13 +1,13 @@
 import asyncio
 import ssl
-from asyncio import StreamReader, StreamWriter
 from collections.abc import Awaitable, Callable
 from itertools import product
 from typing import Any, get_args, override
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from aiohttp import ClientError, ClientWebSocketResponse, WSMsgType, web
+from aiohttp import ClientError, WSMessage, WSMsgType, web
+from aiohttp import ClientWebSocketResponse as WS
 from aiohttp.http import WebSocketWriter as Writer
 from aiohttp.test_utils import TestClient
 
@@ -146,16 +146,12 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
             given.add(after := await started(by, voice := Voice(), relay.resume))
             return after, voice.steps
 
-        async def hang_up(reader: StreamReader, writer: StreamWriter) -> None:
-            greetings.append(await reader.read(65536))
-            writer.close()
+        async def hang_up(r: asyncio.StreamReader, w: asyncio.StreamWriter) -> None:
+            greetings.append(await r.read(65536))
+            w.close()
 
-        refused = started(link, Voice(TimeoutError()), relay.resume)
-        socket, wire = await relay.taken.get()
-        wire.resume_reading()
-        assert await socket.receive_bytes() == PART
-        await socket.close(code=4400)
-        assert await refused == "never"
+        for blocked in (False, True):
+            await refused_after_part(link, relay, blocked)
         relay.reads.set()
         for relay.audio_answer in (401, 403, 404, 429, 500, 502, 503):
             after = "next_link" if relay.audio_answer == 401 else "again"
@@ -183,10 +179,10 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
 
     given, greetings = set[After](), list[bytes]()
     caplog.set_level("DEBUG")
-    played(said, 5)
+    played(said, 8)
 
 
-@patch.object(ClientWebSocketResponse, "pong", AsyncMock(side_effect=ClientError))
+@patch.object(WS, "pong", AsyncMock(side_effect=ClientError))
 def test_the_voice_stops_and_the_end_is_whole(caplog: pytest.LogCaptureFixture) -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
         relay.reads.set()
@@ -222,39 +218,77 @@ def test_the_voice_stops_and_the_end_is_whole(caplog: pytest.LogCaptureFixture) 
     assert "audio_link" not in caplog.text
 
 
-def test_what_the_relay_says_is_ignored_and_a_long_message_closes_the_link() -> None:
+def test_refusal_during_a_write_and_other_drops() -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
-        async def reply(writer: Writer, code: int, message: bytes) -> None:
-            voice.left[:] = [ready or OSError(22, "lost")]
-            if ready:
-                await close(writer, code, message)
-                await later(1.1)
-                await asyncio.Event().wait()
-            raise ClientError
+        async def marked(ws: WS) -> WSMessage:
+            if (msg := await receive(ws)).data == 4400:
+                voice.left[:] = [ready or OSError(22, "lost")]
+                received.set()
+            return msg
 
-        close = Writer.close
+        async def held(ws: Writer, data: bytes, opcode: int, compress: int = 0) -> None:
+            await send(ws, data, opcode, compress)
+            if ws.use_mask and opcode in (WSMsgType.PONG, WSMsgType.CLOSE):
+                if opcode == WSMsgType.PONG:
+                    assert data == b"ping"
+                    wire.write(REFUSAL)
+                    await (asyncio.Event() if ready else received).wait()
+                if ready:
+                    await later(1.1)
+                    await asyncio.Event().wait()
+                raise ClientError
+
+        send, receive = Writer.send_frame, WS.receive
+        ping = b"\x89\4ping"
         for sound, last, after, ready in (
             (stamp(0), REFUSAL, "never", TimeoutError()),
             (stamp(0), REFUSAL, "never", SOUND),
+            (stamp(0), ping, "never", SOUND),
+            (stamp(0), ping, "never", None),
+            (stamp(0), ping + REFUSAL, "never", SOUND),
             (stamp(0), REFUSAL, "never", None),
             (stamp(0), b"\x82\x7e\4\1" + bytes(1025), "again", None),
             (stamp(0), b"", "again", None),
             (bytes(9_000_000), REFUSAL, "never", None),
         ):
+            received = asyncio.Event()
             running = started(link, voice := Voice(*[sound] * 9000), relay.resume)
-            socket, transport = await relay.taken.get()
-            with patch.object(Writer, "close", reply):
+            socket, wire = await relay.taken.get()
+            with (
+                patch.object(WS, "receive", marked),
+                patch.object(Writer, "send_frame", held),
+            ):
                 await socket.send_str("later")
                 await socket.send_bytes(bytes(1024))
                 await asyncio.sleep(0.02)
-                transport.write(last) if last else transport.abort()
+                wire.write(last) if last else wire.abort()
                 assert await running == after and voice.left
             if ready:
                 assert voice.left == [ready]
-                transport.resume_reading()
+                wire.resume_reading()
                 assert PART not in [frame.data async for frame in socket]
 
-    played(said, 5)
+    played(said, 8)
+
+
+async def refused_after_part(link: AudioLink, relay: Slow, blocked: bool) -> None:
+    async def goodbye(ws: Writer, code: int, message: bytes) -> None:
+        await close(ws, code, message)
+        if blocked and ws.use_mask:
+            writing.set()
+            await asyncio.Event().wait()
+
+    writing, close = asyncio.Event(), Writer.close
+    with patch.object(Writer, "close", goodbye):
+        refused = started(link, Voice(TimeoutError()), relay.resume)
+        socket, wire = await relay.taken.get()
+        wire.resume_reading()
+        assert await socket.receive_bytes() == PART
+        if blocked:
+            await writing.wait()
+        wire.write(b"\x8a\0" + REFUSAL)
+        await later(1.1)
+        assert refused.result() == "never" and not running_tasks()
 
 
 @pytest.mark.parametrize("blocked", [True, False])

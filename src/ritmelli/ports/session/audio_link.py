@@ -11,6 +11,7 @@ from aiohttp import ClientWebSocketResponse as Dialed
 from aiohttp import WSMsgType
 
 from ritmelli.kernel import Constant
+from ritmelli.ports.session.outbound import Socket
 
 SEND_EVERY_S = Constant(0.02, "s", why="As long as one frame, so none waits here.")
 OPEN_S = Constant(10.0, "s", why="The relay reaches the call before it answers.")
@@ -41,6 +42,7 @@ class AudioLink:
                     self._address,
                     headers={"Authorization": f"Bearer {resume}"},
                     autoclose=False,
+                    autoping=False,
                     max_msg_size=int(RELAY_BYTES) + 1,
                 )
             opened()
@@ -57,16 +59,19 @@ async def _carried(socket: Dialed, frames: Frames) -> After:
             sending.reschedule(loop.time())
 
     loop, cancel = asyncio.get_running_loop(), None
-    answer = loop.create_task(_answer(socket))
+    pings: list[bytes] = []
+    answer = loop.create_task(_answer(socket, pings))
     try:
-        with suppress(ConnectionError, TimeoutError):
+        with suppress(ConnectionError, TimeoutError, aiohttp.ClientError):
             async with asyncio.timeout(None) as sending:
                 answer.add_done_callback(stop)
                 while True:
                     await sleep(SEND_EVERY_S)
                     if answer.done():
                         break
-                    if sound := frames.due():
+                    if pings:
+                        await socket.pong(pings.pop())
+                    elif sound := frames.due():
                         await socket.send_bytes(sound)
     finally:
         ending = asyncio.Task(_end(socket, frames, answer), loop=loop, eager_start=True)
@@ -78,7 +83,12 @@ async def _carried(socket: Dialed, frames: Frames) -> After:
         if cancel:
             raise cancel
     after = "again" if answer.cancelled() else answer.result()
-    return "never" if socket.close_code == REFUSED else after
+    match socket:
+        case Socket(close_code=aiohttp.WSCloseCode.ABNORMAL_CLOSURE):
+            code = await socket.queued_goodbye()
+        case _:
+            code = socket.close_code
+    return "never" if code == REFUSED else after
 
 
 async def _end(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> None:
@@ -98,8 +108,9 @@ async def _end(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> N
                 await socket.close()
 
 
-async def _answer(socket: Dialed) -> After:
-    """Read the goodbye before replying. A blocked reply can erase the close code."""
-    while (said := await socket.receive()).type in (WSMsgType.TEXT, WSMsgType.BINARY):
-        pass
-    return "never" if said.data == REFUSED else "again"
+async def _answer(socket: Dialed, pings: list[bytes]) -> After:
+    """Only the sender writes. It owes a pong for the latest ping."""
+    async for said in socket:
+        if said.type == WSMsgType.PING:
+            pings[:] = [said.data]
+    return "never" if socket.close_code == REFUSED else "again"
