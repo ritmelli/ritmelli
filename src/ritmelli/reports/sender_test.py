@@ -415,9 +415,19 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
 
     monkeypatch.setattr(sender, "Thread", Worker)
     monkeypatch.setattr(Server, "post", hung)
-    spool, before = Spool(tmp_path), set(threading.enumerate())
-    assert spool.put(REPORT)
-    stuck = Sender(spool, http, Installation(tmp_path), "3", lambda _: True)
+    installation = Installation(tmp_path)
+    if installation.id is None:
+        installation.draw(lambda: True)
+    code, spool, before = installation.id, Spool(tmp_path), set(threading.enumerate())
+    assert code is not None
+    assert spool.put(REPORT | {"installation": code, "by_person": True, "opened": None})
+    stuck = Sender(
+        spool,
+        http,
+        installation,
+        "3",
+        lambda report: installation.may_leave(report, opened, "3"),
+    )
     stuck.start(opened)
     cleanup.callback(let_go.set)
     stopping = cleanup.enter_context(ExitStack())
@@ -425,7 +435,6 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     [thread] = set(threading.enumerate()) - before
     assert (thread.name, thread.daemon) == (sender.NAME, True)
     assert asked.wait(1)
-    code = Installation(tmp_path).id
     for each in new:
         stuck.follow(each)
     assert code is not None and Installation(tmp_path).id == code
@@ -438,7 +447,9 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     thread.join(1)
     assert not thread.is_alive()
     run = Run(monkeypatch, tmp_path, TAKEN)
-    run.sender.start()
+    saved = new[-1] if new else opened
+    run.may = lambda report: run.code.may_leave(report, saved, "3")
+    run.sender.start(saved)
     assert run.code.id is not None and (run.code.id == code) == (not new)
     assert (run.posted, names(Spool(tmp_path))) == ([(0, REPORT["id"])] * (not new), [])
     return run
