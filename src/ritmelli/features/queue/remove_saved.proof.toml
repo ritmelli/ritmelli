@@ -1,14 +1,10 @@
-[seed.library]
-shelf = [{id = "r1", title = "One", duration = 180.0, youtube_id = "abcdefghijk", thumb = "", channel = "", added = "2026-01-01T00:00:00+00:00"}]
-
-[seed.autoplay]
-found = [
+[seed]
+library.shelf = [{id = "r1", title = "One", duration = 180.0, youtube_id = "abcdefghijk", thumb = "", channel = "", added = "2026-01-01T00:00:00+00:00"}]
+autoplay.found = [
     {hit = {ref = "youtube:bbbbbbbbbbb", title = "Two", duration = 180.0, channel = "", thumb = ""}, kind = "song"},
     {hit = {ref = "youtube:abcdefghijk", title = "One", duration = 180.0, channel = "", thumb = ""}, kind = "song"},
 ]
-
-[seed.queue]
-items = [
+queue.items = [
     {qid = "q1", ref = "shelf:r1", title = "One", similar = true},
     {qid = "q2", ref = "youtube:bbbbbbbbbbb", title = "Two", similar = true},
     {qid = "q3", ref = "youtube:ccccccccccc", title = "Three", similar = true},
