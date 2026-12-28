@@ -83,14 +83,12 @@ def edge() -> Path | None:
 
 
 def _refusal() -> tuple[float, str]:
-    """Use the latest local or shared refusal that is not in the future."""
-    known = [NEVER, refused_here]
+    local = refused_here if refused_here[0] <= clock() else NEVER
     match disk.read(refusal_place):
-        case {"visitor": str() as refused, "at": float() as at}:
-            known.append((at, refused))
+        case {"visitor": str() as refused, "at": float() as at} if at <= clock():
+            return max(local, (at, refused))
         case _:
-            pass
-    return max(each for each in known if each[0] <= clock())
+            return local
 
 
 def visitor(refusal: tuple[float, str] | None = None) -> str | None:
@@ -104,9 +102,7 @@ def visitor(refusal: tuple[float, str] | None = None) -> str | None:
 
 
 def refusal_stands(*, refresh_visitor: bool = False) -> bool:
-    refusal = _refusal()
-    if refresh_visitor:
-        refresh(refusal)
+    refusal = refresh() if refresh_visitor else _refusal()
     return clock() - refusal[0] < REFUSAL and visitor(refusal) is None
 
 
@@ -171,7 +167,14 @@ def _tell_once(code: LiteralString) -> None:
         diagnostics.reason(code)
 
 
-def refresh(refusal: tuple[float, str] | None = None) -> None:
+def refresh() -> tuple[float, str]:
+    global refused_here
+    refused_here = _refusal()
+    _refresh(refused_here)
+    return refused_here
+
+
+def _refresh(refusal: tuple[float, str]) -> None:
     program = edge()
     if program is None:
         _tell_once("youtube.attest_no_edge")
@@ -179,7 +182,7 @@ def refresh(refusal: tuple[float, str] | None = None) -> None:
     kept = _read()
     if not isinstance(kept, disk.Unreadable):
         found, at, running = kept
-        if found == (refusal or _refusal())[1]:
+        if found == refusal[1]:
             found = None
         wait = TIMEOUT if running else TRUST if found is not None else RETRY
         age = clock() - at

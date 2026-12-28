@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/sources/youtube/attested.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-27T18:55:58+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/sources/youtube/address_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-27T19:09:52+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "1ece56fa4da0546104fa417adc0dff3f557eb6308a7e0f869d540c86e2359c10"
+  "fingerprint": "eae9c727952dd54023a0e12381f84d0e744fc4b84cb2b600152f6769028c2b5d"
 }

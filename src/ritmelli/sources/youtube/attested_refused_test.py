@@ -10,6 +10,7 @@ from yt_dlp.utils import locked_file
 
 from ritmelli.sources.youtube import address, attested
 from ritmelli.sources.youtube import attested_test as edge
+from ritmelli.sources.youtube.address_test import FORBIDDEN
 from ritmelli.sources.youtube.address_test import slept as slept
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 from ritmelli.sources.youtube.fakes_test import plant_music, plant_youtube_dl
@@ -77,20 +78,21 @@ def test_a_refusal_and_a_run_of_edge_that_end_in_any_order_leave_the_new_visitor
         attested.refused_here = attested.NEVER
         now[0] += attested.TRUST
         assert attested.refusal_stands() == counts
-        now[0] += attested.REFUSAL
 
 
 def next_song(place: Path, refusal: Path, now: float) -> list[str]:
     attested.place, attested.clock = place, lambda: now
     monkeypatch = pytest.MonkeyPatch()
     plant_music(monkeypatch)
-    asked = youtube(monkeypatch, "attested-1", "visitor-1")
-    for program in (None, edge.PROGRAM):
+    asked = youtube(monkeypatch, "visitor-1", usual=lambda: answer)
+    for program in (edge.PROGRAM, None):
         attested.edge = lambda program=program: program
-        with patch.object(attested, "refusal_place", wraps=refusal) as held:
-            held.read_text.side_effect = [DEFAULT, PermissionError, DEFAULT]
-            streams(1)
-            held.read_text.assert_called_once()
+        for answer, result in ((FORBIDDEN, edge.FAST), (edge.USUAL, edge.USUAL)):
+            attested.refused_here = attested.NEVER
+            with patch.object(attested, "refusal_place", wraps=refusal) as held:
+                held.read_text.side_effect = [DEFAULT, PermissionError, DEFAULT]
+                assert streams(1) == {result["url"]}
+                assert held.read_text.call_count == (2 if answer is FORBIDDEN else 1)
     return asked
 
 
@@ -106,17 +108,15 @@ def test_a_failed_read_preserves_the_refusal_and_the_next_visitor(
         now[0] += 1
         assert attested.refusal_stands() == counts
     edge.plant("attested-1", now[0])
-    for refused in ("attested-1", "visitor-1"):
-        attested.forget(refused)
-        attested.refused_here = attested.NEVER
-        assert attested.visitor() is None
+    attested.forget("attested-1")
+    attested.refused_here = attested.NEVER
     now[0] += 1
     with patch.object(attested, "place", wraps=attested.place) as held:
         held.read_text.side_effect = [PermissionError, DEFAULT]
         attested.forget("visitor-1")
     with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as child:
         song = child.submit(next_song, attested.place, attested.refusal_place, now[0])
-        assert song.result() == ["usual", "usual"] and attested.visitor() is None
+        assert song.result() == ["usual", "visitor-1", "usual"] * 2
     monkeypatch.setattr(attested, "locked_file", edge.refused)
     attested.forget("visitor-1")
     assert attested.visitor() is None

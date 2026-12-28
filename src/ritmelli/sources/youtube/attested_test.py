@@ -94,19 +94,18 @@ def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_at
     made = plant_youtube_dl(monkeypatch, {WATCH: by_visitor})
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
     assert (len(attested_apart), kept()["running"]) == (1, True)
-    children = [attested.NEVER, attested.refused_here]
-    monkeypatch.setattr(attested, "refused_here", children[0])
+    first, attested.refused_here = attested.refused_here, attested.NEVER
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
     assert [each.asked for each in made] == [[WATCH], [WATCH, WATCH]]
     plant("attested-1", attested.clock())
-    for refused_here in children:
-        monkeypatch.setattr(attested, "refused_here", refused_here)
-        assert address.resolve(VIDEO)["stream"] == FAST["url"]
+    assert address.resolve(VIDEO)["stream"] == FAST["url"]
+    attested.refused_here = attested.NEVER
+    assert address.resolve(VIDEO)["stream"] == FAST["url"]
     fast = made[-1].options["extractor_args"]["youtube"]
     assert fast["visitor_data"] == ["attested-1"]
     trusted.clear()
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    monkeypatch.setattr(attested, "refused_here", children[1])
+    attested.refused_here = first
     assert (kept()["visitor"], attested.visitor()) == ("attested-1", None)
 
 
