@@ -85,10 +85,8 @@ def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded
     names = ("duck pause volume request skip".split() * 5)[: len(heard)]
     asyncio.run(taken(post, say, *((f"a{n}", name) for n, name in enumerate(names))))
     assert {*capfd.readouterr(), *(r.name for r in caplog.records)} <= {"", "asyncio"}
-    assert [c.args[0] for c in say.call_args_list] == [
-        reply(f"a{n}", n if part == AWAY else answer["rev"], part)
-        for n, (answer, part) in enumerate(heard)
-    ]
+    for n, ((answer, part), got) in enumerate(zip(heard, say.mock_calls, strict=True)):
+        assert got == call(reply(f"a{n}", n if part == AWAY else answer["rev"], part))
     assert [each["where"] for each in recorded if each["fault"]["frames"]] == names[-9:]
     assert [each["opens"] for each in recorded] == [1 < n < 7 for n in range(9)]
 
@@ -107,17 +105,19 @@ def test_an_id_has_1_to_64_of_the_characters_allowed(recorded: Any, capfd: Any) 
 
 
 def test_a_refused_skip_stays_refused_after_a_burst() -> None:
-    names = ["volume"] * 8 + ["skip"] + ["request"] * 5 + ["volume"] * 505
-    burst = [(str(i), name) for i, name in enumerate(names)]
-    full = *burst[:9], 10, *burst[9:], 11, ("a", "skip"), ("last", "stop")
-    retry = 120, ("over", "stop"), 121, ("8", "skip"), 240, ("x", "skip")
-    ran = [*burst[:8], *burst[9:13], *burst[14:22], ("a", "skip"), ("y", "volume")]
-    for end in ((121,), (*retry, 360, ("x", "skip"), 481)):
+    v, req = [(str(i), "volume") for i in range(524)], [(i, "request") for i in "bcdef"]
+    s0, s1, x = ("s0", "skip"), ("s1", "skip"), ("x", "skip")
+    start = *v[:8], s0, 10, *v[8:16]
+    fill = *req, *v[16:513], 11, ("a", "skip"), ("last", "stop"), 120, ("over", "stop")
+    wait = (*fill, 121, s0, 240, x, 360, x, 481), [*req[:4], ("a", "skip")], ("s0", 0)
+    reuse = (s1, *v[16:514], 121, *v[514:], 122, s1, 242), v[514:522], ("s1", 9)
+    for end, extra, saved in (reuse, wait):
+        ran = [*v[:16], *extra, ("y", "volume")]
         post, say = Mock(side_effect=(asyncio.sleep(0, DONE) for _ in ran)), AsyncMock()
-        assert asyncio.run(taken(post, say, *full, *end, ("y", "volume"))) == len(ran)
+        assert asyncio.run(taken(post, say, *start, *end, ("y", "volume"))) == len(ran)
         assert [(c.args[2], c.args[0]) for c in post.mock_calls] == ran
-    assert say.mock_calls.count(call(reply("8", 0, error("session.too_many")))) == 2
-    say.assert_any_call(reply("x", len(names) + 4, error("session.too_many")))
+        assert say.mock_calls.count(call(reply(*saved, error("session.too_many")))) == 2
+    say.assert_any_call(reply("x", 523, error("session.too_many")))
 
 
 def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:

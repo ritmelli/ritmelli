@@ -4,7 +4,8 @@
     {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportArgumentType", "time": "2026-12-27T19:09:45+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportConstantRedefinition", "time": "2026-12-27T19:31:14+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T00:19:52+00:00", "tool": "ruff format"},
-    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T00:20:56+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T00:20:56+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "packed-module-constants", "time": "2026-12-28T02:09:35+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "c7fe02de2f3f54d5b809f9e35f19fb87a24454a59545870ebbd9c668bf6ecadf"
+  "fingerprint": "5667032cc502f882140e8674bcb77f0edbba1021bc7b50835d08cb25363d1cf1"
 }
