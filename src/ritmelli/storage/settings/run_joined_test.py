@@ -115,9 +115,8 @@ def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
             break
         path.write_bytes(whole(vol | current, other=2))
         io.fsync.side_effect = FULL
-        choose("mix.volume", 0.25, True, fail=FULL)
-        choose("mix.volume", 0.35, False, fail=FULL)
-        choose("mix.volume", 0.3, True, fail=FULL)
+        for volume, unsaved in ((0.25, True), (0.35, False), (0.3, True)):
+            choose("mix.volume", volume, unsaved, fail=FULL)
         io.fsync.side_effect, io.denied = None, path
         choose("mix.volume", 0.25, False)
         io.denied = None

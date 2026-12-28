@@ -127,11 +127,10 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
 
 class Disk:
     def __init__(self, path: Path, monkeypatch: pytest.MonkeyPatch, /) -> None:
-        self.path, read, self.replace = path, Path.open, os.replace
-        self.swaps, self.waits, self.fsync = False, 0, Mock()
+        self.path, read, self.replace, self.fsync = path, Path.open, os.replace, Mock()
+        self.swaps, self.waits, self.at = False, 0, dict[int, Callable[[], object]]()
         self.denied: Path | None = None
         self.now = self.until = self.slow = 0.0
-        self.at: dict[int, Callable[[], object]] = {}
 
         def opened(each: Path, mode: str = "r", **kw: Any) -> Any:
             self.now += self.slow if each == path and "r" in mode else 0
@@ -153,10 +152,12 @@ class Disk:
         monkeypatch.setattr(os, "fsync", self.fsync)
         monkeypatch.setattr(disk.time, "sleep", sleep)
 
-    def write(self, data: bytes | Path, deny: bool, delay: float, _: int) -> int | Path:
-        path = self.path
-        self.now, self.denied = self.now + delay, path if deny else None
-        return data.replace(path) if isinstance(data, Path) else path.write_bytes(data)
+    def write(self, data: bytes | Path, deny: bool, delay: float, _: int) -> None:
+        self.now, self.denied = self.now + delay, self.path if deny else None
+        if isinstance(data, Path):
+            data.replace(self.path)
+        else:
+            self.path.write_bytes(data)
 
     def holds(self, on: bool, *_: object) -> None:
         self.swaps, self.denied = on, self.path if on else None
