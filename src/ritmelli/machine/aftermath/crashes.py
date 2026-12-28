@@ -21,7 +21,7 @@ from ritmelli.diagnostics.journal import FILE, PULSE_S
 from ritmelli.kernel import Constant
 from ritmelli.kernel.codec import Json
 from ritmelli.machine import windows_log
-from ritmelli.machine.aftermath.readers import Opening, Retry, lines, reads
+from ritmelli.machine.aftermath.readers import Opening, Retry, Stopped, lines, reads
 from ritmelli.machine.protected_folder import SYSTEM
 from ritmelli.machine.windows_log import Logged
 from ritmelli.ports.process.child import PROCESS_OF
@@ -56,13 +56,12 @@ class Crash(NamedTuple):
 
 
 class Life(NamedTuple):
-    """A process of ritmelli.exe that the journal names: about when it began, and
-    whether the record of its end opens a report."""
+    """When the process began and whether its exit or fault opens a report."""
 
     process: LiteralString
     pid: int
     began: float
-    opens: bool
+    reported: bool
 
 
 def _bookmark(*last: Json) -> Json:
@@ -110,16 +109,17 @@ def _life(line: bytes, /) -> Life | None:
     with contextlib.suppress(ValueError, TypeError, RecursionError, OverflowError):
         match json.loads(line):
             case {"kind": "start", "at": at, "pid": int(pid)}:
-                life = Life("app", pid, _seconds(at), opens=False)
+                life = Life("app", pid, _seconds(at), reported=False)
             case {
                 "kind": "child",
                 "at": at,
                 "opens": opens,
                 "process": name,
-                "numbers": {"pid": int(pid), "seconds": lived},
+                "numbers": {"pid": int(pid), "seconds": lived} as numbers,
             }:
                 process = CHILDREN[CHILDREN.index(name)]
-                life = Life(process, pid, _seconds(at) - lived, opens)
+                reported = opens or numbers.get("stack") == 1
+                life = Life(process, pid, _seconds(at) - lived, reported)
             case _:
                 pass
     return life
@@ -140,15 +140,13 @@ def _lives(logs: Path, stopped: Event, /) -> dict[int, list[Life]]:
 def _named(
     crash: Crash, lives: dict[int, list[Life]], /
 ) -> tuple[LiteralString, bool] | None:
-    """The process, and whether its crash opens a report: not that of a child whose own
-    record opened one. Windows gives a pid again after a process ends, so a life is of
-    the crash only when it began while that program ran. None while the line of a child
-    can still come. After that it is the app, which can crash before its start line."""
+    """Windows reuses pids, so the start must fit the lifetime of the crashed program.
+    Wait for the child record before assuming the app crashed before its start line."""
     if crash.process != "app":
         return crash.process, crash.process == "system"
     for life in lives.get(crash.pid, ()):
         if crash.began - SLACK_S <= life.began <= crash.logged.at + SLACK_S:
-            return life.process, not life.opens
+            return life.process, not life.reported
     return None if abs(time.time() - crash.logged.at) < SETTLED_S else ("app", True)
 
 
@@ -219,6 +217,8 @@ def crashes(opening: Opening, bookmark: Json, /) -> Json | Retry:
         if last or not window:
             raise
         return Retry(window.save(), error)
+    if opening.stopped.is_set():
+        raise Stopped
     save = window.save if window else _bookmark
     for crash in reversed(told):
         if (named := _named(crash, lives)) is None:

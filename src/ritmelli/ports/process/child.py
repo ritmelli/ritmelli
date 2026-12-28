@@ -186,6 +186,7 @@ def _tell_end(
         seconds=seconds,
         exit=code,
         pid=child.pid,
+        **({"stack": 1} if fault else {}),
         **limit,
     )
     diagnostics.passed(process, fault)

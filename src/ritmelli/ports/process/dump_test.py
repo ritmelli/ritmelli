@@ -73,7 +73,7 @@ def test_a_child_that_native_code_crashes_opens_the_report_by_its_python_stack(
         "kind": "child",
         "process": "analysis",
         "opens": False,
-        "numbers": {"exit": CRASHED, "pid": child.pid},
+        "numbers": {"exit": CRASHED, "pid": child.pid, "stack": 1},
     }
     stack = [("<module>", 8), ("answers", 6), ("reads", 4)]
     assert fault == {

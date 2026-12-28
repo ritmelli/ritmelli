@@ -4,27 +4,31 @@ from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
 from typing import LiteralString
+from unittest.mock import Mock
 
 import pytest
 
 from ritmelli import diagnostics
-from ritmelli.diagnostics.calls import Record
+from ritmelli.diagnostics.calls import Record, moment
 from ritmelli.diagnostics.journal import FILE
 from ritmelli.machine.aftermath import crashes, start
 from ritmelli.machine.aftermath.crashes import SETTLED_S, SLACK_S
 from ritmelli.machine.aftermath.crashes_test import PC, T
 from ritmelli.machine.aftermath.crashes_test import pc as pc
-from ritmelli.machine.aftermath.readers import Opening, lines, readers
+from ritmelli.machine.aftermath.readers import Opening, Stopped, lines, readers
 from ritmelli.machine.protected_folder_test import SY
+from ritmelli.ports.process.child import Child
+from ritmelli.ports.process.child_exit_test import lived
+from ritmelli.ports.process.dump_test import CURRENT, call
 from ritmelli.reports.allowlist_test import SECRETS
+from ritmelli.reports.compose_test import CONTEXT, on
 
 COPY = f"{FILE}.previous"
 
 
 def written(record: Record, at: float, /, **others: object) -> bytes:
     """The record as a line of the journal, told at that time."""
-    time = datetime.fromtimestamp(at, UTC).isoformat(timespec="milliseconds")
-    told = {**record, "at": time.replace("+00:00", "Z"), **others}
+    told = record | moment(at, 0) | others
     return json.dumps(told).encode() + b"\n"
 
 
@@ -42,16 +46,13 @@ def child(
     return written(pc.recorded.pop(), ended)
 
 
-def test_a_crash_is_of_the_child_that_began_with_its_pid_while_its_program_ran(
-    pc: PC,
-) -> None:
+def test_the_start_time_distinguishes_children_that_reuse_a_pid(pc: PC) -> None:
     copy = child(pc, "source", 20, T - 4000, T - 3700)
     late = child(pc, "source", 30, T - 3000, T - 2900, opens=False)
     analysis = child(pc, "analysis", 20, T - 2000, T - 1990)
     changer = child(pc, "voice_changer", 10, T - 1000, T - 900)
-    session = child(pc, "session", 40, T - 800, T - 700)
     (pc.logs / COPY).write_bytes(copy)
-    (pc.logs / FILE).write_bytes(late + analysis + changer + session)
+    (pc.logs / FILE).write_bytes(late + analysis + changer)
     pc.turn()
     crashed = [
         (20, T - 4000, T - 3701, ("source", False)),
@@ -61,22 +62,47 @@ def test_a_crash_is_of_the_child_that_began_with_its_pid_while_its_program_ran(
         (10, T - 999.5 + SLACK_S, T - 901, ("app", True)),
         (10, T - 1100, T - 1000 - SLACK_S, ("voice_changer", False)),
         (10, T - 1100, T - 1000.5 - SLACK_S, ("app", True)),
-        (40, T - 800, T - 701, ("session", False)),
     ]
     for pid, began, at, _ in crashed:
         pc.crash(f"{pid:x}", at, "ritmelli.exe", began=began)
     named = [(process, pid, opens) for pid, _, _, (process, opens) in crashed]
     assert pc.turn() == named
-    pc.crash("28", T - 701, "ritmelli.exe", began=T - 800)
+    pc.crash("a", T - 901, "ritmelli.exe", began=T - 1000)
     bad = pc.log[-1]
     texts = (*bad.texts[:9], "f" * 300, *bad.texts[10:])
     pc.log[-1] = bad._replace(texts=texts)
-    assert pc.turn() == [("app", 40, True)]
+    assert pc.turn() == [("app", 10, True)]
 
 
-def test_a_crash_waits_a_while_for_the_line_of_a_child_and_holds_the_later_ones(
-    pc: PC,
-) -> None:
+def test_a_child_exit_and_its_windows_crash_open_one_report(pc: PC) -> None:
+    error = "Windows fatal exception: access violation"
+    stack = [error, CURRENT, call("app.py", "reads", 4)]
+    cases: tuple[tuple[str, str, list[str], str], ...] = (
+        ("--session", "session", [], "child"),
+        ("--analyze", "analysis", [], "child"),
+        ("--analyze", "analysis", stack, "fault"),
+        ("--analyze", "analysis", [], "crash"),
+    )
+    for flag, process, output, kind in cases:
+        pc.turn()
+        proc = Mock(pid=40, stdout=[], stderr=[s.encode() for s in output])
+        proc.poll.return_value = 0xC0000005
+        running = Child(proc)
+        if kind == "crash":
+            running.cause = "late"
+        opened = Mock(return_value=(proc, running))
+        pc.patch.setattr("ritmelli.ports.process.child._open_with_programs", opened)
+        lived([flag], lambda _: None)
+        records = pc.recorded.copy()
+        (pc.logs / FILE).write_bytes(b"".join(written(r, pc.now) for r in records))
+        pc.crash("28", pc.now, "ritmelli.exe", began=T)
+        assert pc.turn() == [(process, 40, kind == "crash")]
+        [report] = [r for r in records + pc.recorded if r["opens"]]
+        assert report["kind"] == kind
+        assert on(pc.logs / process / kind).open(report, CONTEXT)
+
+
+def test_a_wait_for_the_child_holds_later_crashes_even_at_the_limit(pc: PC) -> None:
     pc.patch.setattr(crashes, "MOST", 3)
     pc.turn()
     pc.crash("1", pc.now, "ritmelli.exe", account=SY)
@@ -99,14 +125,12 @@ def test_a_crash_waits_a_while_for_the_line_of_a_child_and_holds_the_later_ones(
     assert pc.turn() == [("app", 5, True)]
 
 
-def test_a_crash_that_waits_with_no_bookmark_is_told_also_once_the_app_opened_again(
-    pc: PC,
-) -> None:
+def test_a_wait_without_a_bookmark_survives_a_restart(pc: PC) -> None:
     def opened_after(began: float) -> None:
         pc.ran_before({"at": datetime.fromtimestamp(began, UTC).isoformat()}, began)
 
     crashed = pc.now
-    for older in ((), (T - 1,), (T - 1, T)):
+    for older in ((), (T - 1,), (T, T - 1)):
         pc.log.clear()
         pc.bookmark, pc.now = "null", crashed
         for at in older:
@@ -121,12 +145,12 @@ def test_a_crash_that_waits_with_no_bookmark_is_told_also_once_the_app_opened_ag
         assert [pc.turn(), pc.turn()] == [named, []], older
 
 
-def test_no_line_of_the_file_is_lost_when_the_journal_turns_it_into_the_copy_meanwhile(
-    pc: PC,
-) -> None:
+def test_a_short_read_can_stop_and_then_resume_during_rotation(pc: PC) -> None:
     def turned(file: Path, stopped: Event) -> Iterator[bytes]:
         yield from lines(file, stopped)
-        if (live := pc.logs / FILE).exists():
+        if closing:
+            stopped.set()
+        elif (live := pc.logs / FILE).exists():
             live.replace(pc.logs / COPY)
 
     pc.turn()
@@ -134,11 +158,16 @@ def test_no_line_of_the_file_is_lost_when_the_journal_turns_it_into_the_copy_mea
     (pc.logs / COPY).write_bytes(b"")
     (pc.logs / FILE).write_bytes(child(pc, "source", 2, T - 9, T))
     pc.crash("2", T, "ritmelli.exe", began=T - 9)
-    assert pc.turn() == [("source", 2, False)]
+    closing = True
+    with pytest.raises(Stopped):
+        pc.turn()
+    assert pc.recorded == []
+    closing = False
+    assert [pc.turn(), pc.turn()] == [[("source", 2, False)], []]
 
 
 def test_a_damaged_line_loses_only_itself_and_a_refused_journal_loses_no_crash(
-    pc: PC,
+    pc: PC, capsys: pytest.CaptureFixture[str]
 ) -> None:
     pc.turn()
     (pc.logs / FILE).mkdir()
@@ -158,24 +187,16 @@ def test_a_damaged_line_loses_only_itself_and_a_refused_journal_loses_no_crash(
     deep = b'{"pid": ' + b"[" * 20_000 + b"\n"
     huge = written(json.loads(line), T, numbers={"pid": 2, "seconds": 10**400})
     damaged = [b'{"pid": \xff}\n', deep, huge, line.replace(b'Z"', b'0"')]
+    damaged.extend(written(json.loads(line), T, process=s) for s in SECRETS)
     (pc.logs / FILE).write_bytes(b"".join([*damaged, line]))
     assert pc.turn() == [("source", 2, False)]
+    everything = f"{pc.recorded}{pc.bookmark}{capsys.readouterr()}"
+    assert not [secret for secret in SECRETS if secret in everything]
     pc.ran_before({}, pc.now)
     pc.recorded.clear()
+    pc.crash("3", T - 101, "audiodg.exe")
     reopened = start.Reading(marks, opening)
     reopened.turn()
     reopened.turn()
-    assert [(r["process"], r["numbers"]["pid"]) for r in pc.recorded] == [("source", 2)]
-
-
-def test_no_text_of_the_journal_gets_out(
-    pc: PC, capsys: pytest.CaptureFixture[str]
-) -> None:
-    pc.turn()
-    record = json.loads(child(pc, "source", 2, T - 9, T))
-    told = b"".join(written(record, T, process=secret) for secret in SECRETS)
-    (pc.logs / FILE).write_bytes(told)
-    pc.crash("2", T, "ritmelli.exe", began=T - 9)
-    assert pc.turn() == [("app", 2, True)]
-    everything = f"{pc.recorded}{pc.bookmark}{capsys.readouterr()}"
-    assert not [secret for secret in SECRETS if secret in everything]
+    told = [(r["process"], r["numbers"]["pid"]) for r in pc.recorded]
+    assert told == [("source", 2), ("filter", 3)]

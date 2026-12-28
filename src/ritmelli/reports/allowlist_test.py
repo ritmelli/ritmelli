@@ -123,6 +123,9 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
         assert kept == ({"kind": "fault", "where": place, "numbers": numbers}, 0)
     child = Kept.of_record(journaled("child", process="deno", numbers="torn"))
     assert child == ({"kind": "child", "process": "deno", "numbers": {}}, 1)
+    session = {"kind": "child", "process": "session", "numbers": {"exit": 3}}
+    private = {"invite": SECRETS[0], "session_id": 42}
+    assert Kept.of_record(session | private) == (session, 2)
     stall = Kept.of_record(journaled("stall", code="stall.box", threads=[], job="Wait"))
     assert stall == ({"kind": "stall", "code": "stall.box", "numbers": {}}, 1)
     assert Kept.of_record({"kind": "start", "pid": 4012}) == ({}, 2)
