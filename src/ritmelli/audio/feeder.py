@@ -17,7 +17,7 @@ from numpy.typing import NDArray
 from ritmelli import diagnostics
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.mixer import Decoded
-from ritmelli.audio.growing import Growing, streaming
+from ritmelli.audio.growing import Growing, complete, streaming
 from ritmelli.audio.loudness.meter import Loudness, gain_db
 from ritmelli.audio.messages import BLOCK, CHANNELS, RATE, Released
 from ritmelli.audio.tuning import (
@@ -447,6 +447,14 @@ class Feeder:
         return decoder.read(BLOCK)
 
     def _hold(self, reading: Reading, block: NDArray[np.float32]) -> None:
+        if (
+            len(block) < BLOCK
+            and reading.sent
+            and not reading.waiting
+            and self._deck.starved
+            and not complete(reading.feed.stream)
+        ):
+            return
         reading.waiting.append(block)
         reading.count += 1
         kept = reading.kept

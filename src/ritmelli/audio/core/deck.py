@@ -36,6 +36,7 @@ class Deck:
         self._at = np.full(len(self._blocks), math.nan)
         self._head = 0
         self._tail = 0
+        self._missed: int | None = None
         self._played = 0
         self._start = 0.0
         self._end: tuple[int, int] | None = None
@@ -131,6 +132,7 @@ class Deck:
     def take(self) -> NDArray[np.float32] | None:
         slot = self._next()
         if slot is None:
+            self._missed = self._tail
             return None
         if self._from_zero[slot]:
             self._start = 0.0
@@ -171,6 +173,10 @@ class Deck:
         frames = self._end_frames()
         played = self._played if frames is None else min(self._played, frames)
         return self._start + played / RATE
+
+    @property
+    def starved(self) -> bool:
+        return self._missed == self._head
 
     @property
     def ended(self) -> bool:
