@@ -33,11 +33,13 @@ def _sent(effects: Iterable[Effect], now: float, /) -> dict[str, tuple[float, Ev
     return coming
 
 
-def _asked(name: str, changes: Iterable[Mapping[str, object]], /) -> list[str]:
+def _asked(
+    name: str, changes: Iterable[Mapping[str, object]], apart: float, /
+) -> list[str]:
     command: Any = FOUND.commands[name]
     state, asked = PLAYING.put(DUE), list[str]()
     coming = dict[str, tuple[float, Event]]()
-    left = [(at * 0.2, command(**change)) for at, change in enumerate(changes)]
+    left = [(at * apart, command(**change)) for at, change in enumerate(changes)]
     while left or coming:
         lane = min(coming, key=lambda each: coming[each][0], default="")
         if left and (not lane or left[0][0] <= coming[lane][0]):
@@ -59,11 +61,15 @@ def _asked(name: str, changes: Iterable[Mapping[str, object]], /) -> list[str]:
     return asked
 
 
-def test_40_quick_moves_or_removals_ask_for_the_first_and_the_last_song() -> None:
+def test_40_quick_changes_ask_for_the_first_and_last_song_and_slow_ones_for_each() -> (
+    None
+):
     moves = [{"qid": f"q{at}", "to": 0} for at in range(1, 41)]
     removals = [{"qid": f"q{at}"} for at in range(40)]
-    assert _asked("move", moves) == ["mock:1", "mock:40"]
-    assert _asked("remove", removals) == ["mock:1", "mock:40"]
+    each = [f"mock:{at}" for at in range(1, 41)]
+    for name, changes in (("move", moves), ("remove", removals)):
+        assert _asked(name, changes, 0.2) == ["mock:1", "mock:40"]
+        assert _asked(name, changes, 1.5) == each
 
 
 def test_a_change_in_the_wait_keeps_a_lookup_and_starts_the_wait_again() -> None:
