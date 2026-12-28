@@ -59,7 +59,7 @@ def test_only_a_retry_waits_for_the_file(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def targets() -> list[str]:
-    return [f"{i:011}" for i in range(int(standby.TRANSFERS))]
+    return [letter * 11 for letter in "bcde"]
 
 
 def test_a_canceled_plan_keeps_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -110,11 +110,11 @@ def test_readers_rejoin_at_capacity_and_outlive_eviction(
         )
         assert result is None
     prepare([last, extra])
-    assert len(calls) == standby.TRANSFERS and calls[-1][1]["target"] == last
+    assert len(calls) == 4 and calls[-1][1]["target"] == last
     shared = prepared(DECK)
     assert shared and isinstance(shared.stream, Growing)
     joined = shared.stream.blocks(Stop())
-    assert next(joined) == b"part" and len(calls) == standby.TRANSFERS
+    assert next(joined) == b"part" and len(calls) == 4
     prepare([*others, last])
     with file.open("ab") as output:
         output.write(b"end")
@@ -123,7 +123,7 @@ def test_readers_rejoin_at_capacity_and_outlive_eviction(
     assert file.exists() and list(joined) == [b"end"]
     assert not file.exists()
     prepare([extra])
-    assert len(calls) == standby.TRANSFERS + 1 and calls[-1][1]["target"] == extra
+    assert len(calls) == 5 and calls[-1][1]["target"] == extra
 
 
 def test_a_request_at_completion_skips_a_broken_evicted_file(
