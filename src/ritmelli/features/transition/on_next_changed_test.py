@@ -5,6 +5,10 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
+from ritmelli.features.transition.on_resolve_failed_again_test import (
+    MOVED_AFTER,
+    SIMILAR,
+)
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve
@@ -67,8 +71,8 @@ def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
     assert next_changed(manual, NextChanged()).effects == (LOOKUP,)
     paused = manual.put(PlaybackState(now, "paused"))
     assert next_changed(paused, NextChanged()).effects == (LOOKUP,)
-    q20 = Entry("q20", "youtube:similar0002", "Two", similar=True)
-    q21 = Entry("q21", "youtube:similar0003", "Three", similar=True, pinned=True)
+    q20 = SIMILAR
+    q21 = MOVED_AFTER
     armed = TransitionState(stage="armed", qid=q20.qid, armed=Armed(q20, PLAN))
     moved = (
         State()
@@ -80,3 +84,7 @@ def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
         DropTransition(),
         Resolve(q21.ref, lane="transition.next", similar=True, on_air=now.ref),
     )
+    moved_due = State().put(PlaybackState(now, "paused")).put(
+        QueueState(items=(q21, q20))
+    ).put(TransitionState(stage="due", qid=q20.qid))
+    assert next_changed(moved_due, NextChanged()).effects[0].ref == q21.ref

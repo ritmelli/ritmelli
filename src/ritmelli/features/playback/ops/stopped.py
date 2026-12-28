@@ -1,17 +1,17 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import DropTransition, SilenceQuickSounds, StopDeck
+from ritmelli.audio.effects import SilenceQuickSounds, StopDeck
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.no_retries import ends_internet_wait
 from ritmelli.features.queue.ops.waits_for_similar import ends_wait
-from ritmelli.features.transition.ops.prepared import prepared
+from ritmelli.features.transition.ops.drop_if_prepared import drop_if_prepared
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Effect, State
 
 
 def stopped(state: State, /) -> tuple[State, tuple[Effect, ...]]:
-    drop = (DropTransition(),) if prepared(state) else ()
+    drop = drop_if_prepared(state)
     effects = (
         StopDeck(lane="deck.load"),
         SilenceQuickSounds(lane="quick.find"),

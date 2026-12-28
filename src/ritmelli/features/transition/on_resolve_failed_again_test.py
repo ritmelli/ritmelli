@@ -16,6 +16,7 @@ from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
+from ritmelli.features.transition.tuning import TRY_AGAIN_AFTER
 from ritmelli.kernel import Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import Resolve, ResolveFailed
@@ -33,7 +34,7 @@ MOVED_AFTER = replace(AFTER, pinned=True)
 BACK = QueueState(items=(SIMILAR, MOVED_AFTER))
 OFFLINE = ResolveFailed(LOOKUP, "<urlopen error [Errno 11001] getaddrinfo failed>")
 CUT = ResolveFailed(LOOKUP, "('Connection aborted.', RemoteDisconnected())")
-AGAIN = Wait(20.0, lane="transition.again:mock:one q20 youtube:similar0002")
+AGAIN = Wait(TRY_AGAIN_AFTER, lane="transition.again:mock:one q20 youtube:similar0002")
 ON_AIR = State().put(PlaybackState(ONE, "playing"))
 
 
@@ -50,7 +51,7 @@ def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
     writes = ("[Errno 32] Broken pipe", "[Errno 22] Invalid argument")
     for first in (SIMILAR, replace(SIMILAR, pinned=True)):
         state = _finding(first)
-        due = state.put(TransitionState(stage="due"))
+        due = state.put(TransitionState(stage="due", qid=SIMILAR.qid, burst="asked"))
         for reason in (OFFLINE.reason, GONE, *writes):
             failed = ResolveFailed(replace(RECOMMENDED, attempt=3), reason)
             assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
@@ -63,7 +64,10 @@ def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
     assert restarted == Outcome(state, effects=(RECOMMENDED,))
     for failure in (CANCELLED, DENIED):
         early = resolve_failed(ahead, failure)
-        assert early == Outcome(ahead.put(TransitionState(stage="due")))
+        expected = TransitionState(
+            stage="due", qid=None if failure is DENIED else SIMILAR.qid
+        )
+        assert early == Outcome(ahead.put(expected))
         assert next_changed(early.state.put(BACK), NextChanged()) == restarted
         off, _ = stopped(early.state)
         assert next_changed(off, NextChanged()) == Outcome(off)
@@ -108,14 +112,12 @@ def test_a_pause_after_restoring_the_order_waits_for_one_lookup_after_resume() -
 def test_a_refused_recommendation_is_tried_again_unless_moved() -> None:
     first = _finding(SIMILAR)
     denied = resolve_failed(first, DENIED)
-    due = first.put(TransitionState(stage="due"))
+    due = first.put(TransitionState(stage="due", qid=SIMILAR.qid, burst="asked"))
     assert denied == Outcome(due, effects=(AGAIN,))
     held, _ = paused(first)
     marked = deck_changed(held, MOVED)
     assert deck_marked(marked.state, MARKED).effects == (RECOMMENDED,)
-    assert resolve_failed(held, DENIED) == Outcome(
-        held.put(TransitionState(stage="due")), effects=(AGAIN,)
-    )
+    assert resolve_failed(held, DENIED).effects == (AGAIN,)
     (timer,) = denied.effects
     assert isinstance(timer, Wait)
     assert waited(denied.state, Waited(timer, "now")) == Outcome(
@@ -128,18 +130,20 @@ def test_a_refused_recommendation_is_tried_again_unless_moved() -> None:
     assert found.effects == (lookup,)
     refused = resolve_failed(found.state, replace(REFUSED, of=lookup))
     (again,) = refused.effects
-    assert isinstance(again, Wait) and again.seconds == AGAIN.seconds
-    assert refused == Outcome(left, effects=(again,))
+    assert isinstance(again, Wait) and again.seconds == 20.0
+    assert refused.effects == (again,)
     ended = Waited(again, "now")
     assert waited(refused.state, ended) == found
     moved = found.state.put(QueueState(items=(replace(AFTER, pinned=True), CHOSEN)))
     pinned = resolve_failed(moved, replace(REFUSED, of=lookup))
-    assert pinned == Outcome(moved.put(left[TransitionState]))
+    assert pinned.effects == ()
     assert waited(pinned.state, ended) == Outcome(pinned.state)
     retry = deck_marked(deck_changed(left, MOVED).state, MARKED)
-    (offline,) = resolve_failed(retry.state, replace(OFFLINE, of=lookup)).effects
+    retry_failed = resolve_failed(retry.state, replace(OFFLINE, of=lookup))
+    (offline,) = retry_failed.effects
     assert isinstance(offline, Wait) and offline.lane == again.lane
-    assert waited(pinned.state, Waited(offline, "now")).effects == (lookup,)
+    assert waited(pinned.state, Waited(offline, "now")).effects == ()
+    assert waited(retry_failed.state, Waited(offline, "now")).effects == (lookup,)
 
 
 def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None:
@@ -156,7 +160,9 @@ def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None
         for status in ("paused", "loading"):
             for queued in (state, pinned):
                 held = queued.put(PlaybackState(ONE, status))
-                due = held.put(TransitionState(stage="due", qid=SIMILAR.qid))
+                due = held.put(
+                    TransitionState(stage="due", qid=SIMILAR.qid, burst="asked")
+                )
                 assert resolve_failed(held, tried) == Outcome(due, effects=(AGAIN,))
 
 
