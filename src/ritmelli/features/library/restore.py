@@ -1,15 +1,15 @@
 """Put back a record that a delete took off the shelf, whole and in its place, with
 nothing to download. The app keeps it for a while after the delete; past that, this
-refuses unless the song is already on the shelf. A save in the meantime gives
-way to the old record. Queue and history entries stay gone."""
+refuses unless the song is back. Before expiry the old record replaces a new save."""
 
 from dataclasses import dataclass, replace
 
-from ritmelli.features.library.ops.let_go import Expired
+from ritmelli.features.library.ops.let_go import pending
 from ritmelli.features.library.ops.played import played
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.queue.ops.renamed import renamed
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
+from ritmelli.ports.clock.effects import Wait
 from ritmelli.storage.effects import SaveShelf
 
 
@@ -22,24 +22,18 @@ class Restore(Command):
 
     def apply(self, state: State, /) -> Outcome[Result]:
         library, on_shelf = state[LibraryState], played(state, f"shelf:{self.id}")
-        same = (each for each in library.removed if each.record.id == self.id)
-        back = next(same, None)
-        if back is None or isinstance(back, Expired):
+        back = pending(library).get(self.id)
+        if back is None or back.phase != "undo":
             refused = None if on_shelf else Rejected("restore.too_late")
             return Outcome(state, rejected=refused)
         others = tuple(each for each in library.shelf if each.id != self.id)
-        later = (n for n, each in enumerate(others) if each.id not in back.before)
-        place = next(later, len(others))
+        place = sum(each.id in back.before for each in others)
         shelf = (*others[:place], back.record, *others[place:])
-        library = replace(
-            library,
-            shelf=shelf,
-            removed=tuple(each for each in library.removed if each is not back),
-            analyzed=tuple(each for each in library.analyzed if each != self.id),
-        )
-        restored = state.put(library)
-        if on_shelf:
-            restored = renamed(restored, back.record)
-        video = back.record.youtube_id
-        ended = (f"youtube:{video}",) if video is not None else ()
-        return Outcome(restored, effects=(SaveShelf(shelf, ended=ended),))
+        removed = tuple(e for e in library.removed if e.record.id != self.id)
+        analyzed = tuple(e for e in library.analyzed if e != self.id)
+        kept = replace(library, shelf=shelf, removed=removed, analyzed=analyzed)
+        state = state.put(kept)
+        restored = renamed(state, back.record) if on_shelf else state
+        ended = (f"youtube:{video}",) if (video := back.record.youtube_id) else ()
+        cancel = Wait(0.0, lane=f"library.removed:{self.id}")
+        return Outcome(restored, effects=(SaveShelf(shelf, ended=ended), cancel))

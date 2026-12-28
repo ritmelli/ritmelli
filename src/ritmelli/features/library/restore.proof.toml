@@ -5,13 +5,9 @@ step = [
     {restart = true},
     {role = "phone", command = "restore", args = {id = "r2"}, reply = {ok = true}, state = {"library.shelf" = [{id = "r1"}, {id = "r2", title = "Mine", plays = 3, quick = true}, {id = "r3"}]}},
 ]
-
-[seed.library]
-shelf = [
+seed.library.shelf = [
     {id = "r1", title = "One", duration = 200.0, youtube_id = "aaaaaaaaaaa", thumb = "", channel = "", added = "2000-01-01T00:00:00"},
     {id = "r2", title = "Mine", duration = 180.0, youtube_id = "bbbbbbbbbbb", thumb = "", channel = "Vale", added = "2000-01-02T00:00:00", last_position = 42.0, plays = 3, quick = true, short_title = "M", icon = "bell"},
     {id = "r3", title = "Three", duration = 300.0, youtube_id = "ccccccccccc", thumb = "", channel = "", added = "2000-01-03T00:00:00"},
 ]
-
-[seed.queue]
-items = [{qid = "q1", ref = "shelf:r2", title = "Mine"}]
+seed.queue.items = [{qid = "q1", ref = "shelf:r2", title = "Mine"}]

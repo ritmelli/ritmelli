@@ -1,9 +1,0 @@
-{
-  "caught": [
-    {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "uv run pytest", "time": "2026-12-26T18:09:52+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/audio/loudness_level_test.py", "rule": "uv run pytest", "time": "2026-12-26T18:09:52+00:00", "tool": "pytest"},
-    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-26T18:12:07+00:00", "tool": "python tools/proof/prove.py"},
-    {"file": "src/ritmelli/features/library/restore.py", "rule": "W505", "time": "2026-12-26T18:12:16+00:00", "tool": "ruff check"}
-  ],
-  "fingerprint": "be461cda43970e20f285cb5b7f5794bf612c2f6b13ef37d91ff51cdccfe96585"
-}

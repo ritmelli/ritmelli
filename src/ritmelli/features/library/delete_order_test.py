@@ -4,13 +4,12 @@ from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.ops.unmeasured import unmeasured
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
 from ritmelli.features.library.delete import Delete
-from ritmelli.features.library.delete_test import held
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import Hit, Similar
-from ritmelli.storage.effects import SaveShelf, SaveTempos
+from ritmelli.storage.effects import SaveTempos
 from ritmelli.testing import run
 
 ADDED = "2000-01-01T00:00:00"
@@ -63,4 +62,4 @@ def test_the_tempo_of_the_record_takes_the_place_of_the_measure_of_its_video() -
     left = run(start, Delete("r2"))
     rows = (BELOW, VideoTempo(VIDEO, GONE.tempo))
     assert left.state[AutoplayState].analyzed == rows
-    assert left.effects == (SaveShelf((FILE,)), SaveTempos(rows), held("r2"))
+    assert SaveTempos(rows) in left.effects

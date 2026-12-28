@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 
 from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.library.ops.let_go import let_go
+from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.window.state import WindowState
@@ -20,7 +21,7 @@ from ritmelli.ports.window.effects import CloseWindow
 @dataclass(frozen=True)
 class Shutdown(Command):
     def apply(self, state: State, /) -> Outcome[Result]:
-        gone = let_go(state, None)
+        gone = let_go(state) if state[LibraryState].removed else Outcome[Result](state)
         closing = gone.state.put(replace(state[WindowState], closing=True))
         if (track := positioned(state)) is None:
             closing, silence = stopped(closing)
