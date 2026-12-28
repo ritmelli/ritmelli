@@ -199,7 +199,7 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
         monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
         begun[-1]()
     assert attested.visitor() == "attested-1"
-    attested.forget("attested-0")
+    attested.forget("attested-0", trusted=True)
     assert attested.visitor() == "attested-1"
     now[0] += 2400.0
     assert attested.visitor() is None
@@ -243,14 +243,14 @@ def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file
     plant("attested-1", attested.clock())
     monkeypatch.setattr(attested.disk, "TRIES", 1)
     monkeypatch.setattr(attested.os, "replace", held)
-    attested.forget("attested-1")
+    attested.forget("attested-1", trusted=True)
     plant(None, 0.0)
     attested.refresh()
     names = sorted(path.name for path in tmp_path.iterdir())
     assert names == ["plain", "refusal.lock", "visitor.json", "x86"]
     monkeypatch.setattr(attested.os, "replace", swap)
     attested.place.write_text("{", encoding="utf-8")
-    attested.forget("attested-1")
+    attested.forget("attested-1", trusted=True)
     attested.refresh()
     assert (attested_apart, attested.visitor()) == ([], None)
     assert attested.place.read_text(encoding="utf-8") == "{"

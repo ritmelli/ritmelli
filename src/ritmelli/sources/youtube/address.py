@@ -92,27 +92,22 @@ type Failure = tuple[StreamPath, Exception]
 USUAL = StreamPath(fast=False, attested=False)
 
 
-def _usual_error(failed: list[Failure]) -> Exception:
-    return [error for path, error in failed if not path.fast][-1]
-
-
 def _attempt(
     target: str, audio: str, fast_first: bool, failed: list[Failure]
 ) -> tuple[StreamPath, dict[str, str | float | None]]:
     global breaker
     before = breaker
     fast = ""
+    usual = None
+    if not fast_first:
+        try:
+            return USUAL, _stream(target, stream_options(False) | {"format": audio})
+        except Exception as error:
+            usual = error
+            failed.append((USUAL, error))
+            failures.unexplained(error, "resolve")
     refused = any(path.fast and failures.kind(error) == "bot" for path, error in failed)
-    for use_fast in (fast_first, not fast_first):
-        if not use_fast:
-            try:
-                return USUAL, _stream(target, stream_options(False) | {"format": audio})
-            except Exception as error:
-                failed.append((USUAL, error))
-                failures.unexplained(error, "resolve")
-            continue
-        if breaker >= TRIP or refused:
-            continue
+    if breaker < TRIP and not refused:
         visitor, trusted = "", False
         try:
             visitor, trusted = fast_visitor()
@@ -128,10 +123,14 @@ def _attempt(
         else:
             breaker = 0
             return StreamPath(fast=True, attested=trusted), found
-    usual = _usual_error(failed)
-    if errors.video_error(fast) and errors.video_error(str(usual)):
-        breaker = before
-    raise usual
+    try:
+        if usual is not None:
+            raise usual
+        return USUAL, _stream(target, stream_options(False) | {"format": audio})
+    except Exception as error:
+        if errors.video_error(fast) and errors.video_error(str(error)):
+            breaker = before
+        raise
 
 
 def _tell(failed: list[Failure], recovered: bool) -> None:
@@ -163,6 +162,9 @@ def resolve(text: str) -> dict[str, str | float | None]:
         try:
             path, found = _attempt(target, audio, fast_first, failed)
         except Exception as error:
+            if fast_first:
+                failed.append((USUAL, error))
+                failures.unexplained(error, "resolve")
             if errors.video_error(str(error)):
                 break
             client.forget()
@@ -178,4 +180,4 @@ def resolve(text: str) -> dict[str, str | float | None]:
             )
             return found
     _tell(failed, recovered=False)
-    raise _usual_error(failed)
+    raise next(error for path, error in reversed(failed) if not path.fast)

@@ -112,6 +112,7 @@ def attested_apart(
     monkeypatch.setattr(attested, "told", set[str]())
     monkeypatch.setattr(attested, "refusal_place", tmp_path / "refusal.json")
     monkeypatch.setattr(attested, "refused_here", attested.refused_here)
+    monkeypatch.setattr(attested, "unverified", attested.NEVER)
     return started
 
 

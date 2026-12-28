@@ -8,7 +8,6 @@ Each one that ends tells how, and a child that can start none, with no Edge or n
 of the file, tells that once."""
 
 import contextlib
-import math
 import os
 import re
 import shutil
@@ -42,13 +41,13 @@ TIMEOUT = Constant(60, "s", why="The slowest attestation took 6.4 s on the owner
 TRUST = Constant(2400, "s", why="An attested visitor still passed 54 min later.")
 RETRY = Constant(600, "s", why="Where the attestation fails, Edge runs once in it.")
 REFUSAL = Constant(3600, "s", why="The life of a child, which kept it until it ended.")
-NEVER = (-math.inf, "")
+NEVER = (float("-inf"), "")
 
 place = Path(tempfile.gettempdir()) / "ritmelli-youtube-visitor.json"
 refusal_place = place.with_name("ritmelli-youtube-refusal.json")
 clock = time.time
 told: set[str] = set()
-refused_here = NEVER
+refused_here = unverified = NEVER
 
 
 def start(work: Callable[[], None]) -> None:
@@ -56,6 +55,7 @@ def start(work: Callable[[], None]) -> None:
 
 
 def _read() -> tuple[str | None, float, bool] | disk.Unreadable:
+    global unverified
     match disk.read(place):
         case disk.Unreadable() as held:
             return held
@@ -64,6 +64,8 @@ def _read() -> tuple[str | None, float, bool] | disk.Unreadable:
             "at": float() as at,
             "running": bool() as running,
         }:
+            if found and (found != unverified[1] or unverified[0] > clock()):
+                unverified = NEVER
             return found, at, running
         case _:
             return None, 0.0, False
@@ -99,14 +101,14 @@ def visitor(refusal: tuple[float, str] | None = None) -> str | None:
     if isinstance(kept, disk.Unreadable):
         return None
     found, at, _ = kept
-    if found is None or found == (refusal or _refusal())[1]:
+    if found is None or found in ((refusal or _refusal())[1], unverified[1]):
         return None
     return found if clock() - at < TRUST else None
 
 
 def refusal_stands(refusal: tuple[float, str] | None = None) -> bool:
     refusal = refusal or _refusal()
-    return clock() - refusal[0] < REFUSAL and visitor(refusal) is None
+    return clock() - max(refusal, unverified)[0] < REFUSAL and visitor(refusal) is None
 
 
 def _sweep() -> None:
@@ -179,11 +181,10 @@ def refresh() -> None:
     kept = _read()
     if not isinstance(kept, disk.Unreadable):
         found, at, running = kept
-        if found == refusal[1]:
+        if found in (refusal[1], unverified[1]):
             found = None
         wait = TIMEOUT if running else TRUST if found is not None else RETRY
-        age = clock() - at
-        if age < wait and (found is not None or age >= 0):
+        if (age := clock() - at) < wait and (found is not None or age >= 0):
             return
         if _write(None, clock(), running=True):
             start(lambda: attest(program))
@@ -191,9 +192,9 @@ def refresh() -> None:
     _tell_once("youtube.attest_file_held")
 
 
-def forget(asked: str, *, trusted: bool = True) -> None:
+def forget(asked: str, *, trusted: bool) -> None:
     """Serialize writers from the visitor check through the last rename attempt."""
-    global refused_here
+    global refused_here, unverified
     if not trusted:
         client.kept_music = None
     with contextlib.suppress(OSError), contextlib.ExitStack() as stack:
@@ -202,7 +203,9 @@ def forget(asked: str, *, trusted: bool = True) -> None:
             held = stack.enter_context(locked_file(lock, "a"))
         kept, now = _read(), clock()
         if isinstance(kept, disk.Unreadable):
-            if trusted or now - _refusal()[0] >= REFUSAL:
+            if trusted:
+                unverified = now, asked
+            elif now - _refusal()[0] >= REFUSAL:
                 refused_here = now, asked
             return
         found, at, _ = kept

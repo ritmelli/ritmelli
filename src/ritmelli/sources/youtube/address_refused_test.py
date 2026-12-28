@@ -65,11 +65,10 @@ def test_a_failed_read_preserves_the_refusal_and_the_next_visitor(
     monkeypatch: pytest.MonkeyPatch, now: list[float], attested_apart: edge.Begun
 ) -> None:
     edge.plant("attested-1", now[0])
-    attested.forget("attested-1")
+    attested.forget("attested-1", trusted=True)
     attested.refused_here = attested.NEVER
     now[0] += 1
-    with patch.object(attested, "place", wraps=attested.place) as held:
-        held.read_text.side_effect = [PermissionError, DEFAULT]
+    with patch.object(attested, "place", read_text=edge.disk_failed):
         attested.forget("visitor-1", trusted=False)
     assert attested.visitor() is None
     asked = youtube(monkeypatch, "visitor-1", usual=lambda: answer)
@@ -78,6 +77,8 @@ def test_a_failed_read_preserves_the_refusal_and_the_next_visitor(
         monkeypatch.setattr(attested, "edge", lambda program=program: program)
         for answer, result in ((FORBIDDEN, edge.FAST), (edge.USUAL, edge.USUAL)):
             attested.refused_here = attested.NEVER
+            with patch.object(attested, "place", read_text=edge.disk_failed):
+                attested.forget("attested-0", trusted=True)
             with patch.object(attested, "refusal_place", wraps=refusal) as held:
                 held.read_text.side_effect = [DEFAULT, PermissionError, DEFAULT]
                 assert streams(1) == {result["url"]}
@@ -89,9 +90,9 @@ def test_a_failed_read_preserves_the_refusal_and_the_next_visitor(
         attested.forget("visitor-1", trusted=False)
         assert attested.visitor() is None
         edge.plant("attested-2", now[0])
-        client.music()
-        attested.forget("attested-2")
-        assert attested.visitor() is None
+        music = client.music()
+        attested.forget("attested-2", trusted=True)
+        assert attested.visitor() is None and client.music() is music
     attested.refused_here = attested.NEVER
     assert attested.visitor() == "attested-2"
     now[0] += 900

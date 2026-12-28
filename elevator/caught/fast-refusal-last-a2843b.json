@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/sources/youtube/address_refused_test.py", "rule": "B007", "time": "2026-12-28T01:04:43+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/sources/youtube/attested_refused_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T02:24:24+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "39fc368e0918ed5b6a4e14dde69db9b363208a0632d5d186cbd3a52ccd7afc9b"
+  "fingerprint": "a42335e678bface0b0776a64fb52778640ddaa4ad7a122532e177d8f831c3148"
 }

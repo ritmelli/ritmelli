@@ -99,8 +99,7 @@ def test_where_each_visitor_is_refused_edge_waits_from_the_end_of_a_run(
     ):
         asked = youtube(monkeypatch)
         monkeypatch.setattr(attested, "edge", lambda program=program: program)
-        start = now[0] + 100_000
-        ran, fast_asked = list[float](), list[float]()
+        start, ran, fast_asked = now[0] + 100_000, list[float](), list[float]()
         for at in songs:
             now[0] = start + at
             asked.clear()
