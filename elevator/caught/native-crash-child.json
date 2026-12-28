@@ -1,7 +1,9 @@
 {
   "caught": [
     {"file": "src/ritmelli/machine/aftermath/crashes_child_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T16:04:13+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/machine/aftermath/crashes_child_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T16:36:16+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/machine/aftermath/crashes_child_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T16:36:16+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/aftermath/setup_log_test.py", "rule": "reportCallIssue", "time": "2026-12-28T16:49:11+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/aftermath/setup_log_test.py", "rule": "uv run pytest", "time": "2026-12-28T16:51:48+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "834e777c45054accc7271002eae44dd310d29000204eb593892750787b9702f3"
+  "fingerprint": "ef1fbee43bea8a38a6d5fccb50b5af8f8276b7238dc9265c32136242be187728"
 }

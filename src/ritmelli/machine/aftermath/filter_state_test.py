@@ -38,7 +38,7 @@ COUNTS = {
 
 def opening(app: Path) -> Reading:
     """The app opens. Its caller says when each turn comes."""
-    return Reading(app / "aftermath.json", Opening(app, app, Event()))
+    return Reading(app / "aftermath.json", Opening(app, Event()))
 
 
 @pytest.fixture

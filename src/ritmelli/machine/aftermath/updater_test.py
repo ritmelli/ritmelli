@@ -121,7 +121,7 @@ def test_a_state_swapped_for_a_bigger_one_as_it_opens_is_held_to_the_limit(
     """Windows refuses the swap of an open file, so it closes before the decoding."""
     bigger, next_ = tmp_path / "bigger", tmp_path / "next"
     small = state(tmp_path, LookupError(), nova={"versao": "x", "notas": "x"}, log="x")
-    app = Opening(tmp_path, tmp_path, mock.Mock())
+    app = Opening(tmp_path, mock.Mock())
     opened(tmp_path, None)
     for file in (tmp_path / "atualizacao" / run_state.NAME, next_):
         file.write_bytes(small)
@@ -166,5 +166,4 @@ def test_a_damaged_or_huge_state_is_an_error_of_the_read_and_tells_nothing_of_it
     assert "Secreto" not in str(recorded)
     (tmp_path / "unreadable/atualizacao" / run_state.NAME).mkdir(parents=True)
     with pytest.raises(OSError):
-        unread = Opening(tmp_path / "unreadable", tmp_path, mock.Mock())
-        readers["updater"](unread, None)
+        readers["updater"](Opening(tmp_path / "unreadable", mock.Mock()), None)

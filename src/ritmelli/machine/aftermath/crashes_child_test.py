@@ -178,7 +178,7 @@ def test_a_damaged_line_loses_only_itself_and_a_refused_journal_loses_no_crash(
         pc.turn()
     assert pc.recorded == []
     pc.patch.setattr(start, "readers", {"crashes": readers["crashes"]})
-    marks, opening = pc.logs / start.FILE, Opening(pc.logs, pc.logs, Event())
+    marks, opening = pc.logs / start.FILE, Opening(pc.logs, Event())
     pc.ran_before({}, T)
     start.Reading(marks, opening).turn()
     assert [r["where"] for r in pc.recorded] == ["aftermath.crashes"]

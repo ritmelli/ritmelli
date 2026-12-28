@@ -67,7 +67,7 @@ class PC:
     def turn(self) -> list[tuple[str, int, bool]]:
         """The app opens and the reader has one turn. Gives the crashes it told."""
         self.recorded.clear()
-        opening = Opening(Path(APP), self.logs, Event())
+        opening = Opening(Path(APP), Event(), self.logs)
         kept = readers["crashes"](opening, json.loads(self.bookmark))
         self.bookmark = json.dumps(kept)
         return [(r["process"], r["numbers"]["pid"], r["opens"]) for r in self.recorded]
@@ -105,7 +105,7 @@ def event(record: int, name: str = "ritmelli.exe") -> str:
 
 
 def retry_first_read(pc: PC, file: Path, *, reopen: bool) -> None:
-    opening = Opening(Path(APP), pc.logs, Event())
+    opening = Opening(Path(APP), Event(), pc.logs)
     reading = start.Reading(file, opening)
     pc.recorded.clear()
     pc.windows = log = Wevtapi(None)
