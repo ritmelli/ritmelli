@@ -33,5 +33,5 @@
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T10:38:38+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T11:07:12+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "58966e0855ed53c2ce3fcaf4d6ce11e6d71f93c099d869ef7c9d614de25e048e"
+  "fingerprint": "f20b0f57b8c61ade4f1b455dbb4aa6d4a84888fa7bf5a092903c1f7e41380536"
 }

@@ -17,24 +17,24 @@ from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
 from ritmelli.ports.session.commands import Broken, Commands
+from ritmelli.ports.session.relay_test import FROM_PC
 
 
 def error(key: str, **params: str) -> dict[str, Any]:
     return {"error": {"key": key, "params": params}}
 
 
-DONE: dict[str, Any] = {"ok": True, "rev": 10**6, "data": {"title": "One"}, "later": 1}
+DONE: dict[str, Any] = {"ok": True, "rev": 10**6, "data": {"title": "One"}}
 FOLDER = r"C:\Collections\PrivatePlaylist"
 FAILED: Any = (OSError(FOLDER), ServerDisconnectedError(FOLDER), Exception(FOLDER), {})
 CUT = (RuntimeError("answered"), ValueError(), 0, TimeoutError(), ClientPayloadError())
 TEXTS = ("", "now", " tre\u0302s É 歌🎵 \t<\"&'%41?/>1 ", "https://três É\n" * 400)
 JSON: Any = (None, False, True, 0, 0.43, 9**9, -2 / 3, *TEXTS, [{}, 1], {}, {"a": []})
-FOUND = {"outcome": "playing_now", "title": "Three", "position": None}
 TITLES = ("One", " Two\nÉ 歌🎵 \t<\"&'%41?/>1 ", "", "goNe" * 999)
 AWAY = error("session.app_away")
 ASKED: Any = (
     ("request", {}, error("kernel.bad_argument")),
-    ("request", {"text": "three"}, {"data": FOUND}),
+    ("request", {"text": "three"}, {"data": FROM_PC["a reply with data"]["data"]}),
     ("skip", {}, error("kernel.effect_failed")),
     *(("skip", {}, error("queue.play_failed", title=t)) for t in TITLES[1:3]),
     ("skip", {}, error("queue.audio_missing", title=TITLES[3])),
@@ -51,7 +51,7 @@ NEVER_OFFERED = ("../play", "SKIP", " skip", "", *("skip" + c for c in " \n\0/")
 NAMES = (*OFFERED, *NEVER_OFFERED, "warm-up", "skip?a", "%73kip")
 ARGS = [(k, v) for k in "T exact_title id level mode qid text to".split() for v in JSON]
 ARGS.extend([("db", 9.0), ("ms", -9)])
-ONE: dict[str, dict[str, object]] = {"request": {"text": "three", "another": True}}
+ONE: dict[str, dict[str, object]] = {"request": {"text": FOLDER, "another": True}}
 ONE.update(volume={"step": "down"}, previous={"track": True})
 ONE["play"] = {"id": "r1", "start": 2, "resume": True, "repeat": True, "on_top": False}
 TWO: dict[str, dict[str, object]] = {"request": {"text": "three", "mode": "queue"}}
@@ -78,7 +78,7 @@ def heard(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> li
     for name, args, part in ASKED:
         monkeypatch.setattr(REGISTRY.commands[name], "EXAMPLE", args)
         answer = sent(app, name, [(Role.REMOTE, "")])[0][1]
-        real.append((answer | {"rev": 9 * answer["rev"]}, part))
+        real.append((answer | {"rev": 9 * answer["rev"], "later": 1}, part))
     return [*real, *((e, AWAY) for e in (*FAILED, *CUT))]
 
 
@@ -95,7 +95,8 @@ async def taken(post: Mock, say: AsyncMock, *steps: tuple[str, str] | int) -> li
                 now.return_value = step
                 await asyncio.sleep(0)
             else:
-                child.take({"id": step[0], "name": step[1], "args": {"text": FOLDER}})
+                args = {} if step == ("-1", "volume") else ONE.get(step[1], {})
+                child.take({"id": step[0], "name": step[1], "args": args})
     assert rate.call_count == post.call_count
     return [(c.args[2], c.args[0]) for c in post.call_args_list]
 
@@ -129,6 +130,11 @@ def test_an_id_has_1_to_64_of_the_characters_allowed(recorded: Any, capfd: Any) 
 def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
     v, req = [(str(i), "volume") for i in range(524)], [(i, "request") for i in "bcdef"]
     s0, s1, a, s, z = [(i, "skip") for i in ("s0", "s1", "a", "s", "z")]
+    post, out = AsyncMock(side_effect=[OSError] * 500 + [DONE, DONE]), AsyncMock()
+    denied, pause = [(f"n{i}", "stop") for i in range(500)], ("p", "pause")
+    burst = *v[:500], a, *denied[:499], pause, denied[-1], z
+    assert asyncio.run(taken(post, out, *burst)) == [*v[:500], a, pause]
+    assert [c.args[0]["ok"] for c in out.call_args_list[-3:]] == [True, False, False]
     start, x = (*v[:8], s0, 10, *v[8:16]), ("x", "volume")
     fill = *req, *v[16:513], 11, a, s, ("last", "stop"), a, x, 12, x, a
     wait = *fill, 120, ("over", "stop"), 121, s0, 240, z, 360, z, 400, a, 481
@@ -148,19 +154,19 @@ def test_a_burst_preserves_both_successful_and_refused_skips() -> None:
 
 
 @pytest.mark.parametrize("failure", [ConnectionResetError, ClientPayloadError])
-def test_keep_500_completed_and_500_refused(failure: type[Exception]) -> None:
-    empty, done = reply("s", 3, error("queue.empty")), AsyncMock(return_value=DONE)
+def test_keep_completed_and_refused_history(failure: type[Exception]) -> None:
+    empty, bad = reply("s", 3, error("queue.empty")), reply("-1", 7, ASKED[-1][2])
     first = [failure, asyncio.sleep(0, empty), asyncio.Event().wait()]
-    post = Mock(side_effect=(first.pop() if first else done() for _ in range(507)))
+    done = AsyncMock(side_effect=[DONE, bad] + [DONE] * 503)
+    post = Mock(side_effect=(first.pop() if first else done() for _ in range(508)))
     skips, no = [(i, "skip") for i in "sla"], [(f"no{n}", "stop") for n in range(501)]
-    ran = ("held", "request"), *skips, *((f"r{n}", "volume") for n in range(500))
-    say = AsyncMock(side_effect=Mock(return_value=None))
-    more = [(i, "volume") for i in "v held r1 no1 r0 no0".split()]
-    full = *no[:499], 60, *ran[:2], no[499], 62, 121, *ran[2:], 181, *skips
-    end = 182, skips[0], *more[:3], 241, *skips[1:], more[4], 3600, no[-1], *more[3::2]
+    ran = ("held", "request"), *skips, *((str(i), "volume") for i in range(-1, 500))
+    say, more = AsyncMock(), [(i, "volume") for i in "v held 1 no1 0 no0".split()]
+    full = *no[:499], 60, *ran[:2], no[499], 62, 121, *ran[2:], 181, *ran[1:5]
+    end = 182, skips[0], *more[:3], 241, *ran[2:5], more[4], 3600, no[-1], *more[3::2]
     assert asyncio.run(taken(post, say, *full, *end)) == [*ran, more[0], *more[-2:]]
     saved = empty, reply("l", 501, AWAY), reply("a", 10**6, {"data": {"title": "One"}})
-    assert all(say.mock_calls.count(call(r)) == 3 for r in saved)
+    assert all(say.mock_calls.count(call(r)) == 3 for r in (*saved, bad))
 
 
 class Session(Commands):
@@ -203,16 +209,16 @@ class Session(Commands):
             raise ConnectionResetError
         self.ended.add(asyncio.current_task())
 
-    def step(self) -> tuple[str, object]:
+    def step(self) -> str:
         draw, now = self.draw, self.now
         if (kind := draw.choice(STEPS)) == "end":
             id_ = draw.choice([*self.running, IDS[self.newest + 1]])
             self.ending[id_] = draw.choice(self.answers)
-            return kind, (id_, self.ending[id_])
+            return kind
         if kind in CHANGES:
             now[kind] = draw.choice(CHANGES[kind])
             self.allow(iter(now["offered"]))
-            return kind, now[kind]
+            return kind
         self.newest += draw.random() < 0.6
         id_ = IDS[self.newest - draw.choice((0, draw.randrange(16)))]
         name, kw = draw.choice(NAMES), dict(draw.sample(ARGS, draw.randrange(16)))
@@ -225,7 +231,7 @@ class Session(Commands):
             message |= draw.choice([{}, *({field: v} for v in (*wrong, *own))])
         requests = [*self.running.values()].count("request")
         full = requests >= 2 if name == "request" else len(self.running) - requests >= 3
-        kept = [*self.ran[::-1][: self.kept], *self.refused[::-1][: self.kept]]
+        kept = self.ran[-self.kept :] + self.refused[-self.kept :]
         again = [call.said(each) for each in kept if each["id"] == id_]
         absent = reply(id_, now["rev"], error("session.not_offered"))
         many = reply(id_, now["rev"], error("session.too_many"))
@@ -248,19 +254,18 @@ class Session(Commands):
         except Exception as raised:
             self.got.raised(type(raised), raised.args, isinstance(raised, ValueError))
         assert str(given) == str(message)
-        return rule, message
+        return rule
 
     async def sequence(self) -> list[str]:
         loop, seed, broke = asyncio.get_running_loop(), self.seed, set[str]()
         loop.set_exception_handler(lambda _, e: broke.add(repr(e.get("exception"))))
-        idle, log = (seed % 2 == 0, seed % 4 < 2), list[tuple[str, object]]()
+        idle, log = (seed % 2 == 0, seed % 4 < 2), list[str]()
         while seed and (len(log) < 150 or (not self.running, not self.waiting) != idle):
             log.append(self.step())
             await self.until(lambda: True)
-            where = f"seed {seed}, step {len(log)}, after {log[:-6:-1]}"[:3000]
-            assert str([*self.got.mock_calls]) == str(self.expected), where
+            assert str([*self.got.mock_calls]) == str(self.expected), (seed, len(log))
             assert len(asyncio.all_tasks()) == 1 + len(self.running) + self.waiting
-            assert len(self.ended) < 60, where
+            assert len(self.ended) < 60, seed
             self.got.reset_mock()
             self.expected.clear()
         self.ending |= dict.fromkeys(self.running, self.answers[0])
@@ -271,7 +276,7 @@ class Session(Commands):
         left = [*self._running, *self.got.mock_calls, *self.ended, *asyncio.all_tasks()]
         assert left == [asyncio.current_task()] and broke <= {"ConnectionResetError()"}
         await self.close()
-        return [kind for kind, _ in log]
+        return log
 
 
 @patch.multiple("time", monotonic=HOURS, time=HOURS, perf_counter=HOURS)

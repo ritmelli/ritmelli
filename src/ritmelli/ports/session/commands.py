@@ -20,8 +20,7 @@ type Rev = Callable[[], int]
 type Allows = Callable[[str], bool]
 
 
-class Broken(ValueError):
-    """The relay broke the protocol: the link closes with 4400."""
+class Broken(ValueError): ...
 
 
 def _refused(key: str, rev: object, params: Mapping[str, object], /) -> Reply:
@@ -49,14 +48,13 @@ class Commands:
         self._offered, self._running = frozenset[str](), dict[str, str]()
         self._ran, self._refusals = dict[str, Reply](), dict[str, Reply]()
         self._protected: dict[str, tuple[float, Reply]] = {}
-        self._skips: dict[str, tuple[float, Reply]] = {}
+        self._replays: dict[str, tuple[float, Reply]] = {}
         self._tasks, self._closed = set[asyncio.Task[None]](), False
 
     def allow(self, names: Iterable[str]) -> None:
         self._offered = frozenset(names)
 
     def take(self, message: Mapping[str, Any]) -> None:
-        """When refusals fill the history, protect even unrecorded ids until quiet."""
         if self._closed:
             return
         match message:
@@ -68,7 +66,7 @@ class Commands:
             return
         reply = self._ran.get(id_, self._refusals.get(id_))
         loop, due = asyncio.get_running_loop(), self._protected
-        for saved in (self._skips, due):
+        for saved in (self._replays, due):
             while (old := next(iter(saved), "")) and saved[old][0] < loop.time():
                 del saved[old]
             reply = saved[id_][1] if id_ in saved else reply
@@ -108,7 +106,6 @@ class Commands:
         finally:
             del self._running[id_]
         kept = _keep(self._ran, id_, reply)
-        if not kept["ok"] or name == "skip":
-            saved = self._skips if kept["ok"] else self._protected
-            saved[id_] = asyncio.get_running_loop().time() + LOST_S, kept
+        if name == "skip" or not kept["ok"]:
+            self._replays[id_] = asyncio.get_running_loop().time() + LOST_S, kept
         await self._say(kept)
