@@ -52,6 +52,12 @@ def album_songs(albums: Iterable[AlbumTrack], /) -> tuple[str, ...]:
     return tuple(key for track in tracks for key in songs(track))
 
 
+def song_keys(
+    known: dict[str, AlbumTrack | None], ref: str, item: Entry | Track, /
+) -> tuple[str, ...]:
+    return songs(item) + album_songs(matches(known, ref).values())
+
+
 def held_items(state: State, /) -> tuple[Entry | Track, ...]:
     track = state[PlaybackState].track
     return (*state[QueueState].items, *((track,) if track else ()))
@@ -65,9 +71,8 @@ def held_songs(state: State, /) -> set[str]:
 def leave_out_songs(state: State, items: Iterable[Entry | Track], /) -> State:
     known, heard = lookups(state), list[str]()
     for each in items:
-        heard += songs(each)
         video = video_of(state, video_left(state, each.ref), each.video)
-        heard += album_songs(matches(known, video).values())
+        heard += song_keys(known, video, each)
     return remember_songs(state, heard)
 
 

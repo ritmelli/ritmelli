@@ -14,12 +14,14 @@ def left_out(state: State, /) -> set[str]:
 def known_songs(state: State, /, *, for_lookup: bool = False) -> set[str]:
     kinds = {each.hit.ref: each.kind for each in state[AutoplayState].found}
     songs = {ref for ref, kind in kinds.items() if kind == "song"}
-    if not for_lookup:
-        mix = (ref for ref, kind in kinds.items() if kind is None)
-        songs.update(ref for ref in mix if played(state, ref))
     for each in state[QueueState].items:
         video = video_of(state, each.ref)
         saved = each.ref != video and video not in kinds
         if each.similar and (each.kind == "song" or saved):
             songs.add(video)
+        if each.pinned:
+            kinds.setdefault(video, each.kind)
+    if not for_lookup:
+        mix = (ref for ref, kind in kinds.items() if kind is None)
+        songs.update(ref for ref in mix if played(state, ref))
     return songs
