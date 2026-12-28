@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from ritmelli.audio.effects import LoadDeck, PlayQuickSound
+from ritmelli.audio.effects import LoadDeck, PlayQuickSound, SwapStream
 from ritmelli.features.library.ops.let_go import Located
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.on_audio_found import audio_found
@@ -23,7 +23,9 @@ FILE = AudioFound(FindAudio("r1"), "library/one.webm")
 STREAM = Resolved(Resolve("youtube:zyxwvutsrqp", lane="deck.load"), "https://e.com/2")
 
 
-def on_top(library: LibraryState, found: AudioFound) -> tuple[State, PlayQuickSound]:
+def on_top(
+    library: LibraryState | State, found: AudioFound
+) -> tuple[State, PlayQuickSound]:
     play = run(library, Play(found.of.record, on_top=True))
     find = play.effects[0]
     assert isinstance(find, FindAudio)
@@ -31,6 +33,13 @@ def on_top(library: LibraryState, found: AudioFound) -> tuple[State, PlayQuickSo
     sound = playing.effects[0]
     assert isinstance(sound, PlayQuickSound)
     return playing.state, sound
+
+
+def swapped(state: State, found: AudioFound) -> State:
+    find = replace(found.of, lane="playback.swap")
+    playing = audio_found(state, replace(found, of=find))
+    assert isinstance(playing.effects[0], SwapStream)
+    return playing.state
 
 
 def test_play_stream_loads_from_the_anchor_with_repeat_in_the_deck_lane() -> None:

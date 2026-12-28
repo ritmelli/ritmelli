@@ -11,10 +11,10 @@ from ritmelli.features.library.on_downloaded_deck_test import RECORD, SAVED, TWO
 from ritmelli.features.library.on_file_released import file_released
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.ops.analysis_ended import analysis_ended
-from ritmelli.features.library.ops.download import download
+from ritmelli.features.library.ops.download import download, running
 from ritmelli.features.library.ops.let_go import Located, let_go
 from ritmelli.features.library.state import DownloadAsked, LibraryState
-from ritmelli.features.playback.ops.play_stream import play_stream
+from ritmelli.features.playback.ops.play_stream_test import swapped
 from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import PlaybackState, QuickSound, Track
 from ritmelli.kernel import Outcome, State
@@ -75,11 +75,11 @@ def test_a_stopped_deck_releases_before_or_after_the_lookup_and_expiry() -> None
 def _delete_both_formats(deck: PlaybackState) -> State:
     start = State().put(LibraryState((RECORD,))).put(deck)
     first = audio_found(run(start, Delete("two")).state, FOUND).state
-    saved = downloaded(first, replace(TWO, file="two.m4a")).state
+    saving = running(first, TWO.of.ref, "Two")
+    saved = downloaded(saving, replace(TWO, file="two.m4a")).state
     if deck.on_top:
-        track = Track("shelf:two", "Two")
-        loading = replace(deck, track=track, status="loading", starting=True)
-        playing = play_stream(saved.put(loading), M4A).state
+        stream = replace(deck, track=Track(TWO.of.ref, "Two"), status="playing")
+        playing = swapped(saved.put(stream), M4A)
         early = file_released(playing, FileReleased(M4A.stream))
         assert early == Outcome(playing.put(saved[LibraryState]))
         saved = playing
@@ -112,7 +112,16 @@ def test_a_format_change_keeps_the_input_even_when_the_lookup_finishes_late() ->
     known = audio_found(done.state, FOUND).state
     assert waited(known, DUE).effects == (DUE.of,)
     assert file_released(known, FileReleased(FOUND.stream)) == Outcome(known)
-    assert downloaded(known, TWO).effects == (SAVED,)
+    link = "youtube:https://example.com/live"
+    job = DownloadAudio(link, link)
+    late = replace(TWO, of=job, file="two.m4a")
+    duplicate = downloaded(running(known, link, "New"), late)
+    assert duplicate.effects == (disk.SaveShelf((RECORD,), ended=(link,)),)
+    assert duplicate.state[LibraryState].downloads[0].status == "done"
+    ready = analysis_ended(duplicate.state, "two").state
+    copy = disk.AudioFile("two", late.file)
+    discard = disk.SaveShelf((RECORD,), (copy,), lane=DUE.of.lane)
+    assert waited(ready, DUE).effects == (discard, FREE, AFTER)
     idle = analysis_ended(known, "two").state
     assert waited(idle, DUE).effects == (FREE, AFTER)
 
@@ -170,16 +179,16 @@ def test_a_transfer_after_undo_and_another_delete_is_reused_or_cleaned_up() -> N
     assert waited(reused.state, DUE).effects == (FREE, OTHER, AFTER)
     renewed, _ = download(finished.state, job.ref, "New")
     done = downloaded(renewed, TWO)
-    assert waited(done.state, DUE).effects == (
-        disk.SaveShelf((RECORD,), (copy,)),
-        FREE,
-        AFTER,
-    )
+    queued = waited(done.state, DUE)
+    discard = disk.SaveShelf((RECORD,), (copy,), lane=DUE.of.lane)
+    assert queued.effects == (discard, FREE, AFTER)
+    acknowledged = audio_found(queued.state, replace(FOUND, of=AFTER))
+    assert acknowledged.state[LibraryState].removed == ()
     progress = DownloadProgressed(job.job, 0.87)
     assert download_progressed(start, progress) == Outcome(start)
     again, sent = download(start, job.ref, "New")
     assert sent == (disk.SaveShelf((), asked=(DownloadAsked(job.ref, "New"),)),)
-    running = download_progressed(again, progress).state
-    assert running[LibraryState].downloads[0].progress == progress.progress
-    saved = downloaded(running, late).state[LibraryState]
+    progressed = download_progressed(again, progress).state
+    assert progressed[LibraryState].downloads[0].progress == progress.progress
+    saved = downloaded(progressed, late).state[LibraryState]
     assert saved.shelf == (RECORD,) and saved.downloads[0].status == "done"

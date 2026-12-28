@@ -17,7 +17,8 @@
     {"file": "lock-head/values_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
     {"file": "lock-head/values_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
     {"file": "lock-head/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
-    {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"}
+    {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T08:45:01+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/library/on_file_released_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T10:46:44+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "a85d780fec64c6a72dbc2fdec687ce738d84b744a732adb5d5314255ecca361e"
+  "fingerprint": "c4f34ecd6af2e02e6e5b54d9b17faba21ffc1e3a8a0bb771aba4ea6285c54eb7"
 }

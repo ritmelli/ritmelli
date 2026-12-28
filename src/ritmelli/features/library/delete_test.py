@@ -7,6 +7,7 @@ from ritmelli.features.library.on_audio_found import audio_found
 from ritmelli.features.library.on_file_released import file_released
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.ops.let_go import Located, let_go
+from ritmelli.features.library.restore import Restore
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.library.tuning import KEPT_AFTER_DELETE
 from ritmelli.features.playback.ops.load import load
@@ -101,6 +102,17 @@ def test_a_record_on_top_waits_for_the_sound_and_each_keeps_its_place() -> None:
     quiet = file_released(ended, FileReleased(found.stream))
     deleted = DeleteAudio("r2", False, lane=timer.lane)
     assert waited(quiet.state, Waited(timer, "later")).effects[0] == deleted
+    stopped_first, _ = stopped(gone)
+    free = file_released(stopped_first, FileReleased(found.stream))
+    restored = run(free.state, Restore(long.id))
+    again, _ = on_top(restored.state, found)
+    second = run(again, Delete(long.id))
+    closing, _ = stopped(second.state)
+    known = audio_found(closing, found).state
+    busy = waited(known, Waited(timer, "now"))
+    assert busy.effects == (timer,)
+    released = file_released(busy.state, FileReleased(found.stream))
+    assert waited(released.state, Waited(timer, "later")).effects[0] == deleted
     third = replace(WAIT, lane="library.removed:r3")
     last = Located(THREE, ("r1", "r2"), looking=1)
     off_both = LibraryState((ONE, TWO), removed=(last,))

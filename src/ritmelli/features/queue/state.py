@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
-from ritmelli.features.library.state import Tempo
+from ritmelli.features.library.state import Record, Tempo
 from ritmelli.features.playback.state import Track
-from ritmelli.kernel import Event, Role, shown, slice_, unseen
+from ritmelli.kernel import Event, Message, Role, shown, slice_, unseen
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,13 @@ class DeckAsked(Event, feature="queue"):
     start: float
     repeat: bool
     paused: bool = False
+
+
+@dataclass(frozen=True)
+class RecordReady(Event, feature="queue"):
+    ref: str
+    record: Record
+    refusal: Message | None
 
 
 @dataclass(frozen=True)

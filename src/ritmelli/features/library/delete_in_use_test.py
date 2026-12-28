@@ -8,6 +8,7 @@ from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.ops.analysis_ended import analysis_ended
 from ritmelli.features.library.ops.let_go import let_go
 from ritmelli.features.library.state import LibraryState
+from ritmelli.features.library.tuning import KEPT_AFTER_DELETE
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Effect
@@ -42,10 +43,6 @@ def test_an_early_end_of_analysis_keeps_the_file_until_undo_expires() -> None:
     ended = analysis_ended(known, "r3")
     assert let_go(known).effects == ended.effects == ()
 
-    def by(second: float) -> tuple[Effect, ...]:
-        if timer.seconds > second:
-            return ended.effects
-        return waited(ended.state, Waited(timer, "now")).effects
-
-    assert by(59) == ()
-    assert by(60)[0] == DeleteAudio("r3", False, lane=timer.lane)
+    assert 0 < timer.seconds == KEPT_AFTER_DELETE
+    expired = waited(ended.state, Waited(timer, "now"))
+    assert expired.effects[0] == DeleteAudio("r3", False, lane=timer.lane)

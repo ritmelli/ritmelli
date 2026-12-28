@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.library.ops.left_to_file import left_to_file
-from ritmelli.features.library.ops.let_go import pending, release
+from ritmelli.features.library.ops.let_go import SAVE, pending, release
 from ritmelli.features.library.state import (
     Download,
     DownloadAsked,
@@ -13,7 +13,7 @@ from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.kernel import Effect, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import DownloadAudio
-from ritmelli.storage.effects import SaveShelf
+from ritmelli.storage.effects import FindAudio, SaveShelf
 
 
 def running(state: State, ref: str, label: str, /) -> State:
@@ -36,7 +36,8 @@ def take_transfer(state: State, ref: str, /) -> tuple[State, Record | None]:
 
 
 def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect, ...]]:
-    """One that runs already goes on, and its starts count again."""
+    """A running transfer continues. If storage could already be discarding a copy,
+    the lookup waits behind that write before the next transfer can reuse its file."""
     if shelved(state, ref.removeprefix("youtube:")):
         return state, ()
     library = state[LibraryState]
@@ -49,13 +50,15 @@ def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect
     if transfer:
         return running(state, ref, label), (saved,)
     removed = pending(library)
+    lane = f"{SAVE}{ref}" if removed else None
+    job: Effect = DownloadAudio(ref, ref, lane=lane)
     waits: list[Wait] = []
     for key, each in removed.items():
+        if each.discarding:
+            job = FindAudio(key, lane=lane)
         waits.extend(Wait(0.0, lane=release(s).lane) for s in each.streams)
         if each.phase == "queued":
             removed[key] = replace(each, phase="waiting")
             waits.append(Wait(KEPT_AFTER_DELETE, lane=f"library.removed:{key}"))
     held = state.put(replace(library, removed=tuple(removed.values())))
-    lane = f"library.save:{ref}" if removed else None
-    job = DownloadAudio(ref, ref, lane=lane)
     return running(held, ref, label), (*waits, saved, job)

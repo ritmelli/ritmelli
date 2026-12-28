@@ -7,6 +7,7 @@ from ritmelli.features.library.state import LibraryState, Removed
 from ritmelli.features.library.tuning import KEPT_AFTER_DELETE
 from ritmelli.kernel import Effect, Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait
+from ritmelli.sources.effects import DownloadAudio
 from ritmelli.storage.effects import (
     AudioFile,
     AudioFound,
@@ -15,6 +16,8 @@ from ritmelli.storage.effects import (
     FindAudio,
     SaveShelf,
 )
+
+SAVE = "library.save:"
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,7 @@ class Located(Removed):
     readers: tuple[str, ...] = ()
     transfer: str | None = None
     copy: AudioFile | None = None
+    discarding: bool = False
 
 
 def release(stream: str) -> AudioReleased:
@@ -50,6 +54,9 @@ def opened(state: State, found: AudioFound, /) -> State:
 
 
 def located(state: State, find: FindAudio, stream: str = "") -> Outcome[Result]:
+    if find.lane and find.lane.startswith(SAVE):
+        ref = find.lane.removeprefix(SAVE)
+        return Outcome(state, (DownloadAudio(ref, ref, lane=find.lane),))
     library = state[LibraryState]
     rows = pending(library)
     key = find.record
@@ -95,13 +102,13 @@ def let_go(state: State, due: Wait | None = None, /) -> Outcome[Result]:
         on_shelf = played(state, ref)
         if each.copy:
             if on_shelf:
-                effects.append(SaveShelf(library.shelf, (each.copy,)))
+                effects.append(SaveShelf(library.shelf, (each.copy,), lane=lane))
+                each = replace(each, discarding=True)
             else:
                 saved = SaveShelf((*library.shelf, each.record), (each.copy,))
                 effects.extend((DeleteAudio(record, True), saved, FindAudio(record)))
                 effects.append(SaveShelf(library.shelf))
-                each = replace(each, looking=each.looking + 1)
-            each = replace(each, copy=None)
+                each = replace(each, looking=each.looking + 1, copy=None)
         if not on_shelf:
             effects.append(DeleteAudio(record, busy, lane=lane))
         if not busy:
