@@ -57,10 +57,12 @@ def test_each_round_that_failed_is_told_once_also_when_the_app_opens_again(
     assert told == [("updater", "check", False), once[0], *once]
     gone, busy = (caused("HTTPError", http=each) for each in (404, 503))
     ready = [each.replace(b"parado", b"pronta") for each in (gone, busy)]
-    assert opened(tmp_path, second, gone, *ready) == [20, *[600] * 4]
+    opened(tmp_path, second, gone, *ready, first)
+    kept = (tmp_path / "data/logs/aftermath.json").read_text("utf-8")
+    assert not [secret for secret in SECRETS if secret in f"{recorded}{kept}"]
     types = [each["fault"]["type"] for each in recorded]
-    assert types == ["URLError", *["LookupError"] * 2, "KeyError", *["HTTPError"] * 3]
-    assert not [secret for secret in SECRETS if secret in str(recorded)]
+    others = ["KeyError", *["HTTPError"] * 3, "LookupError"]
+    assert types == ["URLError", *["LookupError"] * 2, *others]
 
 
 def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(

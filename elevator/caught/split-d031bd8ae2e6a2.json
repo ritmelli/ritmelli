@@ -1,0 +1,26 @@
+{
+  "caught": [
+    {"file": "origin/main/src/ritmelli/audio/lap_test.py", "rule": "reportIncompatibleMethodOverride", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/machine/aftermath/start.py", "rule": "reportArgumentType", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/reports/installation_test.py", "rule": "reportCallIssue", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/reports/sender_test.py", "rule": "reportCallIssue", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/reports/sender_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/reports/sender_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/transports/run_data_test.py", "rule": "reportCallIssue", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/src/ritmelli/transports/run_home_test.py", "rule": "reportCallIssue", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/I001/pr54.py", "rule": "reportUnusedImport", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/I001/pr68.py", "rule": "reportUnusedImport", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr250.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr250.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr250.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr284.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr284.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/TID251/pr284.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr334.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUndefinedVariable", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T18:46:20+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/aftermath/updater_failing_test.py", "rule": "json-round-trip", "time": "2026-12-28T18:46:45+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "7f183682d9f8702d71675d83ce5072fb3565990c32e07b3870b3762ddc69e858"
+}
