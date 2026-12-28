@@ -1,32 +1,27 @@
-from pathlib import Path
-from unittest.mock import patch
-
 import numpy as np
 import pytest
 
 from ritmelli.audio import effects as fx
 from ritmelli.audio.messages import BLOCK, RATE
 from ritmelli.audio.run import meter, mute_voice, send_voice_preset
-from ritmelli.ports.sound_device import effects, start
+from ritmelli.audio.tuning import RING_RETRY_S
+from ritmelli.ports.sound_device import effects, tuning
 from ritmelli.ports.sound_device.reopen_ring_test import BACK, LOST, Game
 from ritmelli.ports.sound_device.reopen_ring_test import game as game
 from ritmelli.ports.sound_device.start_test import layout as layout
-from ritmelli.ports.sound_device.tuning import PRESET_AGAIN_MS, PRESET_ASKS
-from ritmelli.ports.sound_device.wasapi_test import REFUSED
 
 ECHO = fx.SendVoicePreset(b"echo", b"app")
-OFF = fx.SendVoicePreset(b"", b"")
+WAIT = int(tuning.PRESET_WAIT_MS)
 
 
 def test_an_effect_retries_and_mic_input_survives_a_move(game: Game) -> None:
-    ring, echo = game.record, ECHO
+    ring, echo = game.record[0], ECHO
     ring["voz_taxa"] = RATE
     assert game.told(1) == [fx.MicRateChanged(RATE), BACK]
-    failed = effects.DevicesFailed(game.request, REFUSED)
     for _ in range(2):
-        assert game.reopen(game.lap, None) == [failed]
+        assert game.refuse("devices.choose_headphones", game.lap) == []
     send_voice_preset(echo, game.posted.append)
-    game.slots["lido"][0] = ring["escrito"][0]
+    game.slots["lido"][0] = ring["escrito"]
     assert game.lap() == game.lap() == 1
     ring["preset_feito"] = ring["preset_seq"]
     assert game.told(0) == [fx.VoicePresetTaken(echo, 0, "none"), LOST]
@@ -41,39 +36,25 @@ def test_an_effect_retries_and_mic_input_survives_a_move(game: Game) -> None:
     send_voice_preset(echo, game.posted.append)
     game.lap()
     asked = list[int]()
-    gap, window = int(PRESET_AGAIN_MS), game.layout.constants["MICFX_APP_MS"]
+    gap, window = int(tuning.PRESET_AGAIN_MS), game.layout.constants["MICFX_APP_MS"]
     for ms in (0, gap - 1, 1, *[gap] * (window // gap - 1)):
         game.slots["batida"] += ms
         game.lap()
-        asked.append(int(ring["preset_seq"][0]))
-    last = 2 * (int(PRESET_ASKS) - 1)
+        asked.append(int(ring["preset_seq"]))
+    last = 2 * (int(tuning.PRESET_ASKS) - 1)
     assert asked == [0xFFFFFFFE, 0xFFFFFFFE, *range(2, last + 1, 2), last]
-    assert ring["preset"][0][: ring["preset_n"][0]].tobytes() == b"echo"
+    assert ring["preset"][: ring["preset_n"]].tobytes() == echo.data
+    ring["preset_feito"] = asked[0]
+    assert game.told(0) == [] and ring["sem_voz"] == 0
     ring["preset_erro"], ring["preset_feito"] = 3, ring["preset_seq"]
     assert game.told(0) == [fx.VoicePresetTaken(echo, 3, "chain")]
-    assert ring["sem_voz"][0] == 1
-    game.slots["batida"] += 2000
-    assert game.told(0) == [] and ring["sem_voz"][0] == 1
-
-
-def test_a_new_choice_stops_retries_before_the_mixer_can_render(game: Game) -> None:
-    ring = game.record[0]
-    send_voice_preset(ECHO, game.posted.append)
-    assert game.lap(1) == 1 and game.told(1, 0, 2) == [BACK]
-    send_voice_preset(OFF, game.posted.append)
-    for ms in (0, 50, 50, 50):
-        game.slots["batida"] += ms
-        assert game.lap() == 2 and ring["preset_seq"] == 2
-    assert game.told(0, 0, 0) == [LOST] and game.told(0) == []
-    assert (ring["preset_seq"], ring["preset_n"]) == (4, 0)
-    ring["preset_feito"] = 4
-    assert game.told(0) == [fx.VoicePresetTaken(OFF, 0, "none")]
+    assert ring["sem_voz"] == 1
+    game.slots["batida"] += WAIT
+    assert game.told(0) == [] and ring["sem_voz"] == 1
 
 
 @pytest.mark.parametrize("paused", [True, False])
-def test_an_unanswered_effect_cannot_reach_a_late_reader(
-    game: Game, paused: bool
-) -> None:
+def test_a_late_reader_cannot_take_an_expired_effect(game: Game, paused: bool) -> None:
     ring = game.record[0]
     for _ in range(2):
         assert game.refuse("devices.choose_headphones") == []
@@ -81,9 +62,8 @@ def test_an_unanswered_effect_cannot_reach_a_late_reader(
         assert game.told(1, 0, 2) == [BACK]
     send_voice_preset(ECHO, game.posted.append)
     mute_voice(fx.MuteVoice(on=True), game.posted.append)
-    game.lap()
-    game.lap()
-    game.slots["batida"] += 1999
+    assert game.lap() == game.lap() == (2 if paused else 0)
+    game.slots["batida"] += WAIT - 1
     assert game.told(int(paused)) == []
     last = int(ring["preset_seq"])
     assert (last, ring["preset_n"]) == ((0, 0) if paused else (4, len(ECHO.data)))
@@ -96,36 +76,40 @@ def test_an_unanswered_effect_cannot_reach_a_late_reader(
     game.slots["batida"] += 9000
     ring["preset_feito"] = ring["preset_seq"]
     assert game.told(0, 0, 0) == ([LOST] if paused else []) and game.told(1) == [BACK]
-    assert (ring["preset_n"], ring["sem_voz"]) == (0, 1)
-    assert game.closed == 0
+    assert (ring["preset_n"], ring["sem_voz"], game.closed) == (0, 1, 0)
 
 
-def test_a_new_choice_has_its_own_deadline(game: Game) -> None:
+@pytest.mark.parametrize("game", ["unmapped"], indirect=True)
+@pytest.mark.parametrize("when", ["pending", "answered", "replaced"])
+def test_mapping_keeps_the_current_deadline(game: Game, when: str) -> None:
     ring = game.record[0]
-    send_voice_preset(ECHO, game.posted.append)
-    game.lap()
-    game.slots["batida"] += 1999
-    next_effect = fx.SendVoicePreset(b"new", b"other")
-    send_voice_preset(next_effect, game.posted.append)
-    game.lap()
-    game.slots["batida"] += 1
-    assert game.told(0) == [] and ring["preset_seq"] == 2
-    assert ring["preset"][: ring["preset_n"]].tobytes() == b"new"
-    ring["preset_feito"] = 2
-    assert game.told(0) == [fx.VoicePresetTaken(next_effect, 0, "none")]
-
-
-def test_an_effect_answered_without_a_ring_does_not_expire_on_mapping(
-    monkeypatch: pytest.MonkeyPatch, layout: Path, request: pytest.FixtureRequest
-) -> None:
-    with patch.object(start, "open_mapped", return_value=None):
-        unmapped = Game(monkeypatch, layout, False)
-        request.addfinalizer(unmapped.stop)
-        assert isinstance(unmapped.reopen(unmapped.lap)[0], effects.DevicesOpened)
-        send_voice_preset(ECHO, unmapped.posted.append)
-        unmapped.lap()
-        assert unmapped.told(0) == [fx.VoicePresetTaken(ECHO, fx.NO_FILTER, "chain")]
-    unmapped.slots["batida"] += 2000
-    for _ in range(110):
-        unmapped.lap()
-    assert unmapped.told() == [] and unmapped.record["preset_n"][0] == len(ECHO.data)
+    initial = fx.SendVoicePreset(b"", b"app") if when == "replaced" else ECHO
+    send_voice_preset(initial, game.posted.append)
+    assert isinstance(game.reopen(game.lap)[0], effects.DevicesOpened)
+    if when != "pending":
+        assert game.told(0) == [fx.VoicePresetTaken(initial, fx.NO_FILTER, "chain")]
+    game.slots["batida"] += int(RING_RETRY_S * 1000)
+    if when == "replaced":
+        send_voice_preset(ECHO, game.posted.append)
+    game.sounds[0].lap(RING_RETRY_S)
+    if when == "replaced":
+        assert (ring["preset_seq"], ring["sem_voz"]) == (0, 0)
+        game.slots["batida"] += WAIT - 1
+        newer = fx.SendVoicePreset(b"new", b"other")
+        send_voice_preset(newer, game.posted.append)
+        game.lap()
+        game.slots["batida"] += 1
+        assert game.told(0) == [] and ring["preset_seq"] == 2
+        assert ring["preset"][: ring["preset_n"]].tobytes() == newer.data
+        ring["preset_feito"] = 2
+        assert game.told(0) == [fx.VoicePresetTaken(newer, 0, "none")]
+        return
+    assert game.told() == [] and ring["preset_n"] == len(ECHO.data)
+    game.slots["batida"] += int(RING_RETRY_S * 1000)
+    answered = when == "answered"
+    refused = fx.VoicePresetTaken(ECHO, fx.NO_FILTER, "none")
+    assert game.told(0) == ([] if answered else [refused])
+    assert ring["preset_n"] == (len(ECHO.data) if answered else 0)
+    if not answered:
+        ring["preset_feito"] = ring["preset_seq"]
+        assert game.told(1) == [BACK]

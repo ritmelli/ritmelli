@@ -11,12 +11,7 @@ from ritmelli.audio import live_input
 from ritmelli.audio.device import Device, Nothing
 from ritmelli.audio.effects import NO_FILTER
 from ritmelli.audio.live_input import LiveInput
-from ritmelli.audio.messages import (
-    RATE,
-    AudioCommand,
-    Preset,
-    PresetTaken,
-)
+from ritmelli.audio.messages import RATE, AudioCommand, Preset, PresetTaken
 from ritmelli.audio.ring import Chain, Layout, Ring
 from ritmelli.audio.run import attach, on_event
 from ritmelli.audio.sound import Sound as BaseSound
@@ -28,6 +23,7 @@ from ritmelli.ports.ffmpeg.tuning import WAVE_RATE
 from ritmelli.ports.onnx.downbeat import open_downbeat
 from ritmelli.ports.realtime.run import above_normal, sound_thread
 from ritmelli.ports.shared_memory.run import open_mapped, tick_ms
+from ritmelli.ports.sound_device import tuning
 from ritmelli.ports.sound_device.effects import (
     DeviceListChanged,
     DevicesNotOpened,
@@ -35,11 +31,6 @@ from ritmelli.ports.sound_device.effects import (
     MicChecked,
 )
 from ritmelli.ports.sound_device.rescan import rescan
-from ritmelli.ports.sound_device.tuning import (
-    PRESET_AGAIN_MS,
-    PRESET_ASKS,
-    PRESET_WAIT_MS,
-)
 from ritmelli.ports.sound_device.wasapi import Opened, open_devices, target_of_mic
 from ritmelli.ports.sound_device.watch import watch
 from ritmelli.ports.voice_dll.run import voice_dll
@@ -57,18 +48,22 @@ class Sound(BaseSound):
     _openings = count()
     opening = last_target = next(_openings)
     choice: _Choice | None = None
+    rendered: Preset | None = None
 
     def send(self, command: AudioCommand) -> None:
         if isinstance(command, Preset):
-            self.choice = (
-                _Choice(command, tick_ms() + PRESET_WAIT_MS) if self._lap.ring else None
-            )
+            self.choice = _Choice(command, tick_ms() + tuning.PRESET_WAIT_MS)
         super().send(command)
 
-    def prepare_preset(self) -> _Choice | None:
-        choice = self.choice
-        if choice is None:
-            return None
+    def _publish(self) -> None:
+        if self._mixer.preset is not None:
+            self.rendered = self._mixer.preset
+        super()._publish()
+
+    def prepare_preset(self, choice: _Choice) -> bool:
+        kept, self.rendered = self.rendered, None
+        if kept is choice.command and self._mixer.preset is None:
+            choice.answered = True
         if choice.answered or self._mixer.preset is not choice.command:
             self._mixer.preset = None
         if not choice.answered and tick_ms() >= choice.deadline:
@@ -76,8 +71,7 @@ class Sound(BaseSound):
             token = choice.command.token
             self._mixer.preset = Preset(-token, b"", b"")
             self._outbox.append(PresetTaken(token, NO_FILTER, "none"))
-            return None
-        return choice
+        return self._mixer.preset is not None or kept is choice.command
 
     def use(self, device: Device, target: int) -> None:
         if not isinstance(device, Nothing):
@@ -156,30 +150,31 @@ def chain_of() -> Callable[[bytes], Chain | str]:
 
 
 def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | None:
-    prepared: _Choice | None
-    request: tuple[int, int, int, _Choice | None]
+    prepared: _Choice
+    ready: bool
+    request: tuple[int, int, int, _Choice]
 
     class FilterRing(Ring):
         def preset(self, data: bytes) -> int:
             nonlocal request
-            request = super().preset(data), tick_ms(), 1, prepared
-            return request[0]
+            current = ready and prepared is sound.choice
+            first = super().preset(data) if current else NO_FILTER
+            request = first, tick_ms(), 1, prepared
+            return first
 
         def preset_state(self) -> tuple[int, int]:
             nonlocal request
+            now = tick_ms()
             done, error = super().preset_state()
             first, sent, asks, choice = request
-            if choice is None:
+            if first == NO_FILTER or choice is not sound.choice:
+                return -first, error
+            if choice.answered:
                 return done, error
             if done == self._seq[0]:
                 choice.answered = True
                 return first, error
-            now = tick_ms()
-            if (
-                choice is sound.choice
-                and asks < PRESET_ASKS
-                and now - sent >= PRESET_AGAIN_MS
-            ):
+            if asks < tuning.PRESET_ASKS and now - sent >= tuning.PRESET_AGAIN_MS:
                 request = first, now, asks + 1, choice
                 super().preset(choice.command.data)
             return -first, error
@@ -188,8 +183,9 @@ def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | Non
             super().heartbeat(mute or (at is not None and sound.muted()), at)
 
         def target(self, value: int) -> None:
-            nonlocal prepared
-            prepared = sound.prepare_preset()
+            nonlocal prepared, ready
+            if choice := sound.choice:
+                prepared, ready = choice, sound.prepare_preset(choice)
             super().target(sound.last_target if value else 0)
 
     return open_mapped(

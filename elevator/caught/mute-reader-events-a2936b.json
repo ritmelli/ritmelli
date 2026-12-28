@@ -21,5 +21,5 @@
     {"file": "origin/main/tools/lint/ruff/W505/pr340.py", "rule": "reportUntypedBaseClass", "time": "2026-12-28T08:40:55+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/sound_device/reopen_preset_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-28T10:00:41+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "5417856bcd8c6cfa9e14bbb55c2a8e33a7104412a099f2483fc017adf6eeab48"
+  "fingerprint": "3c6460e17a5dd6a267ab5842884513756d6417292fb45d592953a46cb21677c5"
 }
