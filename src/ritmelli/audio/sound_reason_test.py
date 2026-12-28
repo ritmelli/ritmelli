@@ -167,6 +167,7 @@ def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
         sound.feed(0, Feed(3, broken, 60.0, False, False))
         sound.send(messages.Load(3, 0, 3, 60.0))
         assert told.wait(messages.Ended) and a.closed.wait(1)
+        sound.halt(0)
         sound.prepare(next_track(4, TITLE), (None, None), told, None)
         assert b.allow(101) and polls.quiet()
         sound.send(messages.Load(5, 0, 5, 0.0))

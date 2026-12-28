@@ -60,6 +60,7 @@ class Gate(Tape):
         super().__init__(audio, None)
         self.until, self.given, self.moved = until, 0, threading.Condition()
         self.blocked = threading.Event()
+        self.at_end = threading.Event()
 
     def allow(self, blocks: int) -> bool:
         with self.moved:
@@ -72,6 +73,8 @@ class Gate(Tape):
         with self.moved:
             if self.given == self.until:
                 self.blocked.set()
+            if not len(self._audio):
+                self.at_end.set()
             self.moved.wait_for(lambda: self.given < self.until or self.closed.is_set())
             self.given += 1
             self.moved.notify_all()

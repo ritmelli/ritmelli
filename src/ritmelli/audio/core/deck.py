@@ -42,6 +42,7 @@ class Deck:
         self.decoded: tuple[int | None, float | None] = (None, None)
         self._end: tuple[int, int] | None = None
         self._fail: tuple[int, str] | None = None
+        self.cut_generation: int | None = None
         self._rewind: tuple[int, int] | None = None
         self._again: int | None = None
         self._measure: Measure | None = None
