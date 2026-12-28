@@ -1,5 +1,5 @@
 from ritmelli.features.autoplay.ops.left_out import known_songs, left_out
-from ritmelli.features.autoplay.ops.songs import album_songs, held_songs, song_keys
+from ritmelli.features.autoplay.ops.songs import held_songs, song_keys
 from ritmelli.features.autoplay.ops.swap import swapped
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.ops.with_album_tracks import linked, lookups, matches
@@ -13,11 +13,11 @@ from ritmelli.sources.effects import AlbumTrack
 
 
 def _listed(
-    state: State, known: dict[str, AlbumTrack | None], out: set[str], /
+    state: State, known: dict[str, AlbumTrack | None], out: set[str], mix: set[str], /
 ) -> list[tuple[str, Entry]]:
     autoplay = state[AutoplayState]
     listed: list[tuple[str, Entry]] = []
-    for each in autoplay.found:
+    for each in sorted(autoplay.found, key=lambda row: row.hit.ref not in mix):
         hit = each.hit
         refs = linked(known, {hit.ref})
         available = out.isdisjoint(refs)
@@ -48,15 +48,16 @@ def places(state: State, /) -> dict[str, int]:
 
 def left_to_add(state: State, /) -> list[Entry]:
     known, protected = lookups(state), known_songs(state)
-    saved = {f"youtube:{each.youtube_id}" for each in state[LibraryState].shelf}
     out, held, free = left_out(state), held_songs(state), list[Entry]()
+    saved = {f"youtube:{each.youtube_id}" for each in state[LibraryState].shelf}
     queued = {video_of(state, each.ref) for each in state[QueueState].items}
     for video in (protected & out) | (queued & saved):
-        held.update(album_songs(matches(known, video).values()))
-    for video, entry in _listed(state, known, linked(known, out)):
+        held.update(song_keys(matches(known, video).values()))
+    mix = {r.hit.ref for r in state[AutoplayState].found if r.kind is None}
+    for video, entry in _listed(state, known, linked(known, out), mix & protected):
         if video not in protected:
             entry = swapped(state, entry, known.get(video))
-        keys = song_keys(known, entry.ref, entry)
+        keys = song_keys(matches(known, entry.ref).values(), entry)
         if held.isdisjoint(keys):
             free.append(entry)
             held.update(keys)

@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-27T21:27:37+00:00", "tool": "lint-imports"}
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-27T21:27:37+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/features/autoplay/on_similar_found_saved_test.py", "rule": "RUF018", "time": "2026-12-28T05:42:22+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "e1d55e5c4d301532a4cb086a1c3287fd689a58a8bb6c712c28b2237fad5cbee1"
+  "fingerprint": "c02268b7c245604877ecc302a47be05d386bc10a80c1552defe816d0b6ea6159"
 }

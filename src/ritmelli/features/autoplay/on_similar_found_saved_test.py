@@ -1,5 +1,5 @@
 from dataclasses import replace
-from itertools import permutations
+from itertools import permutations, product
 
 from ritmelli.features.autoplay.on_album_track_failed import album_lookup_failed
 from ritmelli.features.autoplay.on_album_track_found import swap_for_album_track
@@ -21,6 +21,7 @@ from ritmelli.features.autoplay.ops.unanswered import unanswered
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.follow import follow
+from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import State
 from ritmelli.sources import effects
@@ -66,7 +67,6 @@ def test_a_saved_clip_uses_its_video_for_lookup_and_queue_order() -> None:
     loop = (VideoAlbumTrack(FOUND.ref, TRACK), VideoAlbumTrack(ALBUM, DIRECT.track))
     answered = AutoplayState(found=rows, looked_up=loop)
     assert unanswered(ordered.put(answered)) == {VIDEO.ref}
-    assert not unanswered(State().put(AutoplayState(found=(ROW,), looked_up=loop[:1])))
     album, other = swap(ordered, FOUND.ref, TRACK)[QueueState].items
     assert (album.ref, album.video, other) == (ALBUM, None, VIDEO)
     heard = leave_out_songs(SAVED, (HEAD,))
@@ -82,15 +82,17 @@ def test_a_saved_clip_uses_its_video_for_lookup_and_queue_order() -> None:
 
 
 def test_a_song_confirmed_by_the_next_radio_needs_no_swap_or_retry() -> None:
-    for base in (State(), EMPTY):
+    for base, expected in ((State(), ALBUM), (EMPTY, FOUND.ref)):
+        cached = radio(reply(base, ANSWER), 1, MIX)
+        assert cached[QueueState].items[0].ref == expected
+        assert not unanswered(cached.put(QueueState()))
         confirm = effects.SimilarFound(ASKED, (OTHER, SONG))
         new = similar_found(radio(base, 1, MIX), confirm).state
         assert new[AutoplayState].found == (SONG, OTHER)
         entry, other = new[QueueState].items
         moved = new.put(QueueState((other, replace(entry, pinned=True)), next_qid=2))
         for q in (new, radio(moved, 2, OTHER)):
-            late = reply(q, ANSWER)
-            assert late[QueueState] == q[QueueState]
+            assert reply(q, ANSWER)[QueueState] == q[QueueState]
             failed = album_lookup_failed(q, effects.AlbumTrackFailed(ANSWER.of, "miss"))
             assert ANSWER.of not in waited(failed.state, RETRY).effects
 
@@ -99,33 +101,45 @@ def test_previous_and_pins_keep_their_recording_in_either_reply_order() -> None:
     listed = similar_found(EMPTY, effects.SimilarFound(ASKED, (MIX, UPLOAD)))
     assert listed.effects == (ANSWER.of, MATCH.of)
     clip, upload = listed.state[QueueState].items
-    heard = leave_out_songs(listed.state, (HEAD,))
-    back = heard.put(QueueState((HEAD, upload), next_qid=3))
+    back = listed.state.put(QueueState((HEAD, upload), played=(clip.ref,)))
     pin = replace(clip, pinned=True)
     moved = listed.state.put(QueueState((upload, pin), next_qid=2))
     ordinary = listed.state.put(QueueState((replace(upload, pinned=True), clip)))
     confirmed = replace(upload, kind="song", pinned=True)
     chosen = back.put(QueueState((confirmed, HEAD)))
+    past = radio(EMPTY.put(QueueState(played=(clip.ref,))), 2, UPLOAD)
     for pair in permutations((ANSWER, MATCH)):
         (only,) = reply(ordinary, *pair)[QueueState].items
         assert only.qid == upload.qid and only.pinned and only.ref == ALBUM
-        assert reply(back, *pair)[QueueState].items == (HEAD,)
+        assert reply(leave_out_songs(back, (HEAD,)), *pair)[QueueState].items == (HEAD,)
         assert reply(chosen, *pair)[QueueState].items == (confirmed,)
-    for pair in ((ANSWER, MATCH), (replace(ANSWER, track=DIRECT.track), DIRECT)):
-        for answers in permutations(pair):
-            assert reply(listed.state, *answers)[QueueState].items == (clip,)
+        for first in (clip, replace(clip, ref="youtube:link", video=clip.ref[8:])):
+            playing = went_ahead(listed.state.put(QueueState((first, upload))))
+            assert playing and not reply(playing.state, *pair)[QueueState].items
+        assert not reply(past, *pair)[QueueState].items
+    assert not reply(past, ANSWER, SAME)[QueueState].items
+    bare = replace(ANSWER, track=replace(TRACK, artist=None))
+    assert not reply(past, MATCH, bare)[QueueState].items
+    for rows, match in product(permutations((MIX, UPLOAD)), (MATCH, SAME, DIRECT)):
+        answer = replace(ANSWER, track=DIRECT.track) if match is DIRECT else ANSWER
+        for answers in permutations((answer, match)):
+            live = reply(radio(EMPTY, 1, *rows), *answers)
+            for q in (live, radio(live, 2, *rows)):
+                (kept,) = q[QueueState].items
+                assert kept.ref == FOUND.ref
+                gone = refuse_with_songs(q.put(QueueState()), (kept,))
+                assert not radio(gone, 3, *rows)[QueueState].items
     for match in (MATCH, SAME, replace(MATCH, track=replace(TRACK, artist="Duo"))):
         for answers in permutations((ANSWER, match)):
             assert reply(radio(moved, 2, UPLOAD), *answers)[QueueState].items == (pin,)
     known = reply(radio(moved, 2, THIRD), ANSWER)
-    assert known[QueueState].items == (pin,)
+    assert known[QueueState].items == radio(known, 3, THIRD)[QueueState].items == (pin,)
     offer = radio(known, 3, UPLOAD)
     saved, other = reply(offer, replace(MATCH, track=GUEST))[QueueState].items
     assert (saved, other.ref) == (pin, GUEST.ref)
     assert other.qid == offer[QueueState].items[1].qid
-    assert radio(known, 3, THIRD)[QueueState].items == (pin,)
     copy = Similar(replace(OTHER.hit, ref=ALBUM), "song")
-    cached = radio(known.put(QueueState()), 3, MIX, THIRD, copy)
+    cached = radio(known.put(QueueState()), 3, copy, THIRD, MIX)
     assert [e.ref for e in cached[QueueState].items] == [FOUND.ref]
 
 
