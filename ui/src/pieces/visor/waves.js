@@ -41,7 +41,7 @@ const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** 
 const waves = new Map();
 /** @type {Map<string, Promise<Wave | null>>} */
 const waiting = new Map();
-/** @type {Map<string, "attempted" | "unanswered">} */
+/** @type {Map<string, "attempted" | "unanswered" | "hidden">} */
 const shelfVisits = new Map();
 /** @type {Set<() => void>} */
 const listeners = new Set();
@@ -62,13 +62,12 @@ let again = 0;
 
 // Offline, open and caps all announce the old state. A state event replaces it even at the same revision.
 page.subscribe(() => {
-  const wasReconnecting = reconnecting;
-  reconnecting = page.state === lastState;
-  lastState = page.state;
-  if (wasReconnecting && !reconnecting) {
+  if (reconnecting && page.state !== lastState) {
     connection++;
     for (const [ref, state] of shelfVisits) if (state === "unanswered") giveUp(ref);
   }
+  reconnecting = page.state === lastState;
+  lastState = page.state;
 });
 
 /** @param {string} columns */
@@ -113,7 +112,7 @@ function wanted(ref) {
 
 /** @param {string} ref */
 function giveUp(ref) {
-  shelfVisits.delete(ref);
+  if (shelfVisits.get(ref) !== "hidden") shelfVisits.delete(ref);
   named.delete(ref);
   asked &&= ref !== onDeck;
 }
@@ -134,15 +133,17 @@ async function inTurn(ref, send, before = asking) {
   addEventListener("pagehide", leave, { signal });
   const options = away ? { ifAvailable: true } : { signal };
   const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
+  const fresh = !shelfVisits.has(ref);
+  if (record) shelfVisits.set(ref, "attempted");
   const left = new Promise((done) => signal.addEventListener("abort", () => done(false)));
   const skip = (name = record) => navigator.locks.request(name, () => {}).catch(noReply);
-  // A cache name marks an unfinished read. Its deletion completes across tabs before the next turn.
+  // Keep the marker after a timeout for tabs that gave up their place. Only a fresh visit clears it before asking.
   const marker = async (/** @type {"check" | "start" | "clear"} */ action = "clear") => {
     try {
       if (action === "start") await caches.open(record);
       else if (action === "clear") await caches.delete(record);
       else for (const name of await caches.keys()) {
-        if (name.startsWith("waveform shelf:") && await caches.delete(name)) skip(name);
+        if (name.startsWith("waveform shelf:") && (name === record || await caches.delete(name))) skip(name);
       }
     } catch { return; }
   };
@@ -160,11 +161,11 @@ async function inTurn(ref, send, before = asking) {
     leave();
     const got = await reply;
     if (record && got && !got.ok && got.error.key === TIMEOUT) skip();
-    if (record) await marker();
+    else if (record) await marker();
     return got;
   });
   try {
-    if (record) {
+    if (record && fresh) {
       const cleanup = navigator.locks.request(record, { ifAvailable: true }, (lock) => lock && marker()).catch(noReply);
       if (away) await cleanup;
     }
@@ -191,9 +192,8 @@ async function inTurn(ref, send, before = asking) {
 function waveform(tools, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
-  if (shelfVisits.has(ref)) return Promise.resolve(null);
+  if (shelfVisits.has(ref) && (document.hidden || shelfVisits.get(ref) !== "hidden")) return Promise.resolve(null);
   const shelf = ref.startsWith("shelf:");
-  if (shelf) shelfVisits.set(ref, "attempted");
   const { send, mirror } = tools;
   let sentOn = -1;
   const reply = inTurn(ref, (mine) => {
@@ -204,7 +204,8 @@ function waveform(tools, ref) {
       if (shelf) shelfVisits.set(ref, "attempted");
       return alone(() => send("waveform", { ref }));
     }
-    giveUp(ref);
+    if (!mine && document.hidden && shelfVisits.has(ref)) shelfVisits.set(ref, "hidden");
+    else giveUp(ref);
     return noReply();
   });
   asking = Promise.all([asking, reply]).then(() => {});
@@ -257,6 +258,7 @@ function follow(tools, ref) {
  */
 export function ask(tools, ...refs) {
   if (!tools.mirror.online || reconnecting) return;
+  if (!document.hidden) for (const [each, state] of shelfVisits) if (state === "hidden") giveUp(each);
   const { playback: deck, library } = tools.mirror.state;
   const ref = deck?.track?.ref ?? "";
   if (ref !== onDeck) {

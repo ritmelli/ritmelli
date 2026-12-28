@@ -26,10 +26,8 @@ PAUSED = """
 let ref = first;
 const tell = EventSource.prototype.tell;
 EventSource.prototype.tell = function(name, data) {
-  if (name === "state") {
-    data.rev = ref === first ? 1 : 2;
-    data.state.playback = { track: { ref }, starting: false, status: "paused" };
-  }
+  const playback = { track: { ref }, starting: false, status: "paused" };
+  if (name === "state") data = { rev: ref === first ? 1 : 2, state: { playback } };
   tell.call(this, name, data);
 };
 const { ask, waveOf } = await tab(1);
@@ -55,8 +53,7 @@ def test_three_tabs_take_turns_and_one_that_leaves_loses_its_place() -> None:
     script = """
 await pass(1);
 async function draw(id) {
-  const { ask } = await tab(id);
-  ask({ mirror, send() { calls.push(id); return gate.promise; } });
+  (await tab(id)).ask({ mirror, send() { calls.push(id); return gate.promise; } });
   await settled();
 }
 await draw(1); await draw(2);
@@ -64,8 +61,7 @@ if (leave === "hide") show(false);
 if (leave === "pagehide") does("pagehide");
 await settled();
 if (leave === "hide") show(true);
-await draw(3); await draw(2);
-say(calls);
+await draw(3); await draw(2); say(calls);
 gate.resolve(bars());
 await request("waveform", () => say(calls));
 """
@@ -77,8 +73,7 @@ await request("waveform", () => say(calls));
 def test_a_paused_record_on_return_before_or_after_the_lock_answer() -> None:
     script = """
 const query = navigator.locks.query.bind(navigator.locks);
-const late = Promise.withResolvers(), refused = order === "refused";
-const other = refused && hold();
+const late = Promise.withResolvers(), refused = order === "refused", other = refused && hold();
 navigator.locks.request = (n, o, f) => request(n, o, lock => lock ? f(lock) : late.promise.then(() => f(lock)));
 navigator.locks.query = async () => { const snapshot = await query(); await late.promise; return snapshot; };
 if (refused || order === "again") show(false);
@@ -124,8 +119,7 @@ await pass(1); before = mirror.state; closed = true;
 if (release === "drop" || release === "late" || next) setTimeout(gate.resolve, 300);
 await pass(outage); say(mirror.online, sent);
 ref = back; slow = 200; closed = false;
-await pass(5); await other;
-say(mirror.online, sent, waveOf(ref)?.count);
+await pass(5); await other; say(mirror.online, sent, waveOf(ref)?.count);
 if (next) say(waveOf(next)?.count);
 """
 
@@ -199,7 +193,11 @@ if (preview) {
 }
 await play(first);
 if (close) { await pass(8); await leave(); }
-await pass(preview ? 10.8 - preview : ({ close: 3, early: 9 }[how] ?? 11));
+if (how === "hide") {
+  show(false); await pass(10.5); await play(first);
+  show(true); await pass(0.1); await play(first);
+}
+await pass(preview ? 10.8 - preview : ({ close: 3, early: 9, hide: 0.4 }[how] ?? 11));
 await play(second); await pass(22);
 if (how !== "early") await play(second);
 say(tabs.map(tab => tab.waveOf(second)?.count));
@@ -213,7 +211,7 @@ if (close) {
 say(calls);
 """
     one, two = "shelf:one", "shelf:two"
-    for case in ("together", "early", "preview", "late", "close"):
+    for case in ("together", "early", "preview", "late", "close", "hide"):
         result = ran(PAGE + DECK + f'const how = "{case}";' + worker + script)
         if case == "close":
             assert result == [[[1]], [0], [[one, two, one, one]]]
