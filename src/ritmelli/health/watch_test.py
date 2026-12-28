@@ -137,7 +137,7 @@ def test_stop_ends_the_thread_in_the_middle_of_its_wait() -> None:
 
 @pytest.mark.timeout(10)
 def test_stop_gives_up_on_a_rule_that_hangs(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     hung, freed = threading.Event(), threading.Event()
 
@@ -149,7 +149,7 @@ def test_stop_gives_up_on_a_rule_that_hangs(
     only(monkeypatch, slow)
     stopped = threading.Event()
     monkeypatch.setattr(watch, "Event", lambda: stopped)
-    with held_watch(monkeypatch, watch, stopped, freed) as workers:
+    with held_watch(request, monkeypatch, watch, stopped, freed) as workers:
         stop = watch.start(lambda: NOW, lambda: meter(0, 0.0), FOLDER)
         [thread] = workers
         join = Mock(wraps=thread.join)

@@ -1,5 +1,6 @@
 import signal
 import threading
+import time
 from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
@@ -217,14 +218,15 @@ def defer_timeout() -> Generator[None]:
 
 @contextmanager
 def held_watch(
+    request: pytest.FixtureRequest,
     monkeypatch: pytest.MonkeyPatch,
     module: ModuleType,
     stopped: threading.Event,
     freed: threading.Event,
 ) -> Generator[list[threading.Thread]]:
-    """After an interrupted join, a second join can return before the worker exits."""
+    """An interrupted join can mark a thread dead while it is still enumerated."""
     workers: list[threading.Thread] = []
-    finished = threading.Event()
+    deadline: float | None = None
 
     class Worker(threading.Thread):
         @override
@@ -233,34 +235,33 @@ def held_watch(
                 super().start()
                 workers.append(self)
 
-        @override
-        def run(self) -> None:
-            try:
-                super().run()
-            finally:
-                finished.set()
-
     def finish() -> None:
+        nonlocal deadline
+        if not workers:
+            return
+        if deadline is None:
+            deadline = time.monotonic() + 12.5
         stopped.set()
         freed.set()
         for worker in workers:
-            finished.wait()
-            worker.join()
+            worker.join(max(0, deadline - time.monotonic()))
+            while worker in threading.enumerate():
+                left = deadline - time.monotonic()
+                assert left > 0, f"{worker.name} did not stop"
+                time.sleep(min(0.01, left))
+        workers.clear()
 
     monkeypatch.setattr(module, "Thread", Worker)
+    request.addfinalizer(finish)
     try:
         yield workers
     finally:
-        try:
-            finish()
-        except BaseException:
-            finish()
-            raise
+        finish()
 
 
 @pytest.mark.timeout(10)
 def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_hangs(
-    recorded: Told, monkeypatch: pytest.MonkeyPatch
+    recorded: Told, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     hung, freed, broken = threading.Event(), threading.Event(), iter([True])
 
@@ -285,7 +286,7 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     monkeypatch.setattr(start, "Event", lambda: stopping)
     only = Mock(return_value=[Part("stall.sound", 3.0, ask, 0.0)])
     monkeypatch.setattr(start, "parts", only)
-    with held_watch(monkeypatch, start, stopped, freed) as workers:
+    with held_watch(request, monkeypatch, start, stopped, freed) as workers:
         stop = start.start(Mock())
         [thread] = workers
         hung.wait()
