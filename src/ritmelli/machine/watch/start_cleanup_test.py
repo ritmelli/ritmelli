@@ -101,6 +101,7 @@ def test_cleanup_waits_for_a_worker_still_listed_after_the_second_join(
     def wait(seconds: float) -> None:
         now = clock.monotonic()
         assert 0 < seconds <= limit - now
+        assert seconds <= 0.01
         clock.monotonic.return_value = max(now + seconds, limit - 0.005)
 
     clock.sleep.side_effect = wait

@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/machine/watch/start_test.py", "rule": "reportDeprecated", "time": "2026-12-27T22:21:26+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/machine/watch/start_cleanup_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T01:30:18+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "a4fedfcc0e1affd799bfffd22cdf1c9ce7687ea9d2535dda92b12dab313d19ea"
+  "fingerprint": "aa985dc3325c4fc5027ff14aa6c7767f94bab068ab4783278547f306de3e2eeb"
 }
