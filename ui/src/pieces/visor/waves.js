@@ -9,8 +9,9 @@
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
  *   from its file, is asked once, and not at all when the page kept its waveform when it came on the deck. Any other
- *   track is polled every AGAIN_MS while on the deck. A jump back fills what a jump ahead skipped in its stream.
- *   After a failure the page tries up to RETRIES more times in a row.
+ *   track is asked again every 2 s for as long as it stays on the deck, whether its waveform grew or not: the deck
+ *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
+ *   to five times in a row, and then no more while it stays on the deck.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
@@ -41,7 +42,7 @@ const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** 
 const waves = new Map();
 /** @type {Map<string, Promise<Wave | null>>} */
 const waiting = new Map();
-/** @type {Map<string, "attempted" | "unanswered" | "hidden">} */
+/** @type {Map<string, "attempted" | "unanswered" | "hidden" | `waveform ${string}`>} */
 const shelfVisits = new Map();
 /** @type {Set<() => void>} */
 const listeners = new Set();
@@ -106,9 +107,7 @@ export function onWave(fn) {
 }
 
 /** @param {string} ref */
-function wanted(ref) {
-  return ref === onDeck || named.has(ref);
-}
+const wanted = (ref) => ref === onDeck || named.has(ref);
 
 /** @param {string} ref */
 function giveUp(ref) {
@@ -119,7 +118,7 @@ function giveUp(ref) {
 
 /**
  * Queue a shared record lock right away. An exclusive request tells current holders to skip a duplicate read.
- * If the sender closes, the next turn announces the skip unless all holders have left.
+ * A separate cache per read lets a cancelled cleanup finish without erasing the next sender's marker.
  * @param {string} ref
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
  * @returns {Promise<Reply>}
@@ -136,37 +135,43 @@ async function inTurn(ref, send, before = asking) {
   const fresh = !shelfVisits.has(ref);
   if (record) shelfVisits.set(ref, "attempted");
   const left = new Promise((done) => signal.addEventListener("abort", () => done(false)));
-  const skip = (name = record) => navigator.locks.request(name, () => {}).catch(noReply);
-  // Keep the marker after a timeout for tabs that gave up their place. Only a fresh visit clears it before asking.
-  const marker = async (/** @type {"check" | "start" | "clear"} */ action = "clear") => {
-    try {
-      if (action === "start") await caches.open(record);
-      else if (action === "clear") await caches.delete(record);
-      else for (const name of await caches.keys()) {
-        if (name.startsWith("waveform shelf:") && (name === record || await caches.delete(name))) skip(name);
-      }
-    } catch { return; }
+  const skip = (name = record, marker = "") => navigator.locks.request(name, () =>
+    marker && shelfVisits.get(ref) !== marker ? caches.delete(marker) : null).catch(noReply);
+  const marked = async (clear = false) => {
+    for (const name of await caches.keys()) {
+      if (signal.aborted || !wanted(ref)) break;
+      if (!name.startsWith("waveform shelf:")) continue;
+      const key = name.slice(0, name.lastIndexOf(" "));
+      if (key === record && !clear) return true;
+      if (key !== record && (clear || wanted(key.slice("waveform ".length)))) continue;
+      if (key !== record) skip(key);
+      await caches.delete(name);
+    }
+    return false;
   };
   const take = () => navigator.locks.request("waveform", options, async (lock) => {
-    if (!lock) return null;
+    if (!lock || !wanted(ref)) return null;
     if (record) {
-      await marker("check");
       const skipped = navigator.locks.query().then(({ pending }) =>
-        pending?.some(({ name, mode }) => name === record && mode === "exclusive"));
+        pending?.some(({ name, mode }) => name === record && mode === "exclusive") || marked().catch(() => false));
       if (await Promise.race([skipped, left])) return noReply();
     }
     if (signal.aborted) return null;
-    if (record) await marker("start");
-    const reply = signal.aborted ? null : send(true);
+    const reply = send(true);
     leave();
+    if (!record || !shelfVisits.has(ref)) return reply;
+    const marker = /** @type {const} */ (`waveform ${ref} ${crypto.randomUUID()}`);
+    shelfVisits.set(ref, marker);
+    try { await caches.open(marker); } catch { /* Web Locks still notify waiters. */ }
     const got = await reply;
-    if (record && got && !got.ok && got.error.key === TIMEOUT) skip();
-    else if (record) await marker();
+    if (!got.ok && got.error.key === TIMEOUT) skip(record, marker);
+    else try { await caches.delete(marker); } catch { return got; }
     return got;
   });
   try {
     if (record && fresh) {
-      const cleanup = navigator.locks.request(record, { ifAvailable: true }, (lock) => lock && marker()).catch(noReply);
+      const cleanup = navigator.locks.request(record, { ifAvailable: true },
+        (lock) => lock && Promise.race([marked(true), left])).catch(noReply);
       if (away) await cleanup;
     }
     const next = () => Promise.race([before, left]).then(() => signal.aborted ? null : take());
@@ -177,9 +182,7 @@ async function inTurn(ref, send, before = asking) {
   } catch {
     await Promise.race([before, left]);
     if (!signal.aborted) return send(true);
-  } finally {
-    leave();
-  }
+  } finally { leave(); }
   const back = !document.hidden && (away || signal.reason !== connection);
   return back && wanted(ref) ? inTurn(ref, send, before) : send(false);
 }
@@ -211,8 +214,7 @@ function waveform(tools, ref) {
   asking = Promise.all([asking, reply]).then(() => {});
   const wave = reply.then((got) => {
     waiting.delete(ref);
-    if (!got.ok) {
-      if (!shelf) return null;
+    if (shelf && !got.ok) {
       if (!shelfVisits.has(ref)) {
         if (named.has(ref) || (ref === onDeck && asked)) waveform(tools, ref);
       } else if (sentOn >= 0 && got.error.key !== TIMEOUT) {
@@ -221,8 +223,8 @@ function waveform(tools, ref) {
         if (sentOn === connection) shelfVisits.set(ref, "unanswered");
         else waveform(tools, ref);
       }
-      return null;
     }
+    if (!got.ok) return null;
     const shape = shaped(/** @type {{columns: string}} */ (got.data).columns);
     if (wanted(ref)) {
       waves.set(ref, shape);

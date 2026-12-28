@@ -2,5 +2,5 @@
   "caught": [
     {"file": "ui/src/pieces/visor/waves_test.py", "rule": "uv run ruff format --check", "time": "2026-12-27T22:28:45+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "be3e8e859483c78272269281901ccc5a8e978c11c375c635945bdb7f809abd34"
+  "fingerprint": "363f5c4847f630c913752a8d7e38ea22dbe92cae83540d5340127f9538493215"
 }

@@ -26,8 +26,8 @@ PAUSED = """
 let ref = first;
 const tell = EventSource.prototype.tell;
 EventSource.prototype.tell = function(name, data) {
-  const playback = { track: { ref }, starting: false, status: "paused" };
-  if (name === "state") data = { rev: ref === first ? 1 : 2, state: { playback } };
+  if (name === "state") data = { rev: ref === first ? 1 : 2,
+    state: { playback: { track: { ref }, starting: false, status: "paused" } } };
   tell.call(this, name, data);
 };
 const { ask, waveOf } = await tab(1);
@@ -37,11 +37,10 @@ const { ask, waveOf } = await tab(1);
 def test_back_on_the_same_stream_while_another_tab_has_the_turn() -> None:
     script = """
 const other = hold();
-let ready = Infinity;
 function read(_, { ref }) { calls.push(ref); return now < ready ? { ok: false } : bars(); }
 for (const ref of document.hidden ? [] : [stream, second]) { await play(ref); await pass(0.65); }
 await play(stream); await pass(0.3); say(calls.length);
-ready = now + (document.hidden ? 0 : 7000);
+const ready = now + (document.hidden ? 0 : 7000);
 gate.resolve(); await other; await pass(document.hidden ? 2.5 : 9);
 say(calls, tabs[0].waveOf(stream)?.count);
 """
@@ -57,10 +56,8 @@ async function draw(id) {
   await settled();
 }
 await draw(1); await draw(2);
-if (leave === "hide") show(false);
-if (leave === "pagehide") does("pagehide");
-await settled();
-if (leave === "hide") show(true);
+if (leave === "hide") { show(false); await settled(); show(true); }
+if (leave === "pagehide") { does("pagehide"); await settled(); }
 await draw(3); await draw(2); say(calls);
 gate.resolve(bars());
 await request("waveform", () => say(calls));
@@ -75,7 +72,12 @@ def test_a_paused_record_on_return_before_or_after_the_lock_answer() -> None:
 const query = navigator.locks.query.bind(navigator.locks);
 const late = Promise.withResolvers(), refused = order === "refused", other = refused && hold();
 navigator.locks.request = (n, o, f) => request(n, o, lock => lock ? f(lock) : late.promise.then(() => f(lock)));
-navigator.locks.query = async () => { const snapshot = await query(); await late.promise; return snapshot; };
+let stale = order === "delete" ? ["waveform " + first + " old"] : [], checks = 0;
+globalThis.caches = {
+  async keys() { if (order === "keys" && ++checks === 2) await late.promise; return stale; },
+  delete() { stale = []; return late.promise; }, open() { if (!sent) say("marked before send"); return late.promise; }
+};
+if (!(order in caches)) navigator.locks.query = async () => { const q = await query(); await late.promise; return q; };
 if (refused || order === "again") show(false);
 mirror.subscribe(() => ask({ mirror, send }));
 await pass(1);
@@ -83,7 +85,7 @@ if (order === "again") { show(true); await pass(0.2); }
 if (!refused) {
   show(false); await settled();
   await request("waveform", { ifAvailable: true }, lock => say(!!lock));
-  if (order !== "after") late.resolve();
+  if (order !== "after" && !(order in caches)) late.resolve();
   await pass(0.1); say((await query()).held.length, sent);
 }
 show(true); await pass(0.2);
@@ -91,7 +93,7 @@ late.resolve(); await pass(0.2);
 gate.resolve(); await other; await pass(2);
 say(mirror.rev, sent, waveOf(first)?.count);
 """
-    for order in ("before", "after", "refused", "again"):
+    for order in ("before", "after", "refused", "again", "keys", "delete"):
         held = [] if order == "refused" else [[True], [0, 0]]
         actual = ran(PAGE + PAUSED + f'const order = "{order}";' + script)
         assert actual == [*held, [1, 1, 1]]
@@ -143,10 +145,9 @@ def test_a_returning_record_needs_one_read_and_a_queued_stream_keeps_growing() -
     script = """
 const other = hold(), { waveOf, isKept } = tabs[0];
 let reads = 0;
-async function read(_, { ref }) {
+function read(_, { ref }) {
   if (ref === stream) return bars(++reads);
-  calls.push([ref, screen.state.playback.starting]);
-  return bars();
+  say(ref, screen.state.playback.starting); return bars();
 }
 await play(first); await play(second);
 await play(first, true, when === "named" ? first : "");
@@ -155,24 +156,23 @@ gate.resolve(); await other; await settled();
 await play(first, false, stream); await pass(1);
 const queued = waveOf(stream)?.count;
 await play(stream, false, first); await pass(5);
-say(calls, isKept(first), queued, waveOf(stream)?.count);
+say(isKept(first), queued, waveOf(stream)?.count);
 """
     for when in ("starting", "started", "named"):
         actual = ran(PAGE + DECK + f'const when = "{when}";' + script)
-        assert actual == [[[["shelf:one", when == "named"]], True, 1, 4]]
+        assert actual == [["shelf:one", when == "named"], [True, 1, 4]]
 
 
 def test_both_tabs_get_the_next_record_when_the_first_read_outlasts_its_reply() -> None:
     worker = """
 await pass(1);
-const markers = new Set();
-globalThis.caches = { open: k => markers.add(k), delete: k => markers.delete(k), keys: () => [...markers] };
+if (how !== "together") globalThis.caches = Object.assign(new Set(), { open: Set.prototype.add });
 Object.defineProperty(globalThis, "localStorage", { value: {
   getItem(k) { return this[k]; }, setItem(k, v) { this[k] = v; },
   removeItem(k) { if (how !== "together" || this[k] !== "waveform " + second) delete this[k]; }
 } });
 const close = how === "close", leave = () => request("waveform", { steal: true }, () => tabs.shift());
-const duration = { "shelf:long": 16000, [first]: ["sender", "waiter", "playing"].includes(how) ? 6000 : 16000 };
+const duration = { "shelf:long": 16000, [first]: 16000 };
 let free = now;
 function read(_, { ref }) {
   calls.push(ref);
@@ -194,7 +194,8 @@ if (preview) {
 await play(first);
 if (close) { await pass(8); await leave(); }
 if (how === "hide") {
-  show(false); await pass(10.5); await play(first);
+  show(false); await pass(1); await play(first, false, "shelf:withdrawn"); await pass(1); await play(first);
+  await pass(8.5); await play(first);
   show(true); await pass(0.1); await play(first);
 }
 await pass(preview ? 10.8 - preview : ({ close: 3, early: 9, hide: 0.4 }[how] ?? 11));
@@ -220,17 +221,22 @@ say(calls);
             again = [one] if case == "late" else []
             assert result == [[[1, 1]], [[*prior, one, two, two, one, *again]]]
     revisit = """
+duration[first] = 6000;
+const waiter = how.startsWith("waiter");
+if (how === "both") tabs.push(await tab(2));
 await play(second); await pass(1);
 await play(second, false, "shelf:long"); await pass(8);
 await play(second, false, first); await pass(3);
-if (how === "waiter") tabs.push(await tab(2));
-await play(second, false, first); await pass(tabs.length === 2 ? 10 : 8);
+if (waiter) tabs.push(await tab(2));
+await play(second, false, first); await pass(waiter ? 10 : 8);
 await play(second); await pass(0.9);
-await play(first, true); await pass(how === "playing" ? 0.05 : 0.2);
+await play(first, true); await pass(how === "sender" || how === "waiter" ? 0.2 : 0.05);
 await play(first); await pass(20); await play(first);
 say(calls, tabs.map(tab => tab.waveOf(first)?.count));
 """
-    for case, count in (("sender", 1), ("waiter", 2), ("playing", 1)):
+    for case in ("sender", "waiter", "playing", "both", "waiter-playing"):
         result = ran(PAGE + DECK + f'const how = "{case}";' + worker + revisit)
-        prior = [two, "shelf:long", one] + [two] * (count - 1)
+        count = 1 if case in ("sender", "playing") else 2
+        prior = [two, two] if case == "both" else [two]
+        prior += ["shelf:long", one] + ([two] if case.startswith("waiter") else [])
         assert result == [[prior + [one] * count, [1] * count]]
