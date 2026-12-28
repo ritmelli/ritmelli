@@ -2,6 +2,7 @@
 // names the ring and can hold the clock. bench.py is the Python side.
 #define INITGUID  // with it, mmdeviceapi.h gives PKEY_AudioEndpoint_GUID its value
 #include <windows.h>
+#include <memory>
 #include <string>
 
 static const wchar_t* g_ring = L"";
@@ -19,35 +20,39 @@ static ULONGLONG BenchTickCount64() {
 #include <audiomediatype.h>
 #include <ksmedia.h>
 #include <propsys.h>
+#include <wrl/client.h>
+#include "host.cpp"
+
+using Microsoft::WRL::ComPtr;
 
 struct Bench {
     std::wstring ring;
     UINT32 max_frames;
-    IAudioMediaType* format;
-    CMicFx* filter;
+    ComPtr<IAudioMediaType> format;
+    ComPtr<IAudioProcessingObject> filter;
+    ComPtr<IAudioProcessingObjectConfiguration> configuration;
+    ComPtr<IAudioProcessingObjectRT> realtime;
 };
 
 // A program opens the microphone: the instance opens the ring by its name, and takes a place in it when the app picked
-// this microphone
+// this microphone, unless bench_voice_only is on
 extern "C" __declspec(dllexport) HRESULT bench_lock(Bench* bench) {
-    APO_CONNECTION_DESCRIPTOR in = {APO_CONNECTION_BUFFER_TYPE_EXTERNAL, 0, bench->max_frames, bench->format,
+    APO_CONNECTION_DESCRIPTOR in = {APO_CONNECTION_BUFFER_TYPE_EXTERNAL, 0, bench->max_frames, bench->format.Get(),
                                     APO_CONNECTION_DESCRIPTOR_SIGNATURE};
     APO_CONNECTION_DESCRIPTOR out = in;
     APO_CONNECTION_DESCRIPTOR* ins = &in;
     APO_CONNECTION_DESCRIPTOR* outs = &out;
     g_ring = bench->ring.c_str();
-    return bench->filter->LockForProcess(1, &ins, 1, &outs);
+    return bench->configuration->LockForProcess(1, &ins, 1, &outs);
 }
 
 // The program closes it: the instance leaves the ring and stays alive, for another bench_lock
 extern "C" __declspec(dllexport) void bench_unlock(Bench* bench) {
-    bench->filter->UnlockForProcess();
+    bench->configuration->UnlockForProcess();
 }
 
 extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
-    bench->filter->UnlockForProcess();
-    bench->filter->m_interno.Release();
-    bench->format->Release();
+    bench->configuration->UnlockForProcess();
     delete bench;
 }
 
@@ -55,7 +60,8 @@ extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
 // refuses the format, or the filter refuses to start, returns the error and leaves nothing behind. With no
 // `microphone`, the GUID as "{...}", the instance does not know which one it is on
 extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float rate, unsigned channels,
-                                                    unsigned max_frames, const wchar_t* microphone, Bench** made) {
+                                                    unsigned max_frames, const wchar_t* microphone, int host,
+                                                    Bench** made) {
     WAVEFORMATEXTENSIBLE wave = {};
     wave.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     wave.Format.nChannels = (WORD)channels;
@@ -67,12 +73,12 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
     wave.Samples.wValidBitsPerSample = 32;
     wave.dwChannelMask = channels == 1 ? SPEAKER_FRONT_CENTER : (SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT);
     wave.SubFormat = KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
-    IAudioMediaType* format = nullptr;
+    ComPtr<IAudioMediaType> format;
     const HRESULT created = CreateAudioMediaType(&wave.Format, sizeof(wave), &format);
     if (FAILED(created)) {
         return created;
     }
-    IPropertyStore* endpoint = nullptr;
+    ComPtr<IPropertyStore> endpoint;
     if (microphone) {
         PROPVARIANT guid = {};
         guid.vt = VT_LPWSTR;
@@ -82,21 +88,53 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
     }
     APOInitSystemEffects start = {};
     start.APOInit.cbSize = sizeof(start);
-    start.APOInit.clsid = CLSID_MicFx;
-    start.pAPOEndpointProperties = endpoint;
-    auto* filter = new CMicFx(nullptr);
-    const HRESULT started = filter->Initialize(sizeof(start), reinterpret_cast<BYTE*>(&start));
-    if (endpoint) {
-        endpoint->Release();
+    start.APOInit.clsid = host ? CLSID_Hospede[0] : CLSID_MicFx;
+    start.pAPOEndpointProperties = endpoint.Get();
+    ComPtr<IAudioProcessingObject> filter;
+    HRESULT started = host ? MakeHost(&filter) : g_fabrica.CreateInstance(nullptr, IID_PPV_ARGS(&filter));
+    if (FAILED(started) || FAILED(started = filter->Initialize(sizeof(start), reinterpret_cast<BYTE*>(&start)))) {
+        return started;
     }
-    auto* bench = new Bench{ring, max_frames, format, filter};
-    const HRESULT opened = FAILED(started) ? started : bench_lock(bench);
+    auto bench = std::make_unique<Bench>(Bench{ring, max_frames, format, filter});
+    filter.As(&bench->configuration);
+    filter.As(&bench->realtime);
+    const HRESULT opened = bench_lock(bench.get());
     if (FAILED(opened)) {
-        bench_free(bench);
         return opened;
     }
-    *made = bench;
+    *made = bench.release();
     return S_OK;
+}
+
+extern "C" __declspec(dllexport) HRESULT bench_voice_only(Bench* bench, int on) {
+    if (auto* filter = dynamic_cast<CMicFx*>(bench->filter.Get())) {
+        filter->BancaSoVoz(on != 0);
+        return S_OK;
+    }
+    return E_INVALIDARG;
+}
+
+extern "C" __declspec(dllexport) unsigned bench_answers(Bench* bench) {
+    const IID asked[] = {__uuidof(IApoAcousticEchoCancellation), __uuidof(IApoAcousticEchoCancellation2),
+                         __uuidof(IAudioSystemEffects2), __uuidof(IAudioSystemEffects3),
+                         __uuidof(IApoAuxiliaryInputConfiguration), __uuidof(IApoAuxiliaryInputRT),
+                         __uuidof(IAudioProcessingObjectNotifications)};
+    unsigned answers = 0;
+    for (const IID& each : asked) {
+        ComPtr<IUnknown> answer;
+        answers = answers * 2 + SUCCEEDED(bench->filter->QueryInterface(each, &answer));
+    }
+    return answers;
+}
+
+extern "C" __declspec(dllexport) HRESULT bench_clsid(Bench* bench, CLSID* clsid) {
+    APO_REG_PROPERTIES* registration = nullptr;
+    const HRESULT result = bench->filter->GetRegistrationProperties(&registration);
+    if (SUCCEEDED(result)) {
+        *clsid = registration->clsid;
+        CoTaskMemFree(registration);
+    }
+    return result;
 }
 
 // One block as audiodg.exe gives it, `frames` x channels interleaved. Leaves in `frames` how many the filter says are
@@ -107,14 +145,14 @@ extern "C" __declspec(dllexport) int bench_block(Bench* bench, float* in, float*
     APO_CONNECTION_PROPERTY to = {reinterpret_cast<UINT_PTR>(out), 0, BUFFER_INVALID, from.u32Signature};
     APO_CONNECTION_PROPERTY* froms = &from;
     APO_CONNECTION_PROPERTY* tos = &to;
-    bench->filter->APOProcess(1, &froms, 1, &tos);
+    bench->realtime->APOProcess(1, &froms, 1, &tos);
     *frames = to.u32BufferFlags == BUFFER_INVALID ? 0 : to.u32ValidFrameCount;
     return to.u32BufferFlags == BUFFER_SILENT;
 }
 
-// How many instances of the filter are alive
+// What is alive: each filter, host and fake vendor, and the hook that makes the fake vendor while it is set
 extern "C" __declspec(dllexport) LONG bench_alive() {
-    return g_objetos;
+    return g_objetos + g_vendors + (g_cria_hospedado ? 1 : 0);
 }
 
 // Holds the clock of every instance at `ms`; -1 gives the real one back
