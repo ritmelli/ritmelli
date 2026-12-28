@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/library/restore_test.py", "rule": "command-cases-packed", "time": "2026-12-28T03:47:52+00:00", "tool": "python tools/lint/run.py"},
     {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-28T03:49:35+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "9cf46e847f2d93f806d572cebe77f582ea5c50949ea81cdb160634c5f3902808"
+  "fingerprint": "9dd800cf4c21f440d463f003f5dbe913f089c0575dde9e35cad921f38960dfdf"
 }

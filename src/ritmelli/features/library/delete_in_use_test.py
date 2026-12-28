@@ -17,7 +17,8 @@ PLAN = Plan(False, 0, 0, 0, 1, 0, 0, 0, 6, 6, 0, 1, 6, None, None, None, None)
 
 def _delete_audio(transition: TransitionState) -> Effect:
     left = run(START, Delete("r3")).state[LibraryState]
-    return let_go(START.put(left).put(transition)).effects[0]
+    (deleted,) = let_go(START.put(left).put(transition)).effects
+    return deleted
 
 
 def test_a_record_prepared_on_the_next_deck_waits_for_the_sound() -> None:

@@ -39,8 +39,7 @@ def test_undo_replaces_a_new_copy_renames_it_and_ends_the_video_retry() -> None:
 
 
 def test_late_undo_leaves_the_new_copy_for_the_next_delete_and_undo() -> None:
-    busy = replace(LEFT[LibraryState], downloads=(RUNNING,))
-    late = waited(EMPTY.put(busy), DUE)
+    late = waited(EMPTY.put(replace(LEFT[LibraryState], downloads=(RUNNING,))), DUE)
     assert late.effects == (DUE.of,)
     edited = replace(RECORD, title="Edit")
     start = EMPTY.put(replace(late.state[LibraryState], shelf=(edited,)))
