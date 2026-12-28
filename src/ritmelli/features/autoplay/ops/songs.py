@@ -3,7 +3,7 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import replace
 
-from ritmelli.features.autoplay.ops.with_album_tracks import matches
+from ritmelli.features.autoplay.ops.with_album_tracks import lookups, matches
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.ops.video_left import video_left
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -63,11 +63,15 @@ def held_songs(state: State, /) -> set[str]:
 
 
 def leave_out_songs(state: State, items: Iterable[Entry | Track], /) -> State:
-    autoplay, heard = state[AutoplayState], list[str]()
-    known = {each.ref: each.track for each in autoplay.looked_up}
+    known, heard = lookups(state), list[str]()
     for each in items:
         heard += songs(each)
         video = video_of(state, video_left(state, each.ref), each.video)
         heard += album_songs(matches(known, video).values())
+    return remember_songs(state, heard)
+
+
+def remember_songs(state: State, heard: Iterable[str], /) -> State:
+    autoplay = state[AutoplayState]
     left = tuple(dict.fromkeys((*autoplay.left_out_songs, *heard)))
     return state.put(replace(autoplay, left_out_songs=left))

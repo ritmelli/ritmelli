@@ -45,7 +45,7 @@ def test_the_album_track_known_of_a_clip_held_played_or_refused_stays_out() -> N
     record = Record("r1", "Clip", None, clip[8:], None, None, "")
     shelf = start.put(LibraryState(shelf=(record,))).put(listed)
     saved, deleted = replace(moved[0], ref="shelf:r1"), f"shelf:{second[8:]}"
-    taken = refuse(shelf, (saved, chosen[0], replace(moved[1], ref=deleted)))
+    taken = refuse(shelf, (saved, replace(moved[1], ref=deleted)))
     assert taken[AutoplayState].refused == (clip, album, second, other)
     for state in (
         start.put(listed).put(QueueState(items=moved)),

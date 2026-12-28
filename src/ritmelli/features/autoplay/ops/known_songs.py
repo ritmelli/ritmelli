@@ -13,7 +13,7 @@ def known_songs(state: State, /, *, for_lookup: bool = False) -> set[str]:
         songs.update(ref for ref in mix if played(state, ref))
     for each in state[QueueState].items:
         video = video_of(state, each.ref)
-        saved = each.ref != video and each.kind is None and video not in kinds
+        saved = each.ref != video and video not in kinds
         if each.similar and (each.kind == "song" or saved):
             songs.add(video)
     return songs

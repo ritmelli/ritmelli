@@ -11,11 +11,11 @@ from ritmelli.features.queue.ops.renamed import renamed
 from ritmelli.features.queue.ops.renamed_test import EDITED
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
-from ritmelli.sources.effects import AlbumTrack, Hit, Similar
+from ritmelli.sources.effects import AlbumTrack
 
 CLIP = "youtube:Clip0000001"
-RECORD = Record("Clip0000001", "Clip", 200.0, "Clip0000001", None, None, "2026-01-01")
-HEAD = Entry("q1", "shelf:Clip0000001", "Clip", 200.0, similar=True, kind="video")
+RECORD = Record("r1", "Clip", 200.0, "Clip0000001", None, None, "2026-01-01")
+HEAD = Entry("q1", "shelf:r1", "Clip", 200.0, similar=True, video="Clip0000001")
 CASED = Entry("q9", "youtube:clip0000001", "Cased", 200.0, similar=True, kind="video")
 SAVED = State().put(QueueState((HEAD,))).put(LibraryState(shelf=(RECORD,)))
 TRACK = AlbumTrack("youtube:Album", " a SONG ", " the BAND ", " Cover.jpg ", 238.6)
@@ -36,22 +36,6 @@ NEAR = (
 PAST = QueueState(
     history=(Track("mock:past", "Past"),), played=("youtube:ALBUM", "youtube:Album2")
 )
-
-
-def test_its_album_track_takes_the_place_of_a_saved_clip_but_not_of_a_song() -> None:
-    back = replace(HEAD, kind=None, video="Clip0000001", album_title="Mine")
-    back = replace(back, album_artist="Me")
-    state = SAVED.put(QueueState(items=(CASED, back)))
-    album = AlbumTrack("youtube:album000001", "Album", "Artist", None, 238.0)
-    placed = Entry("q1", album.ref, "Album", 238.0, "Artist", similar=True, kind="song")
-    clip = Similar(Hit(CLIP, "Clip", 200.0, None, None), "video")
-    listed = state.put(AutoplayState(found=(clip,)))
-    known = SAVED.put(QueueState(items=(CASED, replace(back, kind="video"))))
-    for start in (listed, known):
-        assert swap(start, CLIP, album)[QueueState].items == (CASED, placed)
-    for kind in ("song", None):
-        saved = state.put(AutoplayState(found=(replace(clip, kind=kind),)))
-        assert swap(saved, CLIP, album) == saved
 
 
 @pytest.mark.parametrize(

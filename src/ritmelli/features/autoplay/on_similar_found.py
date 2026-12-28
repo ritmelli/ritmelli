@@ -30,6 +30,8 @@ def similar_found(state: State, event: SimilarFound, /) -> Outcome[Result]:
     base = last if not listed and last is not None else radio
     if left_to_add(state):
         listed, base = autoplay.found, autoplay.found_of
+    songs = {row.hit.ref: row for row in event.tracks if row.kind == "song"}
+    listed = tuple(songs.get(row.hit.ref, row) for row in listed)
     listing = replace(autoplay, found=listed, found_of=base)
     ordered = order_by_tempo(answered.put(listing))
     first = next(iter(unmeasured(ordered.state)), None)
