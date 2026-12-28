@@ -117,16 +117,16 @@ def test_installing_the_offer_by_hand_ends_the_streak(pc: Pc) -> None:
 
 
 def test_a_damaged_or_old_bookmark_starts_again(pc: Pc) -> None:
-    left = {**WRONG, "falhas": {"1.10.0": 1}}
-    pc.read(9, **left)
+    left = {**WRONG, "falhas": {"1.10.0": 1, "1.11.0": True}}
+    assert pc.read(9, "setups_failed", **left) == [1]
     assert isinstance(pc.bookmark, dict)
     seen, counts = pc.bookmark["seen"], [[1, 10, 0, 1]]
     told = {"seen": seen, "since": 9 * 86400, "setups": counts, "observed": counts}
     assert pc.bookmark == {**told, "offer": [1, 10, 0]}
+    old: Json = {"since": 86400, "setups": [[1, 10, 0, 2]]}
     damaged: list[Json] = [seen, *({"since": each} for each in ("x", 1.5, True))]
     unread: list[Json] = [5, [5], [[]], [[1, 10, 0, "x"]]]
-    for lost in [*damaged, *({"setups": each} for each in unread)]:
-        pc.bookmark = lost
+    for pc.bookmark in [old, *damaged, *({"setups": each} for each in unread)]:
         assert pc.read(9, **left) == [0]
 
 
