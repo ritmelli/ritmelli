@@ -6,7 +6,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -126,6 +126,13 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     assert len(turned) == 7
 
 
+def choose(name: str, value: Json, *turns: bool, fail: OSError | None = None) -> None:
+    events: list[Event] = []
+    with pytest.raises(type(fail), match=fail.strerror) if fail else nullcontext():
+        save(name, value, events)
+    assert events == [SaveTurned(SETTINGS, e) for e in turns]
+
+
 class Disk:
     def __init__(self, path: Path, monkeypatch: pytest.MonkeyPatch, /) -> None:
         self.path, read, self.replace, self.fsync = path, Path.open, os.replace, Mock()
@@ -154,15 +161,9 @@ class Disk:
         monkeypatch.setattr(disk.time, "sleep", sleep)
         monkeypatch.setattr(disk.time, "monotonic", lambda: self.now)
 
-    def write(self, data: bytes | Path, deny: bool, delay: float, _: int) -> None:
+    def write(self, src: bytes | Path, deny: bool, delay: float, _: int) -> None:
         self.now, self.denied = self.now + delay, self.path if deny else None
-        if isinstance(data, Path):
-            data.replace(self.path)
-        else:
-            self.path.write_bytes(data)
-
-    def holds(self, on: bool, *_: object) -> None:
-        self.held, self.denied = on, self.path if on else None
+        src.replace(self.path) if isinstance(src, Path) else self.path.write_bytes(src)
 
 
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,5 +180,7 @@ def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     [io.denied] = io.path.parent.iterdir()
     assert disk.contents(io.path) == disk.Unreadable(str(REFUSED))
     assert disk.contents(io.path, new) == new
+    with patch.object(Path, "stat", side_effect=PermissionError(*REFUSED.args)):
+        assert disk.contents(io.path, new) == disk.Unreadable(str(REFUSED))
     io.path.unlink()
     assert disk.contents(io.path, new) == disk.Unreadable(str(REFUSED))

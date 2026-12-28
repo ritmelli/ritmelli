@@ -16,6 +16,7 @@ from ritmelli.storage.saves import Saves
 
 NAME = "settings.json"
 VERSION = 1
+SHAPE = {"values": dict}
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
 type Fields = Mapping[str, tuple[type[Any], str]]
@@ -72,8 +73,7 @@ def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
             theirs = {}, {}
         elif held != seen:
             with suppress(ValueError):
-                data = json.loads(held[0].decode())
-                extra = disk.versioned(data, VERSION, {"values": dict})
+                extra = disk.versioned(json.loads(held[0].decode()), VERSION, SHAPE)
                 if isinstance(extra, dict):
                     theirs = cast(dict[str, Json], extra.pop("values")), extra
     return theirs
@@ -106,7 +106,7 @@ def opened(
     path = folder / LIBRARY / NAME
     data = disk.read(path)
     if not isinstance(data, disk.Unreadable | None):
-        data = disk.versioned(data, VERSION, {"values": dict})
+        data = disk.versioned(data, VERSION, SHAPE)
     match data:
         case disk.Unreadable(reason):
             notes.append(
@@ -148,10 +148,6 @@ def _unsaved(now: Opened) -> bool:
     return any(effective(saved, n) != effective(now.values, n) for n in names)
 
 
-def _unchanged(old: dict[str, Json], seen: dict[str, Json]) -> dict[str, Json]:
-    return {k: seen[k] for k, v in old.items() if k in seen and v == seen[k]}
-
-
 @runs(SaveSettings, rail="storage")
 def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     if not memory:
@@ -179,10 +175,13 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     try:
         disk.write(path, data, lambda s: (sent.append(s), held.append(read(path))))
     except OSError:
-        seen = _theirs(now, held)
+        seen = _theirs(now, [h for h in held if not isinstance(h, disk.Fallback)])
         if seen is not now.theirs:
             now.saves.kept = seen[0]
-            kept, extra = map(_unchanged, now.theirs, seen)
+            kept, extra = (
+                {k: new[k] for k, v in old.items() if k in new and new[k] == v}
+                for old, new in zip(now.theirs, seen, strict=True)
+            )
             memory[0] = now._replace(known=None, theirs=(kept, extra))
         now.saves.turn(_unsaved(now), emit)
         raise

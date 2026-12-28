@@ -1,10 +1,9 @@
 import json
 import os
 import tempfile
-from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
-from unittest.mock import DEFAULT, Mock
+from unittest.mock import DEFAULT, Mock, patch
 
 import pytest
 
@@ -12,11 +11,10 @@ from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.mix.state import MixState
 from ritmelli.features.voice.state import VoiceState
-from ritmelli.kernel import Event, State
+from ritmelli.kernel import State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
-from ritmelli.storage.effects import SaveTurned
-from ritmelli.storage.saves_test import FULL, REFUSED, SETTINGS, Disk, save
+from ritmelli.storage.saves_test import FULL, REFUSED, SETTINGS, Disk, choose
 from ritmelli.storage.settings import run
 
 SLICES = (AutoplayState, DevicesState, MixState, VoiceState)
@@ -38,13 +36,6 @@ def io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Disk:
     return Disk(path, monkeypatch)
 
 
-def choose(name: str, value: Json, *turns: bool, fail: OSError | None = None) -> None:
-    events: list[Event] = []
-    with pytest.raises(type(fail), match=fail.strerror) if fail else nullcontext():
-        save(name, value, events)
-    assert events == [SaveTurned(SETTINGS, e) for e in turns]
-
-
 def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> None:
     path, values = io.path, {**CHOSEN, "devices.chosen_mic": "Lamp mic"}
     path.write_bytes(whole({"mix.volume": 0.9, **OFF}, later=8, more=1))
@@ -61,7 +52,7 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> 
 
 
 def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> None:
-    path, io.held = io.path, True
+    path, old, io.held = io.path, io.path.with_name("config.json"), True
     path.write_bytes(whole(OFF))
     choose("mix.volume", 0.4, True, fail=REFUSED)
     assert run.memory[0].theirs == ({}, {})
@@ -71,8 +62,7 @@ def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> 
     assert disk.read(path) == json.loads(whole(after, later=7))
     path.write_bytes(whole({**OFF, "mix.auto_level": "bad"}))
     choose("mix.volume", 0.4)
-    io.fsync.side_effect = FULL
-    old, pedal = path.with_name("config.json"), path.with_name("pedal_voz.json")
+    pedal, io.fsync.side_effect = path.with_name("pedal_voz.json"), FULL
     pedal.write_text("{")
     for name, saved in (("autoplay.on", False), ("mix.auto_level", True)):
         for value, turns in ((saved, ()), (not saved, (True,)), (saved, (False,))):
@@ -146,8 +136,9 @@ def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
 
 
 def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None:
-    path, off = io.path, whole(CHOSEN | OFF, later=7)
-    for last, refused, between, denied, after in (
+    path, root, off = io.path, io.path.parent.parent, whole(CHOSEN | OFF, later=7)
+    path.with_name("config.json").write_text('{"auto":false}')
+    for last, refused, between, denied, end in (
         *((off, False, op, d, ON) for op in ("replace", "mtime") for d in (None, path)),
         (whole(ON), False, "bytes", None, OFF),
         *((off, False, None, deny, OFF) for deny in (None, path)),
@@ -159,7 +150,7 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
         edit = last or path.replace(path.with_suffix(".old"))
         io.fsync.side_effect = partial(io.write, edit, refused, 0)
         path.write_bytes(whole(ON))
-        for n, theirs in enumerate((ON, after, after)):
+        for n, theirs in enumerate((ON, end, end)):
             choose("mix.volume", 0.2)
             io.denied = io.fsync.side_effect = None
             assert disk.read(path) == json.loads(whole(CHOSEN | theirs, later=7))
@@ -173,14 +164,19 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
                 assert (now.st_ino != info.st_ino) == (between == "replace")
                 assert (now.st_size, now.st_mtime_ns) == (info.st_size, stamp)
             io.denied = denied if n == 0 else None
-    io.held, io.at[1] = True, partial(path.write_bytes, off)
-    io.at[2] = lambda: (path.write_bytes(b"{"), io.holds(False))
+            if io.denied and between == "replace":
+                io.fsync.side_effect = [FULL, None]
+                choose("mix.volume", 0.2, fail=FULL)
+        with patch.object(run, "memory", []):
+            assert run.opened(root, SLICES, State())[0][AutoplayState].on == (end == ON)
+    io.until, io.at[1] = 2 * disk.STEP, partial(path.write_bytes, off)
+    io.at[2] = partial(path.write_bytes, b"{")
     choose("mix.volume", 0.2)
     io.fsync.side_effect = FULL
     choose("mix.volume", 0.3, True, fail=FULL)
-    io.fsync.side_effect, io.at[3] = partial(io.holds, True), partial(io.holds, False)
+    io.fsync.side_effect, io.denied, io.until = None, path, 3 * disk.STEP
+    io.at[3] = partial(setattr, io, "denied", None)
     choose("mix.volume", 0.2, False)
-    io.fsync.side_effect = None
     choose("mix.volume", 0.2)
     assert (io.waits, disk.read(path)) == (3, json.loads(whole(CHOSEN | OFF, later=7)))
     path.unlink()
@@ -195,11 +191,9 @@ def test_all_swap_attempts(io: Disk, monkeypatch: pytest.MonkeyPatch) -> None:
     same, spaced, theirs = (whole(CHOSEN), whole(CHOSEN) + b"\n", whole({"other.a": 1}))
     rows = (
         (0.00012, 0.009, 0.995, same, None),
-        (0.0, 0.009, 0.0, spaced, None),
-        (0.002, 0.009, 0.998, spaced, None),
+        *((r, 0.009, t, spaced, None) for r, t in ((0.0, 0.0), (0.002, 0.998))),
         *((0.0, w, t, same, None) for w, t in ((0.3, 1.1), (0.98, 1.03), (1.2, 1.25))),
-        (0.0, 1.2, 0.0, same, path),
-        (0.0, 1.2, 0.0, theirs, None),
+        *((0.0, 1.2, 0.0, data, p) for data, p in ((same, path), (theirs, None))),
     )
     for n, (read, write, until, data, refused) in enumerate(rows):
         create.side_effect = [DEFAULT, FULL]

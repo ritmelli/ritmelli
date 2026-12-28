@@ -25,9 +25,12 @@ class Unreadable:
     reason: str
 
 
-type Snapshot = tuple[bytes, int, int, int]
+Snapshot = tuple[bytes, int, int, int]
 type Held = Snapshot | Unreadable | None
 Before = abc.Callable[[Snapshot], object]
+
+
+class Fallback(Snapshot): ...
 
 
 def _stamp(data: bytes, info: os.stat_result) -> Snapshot:
@@ -35,14 +38,13 @@ def _stamp(data: bytes, info: os.stat_result) -> Snapshot:
 
 
 def contents(path: Path, previous: Snapshot | None = None, /) -> Held:
-    """On refusal, compare the current stamp using the last saved bytes as fallback."""
     try:
         with path.open("rb") as file:
             return _stamp(file.read(), os.fstat(file.fileno()))
     except OSError as error:
         if previous:
             with suppress(OSError):
-                return _stamp(previous[0], path.stat())
+                return Fallback(_stamp(previous[0], path.stat()))
         return None if isinstance(error, FileNotFoundError) else Unreadable(str(error))
 
 
