@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/storage/saves_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T00:24:04+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/sources/youtube/attested_test.py", "rule": "reportArgumentType", "time": "2026-12-28T01:34:10+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "bfcced6587cc67282f87d04eecdb347d883d82cb18bf2e9feb931e4f6a47dacf"
+  "fingerprint": "1eb134975063b2643627b4c2b0a88dae8b679e6d6f6b146fde0880c0e7b8b115"
 }

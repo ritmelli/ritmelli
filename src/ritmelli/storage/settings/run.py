@@ -16,7 +16,6 @@ from ritmelli.storage.saves import Saves
 
 NAME = "settings.json"
 VERSION = 1
-SHAPE = {"values": dict}
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
 type Fields = Mapping[str, tuple[type[Any], str]]
@@ -66,7 +65,6 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
 
 
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
-    """An unchanged file leaves an edit seen during the last swap pending."""
     theirs: Settings = now.theirs
     read = (held for held in looks if not isinstance(held, disk.Unreadable))
     for seen, held in pairwise((now.known, *read)):
@@ -74,7 +72,8 @@ def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
             theirs = {}, {}
         elif held != seen:
             with suppress(ValueError):
-                extra = disk.versioned(json.loads(held[0].decode()), VERSION, SHAPE)
+                data = json.loads(held[0].decode())
+                extra = disk.versioned(data, VERSION, {"values": dict})
                 if isinstance(extra, dict):
                     theirs = cast(dict[str, Json], extra.pop("values")), extra
     return theirs
@@ -107,7 +106,7 @@ def opened(
     path = folder / LIBRARY / NAME
     data = disk.read(path)
     if not isinstance(data, disk.Unreadable | None):
-        data = disk.versioned(data, VERSION, SHAPE)
+        data = disk.versioned(data, VERSION, {"values": dict})
     match data:
         case disk.Unreadable(reason):
             notes.append(
@@ -173,7 +172,7 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
         )
     now.values[effect.name] = effect.value
     path, read = now.saves.path, disk.contents
-    held, sent = [read(path)], list[disk.Snapshot]()
+    held, sent = [read(path, now.known)], list[disk.Snapshot]()
     theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data: Json = {**unknown, "version": VERSION, "values": values}

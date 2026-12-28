@@ -1,6 +1,7 @@
 import os
 import random
-from collections.abc import Callable, Sequence
+from collections import abc
+from collections.abc import Sequence
 from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
@@ -128,7 +129,7 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
 class Disk:
     def __init__(self, path: Path, monkeypatch: pytest.MonkeyPatch, /) -> None:
         self.path, read, self.replace, self.fsync = path, Path.open, os.replace, Mock()
-        self.swaps, self.waits, self.at = False, 0, dict[int, Callable[[], object]]()
+        self.held, self.waits, self.at = False, 0, dict[int, abc.Callable[[], object]]()
         self.denied: Path | None = None
         self.now = self.until = self.slow = 0.0
 
@@ -139,7 +140,7 @@ class Disk:
             return read(each, mode, **kw)
 
         def swap(source: Path, target: Path) -> None:
-            if target == path and (self.swaps or self.now < self.until):
+            if target == path and (self.held or self.now < self.until):
                 raise REFUSED
             self.replace(source, target)
 
@@ -151,6 +152,7 @@ class Disk:
         monkeypatch.setattr(os, "replace", swap)
         monkeypatch.setattr(os, "fsync", self.fsync)
         monkeypatch.setattr(disk.time, "sleep", sleep)
+        monkeypatch.setattr(disk.time, "monotonic", lambda: self.now)
 
     def write(self, data: bytes | Path, deny: bool, delay: float, _: int) -> None:
         self.now, self.denied = self.now + delay, self.path if deny else None
@@ -160,7 +162,7 @@ class Disk:
             self.path.write_bytes(data)
 
     def holds(self, on: bool, *_: object) -> None:
-        self.swaps, self.denied = on, self.path if on else None
+        self.held, self.denied = on, self.path if on else None
 
 
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -174,6 +176,8 @@ def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     new = b"last", info.st_dev, info.st_ino, info.st_mtime_ns
     see.assert_called_with(new)
     assert (see.call_count, io.waits, disk.contents(io.path)) == (waits + 1, waits, new)
-    assert list(io.path.parent.iterdir()) == [io.path]
-    io.denied = io.path
+    [io.denied] = io.path.parent.iterdir()
     assert disk.contents(io.path) == disk.Unreadable(str(REFUSED))
+    assert disk.contents(io.path, new) == new
+    io.path.unlink()
+    assert disk.contents(io.path, new) == disk.Unreadable(str(REFUSED))

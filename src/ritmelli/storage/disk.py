@@ -2,7 +2,8 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Callable, Mapping
+from collections import abc
+from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from functools import partial
@@ -26,18 +27,22 @@ class Unreadable:
 
 type Snapshot = tuple[bytes, int, int, int]
 type Held = Snapshot | Unreadable | None
-type Before = Callable[[Snapshot], object]
+Before = abc.Callable[[Snapshot], object]
 
 
 def _stamp(data: bytes, info: os.stat_result) -> Snapshot:
     return data, info.st_dev, info.st_ino, info.st_mtime_ns
 
 
-def contents(path: Path, /) -> Held:
+def contents(path: Path, previous: Snapshot | None = None, /) -> Held:
+    """On refusal, compare the current stamp using the last saved bytes as fallback."""
     try:
         with path.open("rb") as file:
             return _stamp(file.read(), os.fstat(file.fileno()))
     except OSError as error:
+        if previous:
+            with suppress(OSError):
+                return _stamp(previous[0], path.stat())
         return None if isinstance(error, FileNotFoundError) else Unreadable(str(error))
 
 
@@ -74,7 +79,6 @@ def write(path: Path, data: Json, /, *before: Before) -> None:
 
 
 def write_bytes(path: Path, data: bytes, /, see: Before | None = None) -> None:
-    """Before each swap attempt, give the caller the temporary file's snapshot."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
