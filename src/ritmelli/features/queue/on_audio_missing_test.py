@@ -2,13 +2,17 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.audio.effects import DeckEnded, DeckStarted, LoadDeck
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_audio_missing import audio_missing
+from ritmelli.features.queue.on_deck_ended import deck_ended
 from ritmelli.features.queue.on_deck_failed_test import STOPPED
+from ritmelli.features.queue.on_deck_started import deck_started
 from ritmelli.features.queue.on_resolved import resolved
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_back import went_back
+from ritmelli.features.queue.skip import Skip
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Message, Outcome, Rejected, State
@@ -88,9 +92,35 @@ def test_a_missing_record_plays_only_its_own_link(link: str) -> None:
         for library in (moved, LibraryState()):
             assert resolved(retry.put(library), answer).rejected == error
         assert resolved(retry, replace(answer, id="1234567891")).rejected == error
+        _replay_and_retry(deck, saved, answer, moved, error)
     else:
         direct = shelf.put(LibraryState((replace(TWO, youtube_id=saved.video),)))
         raw = audio_missing(direct.put(PlaybackState(track)), MISSING)
         assert raw.reply_on == answer.of
         ready = resolved(raw.state, replace(answer, id="123")).state
         assert ready[PlaybackState].track == replace(track, ref=link, video="123")
+
+
+def _replay_and_retry(
+    deck: State, saved: Track, answer: Resolved, moved: LibraryState, error: Rejected
+) -> None:
+    older = QueueState(history=(Track("mock:one", "One"),))
+    prior = went_back(deck.put(older), False)
+    (entry,) = prior.state[QueueState].items
+    assert (entry.ref, entry.video) == (saved.ref, saved.video)
+    skip = Skip().apply(prior.state)
+    assert skip.reply_on == MISSING.of
+    lookup = audio_missing(skip.state, MISSING)
+    assert lookup.reply_on == answer.of
+    changed = replace(answer, id="1234567891")
+    assert resolved(lookup.state, changed).rejected == error
+    load = resolved(lookup.state, replace(answer, duration=180.0))
+    assert isinstance(load.reply_on, LoadDeck)
+    air = deck_started(load.state, DeckStarted(load.reply_on, 0, 0))
+    drop = deck_ended(air.state, DeckEnded(load.reply_on, 1, 37))
+    assert drop.effects == (answer.of,)
+    refused = resolved(drop.state, changed)
+    assert refused.rejected == error and refused.state[QueueState].retrying is None
+    assert resolved(drop.state.put(moved), answer).rejected == error
+    resume = resolved(drop.state, answer).reply_on
+    assert isinstance(resume, LoadDeck) and resume.start == 37

@@ -2,15 +2,25 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.audio.effects import (
+    ArmTransition,
+    DeckHandedOver,
+    PrepareTransition,
+    TransitionPlanned,
+)
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.as_stream import as_stream
+from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_audio_missing import audio_missing
-from ritmelli.features.transition.on_deck_changed_test import ONE
+from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
+from ritmelli.features.transition.on_deck_handed_over import deck_handed_over
 from ritmelli.features.transition.on_next_changed_test import TWO as OTHER
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_resolved import resolved
+from ritmelli.features.transition.on_transition_planned import transition_planned
 from ritmelli.features.transition.ops.find_next import find_next
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
@@ -75,3 +85,32 @@ def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> No
     for items, transition in moments:
         start = PLAYING.put(QueueState(items=items)).put(transition)
         assert audio_missing(start, MISSING) == Outcome(start)
+
+
+def test_a_prepared_link_survives_a_failed_save_and_deletion_on_air() -> None:
+    head = replace(HEAD, ref=f"shelf:{LINKED.id}")
+    start = PLAYING.put(QueueState((head,))).put(LibraryState((LINKED,), (GOT,)))
+    find = find_next(start)
+    missing = FindAudio(LINKED.id, lane="transition.next")
+    assert find.effects == (missing,)
+    asked = audio_missing(find.state, AudioMissing(missing))
+    lookup = Resolve(GOT.id, lane="transition.next")
+    prepared = resolved(asked.state, Resolved(lookup, "a", LINKED.youtube_id))
+    plan = prepared.effects[-1]
+    assert isinstance(plan, PrepareTransition)
+    armed = transition_planned(prepared.state, TransitionPlanned(plan, PLAN))
+    arm = armed.effects[0]
+    assert isinstance(arm, ArmTransition)
+    assert armed.state[QueueState].items[0].ref == head.ref
+    assert find_next(armed.state).state[QueueState].items == (head,)
+    hand = DeckHandedOver(arm, 9, 0.5, 195.0)
+    failed = replace(GOT, status="error", record_id=None)
+    lost = armed.state.put(LibraryState((LINKED,), (failed,)))
+    air = deck_handed_over(lost, hand).state
+    stream = air[PlaybackState].track
+    assert stream and (stream.ref, stream.video) == (GOT.id, LINKED.youtube_id)
+    saved = retire(air)[0][QueueState].history[-1]
+    replay = as_stream(air, saved)
+    assert saved.ref == head.ref and replay and replay.ref == GOT.id
+    gone = deck_handed_over(armed.state, hand).state.put(LibraryState())
+    assert retire(gone)[0][QueueState].history[-1] == stream

@@ -4,6 +4,7 @@ from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.near_end import near_end
+from ritmelli.features.queue.ops.retire import for_replay
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Constant, Outcome, Result, State
@@ -21,6 +22,7 @@ def retry(state: State, seconds: float, /) -> Outcome[Result] | None:
     if near_end(seconds, track.duration) or queue.retries >= int(STREAM_RETRIES):
         return None
     state, resolve = load(state, track, seconds, deck.repeat)
+    state = state.put(replace(state[PlaybackState], track=for_replay(state, track)))
     again = replace(state[QueueState], retrying=track.ref, retries=queue.retries + 1)
     changed = (DeckChanged(moved=True),)
     retried = errored(state.put(again), deck.error)

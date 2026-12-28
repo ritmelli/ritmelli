@@ -34,7 +34,8 @@ def test_a_link_of_another_site_loads_with_the_loudness_of_its_record_or_of_its_
     found = Resolved(Resolve(LINK, lane="deck.load"), "https://e.com/3", "1234567890")
     tag = "youtube:1234567890"
     load_deck = LoadDeck(found.stream, 0.0, False, lufs, tag, lane="deck.load")
-    told = state.put(replace(deck, load_sent=True))
+    track = Track(LINK, "Three", video="1234567890")
+    told = state.put(replace(deck, track=track, load_sent=True))
     assert play_stream(state, found) == Outcome(told, reply_on=load_deck)
 
 

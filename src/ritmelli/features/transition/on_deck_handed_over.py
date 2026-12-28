@@ -9,6 +9,7 @@ from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.track_of import track_of
+from ritmelli.features.queue.ops.video_id import LINK_REFS
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, Result, State, on
 
@@ -23,6 +24,9 @@ def deck_handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Result]:
         case _:
             return Outcome(state)
     state, track = take(state, entry.qid) or (state, track_of(state, entry))
+    if entry.job and entry.job.startswith(LINK_REFS):
+        video = event.of.tag.removeprefix("youtube:") if event.of.tag else track.video
+        track = replace(track, ref=entry.job, video=video)
     state, _ = retire(state)
     state = follow(state, track, similar=entry.similar)
     played = handed(state, track, event.frame, event.seconds, event.of.tag)

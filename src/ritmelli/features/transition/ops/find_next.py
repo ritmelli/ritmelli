@@ -20,6 +20,8 @@ def find_as(state: State, head: Entry, /) -> Outcome[Result]:
     target = head.ref
     if target.startswith(LINK_REFS) and queue.items[0].ref.startswith("shelf:"):
         head = replace(queue.items[0], job=target)
+    elif target.startswith("shelf:"):
+        head = replace(head, job=None)
     kept = replace(queue, items=(head, *queue.items[1:]))
     finding = replace(transition, stage="finding", qid=head.qid)
     track = state[PlaybackState].track

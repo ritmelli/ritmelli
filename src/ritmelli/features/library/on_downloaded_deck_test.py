@@ -3,12 +3,16 @@ from dataclasses import replace
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
+from ritmelli.features.library.save import Save
 from ritmelli.features.library.state import Download, LibraryState, Record
+from ritmelli.features.playback.ops.play_stream import play_stream
+from ritmelli.features.playback.ops.started import NowPlaying, started
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.ops.track_video_test import GOT, LINK, LINKED
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
-from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
+from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit, Resolve, Resolved
 from ritmelli.storage.effects import AudioFile, SaveShelf
 
 SAVED = SaveShelf((RECORD,), (AudioFile("two", "two.mock"),), ended=("mock:two",))
@@ -63,6 +67,25 @@ def test_a_download_that_ended_says_youtube_is_up_again() -> None:
         State().put(LibraryState(shelf=(RECORD,))),
         effects=(SAVED,),
     )
+
+
+def test_saving_a_different_recording_cannot_interrupt_a_pending_skip() -> None:
+    deck = PlaybackState(
+        Track(GOT.id, LINKED.title), "loading", anchor=Anchor(0, 0), starting=True
+    )
+    state = State().put(LibraryState((LINKED,), (GOT,))).put(deck)
+    found = Resolved(Resolve(GOT.id, lane="deck.load"), "a", LINKED.youtube_id)
+    load = play_stream(state, found)
+    save = Save(url=LINK).apply(load.state)
+    job = save.effects[-1]
+    assert isinstance(job, DownloadAudio)
+    hit = Hit("youtube:1234567891", "Other", 180, None, None)
+    done = downloaded(save.state, Downloaded(job, "b.webm", hit, ADDED))
+    assert not done.events and done.state[LibraryState].shelf[-1].id == "1234567891"
+    assert started(done.state, 0, 0).result == NowPlaying(GOT.id, LINKED.title)
+    same = replace(hit, ref=f"youtube:{LINKED.youtube_id}")
+    again = downloaded(save.state, Downloaded(job, "a.webm", same, ADDED))
+    assert isinstance(again.events[0], DeckAsked)
 
 
 def test_a_download_updates_a_chosen_seed_or_starts_an_unresolved_live_radio() -> None:

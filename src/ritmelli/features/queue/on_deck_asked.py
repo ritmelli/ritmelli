@@ -17,7 +17,7 @@ from ritmelli.kernel import Outcome, Result, State, on
 def deck_asked(state: State, event: DeckAsked, /) -> Outcome[Result]:
     if state[WindowState].closing:
         return Outcome(state)
-    leaving, asked = outgoing(state), event.track.ref
+    leaving, asked = outgoing(state), ref_by_video(event.track.ref, event.track.video)
     kept, hold = False, None
     if leaving:
         before = ref_by_video(leaving.ref, leaving.video)
@@ -25,7 +25,8 @@ def deck_asked(state: State, event: DeckAsked, /) -> Outcome[Result]:
             kept = True
         elif record := played(state, asked):
             kept = played(state, before) is record
-        if kept and asked.startswith(LINK_REFS):
+        if asked.startswith(LINK_REFS) and (kept or leaving.video):
+            kept = True
             hold = Replay(leaving, event.start)
     retired, read = retire(state, kept)
     left = retired if kept else follow(retired, event.track)
