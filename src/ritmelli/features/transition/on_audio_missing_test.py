@@ -33,6 +33,7 @@ RECORD = Record("R2", "Two", 180.0, "AbcdefghijK", None, None, "2026-01-01")
 VIDEO = "youtube:AbcdefghijK"
 HEAD = Entry("q5", "shelf:R2", "Mine", 181.0)
 LINKED_HEAD = replace(HEAD, ref=f"shelf:{LINKED.id}")
+LOOKUP = Resolve(GOT.id, lane="transition.next")
 FINDING = TransitionState(stage="finding", qid="q5")
 PLAYING = State().put(LibraryState(shelf=(RECORD,))).put(PlaybackState(ONE, "playing"))
 
@@ -59,19 +60,19 @@ def test_the_next_song_needs_its_download_link_when_only_a_storage_id_remains() 
     due = TransitionState(stage="due")
     assert audio_missing(reopened, missing) == Outcome(reopened.put(due))
     linked = queued.put(LibraryState((LINKED,), (GOT,)))
-    asked = Resolve(GOT.id, lane="transition.next")
     missed = audio_missing(linked, missing)
-    failed = resolve_failed(missed.state, ResolveFailed(asked, "failed"))
+    failed = resolve_failed(missed.state, ResolveFailed(LOOKUP, "failed"))
     assert failed == Outcome(missed.state.put(due))
-    assert missed.effects == (asked,)
-    assert resolved(missed.state, Resolved(asked, "b", "1234567891")) == failed
+    assert missed.effects == (LOOKUP,)
+    assert resolved(missed.state, Resolved(LOOKUP, "b", "1234567891")) == failed
     moved = missed.state.put(LibraryState((LINKED,), (replace(GOT, record_id="b"),)))
-    assert resolved(moved, Resolved(asked, "b")).state == moved.put(due)
-    ready = resolved(missed.state, Resolved(asked, "memory:three")).state
+    assert resolved(moved, Resolved(LOOKUP, "b")).state == moved.put(due)
+    ready = resolved(missed.state, Resolved(LOOKUP, "memory:three")).state
     assert ready[TransitionState].stage == "planning"
-    assert resolved(linked, Resolved(asked, "early")) == Outcome(linked)
-    direct = queued.put(QueueState((replace(LINKED_HEAD, ref=GOT.id, job=GOT.id),)))
-    assert find_next(direct) == Outcome(direct, effects=(asked,))
+    assert resolved(linked, Resolved(LOOKUP, "early")) == Outcome(linked)
+    for job in (None, GOT.id):
+        direct = queued.put(QueueState((replace(LINKED_HEAD, ref=GOT.id, job=job),)))
+        assert find_next(direct) == Outcome(direct, effects=(LOOKUP,))
 
 
 def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> None:
@@ -94,8 +95,7 @@ def test_a_prepared_link_survives_a_failed_save_and_deletion_on_air() -> None:
     missing = FindAudio(LINKED.id, lane="transition.next")
     assert find.effects == (missing,)
     asked = audio_missing(find.state, AudioMissing(missing))
-    lookup = Resolve(GOT.id, lane="transition.next")
-    prepared = resolved(asked.state, Resolved(lookup, "a", LINKED.youtube_id))
+    prepared = resolved(asked.state, Resolved(LOOKUP, "a", LINKED.youtube_id))
     (plan,) = [e for e in prepared.effects if isinstance(e, PrepareTransition)]
     armed = transition_planned(prepared.state, TransitionPlanned(plan, PLAN))
     (arm,) = [e for e in armed.effects if isinstance(e, ArmTransition)]
