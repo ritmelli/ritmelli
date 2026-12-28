@@ -1,12 +1,7 @@
 from dataclasses import replace
 
+from ritmelli.features.autoplay.ops import songs
 from ritmelli.features.autoplay.ops.left_out import known_songs, left_out
-from ritmelli.features.autoplay.ops.songs import (
-    album_songs,
-    remember_songs,
-    song_keys,
-    songs,
-)
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.ops.with_album_tracks import linked, lookups, matches
 from ritmelli.features.autoplay.state import AutoplayState
@@ -24,28 +19,24 @@ def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
     refused = linked(known, set(state[AutoplayState].refused))
     albums = matches(known, track.ref)
     song = {track.ref, *albums}
-    keys = album_songs((track, *albums.values()))
+    keys = songs.album_songs((track, *albums.values()))
     if video in refused:
-        state = remember_songs(state, keys)
+        state = songs.remember_songs(state, keys)
     similar = [(e, video_of(state, e.ref)) for e in queue.items if e.similar]
     entry = next((e for e, ref in similar if ref == video), None)
     protected = known_songs(state)
     related = {e: ref for e, ref in similar if song & linked(known, {ref})}
     saved = (e for e, ref in related.items() if ref in protected)
     keep = entry if video in protected else next(saved, None)
-    pins = {ref: e for e, ref in similar if e.pinned}
-    pinned = pins.pop(video, None)
-    other_pins = (song_keys(known, ref, e) for ref, e in pins.items())
+    pinned = any(e.pinned for e, ref in similar if ref == video)
+    pins = (songs.song_keys(known, ref, e) for e, ref in similar if e.pinned)
     reserved = set(state[AutoplayState].left_out_songs)
-    excluded = set(keys) if pinned else reserved.union(*other_pins).intersection(keys)
+    excluded = reserved.union(*pins).intersection(keys)
     if excluded:
-        related.update(
-            (e, ref)
-            for e, ref in similar
-            if excluded.intersection(song_keys(known, ref, e))
-        )
+        names = ((e, ref, songs.song_keys(known, ref, e)) for e, ref in similar)
+        related.update((e, ref) for e, ref, k in names if excluded.intersection(k))
         restored = (e for e, ref in related.items() if e.ref != ref)
-        keep = next((e for e in restored if excluded.intersection(songs(e))), None)
+        keep = next((e for e in restored if excluded & set(songs.songs(e))), None)
     blocked = song & refused or any(e.pinned for e in related)
 
     def drop(copies: set[Entry]) -> State:

@@ -13,8 +13,7 @@ from ritmelli.sources.effects import FindAlbumTrack, Similar
 def wanted_lookups(state: State, /) -> set[str]:
     if not state[AutoplayState].on:
         return set()
-    items = state[QueueState].items
-    queued = {video_of(state, each.ref) for each in items if each.similar}
+    queued = {video_of(state, e.ref) for e in state[QueueState].items if e.similar}
     wanted = queued | {each.ref for each in hour_ahead(state)}
     return wanted - known_songs(state, for_lookup=True)
 

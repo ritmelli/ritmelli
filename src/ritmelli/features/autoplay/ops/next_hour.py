@@ -65,8 +65,7 @@ def left_to_add(state: State, /) -> list[Entry]:
 
 def next_hour(state: State, block: tuple[Entry, ...], room: int, /) -> list[Entry]:
     place, free = places(state), left_to_add(state)
-    pool = [*block, *free]
-    pool.sort(key=lambda each: place.get(video_of(state, each.ref), -1))
+    pool = sorted([*block, *free], key=lambda e: place.get(video_of(state, e.ref), -1))
     taken, total = list[Entry](), 0.0
     for each in pool:
         if len(taken) >= room and total >= NEXT_HOUR:

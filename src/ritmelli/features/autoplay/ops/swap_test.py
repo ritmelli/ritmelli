@@ -13,11 +13,6 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
 
-CLIP = "youtube:Clip0000001"
-RECORD = Record("r1", "Clip", 200.0, "Clip0000001", None, None, "2026-01-01")
-HEAD = Entry("q1", "shelf:r1", "Clip", 200.0, similar=True, video="Clip0000001")
-CASED = Entry("q9", "youtube:clip0000001", "Cased", 200.0, similar=True, kind="video")
-SAVED = State().put(QueueState((HEAD,))).put(LibraryState(shelf=(RECORD,)))
 TRACK = AlbumTrack("youtube:Album", " a SONG ", " the BAND ", " Cover.jpg ", 238.6)
 BARE = replace(TRACK, artist=None, duration=None)
 MEASURED = AutoplayState(analyzed=(VideoTempo(TRACK.ref, Tempo(98.0, None)),))
@@ -26,6 +21,8 @@ RENAMED = replace(OF_CLIP, album_title=OF_CLIP.title)
 OWN = replace(EDITED, id="r2", title="Own", youtube_id="Album")
 FOUND = replace(VIDEO, ref="youtube:Clip0000001", thumb=" Clip.jpg ")
 CAME_BACK = replace(FOUND, kind=None, video="Clip0000001")
+HEAD = replace(CAME_BACK, qid="q2", ref="shelf:r1", title="One", channel="Artist")
+SAVED = State().put(QueueState((HEAD,))).put(LibraryState(shelf=(OF_CLIP,)))
 PINNED = replace(CAME_BACK, kind="video", pinned=True, seed_title="Seed")
 NAMED = replace(OTHER, album_title="Two, live", album_artist="Duo", video="Clip0000001")
 NEAR = (
