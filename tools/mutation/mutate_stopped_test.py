@@ -1,7 +1,5 @@
-import signal
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 from unittest.mock import Mock, call
@@ -111,29 +109,6 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
             mutate.failure(tmp_path, [test])
         (tmp_path / "stall").unlink()
         assert mutate.failure(tmp_path, [test]) is None
-
-
-@pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM])
-def test_a_stop_during_cleanup_waits_for_the_copy_and_restores_the_handlers(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sent: signal.Signals
-) -> None:
-    before = signal.getsignal(sent)
-    copy = tempfile.TemporaryDirectory()
-
-    def interrupt(*copy_args: object) -> None:
-        signal.raise_signal(sent)
-        assert not copy_args
-        type(copy).cleanup(copy)
-
-    monkeypatch.setattr(mutate, "changed", Mock(return_value={"file.py": {1}}))
-    monkeypatch.setattr(mutate, "copied", interrupt)
-    monkeypatch.setattr(copy, "cleanup", interrupt)
-    monkeypatch.setattr(tempfile, "TemporaryDirectory", make := Mock(return_value=copy))
-    with pytest.raises(KeyboardInterrupt):
-        mutate.main(tmp_path, "HEAD")
-    assert signal.getsignal(sent) is before
-    make.assert_called_once_with(ignore_cleanup_errors=True)
-    assert not Path(copy.name).exists()
 
 
 def test_a_refused_job_stops_pytest(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,6 +1,5 @@
 import ctypes
 import os
-import signal
 import subprocess
 import sys
 from ctypes import Array, c_uint32
@@ -34,30 +33,6 @@ def test_a_built_dll_goes_to_the_copy_and_another_ignored_file_does_not(
     copies = [each.relative_to(into).as_posix() for each in found]
     built = ["filter/apo/saida/voz.dll", "filter/bench/out/bench.dll"]
     assert sorted(copies) == [".gitignore", *built]
-
-
-@pytest.mark.parametrize("at_launch", [True, False])
-def test_a_stop_during_launch_or_exit_waits_for_the_reaper(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, at_launch: bool
-) -> None:
-    process = Mock()
-    process.wait.return_value = 0
-
-    def starting(command: list[str], **options: int) -> object:
-        assert options["start_new_session"] and options["stdin"] == subprocess.PIPE
-        if at_launch:
-            signal.raise_signal(signal.SIGINT)
-        return process
-
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(subprocess, "Popen", starting)
-    if not at_launch:
-        process.stdin.close.side_effect = lambda: signal.raise_signal(signal.SIGINT)
-    with pytest.raises(KeyboardInterrupt):
-        mutate.failure(tmp_path, [tmp_path / "test.py"])
-    process.stdin.close.assert_called_once_with()
-    wait = call(timeout=mutate.TESTS_TIMEOUT)
-    assert process.wait.call_args_list == ([wait] if at_launch else [wait, wait])
 
 
 @pytest.mark.timeout(10)
@@ -115,7 +90,10 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
     limit = mutate.TESTS_TIMEOUT
 
     def opened(command: list[str], stdout: IO[bytes], **options: int) -> object:
-        assert options["creationflags"] == mutate.CREATE_SUSPENDED
+        assert (options["creationflags"], options["stdin"]) == (
+            mutate.CREATE_SUSPENDED,
+            None,
+        )
         assert command[:3] == [sys.executable, "-B", "-m"]
         stdout.write(b"failed")
         return process
@@ -125,7 +103,7 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
         counts[10] = next(active)
         return 1
 
-    active = iter([2, 0, 1, 0])
+    active = iter([2, 1, 0, 1, 0])
     monkeypatch.setattr(mutate, "time", clock)
     monkeypatch.setattr(subprocess, "Popen", opened)
     monkeypatch.setattr(sys, "platform", "win32")
@@ -133,7 +111,7 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
     monkeypatch.setattr(mutate, "let_run", steps.resume)
     monkeypatch.setattr(ctypes, "WinDLL", load := Mock(), raising=False)
     load.return_value.QueryInformationJobObject = query
-    clock.monotonic.side_effect = [0, 0, limit - 0.003, limit]
+    clock.monotonic.side_effect = [0, 0, 1, limit - 0.003, limit]
     assert mutate.failure(tmp_path, [tmp_path / "test.py"]) == b"failed"
     assert process.wait.call_args_list == [call(timeout=limit)] * 2
     assert steps.mock_calls == [call.job(321), call.resume(321), call.job().end()]
@@ -148,7 +126,7 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
     with pytest.raises(TimeoutError, match="cleanup exceeded its deadline"):
         mutate.finish(process, job)
     process.wait.assert_called_with(timeout=limit - 0.25)
-    clock.sleep.assert_called_once_with(pytest.approx(0.003))
+    assert clock.sleep.call_args_list == [call(0.01), call(pytest.approx(0.003))]
     job.end.side_effect = lambda: advance(limit + 1)
     with pytest.raises(TimeoutError, match="cleanup exceeded its deadline"):
         mutate.finish(process, job)

@@ -2,6 +2,7 @@ import ast
 import configparser
 import copy
 import ctypes
+import errno
 import os
 import re
 import select
@@ -12,8 +13,7 @@ import sys
 import tempfile
 import time
 import tomllib
-from collections.abc import Callable, Generator, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from collections.abc import Iterator
 from fnmatch import fnmatchcase
 from itertools import pairwise
 from pathlib import Path
@@ -49,7 +49,7 @@ ACTIVE_PROCESSES = 10
 SET_CHILD_SUBREAPER = 36
 WNOHANG = 1
 TEST_FAILED = 255
-CLEANUP_TIMEOUT = 2
+CLEANUP_TIMEOUT = errno.ETIMEDOUT
 SUPERVISOR = ["/bin/sh", "-c", f'"$@" || exit {TEST_FAILED}', "pytest"]
 
 
@@ -239,37 +239,6 @@ def mutant(source: bytes, node: Node, new: str) -> bytes:
     return source[:start] + new.encode() + source[end:]
 
 
-@contextmanager
-def defer_interrupt() -> Generator[Callable[[], AbstractContextManager[None]]]:
-    pending = immediate = False
-
-    def stop(_signum: int, _frame: object) -> None:
-        nonlocal pending
-        if immediate:
-            raise KeyboardInterrupt
-        pending = True
-
-    @contextmanager
-    def allow() -> Generator[None]:
-        nonlocal immediate
-        immediate = True
-        try:
-            if pending:
-                raise KeyboardInterrupt
-            yield
-        finally:
-            immediate = False
-
-    before = {s: signal.signal(s, stop) for s in (signal.SIGINT, signal.SIGTERM)}
-    try:
-        yield allow
-    finally:
-        for s, handler in before.items():
-            signal.signal(s, handler)
-    if pending:
-        raise KeyboardInterrupt
-
-
 def supervise(command: list[str], limit: float) -> int:
     if ctypes.CDLL(None).prctl(SET_CHILD_SUBREAPER, 1, 0, 0, 0):
         raise OSError("cannot adopt programs started by pytest")
@@ -344,7 +313,7 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
     windows = sys.platform == "win32"
     reaper = [sys.executable, "-B", __file__, "--pytest", str(TESTS_TIMEOUT)]
-    with defer_interrupt() as allow, tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryFile() as output:
         process = subprocess.Popen(
             pytest if windows else [*reaper, *pytest],
             cwd=root,
@@ -356,8 +325,7 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
         )
         job = isolate(process) if windows else None
         try:
-            with allow():
-                process.wait(timeout=TESTS_TIMEOUT)
+            process.wait(timeout=TESTS_TIMEOUT)
         except subprocess.TimeoutExpired:
             return f"the tests ran past {TESTS_TIMEOUT:.0f} s\n".encode()
         finally:
@@ -438,21 +406,20 @@ def main(root: Path, base: str) -> int:
     survived = False
     for path, numbers in changed(root, base).items():
         equivalent = central | equivalents(root / Path(path).parent / "equivalent.toml")
-        with (
-            defer_interrupt() as allow,
-            tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder,
-            allow(),
-        ):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             left = survivors(copied(root, Path(folder)), path, numbers, equivalent)
             survived |= bool(left)
     return 1 if survived else 0
 
 
-if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
-    if sys.argv[1] == "--pytest":
+def run(args: list[str]) -> int:
+    if args[1] == "--pytest":
         try:
-            sys.exit(supervise(sys.argv[3:], float(sys.argv[2])))
+            return supervise(args[3:], float(args[2]))
         except (subprocess.TimeoutExpired, TimeoutError):
-            sys.exit(CLEANUP_TIMEOUT)
-    sys.exit(main(Path.cwd(), sys.argv[1]))
+            return CLEANUP_TIMEOUT
+    return main(Path.cwd(), args[1])
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv))

@@ -1,6 +1,5 @@
 import io
 import runpy
-import signal
 import subprocess
 import sys
 import tempfile
@@ -239,13 +238,8 @@ def test_each_change_on_a_changed_line_is_shown_unless_listed(
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     monkeypatch.setattr(sys, "argv", [str(TOOL), planted[1]])
     monkeypatch.chdir(planted[0])
-    before = signal.getsignal(signal.SIGTERM)
     with pytest.raises(SystemExit) as done:
-        try:
-            runpy.run_path(str(TOOL), run_name="__main__")
-        finally:
-            handler = signal.signal(signal.SIGTERM, before)
-            assert handler is signal.default_int_handler
+        runpy.run_path(str(TOOL), run_name="__main__")
     assert not list(tmp_path.iterdir())
     code = done.value.code
     failing = "bad/calls.py: the tests the check runs for it fail with no change\n"
