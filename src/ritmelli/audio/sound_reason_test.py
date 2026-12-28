@@ -192,10 +192,7 @@ def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
     with rigged(text, told, named(tapes)) as (sound, _):
         sound.feed(0, Feed(3, broken, 60.0, False, False))
         sound.send(messages.Load(3, 0, 3, 60.0))
-        with told.changed:
-            told.changed.wait_for(
-                lambda: any(each.token == 3 for each in told.of(messages.Started))
-            )
+        told.wait_for_start(3)
         a.allow(51)
         assert told.wait(messages.Ended) and a.closed.wait(1)
         sound.halt(0)

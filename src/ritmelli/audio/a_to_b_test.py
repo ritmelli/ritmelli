@@ -43,6 +43,12 @@ class Told(list[object]):
             self.changed.wait_for(lambda: len(self.of(kind)) >= count)
             return self.of(kind)
 
+    def wait_for_start(self, token: int) -> None:
+        with self.changed:
+            self.changed.wait_for(
+                lambda: any(each.token == token for each in self.of(messages.Started))
+            )
+
     def plans(self, count: int = 1) -> list[Planned]:
         with self.changed:
             self.changed.wait_for(
