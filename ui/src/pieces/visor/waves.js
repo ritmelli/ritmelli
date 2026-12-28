@@ -125,15 +125,20 @@ async function inTurn(ref, send, before = asking) {
   const away = document.hidden;
   const turn = new AbortController();
   const { signal } = turn;
-  const leave = () => turn.abort(connection);
-  document.addEventListener("visibilitychange", () => document.hidden && leave(), { signal });
-  addEventListener("pagehide", leave, { signal });
   const options = away ? { ifAvailable: true } : { signal };
   const record = ref.startsWith("shelf:") ? `waveform ${ref}` : "";
   const prior = shelfVisits.get(ref);
   const stale = typeof prior === "object" && prior.stale;
   const fresh = !prior || stale;
   const active = () => !signal.aborted && wanted(ref);
+  const snapshot = async () => Promise.all([navigator.locks.query(), caches.keys()]).then(([{ held }, keys]) =>
+    held?.some(lock => lock.name === record && lock.mode === "shared") ? [] : [...keys]);
+  const leave = () => {
+    if (record && document.hidden && active() && !shelfVisits.has(ref)) shelfVisits.set(ref, { stale: snapshot().catch(() => []) });
+    turn.abort(connection);
+  };
+  document.addEventListener("visibilitychange", () => document.hidden && leave(), { signal });
+  addEventListener("pagehide", leave, { signal });
   const left = new Promise((done) => signal.addEventListener("abort", () => done(false)));
   const skip = (/** @type {string} */ name, marker = "") => navigator.locks.request(name, () =>
     marker && shelfVisits.get(ref) !== marker ? caches.delete(marker) : null).catch(noReply);
@@ -158,7 +163,7 @@ async function inTurn(ref, send, before = asking) {
     }
     if (!active()) return null;
     const reply = send(true);
-    leave();
+    turn.abort(connection);
     if (!shelfVisits.has(ref)) return reply;
     const marker = /** @type {const} */ (`waveform ${ref} ${crypto.getRandomValues(new Uint32Array(4)).join("-")}`);
     shelfVisits.set(ref, marker);
@@ -182,10 +187,11 @@ async function inTurn(ref, send, before = asking) {
     }).then((entry) => entry?.reply);
     const got = await (!record ? next() : fresh ? start() : join());
     if (got) return got;
+    leave();
   } catch {
     await Promise.race([before, left]);
     if (!signal.aborted) return send(true);
-  } finally { leave(); }
+  } finally { turn.abort(connection); }
   const back = !document.hidden && (away || signal.reason !== connection);
   return back && wanted(ref) ? inTurn(ref, send, before) : send(false);
 }
@@ -208,12 +214,8 @@ function waveform(tools, ref) {
       if (shelf) shelfVisits.set(ref, "attempted"); // A queued turn can serve a later visit.
       return alone(() => tools.send("waveform", { ref }));
     }
-    if (!mine && document.hidden && shelf && wanted(ref)) {
-      const snapshot = async () => Promise.all([navigator.locks.query(), caches.keys()]).then(([{ held }, keys]) =>
-        held?.some(lock => lock.name === `waveform ${ref}` && lock.mode === "shared") ? [] : [...keys]);
-      if (shelfVisits.get(ref) === "attempted") shelfVisits.set(ref, {});
-      else if (!shelfVisits.has(ref)) shelfVisits.set(ref, { stale: snapshot().catch(() => []) });
-    } else giveUp(ref);
+    if (mine || !document.hidden || !shelf || !wanted(ref)) giveUp(ref);
+    else if (shelfVisits.get(ref) === "attempted") shelfVisits.set(ref, {});
     return noReply();
   });
   asking = Promise.all([asking, reply]).then(() => {});
@@ -282,8 +284,7 @@ export function ask(tools, ...refs) {
   const before = named;
   named = new Set(refs.filter(Boolean));
   for (const each of named) if (!before.has(each) && !waves.has(each)) waveform(tools, each);
-  for (const each of waves.keys()) if (!wanted(each)) waves.delete(each);
-  for (const each of shelfVisits.keys()) if (!wanted(each)) shelfVisits.delete(each);
+  for (const kept of [waves, shelfVisits]) for (const each of kept.keys()) if (!wanted(each)) kept.delete(each);
 }
 
 export function hush() {

@@ -14,6 +14,7 @@ const bars = (n = 1) => ({ ok: true, data: { columns: "AQID".repeat(n) } });
 const timeout = { ok: false, error: { key: "kernel.timeout" } };
 const calls = [], locks = navigator.locks.query.bind(navigator.locks);
 function delayQuery(until) { navigator.locks.query = async () => { const q = await locks(); await until; return q; }; }
+const delayRefusal = until => (n, o, f) => request(n, o, lock => lock ? f(lock) : until.then(() => f(lock)));
 """
 DECK = """
 const screen = { current: true, online: true }, tabs = [await tab(1)];
@@ -27,9 +28,8 @@ PAUSED = """
 let ref = first;
 const tell = EventSource.prototype.tell;
 EventSource.prototype.tell = function(name, data) {
-  if (name === "state") data = { rev: ref === first ? 1 : 2,
-    state: { playback: { track: { ref }, starting: false, status: "paused" } } };
-  tell.call(this, name, data);
+  const playback = { track: { ref }, starting: false, status: "paused" };
+  tell.call(this, name, name === "state" ? { rev: ref === first ? 1 : 2, state: { playback } } : data);
 };
 const { ask, waveOf } = await tab(1);
 """
@@ -51,12 +51,11 @@ say(calls, tabs[0].waveOf(stream)?.count);
 
 def test_three_tabs_take_turns_and_one_that_leaves_loses_its_place() -> None:
     script = """
-await pass(1);
 async function draw(id) {
   (await tab(id)).ask({ mirror, send() { calls.push(id); return gate.promise; } });
   await settled();
 }
-await draw(1); await draw(2);
+await pass(1); await draw(1); await draw(2);
 if (leave === "hide") { show(false); await settled(); show(true); }
 if (leave === "pagehide") { does("pagehide"); await settled(); }
 await draw(3); await draw(2); say(calls);
@@ -71,7 +70,7 @@ def test_a_paused_record_on_return_before_or_after_the_lock_answer() -> None:
     script = """
 crypto.randomUUID = undefined;
 const late = Promise.withResolvers(), refused = order === "refused", other = refused && hold();
-navigator.locks.request = (n, o, f) => request(n, o, lock => lock ? f(lock) : late.promise.then(() => f(lock)));
+navigator.locks.request = delayRefusal(late.promise);
 let stale = order === "delete" ? ["waveform " + first + " old"] : [], checks = 0;
 globalThis.caches = {
   async keys() { if (order === "keys" && ++checks === 2) await late.promise; return stale; },
@@ -166,38 +165,39 @@ def test_both_tabs_get_the_next_record_when_the_first_read_outlasts_its_reply() 
 await pass(1);
 if (how !== "together") globalThis.caches = Object.assign(new Set(), { open: Set.prototype.add });
 const close = how === "close", leave = () => request("waveform", { steal: true }, () => tabs.shift());
-const duration = { "shelf:long": 16000, [first]: 16000 }; let free = now;
+const duration = { "shelf:long": 16000, [first]: 16000 }; let free = now, started;
 function delayCleanup() { caches.keys = () => { delete caches.keys; return gate.promise; }; }
 function read(_, { ref }) {
   calls.push(ref); free = Math.max(free, now) + (duration[ref] ?? 0);
-  if (close && ref === first) return new Promise(() => {});
+  if (ref === first) { started ??= now; if (close) return new Promise(() => {}); }
   const wait = free - now;
   return new Promise(done => setTimeout(done, Math.min(wait, 10000), wait > 10000 ? timeout : bars()));
 }
 """
     script = """
-const preview = { preview: 2, late: 9.9 }[how], cleanup = how === "cleanup";
+const preview = { preview: 2, late: 9.9 }[how], hideAt = { cleanup: 0, before: 9.9, after: 9.9 }[how];
 if (preview) for (const ref of ["", first]) { await play("shelf:old", false, ref); await pass(1); }
-if (close) await play(first);
-if (cleanup) delayCleanup();
+if (close) await play(first); else if (how === "cleanup") delayCleanup();
+if (hideAt) { await play(first); await pass(hideAt); navigator.locks.request = delayRefusal(gate.promise); }
 tabs.push(await tab(2));
 if (preview) { await play("shelf:old", false, first); await pass(preview - 1); await play(first, true); await pass(0.2); }
-await play(first);
+await play(first); navigator.locks.request = request;
 if (close) { await pass(8); await leave(); }
-if (cleanup) {
-  document.hidden = true; heard.visibilitychange.at(-1)(); await settled(); document.hidden = false;
-  gate.resolve([]); await settled(); await pass(10.55); await play(first);
+if (hideAt !== undefined) {
+  document.hidden = true; heard.visibilitychange.at(-1)(); await settled();
+  if (how === "after") setTimeout(gate.resolve, 200); else gate.resolve([]);
+  await settled(); await pass(10.55 - hideAt); document.hidden = false; await play(first);
 } else if (how === "hide") {
   show(false); await pass(1); await play(first, false, "shelf:withdrawn"); await pass(1); await play(first);
   await pass(8.5); await play(first); show(true); await pass(0.1); await play(first);
 }
-await pass(preview ? 10.8 - preview : ({ close: 3, early: 9, hide: 0.4, cleanup: 0.45 }[how] ?? 11)); await play(second); await pass(22);
+await pass((started + (how === "early" ? 9000 : 11000) - now) / 1000); await play(second); await pass(22);
 if (how !== "early") await play(second); say(tabs.map(tab => tab.waveOf(second)?.count)); await play(first); if (how === "late") { await pass(11); tabs[0].hush(); await play(first); }
 if (close) { await leave(); await pass(20); say((await locks()).held.length); tabs.push(await tab(3)); await play(first); }
 say(calls);
 """
     one, two = "shelf:one", "shelf:two"
-    for case in ("together", "early", "preview", "late", "close", "hide", "cleanup"):
+    for case in "together early preview late close hide cleanup before after".split():
         result = ran(PAGE + DECK + f'const how = "{case}";' + worker + script)
         if case == "close":
             assert result == [[[1]], [0], [[one, two, one, one]]]
@@ -222,8 +222,7 @@ say(calls, tabs.map(tab => tab.waveOf(first)?.count));
     interrupted = """
 duration[second] = 5000; await play(first); await pass(1); await play(second);
 await pass(19.5); await play(""); await pass(1); say([...caches].some(k => k.startsWith("waveform " + second + " ")));
-delayCleanup();
-await play(second); const interrupt = heard[how]?.at(-1);
+delayCleanup(); await play(second); const interrupt = heard[how]?.at(-1);
 if (how === "solo") { show(false); await pass(0.2); gate.resolve([...caches]); await pass(0.2); show(true); await play(second); }
 else { tabs.push(await tab(2)); await play(second); document.hidden = how === "visibilitychange"; interrupt(); document.hidden = false; }
 await pass(6); say(calls, tabs.at(-1).waveOf(second)?.count, caches.size);
