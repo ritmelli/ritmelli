@@ -145,17 +145,17 @@ def test_failed_comes_back_as_deck_failed_of_the_same_load() -> None:
     assert isinstance(event, DeckFailed)
     assert event.of is A and event.reason == "the decoder gave no audio"
     file = Temporary("complete.webm")
+    run.load_deck(complete := replace(B, stream=file), posted.append)
+    run.on_event(Failed(2, "decode"))
+    assert file.failed
+    run.load_deck(complete, posted.append)
+    run.on_event(Started(3, 0, 0.0))
     file.partial = Growing(file)
     run.load_deck(replace(B, stream=file.partial), posted.append)
-    run.on_event(Started(2, 0, 0.0))
-    run.on_event(Failed(2, "decode"))
+    run.on_event(Failed(4, "decode"))
     assert file.partial.failed and not file.failed
-    retry = replace(B, stream=file)
-    run.load_deck(retry, posted.append)
-    run.on_event(Failed(3, "decode"))
-    assert file.failed
-    run.load_deck(retry, posted.append)
-    run.on_event(Started(4, 0, 0.0))
+    run.load_deck(complete, posted.append)
+    run.on_event(Started(5, 0, 0.0))
     assert not file.failed and not file.partial.failed
 
 

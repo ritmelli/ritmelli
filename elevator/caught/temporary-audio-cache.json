@@ -8,5 +8,5 @@
     {"file": "src/ritmelli/sources/skip_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-28T16:28:44+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/sources/skip_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-28T16:28:44+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "f7ba1f3e794be55339a158105ee9b40b5e2ac9267d1cc12e7247f31558c2fe0c"
+  "fingerprint": "50f6eaad6c53fc8ddf534eb9a5edb88a1bc65ca0895d3681ae2603d390aa82de"
 }
