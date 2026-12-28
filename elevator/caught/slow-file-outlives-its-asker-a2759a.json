@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/audio/sound_reason_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T01:16:39+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/audio/sound_state_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T21:44:42+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "5ba841e7a5e92986e4edb432916b530a797287e60b44be9405f2e5731ce45ea9"
+  "fingerprint": "5b7a3f2a48778dfbf21c6eed01494ccb4335e116bc42855ad92c0382d36ca205"
 }

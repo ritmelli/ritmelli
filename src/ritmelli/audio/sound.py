@@ -448,16 +448,12 @@ class Sound:
     def _plan(self) -> None:
         for prepare, out, into in iter(self._begun, None):
             on_air, ready = self._mixer.loaded(out), _ready(None)
-            cut = False
             with self._planning:
                 while (both := self._both(out, into)) is None and self._wanted(prepare):
                     ready = _ready(self._feeders[into].kept())
                     self._planning.wait(BLOCK / RATE)
-                    if self._mixer.loaded(out) is on_air:
-                        cut = self._feeders[out].cut
             if both is None:
-                ended = on_air is not None and on_air.over and not cut
-                if self._running() and ended:
+                if self._running() and on_air and on_air.over and not on_air.cut:
                     diagnostics.reason("transition.next_not_ready", **ready)
                 self.halt(into)
                 continue

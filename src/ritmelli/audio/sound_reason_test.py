@@ -156,34 +156,27 @@ def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_noth
     assert recorded == []
 
 
-def test_a_seek_past_the_end_after_a_cut_still_reports_an_unready_track(
+def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records
 ) -> None:
-    advance = manual_playback(monkeypatch)
     told, broken = Told(), Growing("broken.webm")
     a = Tape(music(*[0.25] * 50), OSError("the download failed during playback"))
-    polls, b = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 50)
+    polls, b = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 101)
     tapes = {"a.webm": Tape(music(0.25), None), broken: a, TITLE: b}
-    with rigged(text, told, named(tapes), advance=advance) as (sound, _):
-        feed = Feed(3, broken, 60.0, False, False, retry_before=165.0)
-        sound.feed(0, feed)
+    with rigged(text, told, named(tapes)) as (sound, _):
+        sound.feed(0, Feed(3, broken, 60.0, False, False))
         sound.send(messages.Load(3, 0, 3, 60.0))
-        advance(1)
-        assert a.closed.wait(1)
-        advance(1)
+        assert told.wait(messages.Ended) and a.closed.wait(1)
+        sound.halt(0)
         sound.prepare(next_track(4, TITLE), (None, None), told)
-        assert b.allow(50) and polls.quiet()
-        tapes[broken] = past = Tape(music(), None)
-        sound.feed(0, feed._replace(generation=5, seconds=169.95))
-        sound.send(messages.Jump(5, 0, 5, 169.95))
-        advance(1)
-        assert past.closed.wait(1)
-        advance(1)
-        assert told.wait(messages.Ended)[0].seconds == 169.95
+        assert b.allow(101) and polls.quiet()
+        sound.send(messages.Load(5, 0, 5, 0.0))
+        sound.send(messages.Hold(6, 0))
+        assert told.wait(messages.Held, 2)[1:]
         sound.drop()
         assert polls.rested(2)
-    part = {"ready_whole": False, "ready_seconds": 0.5}
-    assert reasons(recorded, "feeder.read") == [("transition.next_not_ready", part)]
+    whole = [("transition.next_not_ready", {"ready_whole": True})]
+    assert reasons(recorded, "feeder.read") == whole
 
 
 def raising(error: Exception) -> Callable[..., Planned | Plan]:

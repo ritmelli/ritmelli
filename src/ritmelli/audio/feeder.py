@@ -213,6 +213,7 @@ class Reading:
         self.count = 0
         self.kept: tuple[int, list[NDArray[np.float32]]] | None = None
         self.ended = False
+        self.cut = False
         self.prepared = prepared
         self.sent = 0
         self.shift = 0
@@ -252,12 +253,6 @@ class Feeder:
         self._swaps: dict[int, tuple[str, float]] = {}
         self._measures = measures
         self._bending = Lock()
-        self._cut: int | None = None
-
-    @property
-    def cut(self) -> bool:
-        deck = self._deck
-        return deck.failed is not None and self._cut == deck.generation
 
     def ask(self, feed: Feed) -> None:
         self._wanted = (feed.generation, feed.repeat)
@@ -424,7 +419,7 @@ class Feeder:
             if isinstance(reading.feed.stream, Growing):
                 frames = 0
                 end = feed.seconds + reading.count * BLOCK / RATE
-                self._cut = feed.generation if end < feed.retry_before else None
+                reading.cut = end < feed.retry_before
         finally:
             if accumulator is not None:
                 accumulator.flush()
@@ -432,7 +427,7 @@ class Feeder:
             if whole and reading.feed.keep_waveform and frames and not live:
                 self._waves.finish(key)
             reading.measuring.stop(whole)
-        reading.ended = self._cut != feed.generation
+        reading.ended = not reading.cut
         self._until(feed, partial(self._drained, reading))
         return frames, reason
 
@@ -525,6 +520,8 @@ class Feeder:
         if frames:
             self._deck.end(feed.generation, reading.sent)
         else:
+            if reading.cut:
+                self._deck.cut_generation = feed.generation
             self._deck.fail(feed.generation, reason)
 
     def _failed(self, feed: Feed, error: Exception, where: str) -> None:

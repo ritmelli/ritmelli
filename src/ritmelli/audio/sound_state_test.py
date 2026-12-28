@@ -15,7 +15,7 @@ from ritmelli.audio.growing import Growing
 from ritmelli.audio.lap_test import no_dll
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound import Metered, Sound
-from ritmelli.audio.sound_reason_test import Records
+from ritmelli.audio.sound_reason_test import Records, named
 from ritmelli.audio.sound_test import Realtime, drawer, reading
 from ritmelli.audio.transition.planner import Planned, plan
 
@@ -100,23 +100,25 @@ def test_the_planner_plans_with_the_downbeat_model_given_to_the_sound(
 def test_a_failed_download_hands_over_only_from_the_retry_cutoff(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records, start: int, n: int
 ) -> None:
-    class Watched(Sound):
+    class Seen(Sound):
         def released(self) -> bool:
             return self._feeders[0].kept() is None
 
     advance = a_to_b_test.manual_playback(monkeypatch)
     monkeypatch.setattr("ritmelli.audio.sound.STREAM_AHEAD", tuning.STREAM_AHEAD)
-    told, first = Told(), Tape(music(0.25), None)
+    told, ready = Told(), int(tuning.NEXT_AHEAD)
     polls, a = Polls(monkeypatch, told), Tape(music(*[0.25] * n), OSError())
-    ready = int(tuning.NEXT_AHEAD)
-    b = Gate(music(*[0.25] * ready), ready)
-    tapes = opener(first, a, b)
-    with rigged(text, told, tapes, advance=advance, engine=Watched) as (sound, _):
-        assert first.closed.wait(1)
+    b, switch = Gate(music(*[0.25] * ready), ready), Deck.switch
+    tapes = {"a.webm": Tape(music(0.25), None), "part": a, "b": b}
+
+    def switching(deck: Deck, generation: int, seconds: float) -> None:
+        switch(deck, generation, seconds)
+        assert polls.quiet()
+
+    with rigged(text, told, named(tapes), advance=advance, engine=Seen) as (sound, _):
         sound.feed(0, Feed(3, Growing("part"), start, False, False, retry_before=165))
         sound.send(messages.Load(3, 0, 3, start))
         advance(1)
-        assert a.reading.wait(1)
         sound.prepare(next_track(4, "b"), (None, None), told)
         assert b.allow(ready)
         if n == 1999:
@@ -124,10 +126,12 @@ def test_a_failed_download_hands_over_only_from_the_retry_cutoff(
             advance(n + 1)
             [ended] = told.wait(messages.Ended)
             assert ended.seconds == 164.99 and not told.of(Planned)
-            assert isinstance(sound, Watched) and sound.released()
+            assert isinstance(sound, Seen) and sound.released()
+            monkeypatch.setattr(Deck, "switch", switching)
+            tapes["https://r"] = Tape(music(0.25), None)
+            sound.feed(0, Feed(5, "https://r", ended.seconds, False, False))
             sound.send(messages.Load(5, 0, 5, ended.seconds))
             advance(1)
-            assert polls.quiet()
             sound.drop()
             assert polls.rested(2)
         else:
