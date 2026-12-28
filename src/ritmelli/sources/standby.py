@@ -65,7 +65,9 @@ class Pending:
     def completed(self, path: Path) -> files.Temporary:
         with lock:
             if not self.file.done():
-                self.file.set_result(files.Temporary(path))
+                file = files.Temporary(path)
+                file.partial = self.ready.result()
+                self.file.set_result(file)
             return self.file.result()
 
     def discard(self) -> None:

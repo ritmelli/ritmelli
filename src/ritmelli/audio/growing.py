@@ -8,6 +8,7 @@ from time import monotonic
 
 class Temporary(str):
     failed = False
+    partial: "Growing | None" = None
 
 
 class Growing(Temporary):

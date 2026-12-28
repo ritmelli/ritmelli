@@ -14,7 +14,7 @@ from ritmelli.audio.effects import (
     StopDeck,
 )
 from ritmelli.audio.feeder import Feed
-from ritmelli.audio.growing import Temporary
+from ritmelli.audio.growing import Growing, Temporary
 from ritmelli.audio.messages import (
     AudioCommand,
     Ended,
@@ -145,14 +145,18 @@ def test_failed_comes_back_as_deck_failed_of_the_same_load() -> None:
     assert isinstance(event, DeckFailed)
     assert event.of is A and event.reason == "the decoder gave no audio"
     file = Temporary("complete.webm")
-    assert not file.failed
+    file.partial = Growing(file)
+    run.load_deck(replace(B, stream=file.partial), posted.append)
+    run.on_event(Started(2, 0, 0.0))
+    run.on_event(Failed(2, "decode"))
+    assert file.partial.failed and not file.failed
     retry = replace(B, stream=file)
     run.load_deck(retry, posted.append)
-    run.on_event(Failed(2, "decode"))
+    run.on_event(Failed(3, "decode"))
     assert file.failed
     run.load_deck(retry, posted.append)
-    run.on_event(Started(3, 0, 0.0))
-    assert not file.failed
+    run.on_event(Started(4, 0, 0.0))
+    assert not file.failed and not file.partial.failed
 
 
 def test_no_event_comes_back_for_a_token_no_load_holds() -> None:

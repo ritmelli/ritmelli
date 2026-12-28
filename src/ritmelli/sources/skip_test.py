@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Event as Stop
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -28,7 +29,7 @@ def delayed(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
 
 
 def finish(call: tuple[Any, ...], answer: str = "audio") -> Path:
-    file = Path(call[1]["folder"]) / "saved.webm"
+    file = Path(call[1]["folder"]) / "abcdefghijk.webm"
     file.write_bytes(b"audio")
     ref = "youtube:bbbbbbbbbbb" if answer == "wrong track" else REF
     name = str(file) if answer == "wrong name" else file.name
@@ -40,6 +41,7 @@ def finish(call: tuple[Any, ...], answer: str = "audio") -> Path:
 
 def save_on_wait(monkeypatch: pytest.MonkeyPatch, calls: list[tuple[Any, ...]]) -> None:
     def saved(futures: list[Future[Any]], timeout: float) -> Any:
+        monkeypatch.setattr(standby, "wait", wait)
         finish(calls[0])
         return wait(futures, timeout=timeout)
 
@@ -100,20 +102,12 @@ def test_skip_during_a_wait(monkeypatch: pytest.MonkeyPatch, prior: str) -> None
     assert len(calls) == 1 and len(asked) == len(events)
 
 
-def overlapping_lookups(
-    monkeypatch: pytest.MonkeyPatch, calls: list[tuple[Any, ...]]
-) -> Resolved:
+def overlap(monkeypatch: pytest.MonkeyPatch, calls: list[tuple[Any, ...]]) -> Resolved:
     joined: list[Resolved] = []
 
-    def complete() -> Resolved:
-        [(_, request, _, _, done)] = calls
-        file = Path(request["folder"]) / "abcdefghijk.webm"
-        file.write_bytes(b"x" * 64)
-        done({"file": file.name, "hit": SENT | {"ref": REF}})
-        return Resolved(DECK, STREAM)
-
     def join() -> Resolved:
-        second = standby.audio(DECK, REF[8:], lambda: None, complete)
+        save_on_wait(monkeypatch, calls)
+        second = standby_test.prepared(DECK)
         assert second
         joined.append(second)
         return second
@@ -128,7 +122,7 @@ def overlapping_lookups(
     return first
 
 
-def growing_file(call: tuple[Any, ...]) -> Growing:
+def start_file(call: tuple[Any, ...]) -> Growing:
     _, request, _, progress, _ = call
     file = Path(request["folder"]) / "abcdefghijk.webm"
     file.write_bytes(b"part")
@@ -138,26 +132,40 @@ def growing_file(call: tuple[Any, ...]) -> Growing:
     return partial.stream
 
 
+def play_retry(
+    monkeypatch: pytest.MonkeyPatch, calls: list[tuple[Any, ...]], *, during: bool
+) -> None:
+    _, posted = attached()
+    if during:
+        save_on_wait(monkeypatch, calls)
+    retry = standby_test.prepared(DECK)
+    assert retry and isinstance(retry.stream, Growing) != during
+    sound.load_deck(LoadDeck(retry.stream, 0, False, None), posted.append)
+    if not during:
+        finish(calls[0])
+    sound.on_event(Started(1, 0, 0.0))
+    monkeypatch.setattr(children, "once", Mock(side_effect=AssertionError("offline")))
+
+
 def test_undecodable_files_are_replaced(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = delayed(monkeypatch)
     _, posted = attached()
-    first = overlapping_lookups(monkeypatch, calls)
+    first = overlap(monkeypatch, calls)
     sound.load_deck(LoadDeck(first.stream, 0, False, None), posted.append)
     assert standby_test.prepared(NEXT)
     assert standby_test.prepared(DECK) == first
     sound.on_event(Failed(1, "decode"))
     assert len(calls) == 1
-    with monkeypatch.context() as local:
-        calls.pop()
-        save_on_wait(local, calls)
-        again = standby_test.prepared(DECK)
+    calls.pop()
+    save_on_wait(monkeypatch, calls)
+    again = standby_test.prepared(DECK)
     assert again and again != first and not Path(first.stream).exists()
     assert standby_test.prepared(DECK) == again and len(calls) == 1
 
     calls = delayed(monkeypatch)
     standby.prepare(PrepareAudio(REF, ""), lambda: True)
     first_download = calls.pop()
-    partial = growing_file(first_download)
+    partial = start_file(first_download)
     file = Path(partial)
     reader = partial.blocks(Stop())
     assert next(reader) == b"part"
@@ -170,14 +178,9 @@ def test_undecodable_files_are_replaced(monkeypatch: pytest.MonkeyPatch) -> None
     reader.close()
     assert not file.exists()
 
-    fresh = growing_file(calls[0])
+    fresh = start_file(calls[0])
     sound.load_deck(LoadDeck(fresh, 0, False, None), posted.append)
     sound.on_event(Failed(3, "decode"))
-    retry = standby_test.prepared(DECK)
-    assert retry and retry.stream is fresh
-    sound.load_deck(LoadDeck(retry.stream, 0, False, None), posted.append)
-    calls[0][-1]({"file": Path(fresh).name, "hit": SENT | {"ref": REF}})
-    sound.on_event(Started(4, 0, 0.0))
-    monkeypatch.setattr(standby, "WAIT", 0)
+    play_retry(monkeypatch, calls, during=False)
     cached = standby_test.prepared(DECK)
     assert cached and cached.stream == fresh and len(calls) == 1

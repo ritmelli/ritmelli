@@ -9,6 +9,7 @@ import pytest
 
 from ritmelli.audio.effects import DeckFailed, LoadDeck
 from ritmelli.audio.growing import Growing
+from ritmelli.audio.run_test import detached as detached
 from ritmelli.features.playback.state import Anchor, PlaybackState
 from ritmelli.features.queue.on_deck_failed import deck_failed
 from ritmelli.features.queue.on_deck_stream_test import DENIED
@@ -20,7 +21,7 @@ from ritmelli.sources.prepare_test import EARLY
 from ritmelli.sources.run_find_test import SENT
 from ritmelli.sources.run_similar_test import HEAD, LOADING
 from ritmelli.sources.run_test import STREAM, plant_ask
-from ritmelli.sources.skip_test import BACKUP, delayed
+from ritmelli.sources.skip_test import BACKUP, delayed, play_retry
 from ritmelli.sources.standby_test import DECK, NEXT, REF, prepared
 
 
@@ -96,10 +97,11 @@ def test_only_a_fresh_skip_takes_the_growing_file(
         assert events.pop() == Resolved(BACKUP, STREAM)
         run.resolve(BACKUP, events.append)
         assert events.pop() == ResolveFailed(BACKUP, "403")
-        call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
+        hit.stream.failed = True
+        play_retry(monkeypatch, calls, during=True)
         ready = prepared(NEXT)
         assert ready and not isinstance(ready.stream, Growing)
-        assert Path(ready.stream).read_bytes() == b"part"
+        assert Path(ready.stream).read_bytes() == b"audio"
     else:
 
         def complete(futures: list[Future[Any]], timeout: float) -> Any:

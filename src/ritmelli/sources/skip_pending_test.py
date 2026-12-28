@@ -16,8 +16,10 @@ from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_similar_test import LOADING
 from ritmelli.sources.run_test import STREAM, plant_ask
-from ritmelli.sources.skip_test import BACKUP, delayed, growing_file, save_on_wait
+from ritmelli.sources.skip_test import BACKUP, delayed, finish, save_on_wait, start_file
 from ritmelli.sources.standby_test import DECK, NEXT, REF, plant_download, prepared
+
+TARGETS = [letter * 11 for letter in "bcde"]
 
 
 def stopped(canceled: bool = True) -> None:
@@ -32,7 +34,6 @@ def test_a_stop_leaves_the_download_for_a_later_refusal(
     calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
-
     hit = standby.audio(requesting, REF[8:], lambda: stopped(bool(calls)), pytest.fail)
     assert hit is None
     save_on_wait(monkeypatch, calls)
@@ -58,10 +59,6 @@ def test_only_a_retry_waits_for_the_file(monkeypatch: pytest.MonkeyPatch) -> Non
     assert len(asked) == 2 and len(calls) == 1
 
 
-def targets() -> list[str]:
-    return [letter * 11 for letter in "bcde"]
-
-
 def test_a_canceled_plan_keeps_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
     files = plant_download(monkeypatch, b"audio")
     ready = prepared(DECK)
@@ -71,23 +68,19 @@ def test_a_canceled_plan_keeps_the_file(monkeypatch: pytest.MonkeyPatch) -> None
     assert standby.audio(DECK, "abcdefghijk", lambda: None, retrying=True) is None
 
     calls = plant_once(monkeypatch)
-    *others, last = targets()
+    *others, last = TARGETS
     for target in others:
         standby.prepare(PrepareAudio("youtube:" + target, REF), lambda: True)
     ready.stream.failed = True
-
     standby.prepare(PrepareAudio(REF, ""), files[0].exists)
     standby.prepare(PrepareAudio("youtube:" + last, ""), lambda: True)
     assert not files[0].exists() and calls[-1][1]["target"] == last
 
 
-def test_readers_rejoin_at_capacity_and_outlive_eviction(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_readers_survive_eviction_at_capacity(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = delayed(monkeypatch)
     standby.prepare(PrepareAudio(REF, ""), lambda: True)
-    [call] = calls
-    stream = growing_file(call)
+    stream = start_file(calls[0])
     file = Path(stream)
     reader = stream.blocks(Stop())
     assert next(reader) == b"part"
@@ -101,16 +94,15 @@ def test_readers_rejoin_at_capacity_and_outlive_eviction(
         for target in songs:
             standby.prepare(PrepareAudio("youtube:" + target, ""), lambda: True)
 
-    *others, last, extra = targets()
+    *others, last, extra = TARGETS
     prepare(others)
     canceled = replace(DECK, ref="youtube:aaaaaaaaaaa")
     with patch.object(standby, "lock") as guard:
         result = standby.audio(
             canceled, canceled.ref[8:], lambda: stopped(guard.__enter__.called)
         )
-        assert result is None
     prepare([last, extra])
-    assert len(calls) == 4 and calls[-1][1]["target"] == last
+    assert result is None and len(calls) == 4 and calls[-1][1]["target"] == last
     shared = prepared(DECK)
     assert shared and isinstance(shared.stream, Growing)
     joined = shared.stream.blocks(Stop())
@@ -118,7 +110,7 @@ def test_readers_rejoin_at_capacity_and_outlive_eviction(
     prepare([*others, last])
     with file.open("ab") as output:
         output.write(b"end")
-    call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
+    calls[0][-1]({"file": file.name, "hit": SENT | {"ref": REF}})
     assert file.exists() and list(reader) == [b"end"]
     assert file.exists() and list(joined) == [b"end"]
     assert not file.exists()
@@ -126,20 +118,13 @@ def test_readers_rejoin_at_capacity_and_outlive_eviction(
     assert len(calls) == 5 and calls[-1][1]["target"] == extra
 
 
-def test_a_request_at_completion_skips_a_broken_evicted_file(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_broken_evicted_file_is_replaced(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = delayed(monkeypatch)
     monkeypatch.setattr(standby, "WAIT", 0)
     assert not prepared(DECK)
-    [call] = calls
-    stream = growing_file(call)
-    file = Path(stream)
-    stream.failed = True
+    start_file(calls[0]).failed = True
     standby.kept[REF].answer.add_done_callback(lambda _: prepared(DECK))
-    for target in targets()[:-1]:
+    for target in TARGETS[:-1]:
         assert not prepared(replace(DECK, ref="youtube:" + target))
-    before = len(calls)
-    call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
-    assert len(calls) == before + 1 and calls[-1][1]["target"] == REF[8:]
-    assert not file.exists()
+    assert not finish(calls[0]).exists()
+    assert len(calls) == 5 and calls[-1][1]["target"] == REF[8:]
