@@ -107,7 +107,7 @@ def test_a_watch_that_ignores_stop_gets_no_more_time_after_an_interrupted_join(
             worker, clock, finish = interrupted_join(patch, alive=alive)
 
             def wait(seconds: float) -> None:
-                clock.monotonic.return_value += seconds
+                clock.monotonic.return_value += seconds + (0.001 if alive else 0.0)
 
             clock.monotonic.return_value = elapsed
             clock.sleep.side_effect = AssertionError("waited past the deadline")
