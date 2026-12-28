@@ -2,10 +2,11 @@ from dataclasses import replace
 
 import pytest
 
-from ritmelli.audio.effects import ReadPosition
+from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_asked import deck_asked
+from ritmelli.features.queue.on_position_read import position_read
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.features.window.state import WindowState
@@ -40,19 +41,18 @@ def test_the_track_on_the_deck_goes_to_the_history_and_the_start_is_cut() -> Non
     assert deck_asked(playing, asked) == Outcome(
         after, effects=(read, FIND), events=MOVED
     )
-    record = Record("r1", "One", 200.0, None, None, None, "")
-    library = LibraryState(shelf=(record,))
-    assert deck_asked(playing.put(library), asked).state == after.put(library)
-
     channel = "youtube:https://www.youtube.com/@example/live"
     retry = Download(channel, "download", "One", "running", 0.0, None, "r1", False, 0.0)
-    old = replace(record, youtube_id="aaaaaaaaaaa")
+    old = Record("r1", "One", 200.0, "aaaaaaaaaaa", None, None, "")
     saving = State().put(LibraryState(shelf=(old,), downloads=(retry,)))
     live = Track(channel, "Live", video="bbbbbbbbbbb")
     on_air = saving.put(PlaybackState(live, "playing"))
     replay = DeckAsked(Track("youtube:bbbbbbbbbbb", "Live"), 0.0, False)
     assert deck_asked(on_air, asked).state[QueueState].history == (live,)
     assert deck_asked(on_air, replay).state[QueueState].history == ()
+    history = on_air.put(QueueState(history=(zero,)))
+    read = PositionRead(ReadPosition(f"track:{channel}"), 37.0)
+    assert position_read(history, read).state[LibraryState].shelf == (old,)
 
 
 @pytest.mark.parametrize("ref", ("youtube:aaaaaaaaaaa", "shelf:r1", LINK))
@@ -66,8 +66,10 @@ def test_the_song_on_the_deck_asked_again_stays_out_of_the_history(ref: str) -> 
     asked = deck_asked(start, DeckAsked(one, 5.0, False))
     read = ReadPosition(f"save:{ref}")
     assert asked == Outcome(start.put(deck), effects=(read, FIND), events=MOVED)
-    replay = DeckAsked(Track(LINK, "One"), 0.0, False)
-    assert deck_asked(start, replay).state[QueueState] == QueueState()
+    replay = DeckAsked(Track(LINK, "New"), 0.0, False)
+    again = deck_asked(start, replay).state
+    assert again[QueueState] == QueueState()
+    assert again[PlaybackState].track == replay.track
 
 
 def test_a_new_video_takes_the_similar_out_and_the_last_video_or_a_link_not() -> None:

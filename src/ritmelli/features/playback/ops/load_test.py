@@ -5,11 +5,16 @@ from ritmelli.features.playback.ops.find_stream import find_stream
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.play import Play
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.playback.stop import Stop
 from ritmelli.features.queue.state import DeckAsked, QueueState
 from ritmelli.kernel import Message, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import FindAudio
 from ritmelli.testing import run
+
+
+def stop_deck(state: State, /) -> State:
+    return run(state, Stop()).state
 
 
 def play_record(state: State, record: str, /) -> DeckAsked:

@@ -51,16 +51,14 @@ def test_the_wait_on_a_record_with_no_duration_counts_one_listen() -> None:
         start.put(counted), effects=(SaveShelf(shelf),)
     )
 
-    deck = PlaybackState(Track(GOT.id, LINKED.title), "playing")
+    track = Track(GOT.id, LINKED.title)
     other = replace(GOT, id="youtube:https://example.com/other", record_id=TWO.id)
-    linked = replace(
-        LISTEN, shelf=(TWO, LINKED), downloads=(other, GOT), listen_ref=GOT.id
-    )
-    counted = waited(State().put(linked).put(deck), _ended(WAIT))
-    assert counted.state[LibraryState].shelf == (
-        TWO,
-        replace(LINKED, plays=1, played_at=AT),
-    )
+    linked = LibraryState((TWO, LINKED), (other, GOT), listen_ref=GOT.id)
+    deck = State().put(linked).put(PlaybackState(track, "playing"))
+    counted = waited(deck, _ended(WAIT)).state[LibraryState]
+    assert counted.shelf == (TWO, replace(LINKED, plays=1, played_at=AT))
+    live = deck.put(PlaybackState(replace(track, video="bbbbbbbbbbb"), "playing"))
+    assert waited(live, _ended(WAIT)) == Outcome(live)
 
 
 def test_each_lap_counts_again_with_the_repeat_on_also_on_a_starved_deck() -> None:

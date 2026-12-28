@@ -4,15 +4,16 @@ import pytest
 
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.features.queue.ops.track_video_test import GOT, LINK, LINKED
+from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_audio_missing import audio_missing
 from ritmelli.features.transition.on_deck_changed_test import ONE
 from ritmelli.features.transition.on_next_changed_test import TWO as OTHER
+from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
-from ritmelli.sources.effects import Resolve, Resolved
+from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.storage.effects import AudioMissing, FindAudio
 
 MISSING = AudioMissing(FindAudio("R2", lane="transition.next"))
@@ -31,6 +32,7 @@ def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
     start = PLAYING.put(QueueState(items=(head, OTHER), shuffle=True)).put(FINDING)
     streamed = QueueState(items=(replace(head, ref=VIDEO), OTHER), shuffle=True)
     asked = Resolve(VIDEO, lane="transition.next", similar=similar, on_air=on_air)
+    assert resolved(start, Resolved(asked, "early")) == Outcome(start)
     missed = audio_missing(start, MISSING)
     assert missed == Outcome(start.put(streamed), effects=(asked,))
     ready = resolved(missed.state, Resolved(asked, "memory:two")).state
@@ -41,21 +43,19 @@ def test_the_next_song_needs_its_download_link_when_only_a_storage_id_remains() 
     head = replace(HEAD, ref=f"shelf:{LINKED.id}")
     missing = AudioMissing(FindAudio(LINKED.id, lane="transition.next"))
     queued = PLAYING.put(QueueState(items=(head,))).put(FINDING)
-    shelf = LibraryState(shelf=(LINKED,))
-    reopened = queued.put(shelf)
-    assert audio_missing(reopened, missing) == Outcome(
-        reopened.put(TransitionState(stage="due"))
-    )
-    linked = queued.put(replace(shelf, downloads=(GOT,)))
-    streamed = QueueState(items=(replace(head, ref=GOT.id),))
+    reopened = queued.put(LibraryState((LINKED,)))
+    due = TransitionState(stage="due")
+    assert audio_missing(reopened, missing) == Outcome(reopened.put(due))
+    linked = queued.put(LibraryState((LINKED,), (GOT,)))
     asked = Resolve(GOT.id, lane="transition.next")
     missed = audio_missing(linked, missing)
-    assert missed == Outcome(linked.put(streamed), effects=(asked,))
+    failed = resolve_failed(missed.state, ResolveFailed(asked, "failed"))
+    assert failed == Outcome(linked.put(due))
+    assert missed == Outcome(linked, effects=(asked,))
     ready = resolved(missed.state, Resolved(asked, "memory:three")).state
     assert ready[TransitionState].stage == "planning"
-    retained = replace(head, video=LINK)
-    back = reopened.put(QueueState(items=(retained,)))
-    assert audio_missing(back, missing).effects == (asked,)
+    wrong = replace(asked, ref="youtube:https://example.com/other")
+    assert resolved(linked, Resolved(wrong, "other")) == Outcome(linked)
 
 
 def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> None:

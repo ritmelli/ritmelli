@@ -53,12 +53,10 @@ def test_a_deleted_record_takes_its_video_out_of_the_queue_and_the_history() -> 
     assert left == kept
 
     head, track = Entry("q1", GOT.id, LINKED.title), Track(GOT.id, LINKED.title)
-    linked = LibraryState(shelf=(ONE, LINKED), downloads=(GOT,))
-    deck = PlaybackState(track, "playing")
-    prepared = (
-        State().put(linked).put(deck).put(TransitionState(stage="planning", qid="q1"))
-    )
-    queued = prepared.put(QueueState(items=(head, STAYS), history=(track,)))
+    linked = State().put(LibraryState((ONE, LINKED), (GOT,)))
+    queued = linked.put(QueueState(items=(head, STAYS), history=(track,)))
+    queued = queued.put(PlaybackState(track, "playing"))
+    queued = queued.put(TransitionState(stage="planning", qid="q1"))
     renamed = run(queued, Edit(LINKED.id, title="New")).state
     assert renamed[PlaybackState].track == replace(track, title="New")
     assert renamed[QueueState].items == (replace(head, title="New"), STAYS)

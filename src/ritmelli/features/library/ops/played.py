@@ -1,4 +1,6 @@
 from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.kernel import State
 
 
@@ -9,13 +11,15 @@ def downloaded_id(state: State, ref: str | None, /) -> str | None:
 
 def played(state: State, ref: str | None, /) -> Record | None:
     shelf = state[LibraryState].shelf
-    record = downloaded_id(state, ref)
+    if (track := state[PlaybackState].track) and track.ref == ref:
+        ref = ref_by_video(track.ref, track.video)
+    if record := downloaded_id(state, ref):
+        ref = f"shelf:{record}"
     return next(
         (
             each
             for each in shelf
-            if each.id == record
-            or ref in (f"shelf:{each.id}", f"youtube:{each.youtube_id}")
+            if ref in (f"shelf:{each.id}", f"youtube:{each.youtube_id}")
         ),
         None,
     )

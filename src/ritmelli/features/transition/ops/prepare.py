@@ -9,6 +9,7 @@ from ritmelli.features.playback.ops.filled import filled
 from ritmelli.features.playback.ops.waveform_key import keep_waveform
 from ritmelli.features.queue.ops.wants_channel import wants_channel
 from ritmelli.features.queue.state import ChannelWanted, QueueState
+from ritmelli.features.transition.ops.find_next import matches
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
 from ritmelli.ports.analysis.effects import StopAnalysis
@@ -22,7 +23,7 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
         return Outcome(state)
     if not items or items[0].qid != transition.qid:
         return Outcome(state.put(replace(transition, stage="due", qid=None)))
-    if items[0].ref != ref:
+    if not matches(state, items[0], ref):
         return Outcome(state)
     video = ref_by_id(state, found)
     lufs = lufs_of(state, ref, video)

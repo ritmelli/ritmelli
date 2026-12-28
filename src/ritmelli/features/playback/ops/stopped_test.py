@@ -2,20 +2,14 @@ from ritmelli.audio.effects import SilenceQuickSounds, StopDeck
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import Anchor, PlaybackState, QuickSound, Track
-from ritmelli.features.playback.stop import Stop
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.kernel import Message, State
-from ritmelli.testing import run
 
 STOP = (
     StopDeck(lane="deck.load"),
     SilenceQuickSounds(lane="quick.find"),
     SilenceQuickSounds(lane="queue.again"),
 )
-
-
-def stop_deck(state: State, /) -> State:
-    return run(state, Stop()).state
 
 
 def test_stopped_empties_the_deck_but_its_next_play_uncounts_the_track_and_silences_quick_sounds() -> (

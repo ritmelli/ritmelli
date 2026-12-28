@@ -10,12 +10,7 @@ def download_refs(state: State, ref: str, /) -> Iterator[str]:
     return (each.id for each in downloads if f"shelf:{each.record_id}" == ref)
 
 
-def record_refs(state: State, ref: str, /) -> set[str]:
-    return {ref, video_of(state, ref), *download_refs(state, ref)}
-
-
 def track_video(state: State, ref: str, /) -> str | None:
-    brought = next(download_refs(state, ref), ref)
-    target = brought if brought.startswith("youtube:") else video_of(state, ref)
-    source, _, video = target.partition(":")
-    return video if source == "youtube" else None
+    brought = download_refs(state, ref)
+    found = (each.partition(":") for each in (next(brought, ref), video_of(state, ref)))
+    return next((video for source, _, video in found if source == "youtube"), None)

@@ -3,8 +3,7 @@ from dataclasses import replace
 from ritmelli.audio.effects import DeckStarted, LoadDeck, ReadPosition, SeekDeck
 from ritmelli.features.library.ops.download_test import retried_link
 from ritmelli.features.library.state import LibraryState, Tempo
-from ritmelli.features.playback.ops.load_test import play_record
-from ritmelli.features.playback.ops.stopped_test import stop_deck
+from ritmelli.features.playback.ops.load_test import play_record, stop_deck
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_audio_missing import audio_missing
 from ritmelli.features.queue.on_deck_asked import deck_asked
@@ -13,6 +12,7 @@ from ritmelli.features.queue.on_resolved import resolved
 from ritmelli.features.queue.ops.track_video_test import GOT, LINK, LINKED
 from ritmelli.features.queue.ops.went_back import WentBack
 from ritmelli.features.queue.previous import Previous
+from ritmelli.features.queue.skip import Skip
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.features.window.state import WindowState
@@ -53,9 +53,17 @@ def test_an_empty_deck_plays_the_last_record_or_refuses_with_none_or_closing() -
     stream = audio_missing(loading.state, AudioMissing(find))
     link = Resolve(GOT.id, lane="deck.load")
     assert stream.reply_on == link
+    retained = loading.state.put(LibraryState((LINKED,)))
+    assert audio_missing(retained, AudioMissing(find)).reply_on == link
+    direct = State().put(LibraryState((replace(LINKED, youtube_id=LINK),)))
+    deck = direct.put(PlaybackState(Track(asked.track.ref, "Three")))
+    assert audio_missing(deck, AudioMissing(find)).reply_on == link
     sent = resolved(stream.state, Resolved(link, LINK, LINKED.youtube_id))
     assert isinstance(sent.reply_on, LoadDeck)
     playing = deck_started(sent.state, DeckStarted(sent.reply_on, 1, 0.0))
+    history = sent.state.put(QueueState(history=(ONE,)))
+    queued = run(history, Previous(track=True)).state
+    assert run(retried_link(queued)[1], Skip()).reply_on == find
     left = stop_deck(playing.state)
     assert left[QueueState].history == (asked.track,)
     failed, moved = retried_link(left)
