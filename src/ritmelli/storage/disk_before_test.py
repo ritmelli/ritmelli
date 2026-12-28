@@ -14,16 +14,16 @@ WAITS = int(disk.TRIES) - 1
 class Disk:
     def __init__(self, path: Path, patch: pytest.MonkeyPatch, /) -> None:
         self.path, read, replace = path, Path.read_bytes, os.replace
-        self.reads = self.swaps = False
+        self.swaps, self.waits, self.fsync = False, 0, Mock()
+        self.denied: Path | None = None
         self.now = self.until = self.slow = 0.0
-        self.fsync, self.waits = Mock(), 0
         self.at: dict[int, Callable[[], object]] = {}
 
         def contents(each: Path) -> bytes:
             if each == path:
                 self.now += self.slow
-                if self.reads:
-                    raise REFUSED
+            if each == self.denied:
+                raise REFUSED
             return read(each)
 
         def swap(source: Path, target: Path) -> None:
@@ -43,12 +43,11 @@ class Disk:
         patch.setattr(disk.time, "monotonic", lambda: self.now)
 
     def write(self, data: bytes, refused: bool, delay: float, _: int) -> None:
-        self.now += delay
-        self.reads = refused
+        self.now, self.denied = self.now + delay, self.path if refused else None
         self.path.write_bytes(data)
 
     def holds(self, on: bool, *_: object) -> None:
-        self.reads = self.swaps = on
+        self.swaps, self.denied = on, self.path if on else None
 
 
 def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -61,9 +60,6 @@ def test_each_try_looks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         disk.write_bytes(io.path, b"no", Mock(side_effect=OSError(28, "No space left")))
     assert (io.path.read_bytes(), io.waits) == (b"last", WAITS)
     assert list(tmp_path.iterdir()) == [io.path]
-
-
-def test_no_retry_on_read(tmp_path: Path) -> None:
     with patch.object(Path, "read_bytes", side_effect=REFUSED) as read:
-        assert disk.read(tmp_path) == disk.Unreadable(str(REFUSED))
+        assert disk.read(io.path) == disk.Unreadable(str(REFUSED))
         read.assert_called_once_with()

@@ -25,8 +25,9 @@ class Opened(NamedTuple):
     fields: Fields
     values: dict[str, Json]
     unknown: dict[str, Json]
-    known: disk.Held
+    known: bytes | None
     theirs: Settings
+    legacy: list[Mapping[str, Json]]
     blocked: str | None
 
 
@@ -61,23 +62,17 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
-def _settings(held: disk.Held) -> dict[str, Json] | disk.Unreadable | None:
-    data = disk.parsed(held)
-    if isinstance(data, disk.Unreadable | None):
-        return data
-    return disk.versioned(data, VERSION, {"values": dict})
-
-
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
     """An unchanged file leaves an edit seen during the last swap pending."""
-    theirs = now.theirs
+    theirs: Settings = now.theirs
     read = (held for held in looks if not isinstance(held, disk.Unreadable))
     for seen, held in pairwise((now.known, *read)):
-        if held == seen and held is not None:
-            continue
-        if not isinstance(data := _settings(held), disk.Unreadable):
-            extra = data or {}
-            theirs = cast(dict[str, Json], extra.pop("values", {})), extra
+        if held is None:
+            theirs = {}, {}
+        elif held != seen and isinstance(data := disk.parsed(held), dict):
+            extra = disk.versioned(data, VERSION, {"values": dict})
+            if isinstance(extra, dict):
+                theirs = cast(dict[str, Json], extra.pop("values")), extra
     return theirs
 
 
@@ -106,8 +101,10 @@ def opened(
         )
         old_pedal = {}
     path = folder / LIBRARY / NAME
-    held = disk.contents(path)
-    match _settings(held):
+    data = disk.read(path)
+    if not isinstance(data, disk.Unreadable | None):
+        data = disk.versioned(data, VERSION, {"values": dict})
+    match data:
         case disk.Unreadable(reason):
             notes.append(
                 f"{LIBRARY}/{NAME} is blocked ({reason}):"
@@ -127,23 +124,25 @@ def opened(
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
     saves = Saves(path, values.copy())
-    memory[:] = [Opened(saves, fields, values, unknown, held, ({}, {}), blocked)]
+    old: list[Mapping[str, Json]] = [old_pedal, choices]
+    memory[:] = [Opened(saves, fields, values, unknown, None, ({}, {}), old, blocked)]
     return state, tuple(notes)
 
 
-def _unsaved(now: Opened, proposed: dict[str, Json]) -> bool:
+def _unsaved(now: Opened) -> bool:
     folder = now.saves.path.parent.parent
-    legacy: dict[str, Json] = {}
-    for data in (_old_pedal(folder), _choices(folder)):
-        legacy.update(data if isinstance(data, dict) else {})
+    for index, data in enumerate((_old_pedal(folder), _choices(folder))):
+        if isinstance(data, dict):
+            now.legacy[index] = data
 
     def effective(values: dict[str, Json], name: str) -> object:
         kind, at = now.fields[name]
         fit = decode(kind, {at: values[name]}) if name in values else kind()
         return getattr(kind() if isinstance(fit, Rejected) else fit, at)
 
-    saved, live = legacy | cast(dict[str, Json], now.saves.kept), legacy | proposed
-    return any(effective(saved, n) != effective(live, n) for n in now.fields)
+    saved = {**now.legacy[0], **now.legacy[1], **cast(dict[str, Json], now.saves.kept)}
+    names = (name for name in now.values if name in now.fields)
+    return any(effective(saved, n) != effective(now.values, n) for n in names)
 
 
 def _unchanged(old: dict[str, Json], seen: dict[str, Json]) -> dict[str, Json]:
@@ -182,7 +181,7 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             now.saves.kept = seen[0]
             kept, extra = map(_unchanged, now.theirs, seen)
             memory[0] = now._replace(known=None, theirs=(kept, extra))
-        now.saves.turn(_unsaved(now, seen[0] | now.values), emit)
+        now.saves.turn(_unsaved(now), emit)
         raise
     now.saves.kept = values
     memory[0] = now._replace(known=data, theirs=_theirs(now, held))

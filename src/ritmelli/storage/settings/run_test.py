@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
@@ -96,7 +95,13 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "Ritmelli"
-    full_once = Mock(side_effect=[OSError(28, "No space left on device"), None])
+    written: list[int] = []
+
+    def full_once(descriptor: int, /) -> None:
+        written.append(descriptor)
+        if len(written) == 1:
+            raise OSError(28, "No space left on device")
+
     monkeypatch.setattr("os.fsync", full_once)
 
     _, notes = run.opened(folder, SLICES, State())

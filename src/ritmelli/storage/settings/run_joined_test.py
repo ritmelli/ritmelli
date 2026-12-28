@@ -58,15 +58,13 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(io: Disk) -> 
     choose("mix.volume", 0.3)
     values["mix.volume"] = 0.3
     assert disk.read(path) == json.loads(whole(values | ON, later=7, other=2))
-    for data in (whole({}), b"{\n"):
+    for data in (whole({}), b"{\n", b'{"version":1,"extra":1}'):
         path.write_bytes(data)
         choose("mix.volume", 0.3)
         assert disk.read(path) == json.loads(whole(values, later=7))
 
 
-def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
-    io: Disk,
-) -> None:
+def test_failed_saves_use_the_last_readable_values(io: Disk, tmp_path: Path) -> None:
     path, io.swaps = io.path, True
     path.write_bytes(whole(OFF))
     choose("mix.volume", 0.4, True, fail=REFUSED)
@@ -84,6 +82,26 @@ def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
         choose(name, saved, fail=FULL)
         choose(name, not saved, True, fail=FULL)
         choose(name, saved, False, fail=FULL)
+    old = path.with_name("config.json")
+    old.write_text('{"auto":false}')
+    path.write_bytes(whole({"mix.volume": 0.4}))
+    for first in (old, None, path):
+        run.opened(tmp_path, SLICES, State())
+        io.denied = first
+        choose("autoplay.on", True, True, fail=FULL)
+        io.denied = old
+        choose("mix.volume", 0.25, fail=FULL)
+        choose("mix.volume", 0.4, fail=FULL)
+        io.denied = None
+    old.unlink()
+    choose("autoplay.on", True, False, fail=FULL)
+    old.write_text('{"auto":false}')
+    run.opened(tmp_path, SLICES, State())
+    path.write_bytes(whole({"mix.volume": 0.4, **OFF}))
+    old.unlink()
+    choose("mix.volume", 0.25, True, fail=FULL)
+    io.denied = path
+    choose("mix.volume", 0.4, False, fail=FULL)
 
 
 def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
@@ -100,9 +118,9 @@ def test_failed_saves_after_an_edit(io: Disk, tmp_path: Path) -> None:
         choose("mix.volume", 0.25, True, fail=FULL)
         choose("mix.volume", 0.35, False, fail=FULL)
         choose("mix.volume", 0.3, True, fail=FULL)
-        io.fsync.side_effect, io.reads = None, True
+        io.fsync.side_effect, io.denied = None, path
         choose("mix.volume", 0.25, False)
-        io.reads = False
+        io.denied = None
         choose("mix.volume", 0.2)
         assert run.opened(tmp_path, SLICES, State())[0][AutoplayState].on
         assert disk.read(path) == json.loads(whole({"mix.volume": 0.2}, other=2))
@@ -143,11 +161,11 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
         path.write_bytes(whole(ON))
         for theirs in (ON, after, after):
             choose("mix.volume", 0.2)
-            io.reads = False
+            io.denied = None
             assert disk.read(path) == json.loads(whole(CHOSEN | theirs, later=7))
             io.fsync.side_effect = partial(io.write, path.read_bytes(), False, 0)
-            io.reads = next_refused
-        io.reads = False
+            io.denied = path if next_refused else None
+        io.denied = None
 
     io.swaps, io.at[1] = True, partial(path.write_bytes, off)
     io.at[2] = lambda: (path.write_bytes(b"{"), io.holds(False))
@@ -165,26 +183,24 @@ def test_a_change_made_during_a_save_goes_in_with_the_next_one(io: Disk) -> None
     assert disk.read(path) == json.loads(whole(CHOSEN, later=7))
 
 
-def test_a_save_writes_once_and_has_every_try_of_the_swap_whatever_happens_meanwhile(
-    io: Disk, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_all_swap_attempts(io: Disk, monkeypatch: pytest.MonkeyPatch) -> None:
     path, create = io.path, Mock(wraps=tempfile.mkstemp)
     monkeypatch.setattr(tempfile, "mkstemp", create)
     monkeypatch.setattr(Path, "unlink", Mock(side_effect=REFUSED))
     same, spaced, theirs = (whole(CHOSEN), whole(CHOSEN) + b"\n", whole({"other.a": 1}))
     rows = (
-        (0.00012, 0.009, 0.995, same, False),
-        (0.0, 0.009, 0.0, spaced, False),
-        (0.002, 0.009, 0.998, spaced, False),
-        (0.0, 0.3, 1.1, same, False),
-        (0.0, 0.98, 1.03, same, False),
-        (0.0, 1.2, 1.25, same, False),
-        (0.0, 1.2, 0.0, same, True),
-        (0.0, 1.2, 0.0, theirs, False),
+        (0.00012, 0.009, 0.995, same, None),
+        (0.0, 0.009, 0.0, spaced, None),
+        (0.002, 0.009, 0.998, spaced, None),
+        (0.0, 0.3, 1.1, same, None),
+        (0.0, 0.98, 1.03, same, None),
+        (0.0, 1.2, 1.25, same, None),
+        (0.0, 1.2, 0.0, same, path),
+        (0.0, 1.2, 0.0, theirs, None),
     )
     for n, (read, write, until, data, refused) in enumerate(rows):
         create.side_effect = [DEFAULT, FULL]
-        io.now, io.slow, io.until, io.reads = 0.0, read, until, refused
+        io.now, io.slow, io.until, io.denied = 0.0, read, until, refused
         io.fsync.side_effect = partial(io.write, data, False, write)
         choose("mix.volume", n / 10)
         values = {**CHOSEN, "mix.volume": n / 10}
