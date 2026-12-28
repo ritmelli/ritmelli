@@ -319,10 +319,10 @@ class Sound:
         feed: Feed,
         lufs: tuple[float | None, float | None],
         done: PlanReply,
-        before: float | None = None,
+        cut: float | None = None,
     ) -> None:
         with self._planning:
-            self._preparing = (feed, lufs, done, before)
+            self._preparing = (feed, lufs, done, cut)
             self._planning.notify()
 
     def arm(self, start: StartTransition) -> None:

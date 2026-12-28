@@ -36,9 +36,10 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
     head = filled(queue.items[0], found)
     kept = replace(queue, items=(head, *queue.items[1:]))
     wanted = (ChannelWanted(),) if wants_channel(head) else ()
+    preparing = PrepareTransition(load, lane="transition.plan")
     track = state[PlaybackState].track
-    before = retry_before(track, queue.retries) if track else None
-    preparing = PrepareTransition(load, before or None, lane="transition.plan")
+    if track and (before := retry_before(track, queue.retries)):
+        preparing = replace(preparing, dropped_before=before)
     busy = (
         state[LibraryState].analyzing is not None
         or state[AutoplayState].analyzing is not None

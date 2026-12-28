@@ -1,4 +1,5 @@
 import threading
+from collections.abc import Callable
 
 from ritmelli.audio import run
 from ritmelli.audio.core.mixer_test import Parts
@@ -11,6 +12,7 @@ from ritmelli.audio.effects import (
     DeckStarted,
     LoadDeck,
     PauseDeck,
+    Plan,
     PrepareTransition,
     RepeatDeck,
     ResumeDeck,
@@ -32,7 +34,7 @@ from ritmelli.audio.messages import (
 from ritmelli.audio.run_deck_test import ofs
 from ritmelli.audio.run_test import Recorded
 from ritmelli.audio.run_test import detached as detached
-from ritmelli.audio.sound import PlanReply, Sound
+from ritmelli.audio.sound import Sound
 from ritmelli.audio.sound_test import Realtime, drawer
 from ritmelli.audio.transition.planner import VOLUME, Planned
 from ritmelli.kernel import Event
@@ -73,8 +75,8 @@ class HandsOverAtOnce(Sound):
         self,
         feed: Feed,
         lufs: tuple[float | None, float | None],
-        done: PlanReply,
-        before: float | None = None,
+        done: Callable[[Planned | Plan], None],
+        cut: float | None = None,
     ) -> None:
         done(Planned(900, 850, 700, 7.0, 3.0, VOLUME, 60.0))
 

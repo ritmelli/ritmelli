@@ -19,7 +19,7 @@ def test_the_file_of_a_record_prepares_the_next_track_with_its_loudness() -> Non
     state = State().put(LibraryState(shelf=(TWO,))).put(queue).put(FINDING)
     found = AudioFound(FindAudio("r2", lane="transition.next"), "memory:shelf:r2")
     load = LoadDeck("memory:shelf:r2", 0.0, False, -9.0, "youtube:abcdefghijk")
-    prepared = PrepareTransition(load, None, lane="transition.plan")
+    prepared = PrepareTransition(load, lane="transition.plan")
     assert audio_found(state, found) == Outcome(
         state.put(PLANNING), effects=(prepared,)
     )

@@ -77,6 +77,7 @@ class Deck:
         self._fail = (generation, reason)
 
     def again(self, generation: int) -> None:
+        self.decoded = None, None
         self._again = generation
 
     def clear_end(self) -> bool:
@@ -173,11 +174,8 @@ class Deck:
     @property
     def seconds(self) -> float:
         generation, end = self.decoded
-        if (
-            generation == self.generation
-            and end is not None
-            and self._tail == self._head
-        ):
+        current = generation == self.generation
+        if current and end is not None and self._tail == self._head:
             return end
         frames = self._end_frames()
         played = self._played if frames is None else min(self._played, frames)

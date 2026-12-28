@@ -4,6 +4,8 @@ from ritmelli.audio.messages import (
     RATE,
     Ended,
     Fed,
+    Held,
+    Hold,
     Load,
     Loop,
     MusicGain,
@@ -29,19 +31,25 @@ def test_repeat_on_asks_for_second_0_while_blocks_remain_and_never_ends() -> Non
 
 
 def test_repeat_on_after_the_end_was_marked_starves_then_plays_again() -> None:
-    parts = Parts(MusicGain(1.0), Load(2, 0, 1, 0.0))
+    parts = Parts(MusicGain(1.0), Load(2, 0, 1, 60.0))
     parts.mixer.render()
     parts.put(0.5)
+    parts.deck.decoded = 1, 60.01
     parts.deck.end(1, BLOCK)
     assert heard(parts, 1) == [0.5]
     parts.inbox.append(Loop(True))
     assert heard(parts, 1) == [0.0]
     assert parts.deck.clear_end() and not parts.deck.ended
     assert heard(parts, 1) == [0.0]
+    parts.deck.again(1)
     parts.put(0.25)
     assert heard(parts, 1) == [0.25]
     starved = Starved(2, 2 * BLOCK)
-    assert list(parts.outbox) == [Started(2, BLOCK, 0.0), starved, Fed(2)]
+    assert list(parts.outbox) == [Started(2, BLOCK, 60.0), starved, Fed(2)]
+    assert heard(parts, 1) == [0.0]
+    parts.inbox.append(Hold(3, 0))
+    parts.mixer.render()
+    assert parts.outbox[-1] == Held(3, 6 * BLOCK, BLOCK / RATE)
 
 
 def test_repeat_off_after_the_pass_from_0_says_ended_once_at_its_end() -> None:

@@ -84,11 +84,11 @@ class Recorded:
         feed: Feed,
         lufs: tuple[float | None, float | None],
         done: Callable[[Planned | Plan], None],
-        before: float | None,
+        cut: float | None = None,
     ) -> None:
         self.calls.append((feed, lufs))
         self.dones.append(done)
-        self.dropped_before.append(before)
+        self.dropped_before.append(cut)
 
     def arm(self, start: StartTransition) -> None:
         self.calls.append(start)

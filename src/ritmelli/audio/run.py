@@ -156,7 +156,7 @@ class Controls(Protocol):
         feed: Feed,
         lufs: tuple[float | None, float | None],
         done: Callable[[Planned | Plan], None],
-        before: float | None,
+        cut: float | None = None,
     ) -> None: ...
 
     def arm(self, start: StartTransition) -> None: ...
@@ -653,8 +653,12 @@ def _prepare(attached: Attached) -> None:
             feed = _feed(attached, load)
             attached.prepared = feed
             done = partial(_planned, attached, effect, feed, emit)
-            before = effect.dropped_before
-            attached.sound.prepare(feed, (attached.lufs, lufs), done, before)
+            levels = attached.lufs, lufs
+            match effect.dropped_before:
+                case None:
+                    attached.sound.prepare(feed, levels, done)
+                case before:
+                    attached.sound.prepare(feed, levels, done, before)
 
 
 @_locked
