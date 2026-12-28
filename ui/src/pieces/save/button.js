@@ -15,6 +15,7 @@
  */
 
 import { notice, noticeDone } from "../../notice.js";
+import { pastedVideo } from "../link.js";
 
 /** @import { LibraryRecord, State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -45,12 +46,21 @@ export function videoOf(ref) {
 }
 
 /**
- * The download of a video, by its id or by a pasted link: each has a download of its own.
+ * Prefer an active download, then a failure, over the history of the same video.
  * @param {State} state
  * @param {string | undefined} video
  */
 export function downloadOf(state, video) {
-  return state.library?.downloads.find((each) => each.id === `youtube:${video}`);
+  if (!video) return;
+  const target = pastedVideo(video) ?? video;
+  let previous;
+  for (const job of state.library?.downloads ?? []) {
+    const given = videoOf(job.id);
+    if ((pastedVideo(given) ?? given) !== target) continue;
+    if (job.status === "running") return job;
+    if (!previous || job.status === "error") previous = job;
+  }
+  return previous;
 }
 
 /**
@@ -89,13 +99,10 @@ function saveArgs(button) {
 /**
  * @param {State} state
  * @param {string | undefined} video
- * @param {string} [link] the original pasted address of the row
  * @returns {{look: keyof typeof ICONS, percent: number, kept: LibraryRecord | undefined}}
  */
-export function saveLook(state, video, link) {
-  const original = link ? downloadOf(state, link) : undefined;
-  const byId = downloadOf(state, video);
-  const download = original?.status === "running" ? original : byId ?? original;
+export function saveLook(state, video) {
+  const download = downloadOf(state, video);
   const kept = state.library?.shelf.find((record) => record.youtube_id === video || record.id === download?.record_id);
   const look = kept ? "saved" : download?.status === "running" ? "downloading" : download?.status === "error" ? "retry" : "save";
   return { look, percent: look === "downloading" ? Math.round((download?.progress ?? 0) * 100) : 0, kept };
@@ -142,7 +149,7 @@ export function pressSave(button, { send, mirror, t }) {
   const args = saveArgs(button);
   const keep = () =>
     send("save", args).then((reply) => (reply.ok ? noticeDone(t("save.started")) : notice(reply.error)));
-  const { look, kept } = saveLook(mirror.state, button.dataset.video, button.dataset.link);
+  const { look, kept } = saveLook(mirror.state, button.dataset.video);
   if (look === "downloading") {
     noticeDone(t("save.already_downloading"));
     return;
@@ -165,7 +172,7 @@ export function pressSave(button, { send, mirror, t }) {
  */
 export function paintSave(button, state, t, looks = "") {
   const { video, title = "", drawn = "" } = button.dataset;
-  const { look, percent } = saveLook(state, video, button.dataset.link);
+  const { look, percent } = saveLook(state, video);
   if (drawn === `${look} ${percent} ${title}`) return;
   if (!drawn.startsWith(`${look} `)) {
     button.className = `save ${look}`;

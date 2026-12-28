@@ -26,7 +26,7 @@ from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.thumb import thumb
 from ritmelli.features.queue.ops.too_long import too_long
-from ritmelli.features.queue.ops.video_id import video_target
+from ritmelli.features.queue.ops.video_id import normalize_scheme, video_target
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import DeckChanged, NextChanged
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
@@ -103,7 +103,7 @@ class Enqueue(Command):
             return Rejected("queue.bad_duration")
         if too_long(self.duration):
             return Rejected("queue.too_long")
-        return self._video(state, target)
+        return self._video(state, normalize_scheme(target))
 
     def _video(self, state: State, target: str, /) -> Entry | Rejected:
         video, direct = video_target(target)

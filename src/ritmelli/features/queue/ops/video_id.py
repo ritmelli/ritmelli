@@ -4,14 +4,26 @@ VIDEO = re.compile(r"[A-Za-z0-9_-]{11}")
 LINK = re.compile(
     rf"(?:[?&; ]v=|#!?v=|(?i:youtu\.be)/|shorts/|embed/)({VIDEO.pattern})"
 )
-ROUTE = re.compile(rf'/(live|v|e|embed|shorts)/({VIDEO.pattern})/?(?:[?&;#"]|$)')
-QUERY = re.compile(rf"(?:^|[&;])v=({VIDEO.pattern})")
-WATCH = re.compile(r"/watch(?:/|\.php|_popup)?\?")
-GOOGLEAPIS = re.compile(r"(?i:https?://youtube\.googleapis\.com)/")
 ADDRESS = re.compile(
-    r"(?:(?:[^/]*(?a:\b)(?i:https?):)?//)?(?:[^/?#]*(?a:[^\w/?#-]))?"
-    r"(?i:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#]"
+    r"^(?:(?:[^/]*\bhttps?:)?//)?(?:[^/?#]*[^\w/?#-])?"
+    r"(?:youtube(?:kids|-nocookie)?\.com|(youtu\.be))(?::\d+)?(?=[/?#])"
+    r"|^https?://(youtube\.googleapis\.com)(?=/)",
+    re.ASCII | re.IGNORECASE,
 )
+QUERY = rf"(?:[^#]*?[&;])?v=({VIDEO.pattern})"
+ROUTES = (
+    re.compile(rf"^youtu\.be/({VIDEO.pattern})"),
+    re.compile(rf"^[^#]*#/watch(?:/|\.php|_popup)?\?{QUERY}"),
+    re.compile(
+        rf'^(?:[^#]*#)?/(live|v|e|embed|shorts)/({VIDEO.pattern})/?(?:[?&;#"]|$)'
+    ),
+    re.compile(rf"^[^?#]*\?{QUERY}"),
+    re.compile(rf"^[^#]*#!?{QUERY}"),
+)
+
+
+def normalize_scheme(given: str, /) -> str:
+    return re.sub(r"^https?://", lambda m: m[0].lower(), given, flags=re.IGNORECASE)
 
 
 def video_id(given: str, /) -> str | None:
@@ -21,27 +33,14 @@ def video_id(given: str, /) -> str | None:
 def video_target(given: str, /) -> tuple[str | None, str | None]:
     """The ID to play, or the ID to match while playing the original link."""
     for word in given.split():
-        api = GOOGLEAPIS.match(word)
-        address = api or ADDRESS.match(word)
-        if not address:
+        if not (address := ADDRESS.match(word)):
             continue
-        path, _, fragment = word[address.end() - 1 :].partition("#")
-        if address[0].lower().endswith("youtu.be/"):
-            if short := VIDEO.match(path, 1):
-                return short[0], None
-        else:
-            if WATCH.match(fragment):
-                if redirected := QUERY.search(fragment.partition("?")[2]):
-                    return redirected[1], None
-            if route := ROUTE.match(fragment) or ROUTE.match(path):
-                direct = api or (
-                    "://" in address[0] and route[1] not in {"embed", "shorts"}
-                )
-                return (
-                    (None, route[2]) if direct and word == given else (route[2], None)
-                )
-        if watch := QUERY.search(path.partition("?")[2]) or QUERY.search(
-            fragment.removeprefix("!")
-        ):
-            return watch[1], None
+        path = (address[1] or "").lower() + word[address.end() :]
+        for route in ROUTES:
+            if found := route.match(path):
+                *kind, video = found.groups()
+                direct = kind and (address[2] or kind[0] not in {"embed", "shorts"})
+                if direct and "://" in address[0] and word == given:
+                    return None, video
+                return video, None
     return (given if VIDEO.fullmatch(given) else None), None
