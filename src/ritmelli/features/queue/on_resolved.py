@@ -16,6 +16,6 @@ def resolved(state: State, event: Resolved, /) -> Outcome[NowPlaying]:
     if (track := deck.track) and track.ref.startswith("shelf:"):
         if (record := recording(state, track.ref, event)) is None:
             return play_failed(no_retries(state), "queue.audio_missing")
-        stream = replace(track, ref=event.of.ref, video=event.id or record.youtube_id)
+        stream = replace(track, ref=event.of.ref, video=record.youtube_id)
         state = state.put(replace(deck, track=stream))
     return play_stream(state, event)

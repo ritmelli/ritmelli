@@ -63,6 +63,8 @@ def test_an_entry_taken_off_the_queue_comes_on_air_from_the_arm() -> None:
     two = Track(ref, "Two", 200.0, "Channel", "mock:cover", TEMPO, "ddddddddddd")
     assert done[PlaybackState] == PlaybackState(two, "playing", anchor=Anchor(9, 0.5))
     assert done[TransitionState] == _overlap(full)
+    tagged = DeckHandedOver(ArmTransition("q2", ref), 9, 0.5, 235.0)
+    assert deck_handed_over(state, tagged).state == done
 
 
 def test_a_handover_with_the_deck_loading_another_track_changes_nothing() -> None:

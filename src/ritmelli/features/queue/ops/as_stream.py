@@ -29,10 +29,9 @@ def stream_ref(state: State, ref: str, retained: str | None = None, /) -> str | 
     for job in state[LibraryState].downloads:
         if job.record_id == saved and job.id.startswith(LINK_REFS):
             return job.id
-    for link in (video, f"youtube:{retained}"):
-        if link.startswith(LINK_REFS) and downloaded_id(state, link) is None:
-            return link
-    return None
+    links = (video, f"youtube:{retained}")
+    urls = (link for link in links if link.startswith(LINK_REFS))
+    return next((url for url in urls if downloaded_id(state, url) is None), None)
 
 
 def as_stream[T: (Entry, Track)](state: State, each: T, /) -> T | None:

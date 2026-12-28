@@ -71,9 +71,8 @@ def test_a_download_that_ended_says_youtube_is_up_again() -> None:
 
 
 def test_saving_a_different_recording_cannot_interrupt_a_pending_skip() -> None:
-    deck = PlaybackState(
-        Track(GOT.id, LINKED.title), "loading", anchor=Anchor(0, 0), starting=True
-    )
+    track = Track(GOT.id, LINKED.title)
+    deck = PlaybackState(track, "loading", anchor=Anchor(0, 0), starting=True)
     saved = replace(LINKED, lufs=-8.5)
     state = State().put(LibraryState((saved,), (GOT,))).put(deck)
     found = Resolved(Resolve(GOT.id, lane="deck.load"), "a", LINKED.youtube_id)
@@ -85,6 +84,7 @@ def test_saving_a_different_recording_cannot_interrupt_a_pending_skip() -> None:
     (job,) = [effect for effect in save.effects if isinstance(effect, DownloadAudio)]
     hit = Hit("youtube:1234567891", "Other", 180, None, None)
     done = downloaded(save.state, Downloaded(job, "b.webm", hit, ADDED))
+    assert isinstance(done.effects[0], SaveShelf)
     assert not done.events and done.state[LibraryState].shelf[-1].id == "1234567891"
     assert started(done.state, 0, 0).result == NowPlaying(GOT.id, LINKED.title)
     same = replace(hit, ref=f"youtube:{LINKED.youtube_id}")
