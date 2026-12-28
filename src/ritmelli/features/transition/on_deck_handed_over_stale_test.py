@@ -12,8 +12,8 @@ from ritmelli.features.transition.on_deck_handed_over_test import (
     THREE,
     TWO,
 )
-from ritmelli.features.transition.on_next_changed import next_changed
-from ritmelli.features.transition.state import Armed, NextChanged
+from ritmelli.features.transition.ops.forget_swapped import forget_swapped
+from ritmelli.features.transition.state import Armed
 from ritmelli.kernel import Outcome, State
 
 PLAYING = State().put(PlaybackState(ONE, "playing"))
@@ -26,9 +26,11 @@ def test_a_handover_of_another_arm_changes_nothing() -> None:
 
 def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None:
     queue = QueueState(items=(TWO, THREE))
-    armed = replace(ARMED, armed=Armed(replace(TWO, similar=True), PLAN))
-    dropped = next_changed(PLAYING.put(queue).put(armed), NextChanged(swapped=True))
-    assert dropped.effects[0] == DropTransition()
+    similar = replace(TWO, similar=True)
+    start = PLAYING.put(replace(ARMED, armed=Armed(similar, PLAN)))
+    before = start.put(QueueState(items=(similar, THREE)))
+    dropped = forget_swapped(before, start.put(queue))
+    assert dropped.effects == (DropTransition(),)
     assert dropped.state[QueueState] == queue
     handed = deck_handed_over(dropped.state, HANDED).state
     assert handed[QueueState].items == (THREE,)
