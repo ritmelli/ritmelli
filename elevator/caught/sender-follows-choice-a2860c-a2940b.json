@@ -7,7 +7,8 @@
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "F841", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "C901", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/reports/sender_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff format"},
-    {"file": "src/ritmelli/reports/sender_test.py", "rule": "reportUnusedVariable", "time": "2026-12-28T04:15:37+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "reportUnusedVariable", "time": "2026-12-28T04:15:37+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "uv run pytest", "time": "2026-12-28T05:59:15+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "ec185c9f15fd3734c935aaef71fcd4b6f03f0964eb154a87859a692abf81bf13"
+  "fingerprint": "315f0098932d3a1313f5da3305beb3682136734786e172784e8fd0067c9914ae"
 }

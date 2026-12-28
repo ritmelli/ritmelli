@@ -386,7 +386,7 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
             run.meanwhile = [partial(run.choose, *said), closes]
             run.sender.start()
         assert Installation(tmp_path).id is None
-    assert (run.posted, names(Spool(tmp_path))) == ([], ["c"])
+    assert (len(run.rests), run.posted, names(Spool(tmp_path))) == (1, [], ["c"])
     folder = tmp_path / "write"
     closed(monkeypatch, folder, server)
     run = Run(monkeypatch, folder)
