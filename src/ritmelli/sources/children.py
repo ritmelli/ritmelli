@@ -100,21 +100,25 @@ def _leave_if_stopped() -> None:
         raise SystemExit
 
 
+def _always() -> bool:
+    return True
+
+
 def _child(
     name: str,
     heard: Callable[[str | None], None],
     timeout: float | None,
-    wanted: Callable[[], bool] | None = None,
+    wanted: Callable[[], bool] = _always,
 ) -> Child:
     def told(line: str) -> None:
         print(f"{name}: {line}", file=sys.stderr)
 
     def answered(line: str | None) -> None:
-        if not stopped.is_set():
+        if not stopped.is_set() and wanted():
             heard(line)
 
     with opening:
-        if wanted is not None and not wanted():
+        if not wanted():
             raise NotRequested
         _leave_if_stopped()
         child = open_child(argv(name), answered, told, timeout)
@@ -231,7 +235,7 @@ def once(
     timeout: float | Callable[[], float] | None,
     progress: Callable[[float], None],
     done: Callable[[Any], None],
-    wanted: Callable[[], bool] | None = None,
+    wanted: Callable[[], bool] = _always,
 ) -> None:
     """The child ends after `timeout` seconds. A function gives the seconds until it is
     asked again, and the child ends once it gives none."""
@@ -239,6 +243,7 @@ def once(
     expired: list[Child] = []
     fixed = None if callable(timeout) else timeout
     late = math.inf if fixed is None else clock() + fixed - LATE_MARGIN
+    sent = False
 
     def finish(outcome: Any) -> None:
         if answering.acquire(blocking=False):
@@ -258,14 +263,18 @@ def once(
             finish(SourceFailed(answer["error"]) if failed else answer["result"])
 
     try:
-        child = _child(name, heard, fixed, wanted)
+        child = _child(name, heard, fixed, lambda: sent or wanted())
     except NotRequested:
         return
     if callable(timeout):
         moving = (child, timeout, expired)
         Thread(target=_expire, args=moving, daemon=True).start()
     try:
-        child.send(json.dumps({"id": next(numbers), **request}))
+        line = json.dumps({"id": next(numbers), **request})
+        if not wanted():
+            return
+        sent = True
+        child.send(line)
     except OSError as error:
         _leave_if_stopped()
         finish(SourceGone(str(error)))

@@ -1,5 +1,6 @@
 import json
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -51,12 +52,6 @@ FEATURE_OF = {
 }
 
 
-@pytest.mark.parametrize("mode", ["mock", "run"])
-def test_each_mode_runs_each_effect_of_the_sources_on_its_rail(mode: str) -> None:
-    found = executors(mode, ("ritmelli.sources",))
-    assert {effect: each.rail for effect, each in found.items()} == RAIL_OF
-
-
 class ObservedKeeper(Recording):
     def storage_workers(self) -> int:
         return self._lines.count(self._rails["storage"])
@@ -67,9 +62,11 @@ class ObservedKeeper(Recording):
 
 @pytest.mark.parametrize("mode", ["mock", "run"])
 def test_saving_again_queues_the_download_after_the_deletion(mode: str) -> None:
+    found = executors(mode, ("ritmelli.sources",))
+    assert {effect: each.rail for effect, each in found.items()} == RAIL_OF
+    found.update(executors(mode, ("ritmelli.storage",)))
     deleted = run(START, Delete(ONE.id))
     saved = run(deleted.state, Save(youtube_id=ONE.youtube_id))
-    found = executors(mode, ("ritmelli.sources", "ritmelli.storage"))
     queued = (*deleted.effects, *saved.effects)
     storage = [type(e) for e in queued if found[type(e)].rail == "storage"]
     assert storage == [SaveShelf, DeleteAudio, SaveShelf, effects.DownloadAudio]
@@ -138,15 +135,48 @@ def test_shutdown_keeps_queued_downloads_for_restart_without_launching_them(
         assert opening.waiting.wait(2)
         save(keeper, videos[2])
         assert keeper.submit("shutdown", {}, Role.PC, "").result().error is None
+        _, first_answer, _, _ = launch.call_args_list[0].args
+        first_answer('{"progress": 0.5}')
     finally:
         keeper.stop()
         if lookup.is_alive():
             lookup.join()
     assert launch.call_count == 2
     assert sent == [videos[0], "ddddddddddd"]
+    assert any(isinstance(e, effects.DownloadProgressed) for e in keeper.posted)
     assert not any(isinstance(e, effects.DownloadFailed) for e in keeper.posted)
     shelf.opened(tmp_path, State())
     assert shelf.left() == tuple(DownloadAsked(f"youtube:{v}", v) for v in videos)
+
+
+def test_shutdown_while_the_download_child_opens_closes_it_without_a_request(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, keeper: ObservedKeeper
+) -> None:
+    opening = threading.Event()
+    child = Mock()
+    video = "aaaaaaaaaaa"
+
+    def opened(
+        _argv: object, heard: Callable[[str | None], None], *_rest: object
+    ) -> Mock:
+        child.close.side_effect = lambda: heard(None)
+        opening.set()
+        keeper.wait_for_inbox()
+        return child
+
+    monkeypatch.setattr(children, "open_child", opened)
+    keeper.start()
+    try:
+        save(keeper, video)
+        assert opening.wait(2)
+        assert keeper.submit("shutdown", {}, Role.PC, "").result().error is None
+    finally:
+        keeper.stop()
+    child.send.assert_not_called()
+    child.close.assert_called_once_with()
+    assert not any(isinstance(e, effects.DownloadFailed) for e in keeper.posted)
+    shelf.opened(tmp_path, State())
+    assert shelf.left() == (DownloadAsked(f"youtube:{video}", video),)
 
 
 def test_each_event_of_the_sources_belongs_to_its_feature() -> None:
