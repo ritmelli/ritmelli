@@ -9,6 +9,7 @@ from ritmelli.features.queue.on_deck_ended import deck_ended
 from ritmelli.features.queue.on_deck_ended_test import DROPPED_LOAD
 from ritmelli.features.queue.on_deck_started import deck_started
 from ritmelli.features.queue.on_position_read import position_read
+from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_stream_asked import stream_asked
 from ritmelli.features.queue.ops import keep_trying_test as retry
 from ritmelli.features.queue.ops.change_copies import change_copies
@@ -22,6 +23,7 @@ from ritmelli.features.queue.skip import Skip
 from ritmelli.features.queue.state import QueueState, StreamAsked, Waiting
 from ritmelli.kernel import Rejected, State
 from ritmelli.kernel.codec import encode
+from ritmelli.sources.effects import ResolveFailed
 from ritmelli.testing import run
 
 SONG = replace(DROPPED, duration=210.0)
@@ -37,7 +39,10 @@ def trial(queue: QueueState) -> State:
 
 
 def recover(tried: State) -> State:
-    failed = keep_trying(tried, retry.DOWN)
+    track = tried[PlaybackState].track
+    assert track
+    failure = ResolveFailed(replace(RESOLVE, ref=track.ref, similar=True), retry.DOWN)
+    failed = resolve_failed(tried, failure)
     assert failed and failed.effects == retry.AGAIN
     asked = stream_asked(order_by_tempo(failed.state).state, StreamAsked())
     assert asked.effects == (RESOLVE,)

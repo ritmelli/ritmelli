@@ -49,4 +49,6 @@ def in_tempo(queue: QueueState, order: Order, kept: Order) -> QueueState:
         if not held.entry.pinned and ahead.issuperset(kept):
             built = ahead
         held = held.ordered(ahead, built)
+    elif isinstance(held, TryingSimilar):
+        held = held.ordered(frozenset(), frozenset())
     return replace(queue, built_order=order, waiting=held)

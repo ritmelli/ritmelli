@@ -3,9 +3,11 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.features.autoplay.ops.order_by_tempo_test import similar
+from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.enqueue import Enqueue
 from ritmelli.features.queue.move import Move
+from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.keep_trying_history_test import SONG, recover, trial
 from ritmelli.features.queue.ops.keep_trying_test import MINE, NEAR, OTHER, SIMILAR
@@ -92,6 +94,29 @@ def test_recovery_keeps_new_choices_and_excludes_removed_entries(first: bool) ->
     remove = Remove(OTHER.qid)
     for left in (recover(run(added, remove).state), run(back, remove).state):
         check_next(left, *((new, SIMILAR) if first else (SIMILAR, new)))
+    record = Record(
+        "r1",
+        "Similar",
+        200.0,
+        SIMILAR.ref.removeprefix("youtube:"),
+        None,
+        None,
+        "2000-01-01T00:00:00",
+    )
+    pending = replace(SIMILAR, qid="q0")
+    shelf = trial(QueueState((pending,), next_qid=1)).put(LibraryState(shelf=(record,)))
+    added = run(shelf, Enqueue(youtube_id="queued00001", next=first))
+    assert added.result
+    remove = Remove(added.result.qid)
+    deleted = forget(added.state.put(LibraryState(shelf=())), SIMILAR.ref)
+    deleted_first = run(deleted, remove).state[QueueState]
+    removed_first = forget(run(added.state, remove).state, SIMILAR.ref)[QueueState]
+    for left in (deleted_first, removed_first):
+        assert (left.items, left.built_order) == ((), ())
+        assert isinstance(left.waiting, TryingSimilar)
+        assert (
+            not left.waiting.entry and not left.waiting.ahead and not left.waiting.built
+        )
 
 
 def test_play_next_takes_priority_over_a_pinned_trial() -> None:
