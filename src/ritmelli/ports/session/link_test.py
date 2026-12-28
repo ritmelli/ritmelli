@@ -11,6 +11,7 @@ from aiohttp import ClientWebSocketResponse as Dialed
 from aiohttp.test_utils import RawTestServer
 
 from ritmelli.ports.session import cut, link, relay_test
+from ritmelli.ports.session.cut_test import NOW, filled, message
 from ritmelli.ports.session.from_server_test import GIVEN, LATER_END, MIXED
 from ritmelli.ports.session.outbound_test import TLS, Outbound
 from ritmelli.ports.session.relay_test import FROM_PC, FROM_SERVER, LIMITS, LINK, Relay
@@ -126,34 +127,37 @@ def test_what_the_pc_says_reaches_the_relay_as_the_file_has_it() -> None:
             await early.open(invite="A", resume=None)
         assert relay.messages == []
         for attempt in (1, 2):
-            await (pc := new("1.2.0")).open(invite=invited["invite"], resume=None)
+            await (pc := new("1.2.0")).open(invite=hi["invite"], resume=None)
             if attempt == 2:
                 fail = patch.object(Dialed, "send_str", side_effect=OSError)
                 with fail, pytest.raises(OSError):
                     await pc.say(relay_test.CAPS)
             await pc.end("host_ended")
-            assert relay.messages == [invited] * attempt
-        for hello, end in (invited, stopped), (again, left), (later, left), *mixed:
+            assert relay.messages == [hi] * attempt
+        for hello, end in (hi, stop), (again, left), (later, left), *mixed, (hi, None):
             relay.live, relay.messages = {[*hello.items()][-1]: ""}, []
-            one, invite = new(hello["app"]), hello.get("invite", invited["invite"])
+            one, invite = new(hello["app"]), hello.get("invite", hi["invite"])
             up = await one.open(invite=invite, resume=hello.get("resume"))
             for each in messages:
                 await one.say(each)
             socket, heard = relay.open[-1][0], one.messages()
             assert await anext(heard) == relay_test.MUTED and up.resume == relay.resume
+            if end is None:
+                with pytest.raises(ConnectionError):
+                    await asyncio.gather(socket.close(), anext(heard))
+                assert await one.end("host_ended") is None
+                continue
             race = one.say(LATER), one.end(end["reason"]), one.end("host_left")
             io = await asyncio.gather(anext(heard), *race, return_exceptions=True)
             assert io[2:] == [None] * 2 and all(isinstance(e, OSError) for e in io[:2])
             assert (socket.compress, socket.close_code) == (15, 1000)
             assert relay.messages == [hello, *said, *said, json.loads(LATER), end]
 
-    invited, again, *said, stopped, left = FROM_PC.values()
+    hi, again, *said, stop, left = FROM_PC.values()
     later = again | {"app": "1.10.0-beta+2", "resume": ""}
-    mixed = [(invited | {"invite": MIXED}, left), (again | {"resume": MIXED}, stopped)]
+    mixed = (hi | {"invite": MIXED}, left), (again | {"resume": MIXED}, stop)
     messages = *said, *map(json.dumps, said), LATER.rjust(LIMITS["text_message_bytes"])
     asyncio.run(use(relay := Relay(), used))
-    assert link.HEARTBEAT_S == LIMITS["heartbeat_s"]
-    assert cut.TEXT_MESSAGE_BYTES == LIMITS["text_message_bytes"]
 
 
 def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -177,18 +181,17 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
         asyncio.get_running_loop().call_later(1, says.cancel)
         drop = await after(link.HEARTBEAT_S * 1.5, anext(one.messages()))
         assert isinstance(drop, OSError) and says.cancelled() and other.cancelled()
-        for cancel, due in (False, link.CLOSE_S * 2), (True, link.CLOSE_S + 0.25):
+        for size, due in (262089, 2), (262089, 1.25), (262081, 0.25):
             say = asyncio.create_task((one := await opened(0, *STALLED)).say(msg + pad))
             read = asyncio.ensure_future(anext(one.messages()))
-            if cancel:
-                await asyncio.sleep(0, await asyncio.sleep(0, await asyncio.sleep(0)))
+            await asyncio.create_task(one.say(message(NOW, filled(size, NOW, 800))))
+            if due < 2:
                 asyncio.get_running_loop().call_later(0.25, say.cancel)
-            end = asyncio.create_task(one.end(pad))
-            out = await after(due, asyncio.wait_for(one.end("idle"), 2.5))
-            assert end.result() is out is None and isinstance(read.exception(), OSError)
-            assert say.cancelled() if cancel else isinstance(say.exception(), OSError)
+            end = asyncio.create_task(one.end("host_ended"))
+            out = await after(due, asyncio.wait_for(one.end("host_left"), 2.5))
+            assert say.cancelled() and isinstance(read.exception(), ConnectionError)
             with patch.object(Dialed, "send_json", side_effect=AssertionError):
-                await one.end("idle")
+                assert end.result() is out is await one.end("host_left") is None
         for reading in (False, True):
             slow = await opened(0.0, *STALLED, 0.75, methodcaller("resume_reading"))
             read = asyncio.ensure_future(anext(slow.messages())) if reading else None
@@ -249,11 +252,12 @@ def test_a_stop_drops_pending_reads_and_a_cancel_still_sends_the_end() -> None:
     assert relay.codes == [1000, 1000, 4400, 1000, 4400]
 
 
-def test_a_broken_message_closes_the_link_with_its_code() -> None:
+def test_the_pc_reads_the_last_frame_even_after_a_failed_write() -> None:
+    assert link.HEARTBEAT_S == LIMITS["heartbeat_s"]
+    assert cut.TEXT_MESSAGE_BYTES == LIMITS["text_message_bytes"]
     bad = [(e["text"], 4400) for e in relay_test.SHARED["refused_from_server"][:2]]
     wrong = {b'\x82\x0d{"type": "a"}': 4400, b"\x81\x01\xff": 1007, b"\xf1\x00": 1002}
-    wrong[b"\x81\x7e" + (8193).to_bytes(2)] = 1009
-    for frame, code in wrong.items():
+    for frame, code in *wrong.items(), (b"\x81\x7e" + (8193).to_bytes(2), 1009):
         assert told(WELCOME, methodcaller("write", frame)) == [UP, "refused", code]
     due = [UP, json.loads(LATER), ENDED, "end", 1000]
     for packs in (True, False):
@@ -261,9 +265,6 @@ def test_a_broken_message_closes_the_link_with_its_code() -> None:
         for text, code in [*bad, (LATER.ljust(8193), 1009), (LATER.ljust(9216), 1009)]:
             assert told(text, WELCOME, packs=packs) == ["refused", code]
             assert told(WELCOME, text, END, packs=packs) == [UP, "refused", code]
-
-
-def test_the_pc_reads_to_the_end_even_after_a_failed_write() -> None:
     closes = {1000: "drop", 1001: "drop", 4401: "expired", 4426: "outdated"}
     closes |= dict.fromkeys((1002, 1007, 1009, 4400), "refused")
     frames = [(b"\x88\x02" + n.to_bytes(2), due) for n, due in closes.items()]
@@ -274,16 +275,14 @@ def test_the_pc_reads_to_the_end_even_after_a_failed_write() -> None:
             assert [*told(last=end)[:1], *told(WELCOME, last=end)[:2]] == [due, UP, due]
     assert told(status=302) == told(status=503) == ["drop"]
     for end, due in (ENDED, ENDED["reason"]), (LATER_END["message"], LATER_END["then"]):
-        heard, text = [UP, end | {"reason": due}, "end"], json.dumps(end)
-        assert told(text, WELCOME) == [due, 1000]
-        assert told(WELCOME, text, END) == [*heard, 1000]
-        framed = b"\x81\x7e" + len(text).to_bytes(2) + text.encode()
+        got, s = [UP, end | {"reason": due}, "end"], json.dumps(end)
+        assert (told(s, WELCOME), told(WELCOME, s, END)) == ([due, 1000], [*got, 1000])
+        framed = b"\x81\x7e" + len(s).to_bytes(2) + s.encode()
         for last in (framed, PING * 2 + framed):
             with patch("aiohttp.ClientWebSocketResponse.send_str", side_effect=OSError):
                 assert told(last=last)[:1] == [due]
-            assert told(WELCOME, last=last)[:3] == heard
+            assert told(WELCOME, last=last)[:3] == got
     said = [m for m in FROM_SERVER.values() if m["type"] in ("mic", "command")]
     said.append(json.loads(LATER))
-    texts = [*map(json.dumps, said)]
-    second = json.dumps(FROM_SERVER["welcome"] | {"resume": "C" * 43})
-    assert told(*texts, WELCOME, second, *texts, END) == [UP, *said, ENDED, "end", 1000]
+    *msgs, new = map(json.dumps, [*said, FROM_SERVER["welcome"] | {"resume": "C" * 43}])
+    assert told(*msgs, WELCOME, new, *msgs, END) == [UP, *said, ENDED, "end", 1000]

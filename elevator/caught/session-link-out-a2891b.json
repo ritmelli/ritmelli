@@ -4,7 +4,8 @@
     {"file": "src/ritmelli/ports/session/link_test.py", "rule": "uv run pytest", "time": "2026-12-26T19:38:47+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/ports/session/link_refused_test.py", "rule": "packed-module-constants", "time": "2026-12-26T20:50:32+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/ports/session/link_test.py", "rule": "packed-module-constants", "time": "2026-12-26T20:50:32+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/ports/session/link_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T22:41:48+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/ports/session/link_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T22:41:48+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/link_test.py", "rule": "reportPossiblyUnboundVariable", "time": "2026-12-28T02:08:05+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "89a598bb6811be064cd5897280bde9031c6cae15aa14a03ecea744bee63b1d97"
+  "fingerprint": "988fdb71d89278e3d3a9d127f276b4040905be905845bfc33fe8669332782377"
 }
