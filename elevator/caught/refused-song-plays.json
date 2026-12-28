@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/sources/standby.py", "rule": "C901", "time": "2026-12-27T22:00:20+00:00", "tool": "ruff check"},
     {"file": "", "rule": "uv run lint-imports", "time": "2026-12-27T22:01:04+00:00", "tool": "lint-imports"}
   ],
-  "fingerprint": "fa83ea09c5ee49c0c7070096240cf4a14c94167d74c4a93fdece15ea3169647a"
+  "fingerprint": "9ad19d17a718a40767a0a33014e870e9ea50e8d47a732a8f7cc695b0c2690949"
 }

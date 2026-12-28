@@ -13,13 +13,15 @@ def deck_failed(state: State, event: DeckFailed, /) -> Outcome[Result]:
     deck = state[PlaybackState]
     track = deck.track
     if track is not None and track.ref.startswith("youtube:"):
-        video = event.of.stream_duration and VIDEO.fullmatch(track.ref[8:])
-        free = not (deck.backup or saving(state, track.ref))
-        available = event.of.streaming if track.similar else video and free
+        ref, similar = track.ref, track.similar
+        if similar:
+            available = event.of.streaming
+        else:
+            video = event.of.stream_duration and VIDEO.fullmatch(ref[8:])
+            available = video and not (deck.backup or saving(state, ref))
         if available:
-            ref, reason = track.ref, event.reason
             backup = Resolve(
-                ref, similar=track.similar, stream_error=reason, lane="deck.load"
+                ref, similar=similar, stream_error=event.reason, lane="deck.load"
             )
             waiting = replace(deck, load_sent=False, backup=(backup,))
             return Outcome(state.put(waiting), reply_on=backup)

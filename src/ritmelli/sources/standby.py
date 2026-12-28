@@ -1,4 +1,4 @@
-"""Keep the next autoplay track or a refused one off the shelf. A transition or the deck
+"""Keep the upcoming autoplay track off the shelf. A transition and the deck
 can ask for the same audio while it is still being prepared."""
 
 import contextlib
@@ -251,6 +251,13 @@ def _watch(
     pending.answer.add_done_callback(ended)
 
 
+def _limits(effect: Resolve) -> tuple[float, float, str]:
+    if not effect.similar:
+        return BACKUP_WAIT, DAY, "backup"
+    timeout = PREPARE if effect.lane == "transition.next" else WAIT
+    return timeout, timeout, "autoplay"
+
+
 def audio(
     effect: Resolve,
     target: str,
@@ -260,9 +267,7 @@ def audio(
     *,
     retrying: bool = False,
 ) -> Resolved | None:
-    timeout = PREPARE if effect.lane == "transition.next" else WAIT
-    auto = (timeout, timeout, "autoplay")
-    timeout, limit, subject = auto if effect.similar else (BACKUP_WAIT, DAY, "backup")
+    timeout, limit, subject = _limits(effect)
     pending = None
     refused = None
     found = None

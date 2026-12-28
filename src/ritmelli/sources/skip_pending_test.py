@@ -1,3 +1,4 @@
+from concurrent.futures import Future
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -78,17 +79,15 @@ def test_a_canceled_plan_keeps_the_file(monkeypatch: pytest.MonkeyPatch) -> None
 def test_a_refused_song_downloads_once(monkeypatch: pytest.MonkeyPatch) -> None:
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     calls = delayed(monkeypatch)
-    dropped = REQUESTED.put(QueueState(retrying=REF, retries=1))
     streams: list[str] = []
 
-    def arrive(*_: object, timeout: float) -> SimpleNamespace:
-        assert timeout == pytest.approx(0.1)
+    def arrive(futures: list[Future[object]], timeout: float) -> SimpleNamespace:
+        assert not futures[0].done() and timeout == pytest.approx(0.1)
         [call] = calls
         file = Path(call[1]["folder"]) / "abcdefghijk.webm"
         file.write_bytes(b"audio")
-        if not streams:
-            call[-2](0.1)
-        else:
+        call[-2](0.1)
+        if streams:
             call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
         monkeypatch.setattr(keeper, "snapshot", lambda: saving)
         return SimpleNamespace(done=True)
@@ -96,7 +95,7 @@ def test_a_refused_song_downloads_once(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(standby, "wait", arrive)
     times = iter([0, 0, standby.BACKUP_WAIT - 0.1] * 2)
     monkeypatch.setattr(children, "clock", times.__next__)
-    for state in (REQUESTED, dropped):
+    for state in (REQUESTED, REQUESTED.put(QueueState(retrying=REF, retries=1))):
         keeper = Recording(discover(ritmelli.features), {}, state)
         saving = keeper.snapshot()._replace(state=SAVING)
         run.resolve(CHOSEN, keeper.post)
@@ -111,25 +110,19 @@ def test_a_refused_song_downloads_once(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_replaced_request_stays_quiet(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    keeper = Recording(discover(ritmelli.features), {}, REQUESTED)
-    now = keeper.snapshot()
-
     def release(*_: object, **__: object) -> SimpleNamespace:
+        later = keeper.snapshot()._replace(state=state)
         monkeypatch.setattr(keeper, "snapshot", lambda: later)
         return SimpleNamespace(done=list(map(finish, calls)))
 
     monkeypatch.setattr(standby, "wait", release)
-    before = (("worker", BACK), ("lock", SAVING))
-    for moment, state in (*before, ("wait", AGAIN), ("wait", BACK)):
-        later = now._replace(state=state)
+    registry = discover(ritmelli.features)
+    for when, state in (("run", BACK), ("lock", SAVING), ("end", AGAIN), ("end", BACK)):
         calls = delayed(monkeypatch)
-        monkeypatch.setattr(keeper, "snapshot", lambda: now)
+        keeper = Recording(registry, {}, state if when == "run" else REQUESTED)
         with patch.object(standby, "lock") as lock:
-            if moment == "worker":
-                release()
-            elif moment == "lock":
-                lock.__enter__.side_effect = release
+            lock.__enter__.side_effect = release if when == "lock" else None
             run.resolve(CHOSEN, keeper.post)
-        assert len(calls) == (moment == "wait")
-    assert keeper.posted == [ResolveFailed(CHOSEN, "403")] * 4
+        assert keeper.posted == [ResolveFailed(CHOSEN, "403")]
+        assert len(calls) == (when == "end")
     assert capsys.readouterr().err.count("backup: NotRequested preparing") == 4

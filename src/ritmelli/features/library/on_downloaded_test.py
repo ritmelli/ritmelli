@@ -3,6 +3,7 @@ from typing import Literal
 
 import pytest
 
+from ritmelli.audio.effects import StopDeck
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.state import Download, LibraryState, Record, Tempo
@@ -24,6 +25,7 @@ OTHERS = (
 HIT = Hit("mock:two", "Two", 180.0, "Mock", None)
 TWO = Downloaded(DownloadAudio("mock:two", "mock:two"), "two.mock", HIT, ADDED)
 FILES = (AudioFile("two", "two.mock"),)
+STOP = StopDeck(lane="deck.load")
 RECORD = Record("two", "Two", 180.0, None, None, "Mock", ADDED, source_title="Two")
 MINE = Record(
     "two",
@@ -75,8 +77,8 @@ def test_the_record_goes_on_the_shelf_and_the_deck_loading_its_link_keeps_it(
     )
     assert downloaded(start, event) == Outcome(
         start.put(LibraryState(shelf=(RECORD, record), downloads=(done, other))),
-        effects=(SaveShelf((RECORD, record), files, ended=(fetched,)),),
-        events=(DeckAsked(track, 30.0, True),),
+        effects=(SaveShelf((RECORD, record), files, ended=(fetched,)), STOP),
+        events=(DeckAsked(track, 30.0, True, of=STOP),),
     )
 
 

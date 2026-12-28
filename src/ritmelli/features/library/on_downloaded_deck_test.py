@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
-from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
+from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, STOP, TWO
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
@@ -28,11 +28,13 @@ def test_a_deck_paused_while_it_waits_for_the_file_asks_for_its_record_paused() 
     deck = PlaybackState(track, "paused", anchor=Anchor(0, 30.0), starting=True)
     start = State().put(deck)
     record = Track("shelf:two", "Two", 180.0, "Mock")
-    left = start.put(replace(deck, backup=(Resolve(track.ref),)))
-    assert downloaded(left, TWO) == Outcome(
+    loading = replace(deck, load_sent=True, backup=(Resolve(track.ref),))
+    done = downloaded(start.put(loading), TWO)
+    assert isinstance(ask := done.events[0], DeckAsked) and ask.of is done.effects[1]
+    assert done == Outcome(
         start.put(LibraryState(shelf=(RECORD,))),
-        effects=(SAVED,),
-        events=(DeckAsked(record, 30.0, False, paused=True),),
+        effects=(SAVED, STOP),
+        events=(DeckAsked(record, 30.0, False, paused=True, of=STOP),),
     )
 
 
@@ -53,8 +55,8 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
         start.put(LibraryState(shelf=(mine,), downloads=(done,)))
         .put(deck)
         .put(replace(seed, seed_title="Mine")),
-        effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),), ended=(ref,)),),
-        events=(DeckAsked(track, 0.0, False),),
+        effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),), ended=(ref,)), STOP),
+        events=(DeckAsked(track, 0.0, False, of=STOP),),
     )
 
 

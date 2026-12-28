@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from ritmelli.audio.effects import StopDeck
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import Track
 from ritmelli.kernel import Event, Role, shown, slice_, unseen
@@ -55,6 +56,7 @@ class DeckAsked(Event, feature="queue"):
     start: float
     repeat: bool
     paused: bool = False
+    of: StopDeck | None = None
 
 
 @dataclass(frozen=True)

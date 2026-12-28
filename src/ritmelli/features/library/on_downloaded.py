@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.audio.effects import StopDeck
 from ritmelli.features.autoplay.ops.take_tempos import take_tempos
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.state import LibraryState, Record
@@ -63,13 +64,15 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
             repeat=repeat,
             anchor=Anchor(seconds=at),
         ) if ref == event.of.ref:
-            state = state.put(replace(state[PlaybackState], backup=()))
+            state = state.put(replace(state[PlaybackState], backup=(), load_sent=False))
+            stop = StopDeck(lane="deck.load")
             asked = DeckAsked(
                 replace(track, similar=similar, seed_title=seed_title),
                 at,
                 repeat,
                 paused=status == "paused",
+                of=stop,
             )
-            return Outcome(state, effects=(saved,), events=(asked, *changed))
+            return Outcome(state, effects=(saved, stop), events=(asked, *changed))
         case _:
             return Outcome(state, effects=(saved,), events=changed)

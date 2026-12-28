@@ -36,6 +36,7 @@ def test_the_track_on_the_deck_goes_to_the_history_and_the_start_is_cut() -> Non
     deck = PlaybackState(one, "loading", anchor=Anchor(0, 199.95), starting=True)
     after = State().put(QueueState(history=(zero,))).put(deck)
     asked = DeckAsked(one, 500.0, False)
+    assert asked.of is None
     read = ReadPosition("save:mock:zero")
     assert deck_asked(playing, asked) == Outcome(
         after, effects=(read, FIND), events=MOVED

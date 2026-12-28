@@ -20,7 +20,8 @@ def test_a_downloaded_recommendation_keeps_the_waveform_under_the_visor_key() ->
     assert isinstance(load, LoadDeck)
     assert load.keep_waveform and load.tag == waveform_key(played.state, ref)
     chosen = Resolved(Resolve(ref, stream_error="403"), "next.webm", "abcdefghijk")
-    assert play_stream(state, chosen).reply_on == load
+    deck = PlaybackState(Track(ref, "Two"), "loading", backup=(chosen.of,))
+    assert play_stream(State().put(deck), chosen).reply_on == load
 
 
 def test_the_deck_track_gives_its_youtube_video_id_for_a_link() -> None:
