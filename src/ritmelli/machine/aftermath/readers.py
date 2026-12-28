@@ -19,12 +19,16 @@ LONGEST = 64 << 10
 BLOCK = Constant(16 << 10, "bytes", why="A reader searches it in less than 1 ms.")
 
 
-class Opening:
-    """The app and its stop signal. The journal can live in a separate folder."""
+class Opening(NamedTuple):
+    """The folder of the app that is open, and what is set once it closes."""
 
-    def __init__(self, app: Path, stopped: Event, logs: Path | None = None) -> None:
-        self.app, self.stopped = app, stopped
-        self.logs = logs or app
+    app: Path
+    stopped: Event
+    journal: Path | None = None
+
+    @property
+    def logs(self) -> Path:
+        return self.journal or self.app
 
 
 class Stopped(BaseException):

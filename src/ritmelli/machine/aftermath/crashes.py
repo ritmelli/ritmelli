@@ -39,12 +39,8 @@ IN_THE_APP: dict[str, LiteralString] = {
 CHILDREN = tuple(PROCESS_OF.values())
 TICKS_IN_1_S = 10_000_000
 FROM_1601_TO_1970_S = 11_644_473_600
-SLACK_S = Constant(
-    1.0, "s", why="The start of a child, counted back from its line, is off by less."
-)
-SETTLED_S = Constant(
-    60.0, "s", why="Windows logs the crash of a child before the child has its line."
-)
+SLACK_S = Constant(1.0, "s", why="A child's inferred start can be off by less.")
+SETTLED_S = Constant(60.0, "s", why="Windows can log the crash before the child exit.")
 
 
 class Crash(NamedTuple):
@@ -104,13 +100,11 @@ def _seconds(at: str, /) -> float:
 
 
 def _life(line: bytes, /) -> Life | None:
-    """The app has its line as it starts, and a child only once it ended, with the
-    seconds it lived. None for a line of anything else, and for a damaged one."""
-    life = None
+    """Use the app's start or infer a child's start from its exit. Ignore bad lines."""
     with contextlib.suppress(ValueError, TypeError, RecursionError, OverflowError):
         match json.loads(line):
             case {"kind": "start", "at": at, "pid": int(pid)}:
-                life = Life("app", pid, _seconds(at), reported=False)
+                return Life("app", pid, _seconds(at), reported=False)
             case {
                 "kind": "child",
                 "at": at,
@@ -120,15 +114,14 @@ def _life(line: bytes, /) -> Life | None:
             }:
                 process = CHILDREN[CHILDREN.index(name)]
                 reported = opens or numbers.get("stack") == 1
-                life = Life(process, pid, _seconds(at) - lived, reported)
+                return Life(process, pid, _seconds(at) - lived, reported)
             case _:
                 pass
-    return life
+    return None
 
 
 def _lives(logs: Path, stopped: Event, /) -> dict[int, list[Life]]:
-    """By pid. The copy is read last, since the journal can turn the file into it
-    meanwhile."""
+    """Read the copy last so a rotation cannot hide a line of the current file."""
     lives = defaultdict[int, list[Life]](list)
     for name in (FILE, f"{FILE}.previous"):
         with contextlib.suppress(FileNotFoundError):
@@ -200,8 +193,8 @@ def crashes(opening: Opening, bookmark: Json, /) -> Json | Retry:
     tell it, since the clock of the PC can go back and the numbers of the log can begin
     again. A log that no longer holds it is all new. With no good bookmark, what came
     since the run before this one began is new, also what a damaged one had told: twice
-    is better than never. The oldest comes first, up to MOST or to one whose process is
-    not known yet, and the next read goes on from there."""
+    is better than never. The oldest comes first, up to MOST, and the next read goes on
+    from there. An unnamed crash waits with all the newer ones."""
     last, window = _resume(bookmark)
     try:
         found = windows_log.events(SOURCE, CRASHED, opening.stopped)
@@ -225,12 +218,13 @@ def crashes(opening: Opening, bookmark: Json, /) -> Json | Retry:
         return Retry(window.save(), error)
     save = window.save if window else _bookmark
     for crash in reversed(told):
-        if (named := _named(crash, lives)) is None:
+        named = _named(crash, lives)
+        if opening.stopped.is_set():
+            return Retry(save(*last), Stopped())
+        if named is None:
             return save(*last)
         process, opens = named
         numbers = {"exception": crash.exception, "pid": crash.pid}
         diagnostics.crash(process, None, opens=opens, **numbers)
         last = [crash.logged.record, crash.logged.at]
-    if len(told) == MOST:
-        return save(*last)
-    return _bookmark(newest.record, newest.at)
+    return save(*last) if len(told) == MOST else _bookmark(newest.record, newest.at)

@@ -1,5 +1,6 @@
 import json
 from collections.abc import Iterator
+from contextlib import nullcontext
 from pathlib import Path
 from threading import Event
 from typing import LiteralString
@@ -9,7 +10,7 @@ import pytest
 
 from ritmelli import diagnostics
 from ritmelli.diagnostics.calls import Record, moment
-from ritmelli.diagnostics.journal import FILE
+from ritmelli.diagnostics.journal import FILE, journal
 from ritmelli.machine.aftermath import crashes, start
 from ritmelli.machine.aftermath.crashes_test import PC, T
 from ritmelli.machine.aftermath.crashes_test import pc as pc
@@ -26,8 +27,7 @@ COPY = f"{FILE}.previous"
 
 def written(record: Record, at: float, /, **others: object) -> bytes:
     """The record as a line of the journal, told at that time."""
-    told = record | moment(at, 0) | others
-    return json.dumps(told).encode() + b"\n"
+    return json.dumps(record | moment(at, 0) | others).encode() + b"\n"
 
 
 def child(pc: PC, name: LiteralString, pid: int, seconds: float) -> Record:
@@ -107,9 +107,8 @@ def test_a_wait_for_the_child_holds_later_crashes_even_at_the_limit(pc: PC) -> N
     pc.now += 59.5
     assert pc.turn() == []
     started = written({"kind": "start", "opens": False, "pid": 4}, T + 2)
-    other = {**json.loads(line), "kind": "crash", "pid": 5}
-    other["numbers"] = {"pid": 5, "seconds": 1}
-    (pc.logs / FILE).write_bytes(line + started + written(other, T + 3))
+    other = written(child(pc, "source", 5, 1), T + 3, kind="crash", pid=5)
+    (pc.logs / FILE).write_bytes(line + started + other)
     pc.crash("4", pc.now, "ritmelli.exe", began=T)
     named = [("source", 2, False), ("filter", 3, False), ("app", 4, True)]
     assert pc.turn() == named
@@ -139,33 +138,51 @@ def test_a_wait_without_a_bookmark_survives_a_restart(pc: PC) -> None:
 def test_a_short_read_can_stop_and_then_resume_during_rotation(pc: PC) -> None:
     def turned(file: Path, stopped: Event) -> Iterator[bytes]:
         yield from lines(file, stopped)
-        if closing:
+        if stopped is closing and phase in ("read", "resume"):
             stopped.set()
-        elif (live := pc.logs / FILE).exists():
+        elif live.exists():
             live.replace(pc.logs / COPY)
 
-    def reopen() -> list[tuple[str, bool]]:
-        pc.recorded.clear()
-        start.Reading(pc.logs / start.FILE, Opening(pc.logs, Event())).turn()
-        return [(r["process"], r["opens"]) for r in pc.recorded]
+    def decide(*args: object) -> tuple[str, bool] | None:
+        assert not closing.is_set()
+        closing.set()
+        return ("analysis", True) if phase == "match" else None
+
+    def read(stopped: Event) -> list[tuple[str, bool]]:
+        check = pytest.raises(Stopped) if stopped is closing else nullcontext()
+        with journal(output, {}), check:
+            start.Reading(output / start.FILE, Opening(pc.logs, stopped)).turn()
+        records = map(json.loads, (output / FILE).read_bytes().splitlines())
+        return [(r["process"], r["opens"]) for r in records if r["kind"] == "crash"]
 
     pc.patch.setattr(start, "readers", {"crashes": readers["crashes"]})
     pc.patch.setattr(crashes, "lines", turned)
-    pc.ran_before(moment(T, 0))
-    pc.now = T + 50
-    (pc.logs / COPY).write_bytes(b"")
+    live = pc.logs / FILE
     app = written({"kind": "start", "pid": 1}, T)
-    (pc.logs / FILE).write_bytes(app + written(child(pc, "source", 2, 9), T))
-    pc.crash("3", T - 1, "audiodg.exe")
-    pc.crash("2", T, "ritmelli.exe", began=T - 9)
-    pc.crash("1", T + 5, "ritmelli.exe", began=T)
-    closing = True
-    with pytest.raises(Stopped):
-        reopen()
-    assert pc.recorded == []
-    closing = False
-    pc.ran_before(moment(pc.now, 0), pc.now)
-    assert [reopen(), reopen()] == [[("source", False), ("app", True)], []]
+    source = written(child(pc, "source", 2, 9), T)
+    analysis = written(child(pc, "analysis", 4000, 5), T + 6, opens=False)
+    for phase in ("read", "resume", "wait", "match"):
+        output, closing, pc.now = pc.logs / phase, Event(), T + 50
+        pc.log.clear()
+        pc.ran_before(moment(T, 0))
+        pc.crash("3", T - 1, "audiodg.exe")
+        if phase in ("resume", "match"):
+            read(Event())
+        (pc.logs / COPY).write_bytes(b"")
+        live.write_bytes(app + source + (b"" if phase == "wait" else analysis))
+        if phase == "read":
+            pc.crash("2", T, "ritmelli.exe", began=T - 9)
+            pc.crash("1", T + 5, "ritmelli.exe", began=T)
+            expected = [("source", False), ("app", True)]
+        else:
+            pc.crash("fa0", T + 5, "ritmelli.exe", began=T + 1)
+            expected = [("app" if phase == "wait" else "analysis", True)]
+        with pc.patch.context() as patch:
+            patch.setattr(crashes, "_named", decide)
+            assert read(closing) == []
+        pc.ran_before(moment(pc.now, 0), pc.now)
+        for pc.now in (T + 100, T + 200):
+            assert read(Event()) == expected
 
 
 def test_a_damaged_line_loses_only_itself_and_a_refused_journal_loses_no_crash(

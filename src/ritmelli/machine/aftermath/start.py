@@ -43,8 +43,8 @@ class Reading:
     """The file keeps the bookmark of each reader in a line of JSON of its own, so a
     line that a power cut damaged loses only that one. While the file cannot be read, no
     reader runs: with no bookmark it would tell twice or never. What breaks leaves
-    one fault until it goes well again. At shutdown only a retry is safe to save:
-    the journal may already be closed, so a reader must not advance past a record."""
+    one fault until it goes well again. A reader that ends once the app closes leaves no
+    bookmark except for a retry, since the journal may already be closed."""
 
     def __init__(self, file: Path, opening: Opening, /) -> None:
         self._file, self._opening = file, opening
