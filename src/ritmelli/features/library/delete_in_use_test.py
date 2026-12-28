@@ -4,6 +4,7 @@ from ritmelli.audio.effects import Plan
 from ritmelli.features.library.delete import Delete
 from ritmelli.features.library.delete_test import ONE, START, THREE, TWO
 from ritmelli.features.library.on_analysis_failed import analysis_failed
+from ritmelli.features.library.on_analysis_failed_test import EXITED
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.ops.analysis_ended import analysis_ended
 from ritmelli.features.library.state import LibraryState, Removed
@@ -11,7 +12,6 @@ from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Effect
 from ritmelli.ports.analysis.effects import AnalysisFailed, AnalyzeTrack
-from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.storage.effects import DeleteAudio, FindAudio, SaveShelf
 from ritmelli.testing import run
 
@@ -57,8 +57,7 @@ def test_the_file_of_the_record_the_analysis_reads_waits_for_its_end() -> None:
 
     job = AnalyzeTrack("r3", "a.webm", lane="library.analyze")
     failed = analysis_failed(back, AnalysisFailed(job, "the analysis passed 180 s"))
-    pause = Wait(1.0, lane="library.analyze")
-    assert failed.effects == (pause,)
-    retry = waited(failed.state, Waited(pause, "later"))
+    assert failed.effects == (EXITED.of,)
+    retry = waited(failed.state, EXITED)
     assert retry.effects == (*ended.effects, FindAudio("r3", lane="library.analyze"))
     assert not retry.state[LibraryState].removed

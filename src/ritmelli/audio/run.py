@@ -71,7 +71,7 @@ from ritmelli.audio.effects import (
     WaveformDrawn,
     WaveformFailed,
 )
-from ritmelli.audio.feeder import Feed
+from ritmelli.audio.feeder import Claims, Feed
 from ritmelli.audio.growing import streaming
 from ritmelli.audio.loudness.meter import gain_db
 from ritmelli.audio.messages import (
@@ -164,7 +164,8 @@ class Controls(Protocol):
 
     def remember(self, key: str, lufs: float) -> None: ...
 
-    def holds(self, stream: str) -> bool: ...
+    @property
+    def claims(self) -> Claims: ...
 
     def measured_whole(self, key: str) -> bool: ...
 
@@ -217,7 +218,7 @@ def attach(sound: Controls, post: Emit, measure_file: MeasureFile) -> None:
 
 
 def holds(stream: str, in_use: bool, /) -> bool:
-    return in_use if _attached is None else _attached.sound.holds(stream)
+    return in_use if _attached is None else _attached.sound.claims.holds(stream)
 
 
 def _sound() -> Attached:
@@ -393,6 +394,7 @@ def _measure(
     if lufs is None and not whole and not streaming(stream):
         if stream not in attached.measuring and stream not in attached.measured:
             done = partial(_file_measured, attached, stream, tag)
+            attached.sound.claims.hold(stream)
             attached.measuring[stream] = attached.measure_file(stream, done)
 
 
@@ -401,6 +403,7 @@ def _file_measured(
     attached: Attached, stream: str, tag: str | None, lufs: float | None
 ) -> None:
     del attached.measuring[stream]
+    attached.sound.claims.drop(stream)
     on_air = attached.fed is not None and attached.fed.stream == stream
     if lufs is not None:
         attached.measured[stream] = lufs

@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.features.autoplay.state import TempoAsked
+from ritmelli.features.library.delete import Delete
 from ritmelli.features.library.on_analysis_failed import analysis_failed
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.state import LibraryState, Record
@@ -11,6 +12,7 @@ from ritmelli.kernel import Effect, Outcome, State
 from ritmelli.ports.analysis.effects import AnalysisFailed, AnalyzeTrack
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.storage.effects import DeleteAudio, FindAudio
+from ritmelli.testing import run
 
 ONE = Record("r1", "One", 200.0, None, None, None, "2000-01-01T00:00:00")
 TWO = Record("r2", "Two", 180.0, None, None, None, "2000-01-01T00:00:00")
@@ -22,6 +24,7 @@ LISTENED = LibraryState(
     shelf=(ONE,), listen_ref="shelf:r1", listen_from=30.0, listen_left=200.0
 )
 PLAYING = State().put(PlaybackState(Track("shelf:r1", "One"), "playing"))
+DELETED = run(LibraryState((ONE,), analyzing="r1"), Delete("r1")).state[LibraryState]
 
 
 @pytest.mark.parametrize(
@@ -48,9 +51,8 @@ def test_the_file_of_a_deleted_record_goes_after_ffmpeg_or_when_the_deck_lets_go
     deck: str, in_use: bool
 ) -> None:
     start = State().put(PlaybackState(Track(deck, "One"), "playing"))
-    analyzing = start.put(LibraryState(analyzing="r1"))
-    reason = FAILED if in_use else "stopped"
-    failed = analysis_failed(analyzing, AnalysisFailed(ANALYZE, reason))
+    analyzing = start.put(DELETED)
+    failed = analysis_failed(analyzing, AnalysisFailed(ANALYZE, "stopped"))
     assert failed == Outcome(analyzing, effects=(EXITED.of,))
     ended = waited(failed.state, EXITED)
     deleted = (DeleteAudio("r1", in_use=in_use),)

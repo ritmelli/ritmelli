@@ -341,8 +341,9 @@ class Sound:
     def remember(self, key: str, lufs: float) -> None:
         self._measures[key] = (lufs, True)
 
-    def holds(self, stream: str) -> bool:
-        return self._claims.holds(stream)
+    @property
+    def claims(self) -> Claims:
+        return self._claims
 
     def measured_whole(self, key: str) -> bool:
         return key in self._measures and self._measures[key][1]
@@ -447,7 +448,11 @@ class Sound:
 
     def _decoded(self, stream: str) -> NDArray[np.uint8]:
         rate = self._waveform_rate
-        decoder = self._claims.track(stream, self._open_waveform(stream))
+        self._claims.hold(stream)
+        try:
+            decoder = self._claims.track(stream, self._open_waveform(stream))
+        finally:
+            self._claims.drop(stream)
         self._drawing = decoder
         pieces = [np.zeros((0, 3), np.uint8)]
         try:

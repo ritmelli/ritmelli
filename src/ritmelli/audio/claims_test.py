@@ -10,6 +10,7 @@ from ritmelli.audio.feeder import Claims, Feed
 from ritmelli.audio.feeder_test import Frozen, Tape, music, opener
 from ritmelli.audio.lap_test import no_dll
 from ritmelli.audio.messages import Load, Released
+from ritmelli.audio.run_test import Recorded
 from ritmelli.audio.sound import Sound
 from ritmelli.audio.sound_test import Heard, Realtime, drawer
 from ritmelli.kernel import Event
@@ -93,7 +94,8 @@ def test_a_reload_of_the_stream_on_the_deck_holds_it_until_the_stop_closed_it(
         None,
         None,
     )
-    run.attach(sound, post, lambda _stream, _done: lambda: None)
+    meter = Recorded()
+    run.attach(sound, post, meter.measure)
     sound.start()
     run.load_deck(LoadDeck("a.webm", 0.0, False, None), post)
     assert first.reading.wait(1)
@@ -102,6 +104,8 @@ def test_a_reload_of_the_stream_on_the_deck_holds_it_until_the_stop_closed_it(
     assert run.holds("A.webm", False)
     assert not run.holds("b.webm", True)
     run.stop_deck(StopDeck(), post)
+    assert meter.killed == ["a.webm"]
+    meter.asked[0][1](None)
     assert arrived.wait(1)
     sound.stop()
     assert not run.holds("a.webm", True)

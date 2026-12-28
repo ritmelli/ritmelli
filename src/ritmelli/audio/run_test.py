@@ -97,9 +97,6 @@ class Recorded:
     def remember(self, key: str, lufs: float) -> None:
         self.remembered[key] = lufs
 
-    def holds(self, stream: str) -> bool:
-        return self.claims.holds(stream)
-
     def measured_whole(self, key: str) -> bool:
         return key in self.remembered
 

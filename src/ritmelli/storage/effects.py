@@ -60,9 +60,8 @@ class AudioMissing(Event):
 
 @dataclass(frozen=True)
 class DeleteAudio(Effect):
-    """Delete files removed from the shelf for this record. With in_use, a file the
-    sound holds waits for AudioReleased. During analysis, leave the file being
-    analyzed for the DeleteAudio at its end. A file still on the shelf stays."""
+    """Each file removed from the shelf waits for its readers. Analysis ends with
+    another DeleteAudio. Sound readers signal AudioReleased."""
 
     record: str
     in_use: bool

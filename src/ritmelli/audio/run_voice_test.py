@@ -6,7 +6,7 @@ from ritmelli.audio import run
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.core.mixer_test import Parts
 from ritmelli.audio.effects import MuteVoice, Plan, SetVoiceMonitor, SetVoiceMonitorGain
-from ritmelli.audio.feeder import Feed
+from ritmelli.audio.feeder import Claims, Feed
 from ritmelli.audio.messages import AudioCommand, MonitorVoice, StartTransition
 from ritmelli.audio.transition.planner import Planned
 from ritmelli.audio.waveform import Done
@@ -16,6 +16,7 @@ from ritmelli.kernel import Event
 class Wired:
     def __init__(self) -> None:
         self.parts = Parts()
+        self.claims = Claims()
 
     def send(self, command: AudioCommand) -> None:
         self.parts.inbox.append(command)
@@ -57,9 +58,6 @@ class Wired:
 
     def remember(self, key: str, lufs: float) -> None:
         raise AssertionError(key)
-
-    def holds(self, stream: str) -> bool:
-        raise AssertionError(stream)
 
     def measured_whole(self, key: str) -> bool:
         raise AssertionError(key)

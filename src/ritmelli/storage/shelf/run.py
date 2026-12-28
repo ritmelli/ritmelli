@@ -1,7 +1,7 @@
 import ntpath
 from collections.abc import Iterable, Mapping
 from contextlib import suppress
-from dataclasses import asdict, dataclass, field, fields, replace
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path, PureWindowsPath
 
 from ritmelli.audio import run as sound
@@ -37,12 +37,10 @@ class Opened:
     files: dict[str, str]
     cited: set[str]
     undeletable: str | None
+    removed: dict[str, Path]
+    waiting: dict[str, Path]
+    pending: dict[str, tuple[str, Path]]
     analyzing: str | None = None
-    removed: dict[str, Path] = field(default_factory=dict[str, Path])
-    waiting: dict[str, Path] = field(default_factory=dict[str, Path])
-    pending: dict[str, tuple[str, Path]] = field(
-        default_factory=dict[str, tuple[str, Path]]
-    )
 
 
 memory: list[Opened] = []
@@ -154,7 +152,8 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
     saves = Saves(here / NAME, None)
-    memory[:] = [Opened(here, saves, shelf, files, cited, shelf.blocked or note)]
+    blocked = shelf.blocked or note
+    memory[:] = [Opened(here, saves, shelf, files, cited, blocked, {}, {}, {})]
     saves.kept = tuple(records), {**files}, left(file.STARTS)
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
@@ -242,6 +241,8 @@ def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
         raise RuntimeError(f"no audio file is deleted in this run: {now.undeletable}")
     record = effect.record
     if not effect.analyzing and (old := now.waiting.pop(record, None)):
+        if sound.holds(str(old), False):
+            now.pending[ntpath.normcase(old)] = record, old
         _delete(now, old)
     if path := now.removed.pop(record, None):
         key = ntpath.normcase(path)

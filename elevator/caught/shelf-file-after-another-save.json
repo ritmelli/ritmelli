@@ -17,5 +17,5 @@
     {"file": "lock-head/values_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"},
     {"file": "lock-head/values_test.py", "rule": "reportOptionalMemberAccess", "time": "2026-12-28T18:25:45+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "37cba94fc2fa2c4c8844565d6765b56ccd6a89f82b4004856422ec1ca44c1d1d"
+  "fingerprint": "e2d48ac7f6c8f06aeae0da3d006a98502c1078343b4c210bd78e3ecfc249a515"
 }

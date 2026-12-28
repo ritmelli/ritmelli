@@ -63,11 +63,11 @@ def _look_again(state: State, record: str, /) -> Outcome[Result]:
     if found is None or found.tempo is not None:
         return analysis_ended(state, record)
     library = state[LibraryState]
-    retry = ask_or_wait(state, record)
     if library.removed:
         state = state.put(replace(library, removed=()))
-        return Outcome(state, effects=(DeleteAudio(record, in_use=False), retry))
-    return Outcome(state, effects=(retry,))
+        gone = DeleteAudio(record, in_use=False)
+        return Outcome(state, effects=(gone, ask_or_wait(state, record)))
+    return Outcome(state, effects=(ask_or_wait(state, record),))
 
 
 def _next_cover(state: State, /) -> Outcome[Result]:
