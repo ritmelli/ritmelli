@@ -2,7 +2,6 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import override
 
 import pytest
 
@@ -17,7 +16,6 @@ YES = TelemetryState("on", "3")
 
 
 class Installation(RealInstallation):
-    @override
     def draw(self, may: Callable[[], bool] = lambda: True) -> None:
         super().draw(may)
 

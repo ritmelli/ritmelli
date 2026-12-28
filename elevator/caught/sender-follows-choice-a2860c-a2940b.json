@@ -1,0 +1,13 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T00:05:11+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T19:33:13+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "PLR0915", "time": "2026-12-28T00:42:51+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "packed-module-constants", "time": "2026-12-28T01:30:19+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "F841", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "C901", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T04:14:54+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "reportUnusedVariable", "time": "2026-12-28T04:15:37+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "7330d826a8e7196d62e0532bbd12fe3426bfeb6c45bbf8447b940ecfbe5e5185"
+}

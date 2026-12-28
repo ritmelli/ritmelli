@@ -32,8 +32,7 @@ LONGEST_ASKED = Constant(
 
 
 class LastChoice(NamedTuple):
-    """Each change gets a new object. Only a refusal, missing answer or new
-    agreement to the text shown ends the previous code."""
+    """Each change gets a new object, even when it keeps the current code."""
 
     made: TelemetryState
     ended: int = 0
@@ -72,7 +71,6 @@ class Sender:
         Thread(target=self._run, name=NAME, daemon=True).start()
 
     def follow(self, telemetry: TelemetryState, /) -> None:
-        """On the kernel thread, remember the choice and wake the sender."""
         if telemetry != self._choice.made:
             ends = telemetry.choice != "on" or agreed(telemetry, self._shown)
             self._choice = LastChoice(telemetry, self._choice.ended + ends)
@@ -84,8 +82,7 @@ class Sender:
         self._woken.set()
 
     def stop(self) -> None:
-        """Wait up to the disk retry limit for cleanup, never for the network.
-        Unsent reports stay on disk unless they carry a retired code."""
+        """Wait up to the disk retry limit for cleanup, never for the network."""
         self._stopped = True
         self._woken.set()
         closing = Thread(target=self._close, name=NAME, daemon=True)
@@ -137,7 +134,6 @@ class Sender:
         self._settled = choice
 
     def _take_back(self) -> None:
-        """The code goes first: with it gone, no report that carries it may leave."""
         self._installation.forget()
         self._spool.clear()
 

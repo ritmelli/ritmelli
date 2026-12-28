@@ -1,9 +1,0 @@
-{
-  "caught": [
-    {"file": "src/ritmelli/reports/sender_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T00:05:11+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/reports/sender_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-27T19:33:13+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/reports/sender_test.py", "rule": "PLR0915", "time": "2026-12-28T00:42:51+00:00", "tool": "ruff check"},
-    {"file": "src/ritmelli/reports/sender_test.py", "rule": "packed-module-constants", "time": "2026-12-28T01:30:19+00:00", "tool": "python tools/lint/run.py"}
-  ],
-  "fingerprint": "f0e496a501d9c435e24e5a4e559d6fb2e7ed3904666870c7c1b3371109d16acc"
-}

@@ -50,7 +50,7 @@ class Installation:
         return code and code.since
 
     def draw(self, may: Callable[[], bool]) -> None:
-        """A fresh code if still allowed, so nothing joins what left before a no to what
+        """Another code at each yes, so nothing joins what left before a no to what
         leaves after it. A disk that refuses the code leaves none."""
         self.forget()
         if not may():

@@ -66,7 +66,8 @@ class Run(Server, threading.Event):
         patch.setattr(sender, "Thread", Inline)
         patch.setattr(sender, "monotonic", lambda: self.passed)
         patch.setattr(sender, "time", lambda: NOW + self.passed)
-        self.sender = Opening(self.spool, self, self.code, "3", lambda x: self.may(x))
+        self.open = partial(Opening, self.spool, self, self.code)
+        self.sender = self.open("3", lambda x: self.may(x))
 
     @override
     def wait(self, timeout: float | None = None) -> bool:
@@ -130,11 +131,23 @@ def test_the_wait_the_server_asks_for_holds_up_to_a_limit_whatever_wakes_the_sen
 ) -> None:
     for text, shown in (("2", "3"), ("2", "2"), ("3", "2"), ("3", None), ("4", "3")):
         run, saved = Run(monkeypatch, tmp_path), Choice("on", text)
-        run.sender = type(run.sender)(run.spool, run, run.code, shown, run.may)
+        run.sender = run.open(shown, run.may)
         run.sender.start(saved)
         reopened = Installation(tmp_path)
         assert reopened.id is None and run.code.id is None
         assert saved == OLDER or started(saved, None, text, reopened.since) == Choice()
+    lookup = partial(chosen, tmp_path / "4", "connects", YES, only="d", v="4")
+    run, (old,) = lookup()
+    assert (run.tries, run.posted, run.rests) == (2, [(0, "d")], [(0, old)])
+    run, (old,) = lookup(Choice("on", "4"))
+    assert run.tries == 1 and not run.posted and run.code.id not in (None, old)
+    run = Run(monkeypatch, tmp_path)
+    run.code.draw(lambda: True)
+    old, run.sender = run.code.id, run.open("2", run.may)
+    run.meanwhile = [partial(run.choose, OLDER), partial(run.choose, YES)]
+    run.sender.start()
+    reopened = Installation(tmp_path)
+    assert reopened.id == old and started(YES, None, "3", reopened.since) == YES
     asked = [(429, 0.5), (429, 200_000.0), (429, 0.0), (503, 10.0), (503, 2700.0)]
     run = Run(monkeypatch, tmp_path, *starmap(Answer, asked), Answer(200, 3600), TAKEN)
     run.meanwhile = [partial(run.arrive, "b"), *[nothing] * 17]
@@ -170,12 +183,12 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 
 
 def chosen(
-    root: Path, when: str, *said: Choice, refusing: bool = False, only: str = ""
+    root: Path, at: str, *said: Choice, fail: bool = False, only: str = "", v: str = "3"
 ) -> tuple[Run, set[str | None]]:
     real, asks, unsaid = sender.disk.write, count(1), iter(said)
 
     def say(now: str) -> None:
-        if now == when:
+        if now == at:
             run.choose(*unsaid)
 
     def write(path: Path, data: Json) -> None:
@@ -183,7 +196,7 @@ def chosen(
         say("draws")
 
     def may(report: Report) -> bool:
-        leaves = run.code.may_leave(report, run.choice, "3")
+        leaves = run.code.may_leave(report, run.choice, v)
         if run.tries or (report.id == (only or "a") and next(asks) == 2):
             say("answers" if run.tries else "asks")
         return leaves
@@ -192,40 +205,39 @@ def chosen(
         codes.add(run.code.id)
         for each in only or ("cad" if said == (NO,) else "adc"):
             code = None if each == "c" else run.code.id
-            run.put(each, installation=code, by_person=each != "a")
+            run.put(each, installation=code, by_person=each != "a", text=v)
         run.sender.wake()
 
     with pytest.MonkeyPatch.context() as patch:
-        if refusing:
+        if fail:
             patch.setattr(Path, "unlink", spool_test.failed)
         run = Run(patch, root, TAKEN if only else OFFLINE, TAKEN)
         run.code.draw(lambda: True)
-        run.may, codes = may, {run.code.id}
+        codes, run.sender = {run.code.id}, run.open(v, may)
         run.on_connect, run.on_post = partial(say, "connects"), partial(say, "posts")
         patch.setattr(sender.disk, "write", write)
-        if ONE in said:
-            run.choice, run.on_close = OLDER, partial(run.choose, OLDER)
+        if ONE in said or v == "4":
+            run.choice = OLDER if ONE in said else Choice("on", v)
+            run.on_close = partial(run.choose, OLDER) if ONE in said else nothing
             fill()
         else:
             run.put("left", installation=run.code.id)
             agree, waiting = partial(run.choose, YES), partial(say, "sleeps")
             run.meanwhile = [agree, fill, waiting, nothing]
-            run.choice = NO if when == "asks" else Choice()
+            run.choice = NO if at == "asks" else Choice()
         run.sender.start()
     return run, codes
 
 
 def withdrawn(folder: Path, when: str, *said: Choice) -> None:
-    def withdraw(*_: object) -> None:
-        once.undo()
-        run.choose(*said)
-
-    def clear() -> None:
-        if run.choice == YES and when != "clear":
-            once.setattr(os if when == "truncate" else Path, when, withdraw)
+    def clear(*paths: object) -> None:
+        if paths or (run.choice == YES and when == "clear"):
+            once.undo()
+            run.choose(*said)
         elif run.choice == YES:
-            withdraw()
-        Spool.clear(run.spool)
+            once.setattr(os if when == "truncate" else Path, when, clear)
+        if not paths:
+            Spool.clear(run.spool)
 
     def ask() -> None:
         assert run.choice == said[-1] and run.is_set()
@@ -233,11 +245,10 @@ def withdrawn(folder: Path, when: str, *said: Choice) -> None:
 
     with pytest.MonkeyPatch.context() as during, during.context() as once:
         run = Run(during, folder, Answer(503, 0.0), TAKEN, TAKEN)
-        run.choice = NO
         run.put("c", installation=None, by_person=True)
         once.setattr(run.spool, "clear", clear)
         run.may = lambda report: run.code.may_leave(report, run.choice, "3")
-        run.meanwhile = [partial(run.choose, YES), ask, nothing]
+        run.choice, run.meanwhile = NO, [partial(run.choose, YES), ask, nothing]
         draw, write = Mock(wraps=uuid.uuid4), Mock(wraps=sender.disk.write)
         during.setattr(uuid, "uuid4", draw)
         during.setattr(sender.disk, "write", write)
@@ -276,7 +287,7 @@ def test_a_no_counts_from_the_next_report_on(
     orders = ((NO, YES), (OLDER, YES), (NO,)) * 2
     for n, (when, said) in enumerate(zip(whens, orders, strict=True)):
         folder = tmp_path / str(n)
-        run, codes = chosen(folder, when, *said, refusing=bool(n % 2))
+        run, codes = chosen(folder, when, *said, fail=bool(n % 2))
         left = "ac" if when in whens[4:] and YES in said else "cc"
         assert run.posted == [*zip((0, sender.RETRIES[0]), left, strict=True)]
         assert (run.tries, len(recorded)) == (2 + (when in whens[1:3]), n + 1)
@@ -390,7 +401,6 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     asked, let_go = threading.Event(), threading.Event()
 
     class Worker(threading.Thread):
-        @override
         def start(self) -> None:
             super().start()
             joining.callback(self.join)
