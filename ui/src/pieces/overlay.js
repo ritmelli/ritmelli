@@ -205,13 +205,13 @@ function watch(dialog) {
   return open;
 }
 
-/** A held Enter cannot answer a dialog on repeat or act again after it answered one. */
-let enterAnswered = false;
+/** Enter repeats neither answer a dialog nor act where it returned focus, even if a click closed it. */
+let enterBeganInDialog = false;
 document.addEventListener("keydown", (event) => {
   const enter = event.key === "Enter";
-  const answers = enter && event.target instanceof HTMLButtonElement && event.target.form?.method === "dialog";
-  if (enter && !event.repeat) enterAnswered = answers;
-  if (event.repeat && (event.key === "Escape" || answers || (enter && enterAnswered))) {
+  const inDialog = enter && Boolean(document.querySelector(MODAL));
+  if (enter && !event.repeat) enterBeganInDialog = inDialog;
+  if (event.repeat && (event.key === "Escape" || inDialog || (enter && enterBeganInDialog))) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
