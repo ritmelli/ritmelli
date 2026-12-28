@@ -72,7 +72,7 @@ from ritmelli.audio.effects import (
     WaveformFailed,
 )
 from ritmelli.audio.feeder import Feed
-from ritmelli.audio.growing import streaming
+from ritmelli.audio.growing import Temporary, streaming
 from ritmelli.audio.loudness.meter import gain_db
 from ritmelli.audio.messages import (
     RATE,
@@ -247,6 +247,12 @@ def _started(attached: Attached, load: LoadDeck, event: Started) -> None:
         attached.post(GainAimed(load, goal))
 
 
+def _failed(load: LoadDeck, reason: str) -> DeckFailed:
+    if isinstance(load.stream, Temporary):
+        load.stream.failed = True
+    return DeckFailed(load, reason)
+
+
 def _deck_said(load: LoadDeck | AdoptDeck, event: Ended | Starved | Fed) -> Event:
     match event:
         case Ended():
@@ -268,7 +274,7 @@ def _of_load(
         case Started() if isinstance(load, LoadDeck):
             _started(attached, load, event)
         case Failed() if isinstance(load, LoadDeck):
-            attached.post(DeckFailed(load, event.reason))
+            attached.post(_failed(load, event.reason))
         case Ended() | Starved() | Fed():
             attached.post(_deck_said(load, event))
         case Measured() if _says_nothing_new(attached, event):

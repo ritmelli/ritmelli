@@ -14,6 +14,7 @@ from threading import Lock
 from typing import Any
 
 from ritmelli import diagnostics
+from ritmelli.audio import growing as files
 from ritmelli.audio.growing import Growing
 from ritmelli.features.queue.ops.video_id import VIDEO
 from ritmelli.kernel import Constant
@@ -21,6 +22,7 @@ from ritmelli.sources import children
 from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
+TRANSFERS = Constant(4, "children", why="One replacement while three files download.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
 RECHECK = Constant(
@@ -35,8 +37,15 @@ class Pending:
     answer: Future[Mapping[str, Any] | children.SourceFailed]
     ready: Future[Growing | None]
     served: bool = False
+    file: files.Temporary | None = None
     can_stream: bool = True
     deck_deadline: float | None = None
+
+    def discard(self) -> None:
+        if stream := self.ready.result():
+            stream.discard(self.folder.cleanup)
+        else:
+            self.folder.cleanup()
 
 
 kept: OrderedDict[str, Pending] = OrderedDict()
@@ -47,7 +56,7 @@ lock = Lock()
 def _release(cache: dict[str, Pending], ref: str, old: Pending) -> None:
     with lock:
         if cache.get(ref) is old:
-            cache.pop(ref).folder.cleanup()
+            cache.pop(ref).discard()
 
 
 def _said(target: str, error: Exception) -> None:
@@ -70,7 +79,14 @@ def _report(target: str, error: Exception) -> None:
     diagnostics.reason(f"standby.{how}")
 
 
-def _download(target: str, timeout: float) -> Pending:
+def _download(target: str, timeout: float) -> Pending | None:
+    active = (*kept.values(), *evicted.values())
+    if sum(not p.answer.done() for p in active) >= TRANSFERS:
+        return None
+    return _launch(target, timeout)
+
+
+def _launch(target: str, timeout: float) -> Pending:
     folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
     pending = Pending(folder, Future(), Future())
     file = Path(folder.name) / f"{target}.webm" if VIDEO.fullmatch(target) else None
@@ -112,6 +128,15 @@ def _download(target: str, timeout: float) -> Pending:
     return pending
 
 
+def _discard_broken(ref: str) -> None:
+    cache = kept if ref in kept else evicted
+    saved = cache.get(ref)
+    if saved and saved.answer.done():
+        streams = saved.file, saved.ready.result()
+        if any(stream and stream.failed for stream in streams):
+            cache.pop(ref).discard()
+
+
 def _pending(
     effect: Resolve,
     target: str,
@@ -129,10 +154,14 @@ def _pending(
             kept.move_to_end(effect.on_air)
         if effect.stream_error is not None:
             return kept.get(effect.ref)
+        _discard_broken(effect.ref)
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
         pending = saved or _download(target, timeout)
+        if pending is None:
+            return None
         if saved and effect.lane == "deck.load":
             pending = Pending(saved.folder, saved.answer, saved.ready)
+            pending.file = saved.file
         kept[effect.ref] = pending
         if len(kept) <= KEEP:
             return pending
@@ -272,6 +301,7 @@ def audio(
         _report(target, error)
         return _fallback(found, refused)
     pending.served = True
+    pending.file = pending.file or files.Temporary(file)
     return Resolved(
-        effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
+        effect, pending.file, target, hit.duration, hit.title, hit.channel, hit.thumb
     )

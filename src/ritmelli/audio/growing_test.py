@@ -62,6 +62,24 @@ def test_a_failed_transfer_stays_failed_when_another_reader_stops(
         next(stream.blocks(Event()))
 
 
+@pytest.mark.parametrize("early", [True, False])
+def test_failed_audio_waits_for_its_readers(tmp_path: Path, early: bool) -> None:
+    file = tmp_path / "part.webm"
+    file.write_bytes(b"part")
+    stream = Growing(str(file))
+    first, last = stream.blocks(Event()), stream.blocks(Event())
+    assert next(first) == next(last) == b"part"
+    if early:
+        first.close()
+        last.close()
+    stream.notify(False)
+    stream.discard(file.unlink)
+    first.close()
+    assert file.exists() != early
+    last.close()
+    assert not file.exists()
+
+
 def test_a_growing_file_keeps_its_waveform_and_loudness_like_a_remote_stream() -> None:
     stream = Growing("partial.webm")
     deck, waves, tape = Deck(150), Waveforms(), Tape(noise(1.0, 1), None)

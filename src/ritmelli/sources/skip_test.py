@@ -1,13 +1,20 @@
 from concurrent.futures import Future, wait
 from dataclasses import replace
 from pathlib import Path
+from threading import Event as Stop
 from typing import Any
 
 import pytest
 
+from ritmelli.audio import run as sound
+from ritmelli.audio.effects import LoadDeck
+from ritmelli.audio.growing import Growing
+from ritmelli.audio.messages import Failed
+from ritmelli.audio.run_test import attached
+from ritmelli.audio.run_test import detached as detached
 from ritmelli.kernel import Event
-from ritmelli.sources import children, run, standby
-from ritmelli.sources.effects import Resolved, ResolveFailed
+from ritmelli.sources import children, run, standby, standby_test
+from ritmelli.sources.effects import PrepareAudio, Resolved, ResolveFailed
 from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask
 from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache
@@ -91,3 +98,38 @@ def test_skip_during_a_wait(monkeypatch: pytest.MonkeyPatch, prior: str) -> None
         ready = standby.audio(DECK, "abcdefghijk", lambda: None, retrying=True)
     assert isinstance(ready, Resolved) and Path(ready.stream).read_bytes() == b"audio"
     assert len(calls) == 1 and len(asked) == len(events)
+
+
+def test_undecodable_files_are_replaced(monkeypatch: pytest.MonkeyPatch) -> None:
+    files = standby_test.plant_download(monkeypatch, b"x" * 64)
+    _, posted = attached()
+    first = standby_test.prepared(DECK)
+    assert first
+    sound.load_deck(LoadDeck(first.stream, 0, False, None), posted.append)
+    assert standby_test.prepared(NEXT)
+    assert standby_test.prepared(DECK) == first
+    sound.on_event(Failed(1, "decode"))
+    assert len(files) == 1
+    again = standby_test.prepared(DECK)
+    assert again and again != first and not files[0].exists()
+    assert standby_test.prepared(DECK) == again and len(files) == 2
+
+    calls = delayed(monkeypatch)
+    standby.prepare(PrepareAudio(REF, ""), lambda: True)
+    _, request, _, progress, done = calls.pop()
+    file = Path(request["folder"]) / "abcdefghijk.webm"
+    file.write_bytes(b"part")
+    progress(0.1)
+    partial = standby_test.prepared(DECK)
+    assert partial and isinstance(partial.stream, Growing)
+    reader = partial.stream.blocks(Stop())
+    assert next(reader) == b"part"
+    sound.load_deck(LoadDeck(partial.stream, 0, False, None), posted.append)
+    sound.on_event(Failed(2, "decode"))
+    assert standby_test.prepared(DECK) == partial and not calls
+    done({"file": file.name, "hit": SENT | {"ref": REF}})
+    save_on_wait(monkeypatch, calls)
+    fresh = standby_test.prepared(DECK)
+    assert fresh and fresh.stream != str(file) and file.exists()
+    reader.close()
+    assert not file.exists()

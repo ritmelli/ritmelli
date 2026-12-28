@@ -98,7 +98,7 @@ def test_only_a_fresh_skip_takes_the_growing_file(
         assert events.pop() == ResolveFailed(BACKUP, "403")
         call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
         ready = prepared(NEXT)
-        assert ready and type(ready.stream) is str
+        assert ready and not isinstance(ready.stream, Growing)
         assert Path(ready.stream).read_bytes() == b"part"
     else:
 
@@ -113,7 +113,7 @@ def test_only_a_fresh_skip_takes_the_growing_file(
         result = standby.audio(
             DECK if retrying else NEXT, REF[8:], lambda: None, retrying=retrying
         )
-        assert result and type(result.stream) is str
+        assert result and not isinstance(result.stream, Growing)
         assert Path(result.stream).read_bytes() == b"audio"
     assert len(asked) == (1 if requesting == DECK else 0) and len(calls) == 1
 
