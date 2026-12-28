@@ -116,14 +116,8 @@ class Enqueue(Command):
             return _entry_of(record)
         ref = f"youtube:{video or target}"
         title = self.title or target
+        cover = self.thumb or thumb(video)
         job = None if read_only(state) else ref
         return Entry(
-            "",
-            ref,
-            title,
-            self.duration,
-            self.channel,
-            self.thumb or thumb(video),
-            job,
-            video=direct,
+            "", ref, title, self.duration, self.channel, cover, job, video=direct
         )

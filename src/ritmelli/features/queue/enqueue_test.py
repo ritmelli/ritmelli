@@ -69,24 +69,28 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
     )
     heard = start.put(AutoplayState(analyzed=(VideoTempo(VIDEO, BPM),)))
     pinned = Entry("q1", VIDEO, "Live", similar=True, pinned=True)
+    other = replace(pinned, qid="q2", ref="youtube:dQw4w9WgXcQ")
     hit = Hit(VIDEO, "Live", 180.0, None, None)
     listed = start.put(AutoplayState(found=(Similar(hit, "song"),)))
-    moved = listed.put(QueueState((pinned,), next_qid=2))
+    moved = listed.put(QueueState((pinned, other), next_qid=3))
+    watch = "https://www.youtube.com/watch?rv=dQw4w9WgXcQ&v=abcdefghijk"
     links = (
         "https://www.youtube.com/live/abcdefghijk?si=share",
         "https://www.youtube.com/live/abcdefghijk?rv=dQw4w9WgXcQ",
-        "https://www.youtube.com/v/abcdefghijk?version=3",
         "https://www.youtube.com/e/abcdefghijk?si=share",
         "https://www.youtube.com/v/abcdefghijk&hl=en&fs=1",
         "https://youtube.googleapis.com/v/abcdefghijk?version=3",
         "https://www.youtube.com/#/e/abcdefghijk",
+        "https://www.youtube.com/?app=desktop#/v/abcdefghijk?rv=dQw4w9WgXcQ",
+        "https://youtube.googleapis.com/embed/abcdefghijk?rv=dQw4w9WgXcQ",
     )
     cases = [(heard, each) for each in asked]
-    chosen: list[tuple[Entry]] = []
+    cases.append((moved, Enqueue(url=watch)))
+    chosen = [(other, Entry("q3", VIDEO, watch, thumb=THUMB, job=VIDEO))]
     for link in links:
         cases.append((moved, Enqueue(url=link)))
         ref = f"youtube:{link}"
-        chosen.append((Entry("q2", ref, link, job=ref, video="abcdefghijk"),))
+        chosen.append((other, Entry("q3", ref, link, job=ref, video="abcdefghijk")))
     assert [run(state, each).state[QueueState].items for state, each in cases] == [
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),

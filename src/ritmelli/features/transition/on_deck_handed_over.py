@@ -18,7 +18,9 @@ from ritmelli.kernel import Outcome, Result, State, on
 @on(DeckHandedOver)
 def deck_handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Result]:
     match state[TransitionState].armed, positioned(state):
-        case Armed(entry=entry, plan=plan), Track() if entry.qid == event.of.qid:
+        case Armed(entry=entry, plan=plan) as armed, Track() if (
+            entry.qid == event.of.qid
+        ):
             pass
         case _:
             return Outcome(state)
@@ -27,11 +29,12 @@ def deck_handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Result]:
         video = video_of(state, queued.ref, queued.video)
         if video == video_of(state, entry.ref, entry.video):
             state, entry = left, filled(queued, entry)
+            armed = Armed(entry, plan)
     track = track_of(state, entry)
     state, _ = retire(state)
-    state = follow(state, track, similar=track.similar)
+    state = follow(state, track, similar=entry.similar)
     played = handed(state, track, event.frame, event.seconds, event.of.tag)
-    overlap = TransitionState(done=plan, stage="overlap", armed=Armed(entry, plan))
+    overlap = TransitionState(done=plan, stage="overlap", armed=armed)
     asked = SimilarAsked(new_track=True, track=track.ref, video=event.of.tag)
     return replace(
         played,

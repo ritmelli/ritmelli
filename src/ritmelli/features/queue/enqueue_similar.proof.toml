@@ -1,10 +1,6 @@
-[seed.playback]
-track = {ref = "mock:deck", title = "Deck"}
-status = "playing"
-
-[seed.queue]
-next_qid = 5
-items = [{qid = "q1", ref = "youtube:aaaaaaaaaaa", title = "Song", duration = 180.0, similar = true, pinned = true}]
+seed.playback = {track = {ref = "mock:deck", title = "Deck"}, status = "playing"}
+seed.queue.next_qid = 5
+seed.queue.items = [{qid = "q1", ref = "youtube:aaaaaaaaaaa", title = "Song", duration = 180.0, similar = true, pinned = true}]
 
 [[step]]
 role = "pc"

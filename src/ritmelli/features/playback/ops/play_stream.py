@@ -13,7 +13,7 @@ from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.features.queue.ops.wants_channel import wants_channel
-from ritmelli.features.queue.state import ChannelWanted
+from ritmelli.features.queue.state import ChannelWanted, QueueState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolved
 from ritmelli.storage.effects import AudioFound
@@ -48,5 +48,13 @@ def play_stream(state: State, found: Resolved | AudioFound, /) -> Outcome[NowPla
         told = follow(told, track)
     elif track.title != prior_title and not track.similar and ap.found_of == ref:
         told = told.put(replace(ap, seed_title=track.title))
+        queue = told[QueueState]
+        items = tuple(
+            replace(item, seed_title=track.title)
+            if item.similar and item.seed_title == prior_title
+            else item
+            for item in queue.items
+        )
+        told = told.put(replace(queue, items=items))
     events = (*wanted, *next_changed(state, told))
     return Outcome(told, events=events, reply_on=load_deck)

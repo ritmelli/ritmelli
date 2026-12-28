@@ -1,10 +1,6 @@
-[seed.playback]
-track = {ref = "mock:deck", title = "Deck"}
-status = "playing"
-
-[seed.queue]
-next_qid = 3
-items = [
+seed.playback = {track = {ref = "mock:deck", title = "Deck"}, status = "playing"}
+seed.queue.next_qid = 3
+seed.queue.items = [
     {qid = "q1", ref = "youtube:aaaaaaaaaaa", title = "One", similar = true, pinned = true},
     {qid = "q2", ref = "youtube:bbbbbbbbbbb", title = "Two", similar = true, pinned = true},
 ]

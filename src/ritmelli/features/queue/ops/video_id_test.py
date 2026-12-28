@@ -1,6 +1,6 @@
 import pytest
 
-from ritmelli.features.queue.ops.video_id import direct_id, video_id
+from ritmelli.features.queue.ops.video_id import LINK, direct_id, video_id
 
 ID = "dQw4w9_gX-Q"
 
@@ -18,6 +18,9 @@ ID = "dQw4w9_gX-Q"
         ),
         (
             f"youtube.com?v={ID}",
+            f"youtube.com/watch?rv=bbbbbbbbbbb&amp;v={ID}",
+            f"youtube.com/#!v={ID}",
+            f"youtube.com/watch?v=bbbbbbbbbbb#/embed/{ID}",
             f"m.youtube.com#/watch?v={ID}",
             f"YouTu.be/{ID}",
             f"HTTPS://WWW.YOUTUBE.COM:443/watch?v={ID}",
@@ -63,16 +66,18 @@ def test_a_link_of_another_site_or_a_text_with_no_id_gives_none(
 
 
 def test_a_direct_link_keeps_its_address_but_identifies_the_video() -> None:
+    assert LINK.search(f"remix v={ID}")
     for path in ("live", "v", "e", "#/e"):
         link = f"https://www.youtube.com/{path}/{ID}"
         assert video_id(link) is None
-        assert video_id(f"{link}?rv=bbbbbbbbbbb") is None
+        assert video_id(f"{link}?v=bbbbbbbbbbb") is None
         assert direct_id(link) == ID
         assert direct_id(f"{link}/#t=30") == ID
         assert direct_id(f"{link}x") is None
         assert direct_id(f"https://example.com/{path}/{ID}") is None
         assert direct_id(f"https://youtube.com/redirect?url=/{path}/{ID}") is None
-    assert direct_id(f"https://youtube.googleapis.com/v/{ID}?version=3") == ID
+    for route in ("v", "embed", "shorts"):
+        assert direct_id(f"https://youtube.googleapis.com/{route}/{ID}?version=3") == ID
     assert direct_id(f"https://youtube.googleapis.com/v/{ID}x") is None
     assert direct_id(f"https://notyoutube.googleapis.com/v/{ID}") is None
     assert direct_id(f"https://youtube.googleapis.com.example.com/v/{ID}") is None
