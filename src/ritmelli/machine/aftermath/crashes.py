@@ -41,8 +41,7 @@ class Crash(NamedTuple):
 
 
 def _bookmark(*last: Json) -> Json:
-    """The number of the event read last and its time, nothing for an empty log, and a
-    sum of them, since a damaged number still reads as a number."""
+    """Checksum the optional last event position and any unfinished recovery window."""
     return [*last, crc32(f"{last}".encode())]
 
 

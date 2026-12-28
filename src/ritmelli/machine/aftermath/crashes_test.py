@@ -116,7 +116,8 @@ def retry_first_read(pc: PC, file: Path, *, reopen: bool) -> None:
     if reopen:
         pc.ran_before({}, now)
         reading = start.Reading(file, opening)
-    log.told.update({1: event(10).replace("T05:", "T04:"), 2: new})
+    old_time = "04:40:00" if reopen else "05:39:49"
+    log.told.update({1: event(10).replace("05:40:00", old_time), 2: new})
     reading.turn()
     reading.turn()
     _, crash = pc.recorded
@@ -188,29 +189,29 @@ def test_with_no_good_bookmark_only_crashes_since_the_run_before_are_told(
         assert [pc.turn(), pc.turn()] == [since, []], damaged
 
 
-def test_a_read_tells_up_to_its_limit_and_the_next_goes_on_also_in_a_log_with_no_last(
-    pc: PC,
-) -> None:
+def test_batches_resume_even_if_the_log_drops_the_last_event_read(pc: PC) -> None:
     pc.ran_before({"at": BEGAN.isoformat()})
-    for pid in range(200):
+    ffmpeg = [("ffmpeg", pid, False) for pid in range(200)]
+    for _, pid, _ in ffmpeg:
         pc.crash(hex(pid), T, "ffmpeg.exe")
     pc.crash("0xabc", T + DAY, "ritmelli.exe")
     pc.crash("0xdef", T, "deno.exe")
-    first = pc.turn()
-    assert len(first) == 200
+    assert pc.turn() == ffmpeg
     pc.windows = Wevtapi(None)
     with pytest.raises(OSError):
         pc.turn()
     pc.windows = None
     pc.crash("1", T - DAY, "audiodg.exe")
     pc.ran_before({}, T + DAY)
-    assert pc.turn() == [("deno", 0xDEF, False), ("filter", 1, False)]
-    assert pc.turn() == []
+    with pc.patch.context() as later:
+        later.setattr(crashes.time, "time", lambda: T + DAY + 1)
+        assert pc.turn() == [("deno", 0xDEF, False), ("filter", 1, False)]
+        assert pc.turn() == []
     pc.log.pop()
     pc.bookmark = "null"
     pc.ran_before({"at": BEGAN.isoformat()})
     pc.patch.setattr(crashes, "MOST", 201)
-    assert [pc.turn(), pc.turn()] == [[*first, ("deno", 0xDEF, False)], []]
+    assert [pc.turn(), pc.turn()] == [[*ffmpeg, ("deno", 0xDEF, False)], []]
 
     pc.log.clear()
     pc.bookmark = "null"
