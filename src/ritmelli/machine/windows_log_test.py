@@ -18,6 +18,7 @@ from ritmelli.machine.windows_log import Logged, events
 AT = datetime(2026, 12, 26, 5, 40, 0, 123456, UTC).timestamp()
 QUERY = "*[System[Provider[@Name='Application Error'] and EventID=1000]]"
 RESULTS = 1 << 40
+WINDOWS_RUNNER = sys.platform == "win32" and os.getenv("GITHUB_ACTIONS") == "true"
 
 
 def xml(record: int, texts: str = "", account: str = "") -> str:
@@ -95,8 +96,7 @@ def test_an_event_reads_the_same_with_names_for_its_texts_and_with_none() -> Non
     named = "".join(f"<Data Name='A{n}'>{each}</Data>" for n, each in enumerate(texts))
     log = Wevtapi(xml(7, bare), xml(8, named, f" UserID='{SY}'"))
     told = ("ritmelli.exe", "", "Descrição <&>")
-    expected = [Logged(8, AT, SY, told), Logged(7, AT, None, told)]
-    assert list(read(log)) == expected
+    assert list(read(log)) == [Logged(8, AT, SY, told), Logged(7, AT, None, told)]
 
 
 def test_an_event_out_of_form_keeps_no_other_from_being_read() -> None:
@@ -137,21 +137,21 @@ def test_a_pc_with_no_windows_has_no_event(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 @pytest.mark.timeout(20)
-@pytest.mark.skipif(
-    sys.platform != "win32" or os.environ.get("GITHUB_ACTIONS") != "true",
-    reason="leaves three events in the log of the PC",
-)
+@pytest.mark.skipif(not WINDOWS_RUNNER, reason="leaves three events in the Windows log")
 def test_the_log_of_a_real_windows_gives_what_a_program_wrote() -> None:
     advapi = ctypes.WinDLL("advapi32", use_last_error=True)
     advapi.RegisterEventSourceW.restype = ctypes.c_void_p
     name, texts = f"ritmelli-test-{secrets.token_hex(8)}", ("ritmelli.exe", "", "é <&>")
     began = time.time()
-    source = ctypes.c_void_p(advapi.RegisterEventSourceW(None, name))
     strings = (ctypes.c_wchar_p * len(texts))(*texts)
-    for number in (1000, 1000, 1001):
-        told = (source, 1, 0, number, None, len(texts), 0, strings, None)
-        assert advapi.ReportEventW(*told)
-    advapi.DeregisterEventSource(source)
+    source = ctypes.c_void_p(advapi.RegisterEventSourceW(None, name))
+    assert source
+    try:
+        for number in (1000, 1000, 1001):
+            told = (source, 1, 0, number, None, len(texts), 0, strings, None)
+            assert advapi.ReportEventW(*told)
+    finally:
+        advapi.DeregisterEventSource(source)
     found = list[Logged]()
     while len(found) < 2:
         time.sleep(0.1)
