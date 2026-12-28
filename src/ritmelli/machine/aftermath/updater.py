@@ -1,6 +1,6 @@
-"""The update task runs as SYSTEM and has no journal. Its state keeps how its last round
-ended until the next one: an exception as data, and a setup that failed, or that changed
-after its check, only as a text or a count."""
+"""The update task runs as SYSTEM and has no journal. When an exception stops a round,
+its state keeps it as data until the next round. A setup that failed, or that changed
+after its check, leaves a message, a count or both."""
 
 import contextlib
 import hashlib
@@ -63,12 +63,15 @@ def _offer(state: dict[str, Any], failures: dict[str, int]) -> Number:
     return ()
 
 
-def _told(kept: dict[str, Any], /) -> dict[Number, int]:
-    """How many failed setups of each version were told. None in a damaged bookmark."""
-    setups: Any = kept.get("setups")
+def _counts(setups: Any, /) -> dict[Number, int]:
+    """The counts per version from the bookmark, or none if damaged."""
     with contextlib.suppress(TypeError, ValueError):
         return {tuple(v): n for *v, n in setups if isinstance(n, int)}
     return {}
+
+
+def _rows(counts: dict[Number, int]) -> Json:
+    return [[*v, n] for v, n in counts.items()]
 
 
 def _capped(file: BinaryIO, /) -> bytes:
@@ -95,9 +98,8 @@ def _remaining(bookmark: Json, mine: Number, /) -> dict[str, Json]:
 
 @reads("updater")
 def updater(opening: Opening, bookmark: Json, /) -> Json:
-    """Tell each state once. Keep the failed setups told per version while the task
-    counts them. A good round or installing the outstanding offer ends the streak,
-    even when the file is unchanged. The date comes from the file actually read."""
+    """Tell each state once. A round under way can raise a count before we tell it.
+    A drop in any count since the last read means an installation succeeded."""
     try:
         with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
             now = int(os.fstat(file.fileno()).st_mtime)
@@ -111,16 +113,16 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
         return kept
     state: dict[str, Any] = json.loads(data)
     failures: dict[str, int] = state.get("falhas") or {}
-    offered = _offer(state, failures)
-    counts = {_number(v): n for v, n in failures.items()}
-    told = _told(kept)
-    if any(counts.get(v, 0) < n for v, n in told.items()):
+    offered, found = _offer(state, failures), state.get("fault")
+    counts = {_number(v): n for v, n in failures.items() if type(n) is int}
+    told = _counts(kept.get("setups"))
+    observed = _counts(kept.get("observed")) or told
+    if any(counts.get(v, 0) < n for v, n in observed.items()):
         kept, told = {}, {}
     ahead = {v: n for v, n in counts.items() if v > mine}
     reached = () < offered <= mine
     ended = state.get("erro") or reached
     under_way = not ended and state.get("estado") in UNDER_WAY
-    found = state.get("fault")
     broke = (found is not None and not _on_offer(found)) or (
         bool(state.get("erro")) and not reached
     )
@@ -128,7 +130,7 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     tells = not under_way and (broke or more)
     if tells:
         told |= ahead
-    mark: Json = {"seen": digest, "setups": [[*v, n] for v, n in told.items()]}
+    mark: Json = {"seen": digest, "setups": _rows(told), "observed": _rows(counts)}
     first = kept.get("since")
     if not tells and not (under_way or offered in ahead):
         return mark

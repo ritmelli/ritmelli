@@ -53,11 +53,9 @@ class Pc:
 @pytest.fixture
 def pc(tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Pc:
     monkeypatch.setattr(calls, "AGAIN_S", 0.0)
-    fresh = Pc(tmp_path, recorded)
-    monkeypatch.setattr(
-        updater, "build", lambda: Build(fresh.version, "", "production")
-    )
-    return fresh
+    app = Pc(tmp_path, recorded)
+    monkeypatch.setattr(updater, "build", lambda: Build(app.version, "", "production"))
+    return app
 
 
 def unwritten(folder: Path, writes: int) -> object:
@@ -122,8 +120,8 @@ def test_a_damaged_or_old_bookmark_starts_again(pc: Pc) -> None:
     left = {**WRONG, "falhas": {"1.10.0": 1}}
     pc.read(9, **left)
     assert isinstance(pc.bookmark, dict)
-    seen, since = pc.bookmark["seen"], 9 * 86400
-    told = {"seen": seen, "since": since, "setups": [[1, 10, 0, 1]]}
+    seen, counts = pc.bookmark["seen"], [[1, 10, 0, 1]]
+    told = {"seen": seen, "since": 9 * 86400, "setups": counts, "observed": counts}
     assert pc.bookmark == {**told, "offer": [1, 10, 0]}
     damaged: list[Json] = [seen, *({"since": each} for each in ("x", 1.5, True))]
     unread: list[Json] = [5, [5], [[]], [[1, 10, 0, "x"]]]
@@ -162,8 +160,16 @@ def test_what_failed_about_a_version_the_app_already_reached_is_past(pc: Pc) -> 
 
 
 def test_each_failed_setup_is_told_once_even_if_the_offer_changes(pc: Pc) -> None:
-    """The next version comes out before the round that finds it. The person installs a
-    version by hand, or goes back to an old one. The server takes an offer back."""
+    """After a withdrawal the last setup can differ from the version given up."""
+    for offer in ("1.11.0",) * 3 + ("1.10.0", VERSION):
+        publish(offer)
+        run(pc.folder)
+    assert pc.read(4, "setups_failed", **run_state.read(pc.folder)) == [3]
+    publish("1.11.0")
+    pc.version = "1.10.0"
+    assert pc.read(5, "setups_failed", **run(pc.folder)[0]) == [2]
+
+    pc.bookmark = None
     first, both = {"1.2.0": 1, "1.10.0": 1}, {"1.2.0": 1, "1.10.0": 2, "1.11.0": 1}
     again, twice = {"1.2.0": 1, "1.11.0": 1}, {**both, "1.11.0": 2}
     told = list[list[float]]()
@@ -220,10 +226,17 @@ def test_setups_without_a_fault(pc: Pc, monkeypatch: pytest.MonkeyPatch) -> None
         pc.version = version
         for day in (8, 9):
             assert pc.read(day, **abandoned, fault=CHECK) == [day - 8]
-    pc.version, pc.bookmark = "1.9.0", given_up
-    ready = {"nova": NEWER, "estado": "pronta"}
-    assert pc.read(6, **ready, falhas={version: 1}) == [0]
-    assert pc.recorded[-1]["numbers"]["setups_failed"] == 1
-    assert pc.read(7, **ready, falhas={version: 1}) == []
-    assert pc.read(8, **twice) == [2]
-    assert pc.recorded[-1]["numbers"]["setups_failed"] == 2
+    ready = {"nova": NEWER, "estado": "pronta", "falhas": {version: 1}}
+    pc.version, pc.bookmark = "1.2.0", None
+    assert pc.read(1, **ready) == [0]
+    assert pc.read(3, estado="instalando", nova=NEWEST, falhas={version: 2}) == []
+    installing, pc.bookmark = pc.bookmark, None
+    both = {"1.9.0": 1, version: 1}
+    assert pc.read(1, nova=NEWER, estado="pronta", falhas=both) == [0]
+    for before in (pc.bookmark, installing, given_up):
+        pc.version, pc.bookmark = "1.9.0", before
+        assert pc.read(6, **ready) == [0]
+        assert pc.recorded[-1]["numbers"]["setups_failed"] == 1
+        assert pc.read(7, **ready) == []
+        assert pc.read(8, **twice) == [2]
+        assert pc.recorded[-1]["numbers"]["setups_failed"] == 2
