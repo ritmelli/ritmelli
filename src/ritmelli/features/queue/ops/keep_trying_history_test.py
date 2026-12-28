@@ -14,12 +14,12 @@ from ritmelli.features.queue.on_stream_asked import stream_asked
 from ritmelli.features.queue.on_waited import waited
 from ritmelli.features.queue.on_waited_test import ENDED
 from ritmelli.features.queue.ops import keep_trying_test as retry
-from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.ops.change_copies import change_copies
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.keep_trying_test import MINE, NEAR, NEW, SIMILAR
 from ritmelli.features.queue.ops.retry_test import DROPPED, RESOLVE
 from ritmelli.features.queue.previous import Previous
+from ritmelli.features.queue.skip import Skip
 from ritmelli.features.queue.state import QueueState, StreamAsked, Waiting
 from ritmelli.kernel import Rejected, State
 from ritmelli.kernel.codec import encode
@@ -76,33 +76,23 @@ def full_history(count: int = 2000) -> tuple[QueueState, State, State]:
     return before, tried, recover(tried)
 
 
-@pytest.mark.parametrize("count", (49, 50))
-def test_a_failed_trial_keeps_every_track_and_video_after_recovery(count: int) -> None:
+@pytest.mark.parametrize("count", (49, 50, 2000))
+def test_previous_and_skip_use_the_original_history_after_recovery(count: int) -> None:
     before, tried, back = full_history(count)
     pending = tried[QueueState]
     assert type(pending.history) is tuple and type(pending.played) is tuple
-    assert back[QueueState] == replace(before, retrying=SONG.ref)
-
-
-def test_previous_reaches_the_oldest_of_50_tracks_again_after_recovery() -> None:
-    before, tried, back = full_history()
-    _previous(tried, (*before.history[1:], SONG))
+    history = (*before.history, SONG)[-50:]
+    _previous(tried, history)
     assert back[QueueState] == replace(before, retrying=SONG.ref)
     _previous(back, before.history)
+    after = run(back, Skip()).state[QueueState]
+    assert after.history == history
+    assert after.played == (*before.played, SONG.ref)[-2000:]
     same = replace(SIMILAR, ref=SONG.ref)
     queued = replace(before, items=(same, MINE), played=(*before.played[1:], SONG.ref))
     resumed = recover(trial(queued), replace(TRIAL, ref=SONG.ref))
     assert resumed[QueueState] == replace(queued, retrying=SONG.ref)
     _previous(resumed, queued.history)
-
-
-def test_a_real_advance_after_recovery_drops_only_the_oldest_track_and_video() -> None:
-    before, _, back = full_history()
-    moved = advance(back)
-    assert moved is not None
-    after = moved[0][QueueState]
-    assert after.history == (*before.history[1:], SONG)
-    assert after.played == (*before.played[1:], SONG.ref)
 
 
 def test_a_video_already_last_stays_there_when_the_trial_fails_or_plays() -> None:
@@ -112,30 +102,25 @@ def test_a_video_already_last_stays_there_when_the_trial_fails_or_plays() -> Non
     started = _started(tried)[QueueState]
     assert started.history == (SONG, SONG)
     assert started.played == before.played
-    skipped = advance(tried)
-    assert skipped is not None
-    assert skipped[0][QueueState].played == (*before.played, SIMILAR.ref)
+    skipped = run(tried, Skip()).state[QueueState]
+    assert skipped.played == (*before.played, SIMILAR.ref)
 
 
 def test_a_recommendation_that_plays_trims_both_lists() -> None:
     before, tried, _ = full_history()
-    pending = replace(
-        tried[QueueState],
-        history=(*before.history[1:], SONG),
-        played=(*before.played[1:], SONG.ref),
-        waiting=Waiting(SONG, 32.0, entry=SIMILAR),
-    )
-    assert encode(tried[QueueState]) == encode(pending)
+    pending = tried[QueueState]
+    waiting = Waiting(SONG, 32.0, entry=SIMILAR)
+    assert encode(pending) == encode(replace(pending, waiting=waiting))
 
     def check_history(state: State, history: tuple[Track, ...]) -> None:
-        assert state[QueueState].history == history
+        queue = state[QueueState]
+        assert queue.history == history
+        assert queue.played == (*before.played[1:], SONG.ref)
         after = _started(state)[QueueState]
-        assert after.history == history
-        assert after.played == pending.played
+        assert after != queue and after == replace(queue, waiting=None)
         assert type(after.history) is tuple and type(after.played) is tuple
-        assert after.waiting is None
 
-    check_history(tried, pending.history)
+    check_history(tried, (*before.history[1:], SONG))
     check_history(forget(tried, SIMILAR.ref), pending.history)
     *earlier, last = before.history[1:]
     check_history(forget(tried, last.ref), (*earlier, SONG))

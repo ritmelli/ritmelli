@@ -19,6 +19,9 @@ class TryingSimilar(Waiting):
         self.ahead: Final = ahead
         self.built: Final = built
 
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, TryingSimilar) and vars(self) == vars(other)
+
     def ordered(self, ahead: Ahead, built: Ahead) -> Self:
         return type(self)(self, self.before, ahead, built)
 
@@ -29,8 +32,7 @@ def edit_history(
     def edited(history: tuple[Track, ...]) -> tuple[Track, ...]:
         return tuple(changed for track in history if (changed := edit(track)))
 
-    waiting = queue.waiting
-    if waiting:
+    if waiting := queue.waiting:
         track = edit(waiting.track) or waiting.track
         held = Waiting(track, waiting.seconds, waiting.tries, entry)
         if isinstance(waiting, TryingSimilar):

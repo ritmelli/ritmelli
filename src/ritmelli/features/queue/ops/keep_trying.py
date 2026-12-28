@@ -82,21 +82,20 @@ def _restore(queue: QueueState, trial: TryingSimilar, entry: Entry) -> QueueStat
         keep = ahead if entry.pinned else ahead | new
         return max((i for i, q in enumerate(prefix, 1) if q in keep), default=0)
 
-    at = position(tuple(e.qid for e in queue.items), trial.ahead)
-    items = (*queue.items[:at], entry, *queue.items[at:])
-    order = queue.built_order
+    items, order = list(queue.items), list(queue.built_order)
+    items.insert(position(tuple(e.qid for e in items), trial.ahead), entry)
     if queue.shuffle:
-        at = position(order, trial.built)
-        order = (*order[:at], entry.qid, *order[at:])
-    return replace(queue, items=items, built_order=order)
+        order.insert(position(queue.built_order, trial.built), entry.qid)
+    return replace(queue, items=tuple(items), built_order=tuple(order))
 
 
 def _put_back(state: State, waiting: TryingSimilar, /) -> State:
-    before, deck = waiting.before, state[PlaybackState]
-    queue = replace(state[QueueState], history=before.history, played=before.played)
+    queue, deck, track = state[QueueState], state[PlaybackState], waiting.track
+    history, played = waiting.before.history, waiting.before.played
     if waiting.entry and state[AutoplayState].on:
         queue = _restore(queue, waiting, waiting.entry)
-    back, _ = load(state.put(queue), waiting.track, waiting.seconds, deck.repeat)
+    left = state.put(replace(queue, history=history, played=played))
+    back, _ = load(left, track, waiting.seconds, deck.repeat)
     return back.put(replace(back[PlaybackState], status=deck.status))
 
 

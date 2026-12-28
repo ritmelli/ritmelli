@@ -2,8 +2,10 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.queue.move import Move
+from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.keep_trying_history_test import recover, trial
-from ritmelli.features.queue.ops.keep_trying_test import NEAR, OTHER, SIMILAR
+from ritmelli.features.queue.ops.keep_trying_test import MINE, NEAR, OTHER, SIMILAR
+from ritmelli.features.queue.ops.trial_test import check_next
 from ritmelli.features.queue.shuffle import Shuffle
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
@@ -30,6 +32,17 @@ def test_the_example_moves_its_entry_to_the_top_and_the_built_order_stays() -> N
     again = recover(run(off, Shuffle(True)).state)
     assert again[QueueState].items == (OTHER, SIMILAR, NEAR)
     assert run(again, Shuffle(False)).state[QueueState].items == original
+    gone = forget(off, SIMILAR.ref)
+    assert recover(run(gone, Shuffle(True)).state)[QueueState].items == (OTHER, NEAR)
+    on = run(trial(QueueState((SIMILAR, MINE, OTHER))), Shuffle(True)).state
+    during = recover(run(on, Shuffle(False)).state)
+    after = run(recover(on), Shuffle(False)).state
+    assert during[QueueState].items == after[QueueState].items == (MINE, OTHER, SIMILAR)
+    check_next(during, MINE)
+    check_next(after, MINE)
+    pinned = trial(QueueState((replace(SIMILAR, pinned=True), MINE)))
+    saved = recover(run(pinned, Shuffle(True)).state)[QueueState]
+    assert saved.built_order == ("q1", "q2")
     last = run(first, Move(OTHER.qid, 1)).state
     assert recover(last)[QueueState].items == original
 

@@ -37,13 +37,12 @@ def test_a_text_of_only_spaces_is_refused() -> None:
     assert run(State(), Request("  ")) == Outcome(State(), rejected=refused)
 
 
-def queued_another(state: State, *hits: Hit) -> Requested | None:
-    search = run(state, Request("one", "queue", another=True)).reply_on
-    assert isinstance(search, FindSongs)
-    return songs_found(state, SongsFound(search, hits)).result
+def test_another_searches_eight_over_exact_title_five_and_a_link_only_one() -> None:
+    def queued_another(state: State, *hits: Hit) -> Requested | None:
+        search = run(state, Request("one", "queue", another=True)).reply_on
+        assert isinstance(search, FindSongs)
+        return songs_found(state, SongsFound(search, hits)).result
 
-
-def test_another_searches_eight_and_skips_the_played_videos_after_recovery() -> None:
     both = Request("one", another=True, exact_title=True)
     assert run(State(), both) == waits(FindSongs("one", 8, tag="now another"))
     only_exact = Request("one", "queue", exact_title=True)
