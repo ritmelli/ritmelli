@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/machine/aftermath/crashes_child_test.py", "rule": "local-hides-module-function", "time": "2026-12-28T16:04:13+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "20fd22d54b9ae6149d32c8676b7d22cdd4571f7df89878f66677528c79d0a39d"
+  "fingerprint": "7a266d5f7ff601c5ac36897d94edb959ca97d7306c0fa8c53a92c8f32c04d686"
 }

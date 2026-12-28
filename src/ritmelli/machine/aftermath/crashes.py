@@ -107,7 +107,7 @@ def _life(line: bytes, /) -> Life | None:
     """The app has its line as it starts, and a child only once it ended, with the
     seconds it lived. None for a line of anything else, and for a damaged one."""
     life = None
-    with contextlib.suppress(ValueError, TypeError, RecursionError):
+    with contextlib.suppress(ValueError, TypeError, RecursionError, OverflowError):
         match json.loads(line):
             case {"kind": "start", "at": at, "pid": int(pid)}:
                 life = Life("app", pid, _seconds(at), opens=False)
