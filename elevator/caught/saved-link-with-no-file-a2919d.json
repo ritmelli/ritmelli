@@ -60,5 +60,5 @@
     {"file": "src/ritmelli/features/library/on_downloaded_deck_test.py", "rule": "RUF018", "time": "2026-12-28T16:36:59+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/features/transition/on_audio_missing_test.py", "rule": "RUF018", "time": "2026-12-28T16:36:59+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "7e6f483ab872a4803ccbbe956587ebc9e7023ff79f3f51614f5d805cfc84ed9f"
+  "fingerprint": "d8dfa55e06508b6695ced5cd8ef69e14279c3ba676694fdb0e6b744af50b4327"
 }

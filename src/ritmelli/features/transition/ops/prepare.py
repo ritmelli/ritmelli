@@ -24,14 +24,13 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
         return Outcome(state)
     if not items or items[0].qid != transition.qid:
         return Outcome(state.put(replace(transition, stage="due", qid=None)))
-    head = items[0]
-    if ref not in (head.ref, head.job):
-        return Outcome(state)
-    match found:
-        case Resolved() if head.ref != ref and not recording(state, head.ref, found):
-            return given_up(state, "finding")
-        case _:
-            pass
+    if items[0].ref != ref:
+        match found:
+            case Resolved() if items[0].job == ref:
+                if not recording(state, items[0].ref, found):
+                    return given_up(state, "finding")
+            case _:
+                return Outcome(state)
     video = ref_by_id(state, found)
     lufs = lufs_of(state, ref, video)
     load = LoadDeck(

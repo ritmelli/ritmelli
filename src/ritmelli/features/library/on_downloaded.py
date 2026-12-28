@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.ops.take_tempos import take_tempos
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.ops.left_to_file import left_to_file
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.playback.ops.record_track import record_track
@@ -10,7 +11,7 @@ from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
 from ritmelli.features.queue.ops.video_of import video_of
-from ritmelli.features.queue.state import DeckAsked
+from ritmelli.features.queue.state import DeckAsked, DownloadLost
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import Downloaded
 from ritmelli.storage.effects import AudioFile, SaveShelf
@@ -45,10 +46,13 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
         replace(library, shelf=shelf, downloads=downloads, youtube_down=False)
     )
     saved = SaveShelf(shelf, (AudioFile(video, event.file),), ended=(event.of.ref,))
-    track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
     if deck and video_of(state, deck.ref, deck.video) not in (deck.ref, hit.ref):
+        if left_to_file(state, event.of.job):
+            lost = DownloadLost(event.of.ref, "downloaded a different recording")
+            return Outcome(state, effects=(saved,), events=(lost,))
         return Outcome(state, effects=(saved,))
+    track = record_track(state, record)
     if deck is not None and deck.ref == event.of.ref and not deck.similar:
         if autoplay.found_of == hit.ref:
             state = state.put(replace(autoplay, seed_title=record.title))

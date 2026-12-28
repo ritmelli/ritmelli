@@ -25,9 +25,8 @@ def stream_ref(state: State, ref: str, retained: str | None = None, /) -> str | 
     video = video_of(state, ref)
     if VIDEO_KEY.fullmatch(video):
         return video
-    saved = ref.removeprefix("shelf:")
     for job in state[LibraryState].downloads:
-        if job.record_id == saved and job.id.startswith(LINK_REFS):
+        if f"shelf:{job.record_id}" == ref and job.id.startswith(LINK_REFS):
             return job.id
     links = (video, f"youtube:{retained}")
     urls = (link for link in links if link.startswith(LINK_REFS))

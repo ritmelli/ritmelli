@@ -78,32 +78,31 @@ def test_a_missing_record_plays_only_its_own_link(link: str) -> None:
     saved = replace(track, video=link.removeprefix("youtube:"))
     retired = retire(deck)[0]
     assert retired[QueueState].history == (saved,)
-    if record.youtube_id:
-        stream = replace(track, ref=link, video=record.youtube_id)
-        assert deck[PlaybackState].track == stream
-        moved = LibraryState((record,), (other, replace(BROUGHT, record_id="R1")))
-        assert retire(deck.put(moved))[0][QueueState].history == (saved,)
-        left = retired.put(PlaybackState()).put(LibraryState((record,)))
-        retry = went_back(left, False).state
-        assert audio_missing(retry, MISSING).reply_on == answer.of
-        assert resolved(retry, answer).state[PlaybackState].track == stream
-        error = Rejected("queue.audio_missing", title="Mine")
-        assert audio_missing(retry.put(moved), MISSING).rejected == error
-        for library in (moved, LibraryState()):
-            assert resolved(retry.put(library), answer).rejected == error
-        assert resolved(retry, replace(answer, id="1234567891")).rejected == error
-        _replay_and_retry(deck, saved, answer, moved, error)
-    else:
-        direct = shelf.put(LibraryState((replace(TWO, youtube_id=saved.video),)))
-        raw = audio_missing(direct.put(PlaybackState(track)), MISSING)
+    if not record.youtube_id:
+        direct = LibraryState((replace(TWO, youtube_id=saved.video),))
+        raw = audio_missing(missed.state.put(direct), MISSING)
         assert raw.reply_on == answer.of
         ready = resolved(raw.state, replace(answer, id="123")).state
         assert ready[PlaybackState].track == replace(track, ref=link, video="123")
+        return
+    stream = replace(track, ref=link, video=record.youtube_id)
+    assert deck[PlaybackState].track == stream
+    moved = LibraryState((record,), (other, replace(BROUGHT, record_id="R1")))
+    assert retire(deck.put(moved))[0][QueueState].history == (saved,)
+    left = retired.put(PlaybackState()).put(LibraryState((record,)))
+    retry = went_back(left, False).state
+    assert audio_missing(retry, MISSING).reply_on == answer.of
+    assert resolved(retry, answer).state[PlaybackState].track == stream
+    error = Rejected("queue.audio_missing", title="Mine")
+    assert audio_missing(retry.put(moved), MISSING).rejected == error
+    assert resolved(retry.put(LibraryState()), answer).rejected == error
+    for attempt in (retry, *_replays(deck, saved, answer)):
+        refused = resolved(attempt, replace(answer, id="1234567891"))
+        assert refused.rejected == error and refused.state[QueueState].retrying is None
+        assert resolved(attempt.put(moved), answer).rejected == error
 
 
-def _replay_and_retry(
-    deck: State, saved: Track, answer: Resolved, moved: LibraryState, error: Rejected
-) -> None:
+def _replays(deck: State, saved: Track, answer: Resolved) -> tuple[State, State]:
     older = QueueState(history=(Track("mock:one", "One"),))
     prior = went_back(deck.put(older), False)
     (entry,) = prior.state[QueueState].items
@@ -112,15 +111,11 @@ def _replay_and_retry(
     assert skip.reply_on == MISSING.of
     lookup = audio_missing(skip.state, MISSING)
     assert lookup.reply_on == answer.of
-    changed = replace(answer, id="1234567891")
-    assert resolved(lookup.state, changed).rejected == error
     load = resolved(lookup.state, replace(answer, duration=180.0))
     assert isinstance(load.reply_on, LoadDeck)
     air = deck_started(load.state, DeckStarted(load.reply_on, 0, 0))
     drop = deck_ended(air.state, DeckEnded(load.reply_on, 1, 37))
     assert drop.effects == (answer.of,)
-    refused = resolved(drop.state, changed)
-    assert refused.rejected == error and refused.state[QueueState].retrying is None
-    assert resolved(drop.state.put(moved), answer).rejected == error
     resume = resolved(drop.state, answer).reply_on
     assert isinstance(resume, LoadDeck) and resume.start == 37
+    return lookup.state, drop.state

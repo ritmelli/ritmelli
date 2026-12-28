@@ -23,8 +23,7 @@ def played_with(played: tuple[str, ...], video: str, /) -> tuple[str, ...]:
 
 
 def for_replay(state: State, track: Track, /) -> Track:
-    ref = ref_by_video(track.ref, track.video)
-    if track.ref.startswith(LINK_REFS) and (record := record_for(state, ref)):
+    if track.ref.startswith(LINK_REFS) and (record := record_for(state, track.ref)):
         link = track.ref.removeprefix("youtube:")
         return replace(track, ref=f"shelf:{record.id}", video=link)
     return track

@@ -5,7 +5,11 @@ import pytest
 from ritmelli.audio.effects import LoadDeck
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.ops.play_stream import play_stream
+from ritmelli.features.playback.play_now import PlayNow
+from ritmelli.features.playback.play_now_test import KEPT as BPM
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.ops.track_video_test import GOT, LINK, LINKED
+from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 from ritmelli.storage.effects import AudioFound, FindAudio
@@ -17,6 +21,17 @@ ONE = Record(
 KEPT = (VideoLoudness("youtube:zyxwvutsrqp", -7.1),)
 FILE = AudioFound(FindAudio("r1"), "library/one.webm")
 STREAM = Resolved(Resolve("youtube:zyxwvutsrqp", lane="deck.load"), "https://e.com/2")
+
+
+def load_link(video: str | None) -> tuple[State, LoadDeck]:
+    saved = replace(LINKED, tempo=BPM, lufs=-8.5)
+    old = State().put(LibraryState((saved,), (GOT,)))
+    ask = PlayNow(url=LINK).apply(old).events[0]
+    assert isinstance(ask, DeckAsked) and ask.track.tempo is None
+    deck = PlaybackState(ask.track, "loading", anchor=Anchor(0, 0), starting=True)
+    ready = play_stream(old.put(deck), Resolved(Resolve(GOT.id), "stream", video))
+    assert isinstance(ready.reply_on, LoadDeck)
+    return ready.state, ready.reply_on
 
 
 def test_play_stream_loads_from_the_anchor_with_repeat_in_the_deck_lane() -> None:

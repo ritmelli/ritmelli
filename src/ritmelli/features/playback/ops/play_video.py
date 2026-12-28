@@ -12,6 +12,13 @@ from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Event, State
 
 
+def tagged_link(state: State, track: Track, tag: str | None, /) -> Track:
+    if not tag or not track.ref.startswith(LINK_REFS):
+        return track
+    video = tag.removeprefix("youtube:")
+    return replace(track, video=video, tempo=tempo_of(state, tag))
+
+
 def play_video(state: State, video: Track, /) -> tuple[Event, ...]:
     record = shelved(state, video.ref.removeprefix("youtube:"))
     if record is not None:

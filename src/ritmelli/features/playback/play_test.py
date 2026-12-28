@@ -45,16 +45,14 @@ def test_a_record_of_no_length_plays_from_0_with_repeat_and_its_link() -> None:
     played = run(start, Play("r1", repeat=True))
     assert played == Outcome(start, events=(asked,), result=DECK)
 
-    stream = replace(track, ref=got.id)
-    deck = start.put(PlaybackState(stream, "playing", repeat=True))
+    deck = start.put(PlaybackState(replace(track, ref=got.id), "playing", repeat=True))
     assert run(deck, Play("r1")).events == (asked,)
-    other = replace(stream, video="bbbbbbbbbbb")
-    live = deck.put(PlaybackState(other, "playing", repeat=True))
+    changed = replace(track, ref=got.id, video="bbbbbbbbbbb")
+    live = deck.put(replace(deck[PlaybackState], track=changed))
     assert run(live, Play("r1")).events == (replace(asked, repeat=False),)
     assert run(live, Stop()).effects[0] == ReadPosition("save:youtube:bbbbbbbbbbb")
     stopped = run(deck, Stop())
     read = ReadPosition(f"save:{got.id}")
     assert stopped.effects[0] == read
     saved = position_read(stopped.state, PositionRead(read, 37.0)).state
-    resumed = run(saved, Play("r1", resume=True))
-    assert resumed.events == (DeckAsked(track, 37.0, False),)
+    assert run(saved, Play("r1", resume=True)).events == (DeckAsked(track, 37, False),)

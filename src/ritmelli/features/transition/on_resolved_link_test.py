@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.audio.effects import (
@@ -11,6 +13,7 @@ from ritmelli.audio.effects import (
 from ritmelli.features.autoplay.state import SimilarAsked
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_deck_handed_over import deck_handed_over
@@ -63,6 +66,23 @@ def test_a_next_link_of_another_site_comes_on_air_with_the_tag_of_its_load() -> 
     asked = SimilarAsked(new_track=True, track=LINK, video="youtube:1234567890")
     assert (handed.effects, handed.events[-1]) == ((adopted,), asked)
     assert handed.state[PlaybackState].track == Track(LINK, "Three", video=FOUND.id)
+    saved = replace(LINKED, tempo=TEMPO)
+    other = replace(SAVED, youtube_id="1234567891", tempo=replace(TEMPO, start=120))
+    state = State().put(QUEUE).put(FINDING).put(on_air)
+    for record in (saved, other, replace(other, tempo=None)):
+        shelf = (saved, other) if record == other else (saved,)
+        linked = state.put(LibraryState(shelf, (replace(GOT, id=LINK),)))
+        armed, hand = arm_link(linked, replace(FOUND, id=record.youtube_id))
+        track = deck_handed_over(armed, hand).state[PlaybackState].track
+        assert track and (track.video, track.tempo) == (record.youtube_id, record.tempo)
+
+
+def arm_link(state: State, stream: Resolved) -> tuple[State, DeckHandedOver]:
+    found = resolved(state, stream)
+    (preparing,) = [e for e in found.effects if isinstance(e, PrepareTransition)]
+    planned = transition_planned(found.state, TransitionPlanned(preparing, PLAN))
+    (arm,) = [e for e in planned.effects if isinstance(e, ArmTransition)]
+    return planned.state, DeckHandedOver(arm, 9, 0.5, 235.0)
 
 
 def test_a_next_live_link_goes_on_air_with_the_video_of_its_stream() -> None:

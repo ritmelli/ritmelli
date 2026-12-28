@@ -2,9 +2,11 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.audio.effects import DeckFailed, LoadDeck
 from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.on_deck_failed import deck_failed
 from ritmelli.features.queue.on_deck_failed_test import STOPPED
 from ritmelli.features.queue.ops.advance_test import Q1
 from ritmelli.features.queue.ops.stream_failed import stream_failed
@@ -17,6 +19,10 @@ VIDEO = "youtube:aaaaaaaaaaa"
 DROPPED = Track(VIDEO, "Dropped", 300.0)
 LOADING = PlaybackState(DROPPED, "loading", anchor=Anchor(0, 200.0), starting=True)
 RUNNING = Download(VIDEO, "download", "Dropped", "running", 0.5, None, None, True, 0.0)
+
+
+def waiting_for_file(state: State, load: LoadDeck) -> State:
+    return deck_failed(state, DeckFailed(load, "broken")).state
 
 
 def test_a_new_stream_that_plays_nothing_moves_the_queue_on() -> None:

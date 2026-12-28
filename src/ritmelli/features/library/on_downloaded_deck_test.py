@@ -1,19 +1,19 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import LoadDeck
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
 from ritmelli.features.library.save import Save
 from ritmelli.features.library.state import Download, LibraryState, Record
-from ritmelli.features.playback.ops.play_stream import play_stream
-from ritmelli.features.playback.ops.started import NowPlaying, started
-from ritmelli.features.playback.state import Anchor, PlaybackState, Track
-from ritmelli.features.queue.ops.track_video_test import GOT, LINK, LINKED
-from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
+from ritmelli.features.playback.ops.play_stream_test import load_link
+from ritmelli.features.playback.ops.started import started
+from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, Track
+from ritmelli.features.queue.ops.stream_failed_test import waiting_for_file
+from ritmelli.features.queue.ops.track_video_test import LINK, LINKED
+from ritmelli.features.queue.state import DeckAsked, DownloadLost, Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
-from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit, Resolve, Resolved
+from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
 from ritmelli.storage.effects import AudioFile, SaveShelf
 
 SAVED = SaveShelf((RECORD,), (AudioFile("two", "two.mock"),), ended=("mock:two",))
@@ -70,26 +70,24 @@ def test_a_download_that_ended_says_youtube_is_up_again() -> None:
     )
 
 
-def test_saving_a_different_recording_cannot_interrupt_a_pending_skip() -> None:
-    track = Track(GOT.id, LINKED.title)
-    deck = PlaybackState(track, "loading", anchor=Anchor(0, 0), starting=True)
-    saved = replace(LINKED, lufs=-8.5)
-    state = State().put(LibraryState((saved,), (GOT,))).put(deck)
-    found = Resolved(Resolve(GOT.id, lane="deck.load"), "a", LINKED.youtube_id)
-    other = play_stream(state, replace(found, id="1234567891")).reply_on
-    assert isinstance(other, LoadDeck) and other.lufs is None
-    load = play_stream(state, found)
-    assert isinstance(load.reply_on, LoadDeck) and load.reply_on.lufs == saved.lufs
-    save = Save(url=LINK).apply(load.state)
-    (job,) = [effect for effect in save.effects if isinstance(effect, DownloadAudio)]
-    hit = Hit("youtube:1234567891", "Other", 180, None, None)
-    done = downloaded(save.state, Downloaded(job, "b.webm", hit, ADDED))
+def test_a_different_recording_ends_only_the_wait_for_a_failed_stream() -> None:
+    state, load = load_link(LINKED.youtube_id)
+    assert load.lufs == -8.5 and load_link("1234567891")[1].lufs is None
+    save = Save(url=LINK).apply(state)
+    (job,) = [e for e in save.effects if isinstance(e, DownloadAudio)]
+    other = Downloaded(job, "b.webm", replace(TWO.hit, ref="youtube:1234567891"), ADDED)
+    same = replace(other, hit=replace(TWO.hit, ref=f"youtube:{LINKED.youtube_id}"))
+    air = started(save.state, 0, 0).state
+    for current in (save.state, air):
+        done = downloaded(current, other)
+        assert isinstance(done.effects[0], SaveShelf) and not done.events
+        assert done.state[PlaybackState] == current[PlaybackState]
+        assert done.state[LibraryState].shelf[-1].id == "1234567891"
+    assert isinstance(downloaded(save.state, same).events[0], DeckAsked)
+    assert downloaded(air, same).events == (SwapAsked("1234567890"),)
+    done = downloaded(waiting_for_file(save.state, load), other)
     assert isinstance(done.effects[0], SaveShelf)
-    assert not done.events and done.state[LibraryState].shelf[-1].id == "1234567891"
-    assert started(done.state, 0, 0).result == NowPlaying(GOT.id, LINKED.title)
-    same = replace(hit, ref=f"youtube:{LINKED.youtube_id}")
-    again = downloaded(save.state, Downloaded(job, "a.webm", same, ADDED))
-    assert isinstance(again.events[0], DeckAsked)
+    assert done.events == (DownloadLost(job.ref, "downloaded a different recording"),)
 
 
 def test_a_download_updates_a_chosen_seed_or_starts_an_unresolved_live_radio() -> None:
