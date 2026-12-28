@@ -146,8 +146,9 @@ def bending(
     first: int,
     meanwhile: Callable[[], None],
     level: float = 0.5,
+    step: float = 5 / 512,
 ) -> None:
-    labels = [60 + first / 100 + n * 5 / 512 for n in range(100)]
+    labels = [60 + first / 100 + n * step for n in range(100)]
     beat = replace(volume(labels[50], 0.0, 0.25), beat=True)
     bend = Bend(first, [block(level)] * 100, labels)
 
@@ -189,16 +190,18 @@ def test_the_bend_of_a_plan_plays_on_the_deck_on_air_at_the_seconds_of_its_label
 def test_a_drop_and_a_prepare_in_a_pause_let_b_go_and_a_plays_the_new_bend(
     text: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    told, a = Told(), Tape(music(*[0.25] * 400), None)
+    told, a = Told(), Tape(music(*[0.25] * 202), None)
     b, c = (Tape(music(*[0.25] * 100), None) for _ in range(2))
-    with rigged(text, told, opener(a, b, c)) as (sound, device):
-        bending(monkeypatch, 100, lambda: None, 0.75)
-        sound.prepare(next_track(2, "b.webm"), (None, None), told, None)
+    with rigged(text, told, opener(a, b, c), on_air="https://a") as (sound, device):
+        bending(monkeypatch, 100, lambda: None, 0.75, step=0.01021)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told, 62.02)
         assert told.wait(Planned)
+        sound.arm(started(told.of(Planned)[0], 2))
         sound.drop()
+        assert told.wait(messages.SpliceDone)
         assert b.closed.wait(1)
         bending(monkeypatch, 100, lambda: None)
-        sound.prepare(next_track(3, "c.webm"), (None, None), told, None)
+        sound.prepare(next_track(3, "c.webm"), (None, None), told, 62.02)
         [_, planned] = told.wait(Planned, 2)
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.Ended)

@@ -536,8 +536,13 @@ class Sound:
     ) -> Planned | Plan:
         before = prepare[3]
         if before is not None and not complete(out.stream):
-            frames = out.first * BLOCK + sum(map(len, out.blocks))
-            if out.seconds + frames / RATE < before:
+            if out.bent is None:
+                frames = out.first * BLOCK + sum(map(len, out.blocks))
+                end = out.seconds + frames / RATE
+            else:
+                last = len(out.blocks) - 1
+                end = second(out, last) + len(out.blocks[last]) / RATE
+            if end < before:
                 return replace(VOLUME, reason="no_end")
         out_db, in_db = map(self._db, prepare[1], (out, into))
         splice, generation = self._mixer.splice, prepare[0].generation

@@ -6,8 +6,9 @@ from ritmelli.audio.a_to_b_test import Told, next_track, rigged
 from ritmelli.audio.effects import Plan
 from ritmelli.audio.feeder_test import Tape, music, opener
 from ritmelli.audio.growing import Growing
-from ritmelli.audio.messages import BLOCK
+from ritmelli.audio.messages import BLOCK, Continue
 from ritmelli.audio.ring_test import text as text
+from ritmelli.audio.sound_transition_test import StalledFrom
 from ritmelli.audio.transition.planner import VOLUME, Planned
 
 WHOLE = Growing("a.webm")
@@ -33,6 +34,11 @@ def test_only_a_stream_ending_before_the_cutoff_loses_its_transition(
     with rigged(text, told, tapes, on_air=on_air) as (sound, _):
         if tail < BLOCK:
             assert a.closed.wait(1)
+        stalled = StalledFrom(sound, 61.0)
+        sound.use(stalled, 0)
+        sound.send(Continue(6, 0))
+        assert stalled.there.wait(1)
         sound.prepare(next_track(2, "b.webm"), (None, None), told, before)
         assert told.wait(Plan if dropped else Planned)
+        stalled.go.set()
     assert told.of(Plan) == [replace(VOLUME, reason="no_end")] * dropped

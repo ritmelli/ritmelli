@@ -199,10 +199,6 @@ class Attached:
         self.awaited: dict[int, tuple[Effect, float]] = {}
         self.lock = RLock()
 
-    def drop(self) -> None:
-        self.waiting = self.prepared = None
-        self.sound.drop()
-
     def ask(self, answer: Callable[[int, float], Event]) -> int:
         token = next(self.tokens)
         self.answers[token] = answer
@@ -665,7 +661,8 @@ def _planned(
         return
     match planned:
         case Plan():
-            attached.drop()
+            attached.prepared = None
+            attached.sound.drop()
             emit(TransitionFailed(effect, str(planned.reason)))
         case Planned():
             attached.prepared = (effect.load, feed, planned)
@@ -701,7 +698,9 @@ def arm_transition(effect: ArmTransition, _emit: Emit, /) -> None:
 @runs(DropTransition, rail="sound")
 @_locked
 def drop_transition(_effect: DropTransition, _emit: Emit, /) -> None:
-    _sound().drop()
+    attached = _sound()
+    attached.waiting = attached.prepared = None
+    attached.sound.drop()
 
 
 @runs(AdoptDeck, rail="sound")

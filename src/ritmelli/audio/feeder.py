@@ -447,14 +447,9 @@ class Feeder:
         return decoder.read(BLOCK)
 
     def _hold(self, reading: Reading, block: NDArray[np.float32]) -> None:
-        if (
-            len(block) < BLOCK
-            and reading.sent
-            and not reading.waiting
-            and self._deck.starved
-            and not complete(reading.feed.stream)
-        ):
-            return
+        if len(block) < BLOCK and reading.sent and not reading.waiting:
+            if self._deck.starved and not complete(reading.feed.stream):
+                return
         reading.waiting.append(block)
         reading.count += 1
         kept = reading.kept

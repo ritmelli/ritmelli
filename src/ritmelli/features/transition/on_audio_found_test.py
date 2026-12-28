@@ -1,4 +1,4 @@
-import pytest
+from dataclasses import replace
 
 from ritmelli.audio.effects import LoadDeck, PrepareTransition
 from ritmelli.features.library.state import LibraryState
@@ -14,25 +14,22 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import AudioFound, FindAudio
 
 
-@pytest.mark.parametrize(
-    ("track", "retries", "before"),
-    [
-        (None, 0, None),
-        (Track(LINK, "Three", 213.0), 0, 213.0 - STREAM_DROPPED),
-        (DROPPED, int(STREAM_RETRIES) - 1, 300.0 - STREAM_DROPPED),
-        (DROPPED, int(STREAM_RETRIES), None),
-    ],
-)
-def test_the_next_record_keeps_its_loudness_and_waits_for_a_retry_on_air(
-    track: Track | None, retries: int, before: float | None
-) -> None:
-    queue = QueueState(items=(Entry("q2", "shelf:r2", "Two"),), retries=retries)
+def test_the_file_of_a_record_prepares_the_next_track_with_its_loudness() -> None:
+    queue = QueueState(items=(Entry("q2", "shelf:r2", "Two"),))
     state = State().put(LibraryState(shelf=(TWO,))).put(queue).put(FINDING)
-    if track:
-        state = state.put(PlaybackState(track, "playing"))
     found = AudioFound(FindAudio("r2", lane="transition.next"), "memory:shelf:r2")
     load = LoadDeck("memory:shelf:r2", 0.0, False, -9.0, "youtube:abcdefghijk")
-    prepared = PrepareTransition(load, before, lane="transition.plan")
+    prepared = PrepareTransition(load, None, lane="transition.plan")
     assert audio_found(state, found) == Outcome(
         state.put(PLANNING), effects=(prepared,)
     )
+    for track, retries, before in (
+        (Track(LINK, "Three", 213.0), 0, 213.0 - STREAM_DROPPED),
+        (DROPPED, int(STREAM_RETRIES) - 1, 300.0 - STREAM_DROPPED),
+        (DROPPED, int(STREAM_RETRIES), None),
+    ):
+        deck = PlaybackState(track, "playing")
+        start = state.put(deck).put(replace(queue, retries=retries))
+        plan = replace(prepared, dropped_before=before)
+        planning = start.put(PLANNING)
+        assert audio_found(start, found) == Outcome(planning, effects=(plan,))

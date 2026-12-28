@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.ops.load import load
-from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.near_end import end_begins
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
@@ -13,20 +13,18 @@ STREAM_RETRIES = Constant(
 )
 
 
-def dropped_before(track: Track, retries: int, /) -> float | None:
-    """The second before which an end of the track is a drop that gets a new stream."""
-    if not track.duration or not track.ref.startswith("youtube:"):
+def dropped_before(state: State, /) -> float | None:
+    deck, queue = state[PlaybackState], state[QueueState]
+    track = deck.track
+    if track is None or not track.duration or not track.ref.startswith("youtube:"):
         return None
-    return None if retries >= int(STREAM_RETRIES) else end_begins(track.duration)
+    return None if queue.retries >= int(STREAM_RETRIES) else end_begins(track.duration)
 
 
 def retry(state: State, seconds: float, /) -> Outcome[Result] | None:
     deck, queue = state[PlaybackState], state[QueueState]
-    track = deck.track
-    if track is None:
-        return None
-    before = dropped_before(track, queue.retries)
-    if before is None or seconds >= before:
+    before = dropped_before(state)
+    if (track := deck.track) is None or before is None or seconds >= before:
         return None
     state, resolve = load(state, track, seconds, deck.repeat)
     again = replace(state[QueueState], retrying=track.ref, retries=queue.retries + 1)

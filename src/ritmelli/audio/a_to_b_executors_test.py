@@ -87,22 +87,32 @@ def test_with_no_track_on_air_no_lufs_goes_out_and_a_refused_plan_lets_go() -> N
     run.arm_transition(ArmTransition("q0"), posted.append)
     run.prepare_transition(PrepareTransition(C, None), posted.append)
     sound.asked[0][1](None)
+    run.drop_transition(DropTransition(), posted.append)
+    sound.dones[0](PLANNED)
+    run.arm_transition(ArmTransition("q0"), posted.append)
+    assert not posted and sound.calls[-1] == "drop"
     run.load_deck(A, posted.append)
     run.stop_deck(StopDeck(), posted.append)
     run.prepare_transition(prepare := PrepareTransition(SHELF_B, None), posted.append)
     sound.dones[-1](replace(VOLUME, reason="short_start"))
+    sound.dones[-1](PLANNED)
     assert sound.calls[0] == (Feed(1, "c.webm", 0.0, False, False), (None, None))
     assert sound.calls[-2:] == [
         (Feed(3, "b.webm", 0.0, False, False), (None, -17.0)),
         "drop",
     ]
     assert posted == [TransitionFailed(prepare, "short_start")]
+    sound, posted = attached()
+    run.load_deck(B, posted.append)
+    prepare = PrepareTransition(SHELF_B, 135.0, lane="transition.plan")
+    run.prepare_transition(prepare, posted.append)
+    run.drop_transition(DropTransition(), posted.append)
     run.load_deck(replace(B, start=60.5), posted.append)
     run.prepare_transition(prepare, posted.append)
     sound.dones[0](replace(VOLUME, reason="no_end"))
     sound.dones[-1](PLANNED)
     assert sound.calls.count("drop") == 1
-    assert posted[1:] == [TransitionPlanned(prepare, VOLUME)]
+    assert posted == [TransitionPlanned(prepare, VOLUME)]
 
 
 @pytest.mark.parametrize(
