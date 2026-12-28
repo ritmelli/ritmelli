@@ -33,3 +33,9 @@ file = "src/ritmelli/features/queue/ops/as_stream.py"
 function = "as_stream"
 change = "(Entry, Track) -> (Entry,)"
 why = "Only pyright reads the types T takes: as_stream runs the same on an Entry and on a Track."
+
+[[mutant]]
+file = "src/ritmelli/features/queue/ops/edit_history.py"
+function = "TryingSimilar.edited"
+change = "assert queue.waiting is not None -> pass"
+why = "The assertion narrows the type for pyright. Both edits keep the wait, even when forget clears its entry."

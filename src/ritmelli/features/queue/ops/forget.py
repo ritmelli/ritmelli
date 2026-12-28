@@ -1,24 +1,25 @@
 from dataclasses import replace
 
-from ritmelli.features.playback.state import Track
-from ritmelli.features.queue.ops.edit_history import edit_history
+from ritmelli.features.queue.ops.edit_history import TryingSimilar
 from ritmelli.features.queue.ops.video_of import ref_by_video
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import State
 
 
 def forget(state: State, ref: str, /) -> State:
-    def matches(each: Entry | Track) -> bool:
-        return ref_by_video(each.ref, each.video) == ref
-
     queue = state[QueueState]
-    gone = {item.qid for item in queue.items if matches(item)}
+    if isinstance(queue.waiting, TryingSimilar):
+        return queue.waiting.edited(state, lambda s: forget(s, ref))
+    gone = {
+        item.qid for item in queue.items if ref_by_video(item.ref, item.video) == ref
+    }
     items = tuple(item for item in queue.items if item.qid not in gone)
     order = tuple(qid for qid in queue.built_order if qid not in gone)
-    left = replace(queue, items=items, built_order=order)
+    history = tuple(
+        track for track in queue.history if ref_by_video(track.ref, track.video) != ref
+    )
+    left = replace(queue, items=items, built_order=order, history=history)
     held = queue.waiting
-    entry = held and held.entry
-    if entry and matches(entry):
-        entry = None
-    left = edit_history(left, lambda track: None if matches(track) else track, entry)
+    if held and held.entry and ref_by_video(held.entry.ref, held.entry.video) == ref:
+        left = replace(left, waiting=replace(held, entry=None))
     return state.put(left)

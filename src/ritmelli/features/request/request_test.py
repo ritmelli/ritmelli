@@ -1,4 +1,4 @@
-from ritmelli.features.queue.ops.keep_trying_history_test import full_history
+from ritmelli.features.queue.ops.keep_trying_history_test import full_history, recover
 from ritmelli.features.request.on_songs_found import songs_found
 from ritmelli.features.request.on_tracks_found import Requested
 from ritmelli.features.request.on_tracks_found_test import NEW
@@ -53,7 +53,8 @@ def test_another_searches_eight_over_exact_title_five_and_a_link_only_one() -> N
     titled = SearchTracks(MOBILE, 1, 0, tag="now")
     assert run(State(), Request(MOBILE, exact_title=True)) == waits(titled)
     assert run(State(), Request(MUSIC)) == waits(SearchTracks(MUSIC, 1, 0, tag="now"))
-    before, tried, back = full_history()
+    before, tried = full_history()
     oldest = Hit(before.played[0], "Oldest", None, None, None)
     assert queued_another(tried, oldest) == Requested("queued", oldest.title, 2)
+    back = recover(tried)
     assert queued_another(back, oldest, NEW) == Requested("queued", NEW.title, 1)

@@ -9,6 +9,7 @@ from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.autoplay.tuning import AT_END, REACH, SAME_ARTIST
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.edit_history import in_tempo
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.video_of import video_of
@@ -87,7 +88,7 @@ def _ordered(state: State, hour: bool, /) -> State:
     kept = tuple(qid for qid in queue.built_order if qid not in moved)
     order = (*kept, *(each.qid for each in chosen)) if queue.shuffle else ()
     left = replace(filled[QueueState], items=(*items[:start], *chosen))
-    return filled.put(replace(left, built_order=order))
+    return filled.put(in_tempo(left, order, kept))
 
 
 def order_by_tempo(state: State, /) -> Outcome[Result]:

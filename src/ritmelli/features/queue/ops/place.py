@@ -33,7 +33,12 @@ def place(state: State, entry: Entry, first: bool, /) -> tuple[State, int]:
         order = (*order[:built], entry.qid, *order[built:])
     left = replace(queue, items=items, built_order=order, seed=seed)
     held = queue.waiting
-    if first and isinstance(held, TryingSimilar):
-        ahead, built = held.ahead | {entry.qid}, held.built | {entry.qid}
-        left = replace(left, waiting=held.ordered(ahead, built))
+    if isinstance(held, TryingSimilar) and held.entry:
+        priority = first or not held.entry.pinned
+        visible, saved = held.ahead, held.built
+        if at < sum(e.qid in visible for e in queue.items) + priority:
+            visible |= {entry.qid}
+        if order and order.index(entry.qid) < sum(q in saved for q in order) + priority:
+            saved |= {entry.qid}
+        left = replace(left, waiting=held.ordered(visible, saved))
     return state.put(left), at

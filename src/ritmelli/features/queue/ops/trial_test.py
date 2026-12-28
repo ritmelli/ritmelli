@@ -6,7 +6,7 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.enqueue import Enqueue
 from ritmelli.features.queue.move import Move
 from ritmelli.features.queue.ops.forget import forget
-from ritmelli.features.queue.ops.keep_trying_history_test import recover, trial
+from ritmelli.features.queue.ops.keep_trying_history_test import SONG, recover, trial
 from ritmelli.features.queue.ops.keep_trying_test import MINE, NEAR, OTHER, SIMILAR
 from ritmelli.features.queue.remove import Remove
 from ritmelli.features.queue.shuffle import Shuffle
@@ -15,32 +15,37 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 from ritmelli.testing import run
 
+PINNED = replace(SIMILAR, pinned=True)
 
-def check_next(state: State, expected: Entry) -> None:
-    assert state[QueueState].items[0] == expected
+
+def check_next(state: State, *expected: Entry) -> None:
+    assert state[QueueState].items == expected
     track = run(state, Skip()).state[PlaybackState].track
-    assert track and track.ref == expected.ref
-
-
-def _pin_first(*choices: Entry) -> QueueState:
-    shuffled = run(QueueState((*choices, SIMILAR), next_qid=6), Shuffle(True))
-    return run(shuffled.state, Move(SIMILAR.qid, 0)).state[QueueState]
+    assert track and track.ref == expected[0].ref
 
 
 @pytest.mark.parametrize("during", (True, False))
 def test_shuffle_off_keeps_the_built_order_across_a_trial(during: bool) -> None:
-    queue = _pin_first(MINE, Entry("q3", "youtube:queued00003", "Third"), OTHER)
+    third = Entry("q3", "youtube:queued00003", "Third")
+    queue = QueueState((PINNED, third, OTHER, MINE), (), True, ("q2", "q3", "q4", "q1"))
     tried = trial(queue)
     back = recover(tried)
-    assert back[QueueState].items == queue.items
-    assert back[QueueState].built_order == queue.built_order
+    assert back[QueueState] == replace(queue, retrying=SONG.ref)
     off = run(tried if during else back, Shuffle(False)).state
-    check_next(recover(off) if during else off, MINE)
+    check_next(recover(off) if during else off, MINE, third, OTHER, PINNED)
     moved = run(off, Move("q2", 1)).state
     left = run(moved, Remove("q3")).state
-    final = recover(left) if during else left
-    assert final[QueueState].items == (MINE, OTHER, queue.items[0])
-    check_next(final, MINE)
+    check_next(recover(left) if during else left, MINE, OTHER, PINNED)
+    free = replace(NEAR, qid="q0", ref="youtube:similar0000", pinned=False)
+    tried = trial(QueueState((PINNED, free, NEAR), (), True, ("q0", "q1", "q5")))
+    moved = run(tried if during else recover(tried), Move(NEAR.qid, 0)).state
+    back = recover(moved) if during else moved
+    assert back[QueueState].built_order == ("q1", "q5", "q0")
+    check_next(run(back, Shuffle(False)).state, PINNED, NEAR, free)
+    tried = trial(QueueState((PINNED, free, MINE), (), True, ("q2", "q0", "q1")))
+    left = run(tried, Remove(MINE.qid)).state
+    off = run(left if during else recover(left), Shuffle(False)).state
+    check_next(recover(off) if during else off, PINNED, free)
 
 
 def test_moving_to_the_top_counts_even_with_only_one_entry_visible() -> None:
@@ -48,10 +53,10 @@ def test_moving_to_the_top_counts_even_with_only_one_entry_visible() -> None:
     first = run(alone, Move(MINE.qid, 0)).state
     assert first[QueueState].waiting != alone[QueueState].waiting
     assert run(first, Move(MINE.qid, 0)).state == first
-    check_next(recover(first), MINE)
+    check_next(recover(first), MINE, SIMILAR)
     tried = trial(QueueState((SIMILAR, MINE, replace(NEAR, pinned=False))))
     moved = run(tried, Move(NEAR.qid, 0)).state
-    check_next(recover(moved), NEAR)
+    check_next(recover(moved), NEAR, SIMILAR, MINE)
 
 
 @pytest.mark.parametrize("first", (True, False))
@@ -59,19 +64,27 @@ def test_recovery_keeps_new_choices_and_excludes_removed_entries(first: bool) ->
     queue = QueueState((SIMILAR, MINE, OTHER), next_qid=6)
     removed = run(trial(queue), Remove(MINE.qid)).state
     video = MINE.ref.removeprefix("youtube:")
-    added = run(removed, Enqueue(youtube_id=video, next=first))
-    expected = ("q6", "q1", "q4") if first else ("q1", "q4", "q6")
-    assert tuple(e.qid for e in recover(added.state)[QueueState].items) == expected
+    added = run(removed, Enqueue(youtube_id=video, next=first)).state
+    new = added[QueueState].items[0 if first else -1]
+    assert new.qid == "q6"
+    back = recover(added)
+    check_next(back, *((new, SIMILAR, OTHER) if first else (SIMILAR, OTHER, new)))
+    remove = Remove(OTHER.qid)
+    for left in (recover(run(added, remove).state), run(back, remove).state):
+        check_next(left, *((new, SIMILAR) if first else (SIMILAR, new)))
 
 
 def test_play_next_takes_priority_over_a_pinned_trial() -> None:
-    tried = trial(_pin_first(MINE))
+    tried = trial(QueueState((PINNED, MINE), (), True, ("q2", "q1"), next_qid=6))
     video = OTHER.ref.removeprefix("youtube:")
     added = run(tried, Enqueue(youtube_id=video, next=True))
     assert added.result and added.result.position == 1
     assert recover(added.state)[QueueState].built_order == ("q6", "q2", "q1")
     back = recover(forget(added.state, MINE.ref))
-    check_next(back, added.state[QueueState].items[0])
+    check_next(back, added.state[QueueState].items[0], PINNED)
     assert back[QueueState].built_order == ("q6", "q1")
     last = run(tried, Enqueue(youtube_id=video)).state
-    check_next(recover(forget(last, MINE.ref)), replace(SIMILAR, pinned=True))
+    assert recover(last)[QueueState].built_order == ("q2", "q1", "q6")
+    check_next(recover(forget(last, MINE.ref)), PINNED, last[QueueState].items[0])
+    gone = run(forget(tried, SIMILAR.ref), Enqueue(youtube_id=video)).state
+    assert recover(gone)[QueueState].built_order == ("q2", "q6")

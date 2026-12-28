@@ -54,9 +54,6 @@ class Shuffle(Command):
             ahead, built = held.built, held.ahead
             if self.on:
                 ahead = held.ahead | {e.qid for e in queue.items if not e.similar}
-                pinned = {e.qid for e in queue.items if e.pinned}
-                if held.entry and not held.entry.pinned and pinned <= held.ahead:
-                    built = ahead
             queue = replace(queue, waiting=held.ordered(ahead, built))
         turned = state.put(_shuffled(queue) if self.on else _built(queue))
         left = order_by_tempo(turned)

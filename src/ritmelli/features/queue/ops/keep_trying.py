@@ -72,28 +72,15 @@ def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
 
 
-def _restore(queue: QueueState, trial: TryingSimilar, entry: Entry) -> QueueState:
-    chosen = {e.qid for e in trial.before.items if not e.similar}
-    new = {e.qid for e in queue.items if not e.similar} - chosen
-
-    def position(order: tuple[str, ...], ahead: frozenset[str]) -> int:
-        behind = chosen - ahead
-        prefix = takewhile(lambda qid: qid not in behind, order)
-        keep = ahead if entry.pinned else ahead | new
-        return max((i for i, q in enumerate(prefix, 1) if q in keep), default=0)
-
-    items, order = list(queue.items), list(queue.built_order)
-    items.insert(position(tuple(e.qid for e in items), trial.ahead), entry)
-    if queue.shuffle:
-        order.insert(position(queue.built_order, trial.built), entry.qid)
-    return replace(queue, items=tuple(items), built_order=tuple(order))
-
-
 def _put_back(state: State, waiting: TryingSimilar, /) -> State:
     queue, deck, track = state[QueueState], state[PlaybackState], waiting.track
     history, played = waiting.before.history, waiting.before.played
-    if waiting.entry and state[AutoplayState].on:
-        queue = _restore(queue, waiting, waiting.entry)
+    if (entry := waiting.entry) and state[AutoplayState].on:
+        items, order = list(queue.items), list(queue.built_order)
+        items.insert(sum(e.qid in waiting.ahead for e in items), entry)
+        if queue.shuffle:
+            order.insert(sum(qid in waiting.built for qid in order), entry.qid)
+        queue = replace(queue, items=tuple(items), built_order=tuple(order))
     left = state.put(replace(queue, history=history, played=played))
     back, _ = load(left, track, waiting.seconds, deck.repeat)
     return back.put(replace(back[PlaybackState], status=deck.status))
