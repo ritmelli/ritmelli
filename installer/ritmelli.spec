@@ -33,6 +33,7 @@ tests = pytest_ini["pytest"]["python_files"].split()
 
 a = Analysis(
     [os.path.join(SPECPATH, os.pardir, "src", "ritmelli", "app.py")],
+    runtime_hooks=[os.path.join(SPECPATH, "observe_reports.py")],
     datas=[(version_file, "."), (commit_file, "."), (icon, "icone"), (os.path.join(ui, "index.html"), "ui"),
            *filter_files, *data],
     hiddenimports=collect_submodules(

@@ -94,6 +94,7 @@ if ($info.channel -eq 'test') {
 
 Set-TestHook
 try {
+  $observation = $null
   $log = Join-Path $logs 'outside.log'
   Install $setup 7 $log 'C:\Ritmelli'
   $diff = @(Compare-State $before (Read-State $app) '') -notmatch '^hook'
@@ -201,6 +202,7 @@ try {
   $cacheDraft = (New-Item -ItemType Directory -Force (Join-Path $draft 'cache')).FullName
   $appLogs = Join-Path $localDraft 'Ritmelli\logs'
   $describeFile = Join-Path $draft 'describe.json'
+  $observation = (New-Item -ItemType Directory (Join-Path $localDraft 'observe-reports')).FullName
   $pc = 'http://127.0.0.1:8799'
   $opened, $second = $null, $null
   $children = {
@@ -230,6 +232,11 @@ try {
   function Wait-Stopped([string]$How, [string]$Note = '') {
     if (-not $opened.WaitForExit(30000)) { throw "the installed app did not exit in 30 s after $How$Note" }
     if ($opened.ExitCode -ne 0) { throw "the installed app exited with $($opened.ExitCode) after $How, not 0" }
+    $result = Get-Content -LiteralPath (Join-Path $observation "$($opened.Id).txt") -Raw
+    if ($result -cne '2 health' -or (Test-Path -LiteralPath "$localDraft\Ritmelli\reports")) {
+      throw "Expected only usage text 2 and the health thread after $How, observed '$result'. Check the reports folder."
+    }
+    "After $How, usage text 2, observed health, no ritmelli-reports thread and no reports folder"
     $probe = Invoke-Tool curl.exe @('-s', '-m', '5', '-o', 'NUL', '-w', '%{http_code}', "$pc/api/contract")
     if ($probe.Code -ne 7) {
       throw "127.0.0.1:8799 did not refuse connections after $How (curl $($probe.Code), HTTP $($probe.Out))"
@@ -346,6 +353,10 @@ try {
   }
 } finally {
   Remove-TestHook
+  if ($observation) {
+    Remove-Item -LiteralPath $observation -Recurse -Force
+    if (Test-Path -LiteralPath $observation) { throw 'The observation files remained after the proof' }
+  }
 }
 # netsh without the rule (1) and curl on the event stream (28) or closed port (7) leave a non-zero $LASTEXITCODE
 exit 0
