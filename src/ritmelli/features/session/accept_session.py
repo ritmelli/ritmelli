@@ -20,6 +20,7 @@ class AcceptSession(Command):
 
     invite: str
     voice: bool
+    lookup_id: int = 0
 
     def apply(self, state: State, /) -> Outcome[Result]:
         asking = state[SessionState]
