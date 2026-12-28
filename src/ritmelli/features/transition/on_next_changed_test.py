@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.audio.effects import DropTransition
@@ -71,20 +73,12 @@ def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
     assert next_changed(manual, NextChanged()).effects == (LOOKUP,)
     paused = manual.put(PlaybackState(now, "paused"))
     assert next_changed(paused, NextChanged()).effects == (LOOKUP,)
-    q20 = SIMILAR
-    q21 = MOVED_AFTER
-    armed = TransitionState(stage="armed", qid=q20.qid, armed=Armed(q20, PLAN))
-    moved = (
-        State()
-        .put(PlaybackState(now, "paused"))
-        .put(QueueState(items=(q21, q20)))
-        .put(armed)
-    )
-    assert next_changed(moved, NextChanged()).effects == (
+    moved = paused.put(QueueState(items=(MOVED_AFTER, SIMILAR)))
+    armed = TransitionState(stage="armed", qid=SIMILAR.qid, armed=Armed(SIMILAR, PLAN))
+    due = TransitionState(stage="due", qid=SIMILAR.qid, burst="asked")
+    fresh = replace(lookup, ref=MOVED_AFTER.ref)
+    assert next_changed(moved.put(armed), NextChanged()).effects == (
         DropTransition(),
-        Resolve(q21.ref, lane="transition.next", similar=True, on_air=now.ref),
+        fresh,
     )
-    moved_due = State().put(PlaybackState(now, "paused")).put(
-        QueueState(items=(q21, q20))
-    ).put(TransitionState(stage="due", qid=q20.qid))
-    assert next_changed(moved_due, NextChanged()).effects[0].ref == q21.ref
+    assert next_changed(moved.put(due), NextChanged()).effects == (fresh,)

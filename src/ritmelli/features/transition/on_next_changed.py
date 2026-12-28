@@ -13,24 +13,10 @@ def next_changed(state: State, event: NextChanged, /) -> Outcome[Result]:
     transition = state[TransitionState]
     if transition.stage not in ("due", "finding", "planning", "armed"):
         return Outcome(state, effects=upcoming(state))
-    first = state[QueueState].items[:1]
-    same_due = (
-        transition.stage == "due"
-        and not event.swapped
-        and transition.qid is not None
-        and bool(first)
-        and first[0].qid == transition.qid
-    )
-    if same_due and transition.burst is not None:
+    items = state[QueueState].items
+    same = bool(items) and items[0].qid == transition.qid and not event.swapped
+    if same and (transition.stage != "due" or transition.burst is not None):
         return Outcome(state)
-    found = find_next(
-        state.put(replace(transition, coming=None, qid=None)),
-        retry=same_due and transition.burst is None,
-    )
-    if (
-        found.state[TransitionState].qid == transition.qid
-        and transition.stage != "due"
-        and not event.swapped
-    ):
-        return Outcome(state)
+    cleared = state.put(replace(transition, coming=None, qid=None))
+    found = find_next(cleared, retry=same)
     return replace(found, effects=(*drop_if_prepared(state), *found.effects))

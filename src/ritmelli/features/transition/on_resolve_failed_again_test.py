@@ -71,6 +71,10 @@ def test_a_cancelled_lookup_resumes_if_the_first_entry_is_back() -> None:
         assert next_changed(early.state.put(BACK), NextChanged()) == restarted
         off, _ = stopped(early.state)
         assert next_changed(off, NextChanged()) == Outcome(off)
+    displaced = ahead.put(QueueState(items=(MOVED_AFTER, CHOSEN)))
+    chosen = resolve_failed(displaced, replace(CANCELLED, of=LOOKUP))
+    restored, _ = paused(chosen.state.put(QueueState(items=(CHOSEN, MOVED_AFTER))))
+    assert next_changed(restored, NextChanged()).effects == (LOOKUP,)
     assert next_changed(state, NextChanged()) == Outcome(state)
     planned = state.put(TransitionState(stage="planning", qid=SIMILAR.qid))
     assert resolve_failed(planned, CANCELLED) == Outcome(planned)
@@ -114,12 +118,20 @@ def test_a_refused_recommendation_is_tried_again_unless_moved() -> None:
     denied = resolve_failed(first, DENIED)
     due = first.put(TransitionState(stage="due", qid=SIMILAR.qid, burst="asked"))
     assert denied == Outcome(due, effects=(AGAIN,))
+    assert next_changed(due, NextChanged()) == Outcome(due)
+    empty = due.put(QueueState())
+    assert next_changed(empty, NextChanged()) == Outcome(
+        empty.put(TransitionState(stage="due"))
+    )
     held, _ = paused(first)
     marked = deck_changed(held, MOVED)
     assert deck_marked(marked.state, MARKED).effects == (RECOMMENDED,)
     assert resolve_failed(held, DENIED).effects == (AGAIN,)
     (timer,) = denied.effects
     assert isinstance(timer, Wait)
+    for entry in (CHOSEN, replace(SIMILAR, pinned=True)):
+        changed = due.put(QueueState(items=(entry, AFTER)))
+        assert waited(changed, Waited(timer, "now")) == Outcome(changed)
     assert waited(denied.state, Waited(timer, "now")) == Outcome(
         first, effects=(RECOMMENDED,)
     )
@@ -130,20 +142,23 @@ def test_a_refused_recommendation_is_tried_again_unless_moved() -> None:
     assert found.effects == (lookup,)
     refused = resolve_failed(found.state, replace(REFUSED, of=lookup))
     (again,) = refused.effects
-    assert isinstance(again, Wait) and again.seconds == 20.0
-    assert refused.effects == (again,)
+    assert isinstance(again, Wait) and again.seconds == TRY_AGAIN_AFTER
     ended = Waited(again, "now")
     assert waited(refused.state, ended) == found
     moved = found.state.put(QueueState(items=(replace(AFTER, pinned=True), CHOSEN)))
     pinned = resolve_failed(moved, replace(REFUSED, of=lookup))
     assert pinned.effects == ()
+    assert next_changed(pinned.state, NextChanged()) == pinned
+    held, _ = paused(moved)
+    assert resolve_failed(held, replace(REFUSED, of=lookup)).effects == ()
     assert waited(pinned.state, ended) == Outcome(pinned.state)
     retry = deck_marked(deck_changed(left, MOVED).state, MARKED)
     retry_failed = resolve_failed(retry.state, replace(OFFLINE, of=lookup))
     (offline,) = retry_failed.effects
     assert isinstance(offline, Wait) and offline.lane == again.lane
     assert waited(pinned.state, Waited(offline, "now")).effects == ()
-    assert waited(retry_failed.state, Waited(offline, "now")).effects == (lookup,)
+    retried = retry_failed.state.put(moved[QueueState])
+    assert waited(retried, Waited(offline, "now")).effects == (lookup,)
 
 
 def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None:
@@ -152,6 +167,12 @@ def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None
     played = went_ahead(state, qid=AFTER.qid)
     assert played is not None and played.state[QueueState].items == (SIMILAR,)
     released = played.state.put(TransitionState())
+    chosen = went_ahead(_finding(CHOSEN), qid=AFTER.qid)
+    assert chosen is not None
+    late = ResolveFailed(LOOKUP, GONE, replace(LOOKUP, attempt=2, until=15.0))
+    assert resolve_failed(chosen.state, late) == Outcome(
+        chosen.state.put(TransitionState())
+    )
     pinned = _finding(replace(SIMILAR, pinned=True))
     for reason in (OFFLINE.reason, REFUSED.reason, GONE):
         tried = ResolveFailed(RECOMMENDED, reason, left)

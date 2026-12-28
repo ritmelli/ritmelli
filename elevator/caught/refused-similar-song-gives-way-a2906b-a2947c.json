@@ -7,7 +7,17 @@
     {"file": "src/ritmelli/features/transition/on_resolve_failed_again_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-28T05:44:24+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/features/transition/on_waited.py", "rule": "uv run ruff format --check", "time": "2026-12-28T06:42:35+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/features/transition/on_waited_test.py", "rule": "reportPrivateUsage", "time": "2026-12-28T06:43:40+00:00", "tool": "pyright"},
-    {"file": "src/ritmelli/features/transition/on_waited_test.py", "rule": "reportArgumentType", "time": "2026-12-28T06:43:40+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/features/transition/on_waited_test.py", "rule": "reportArgumentType", "time": "2026-12-28T06:43:40+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/transition/on_next_changed.py", "rule": "reportArgumentType", "time": "2026-12-28T09:14:01+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "reportArgumentType", "time": "2026-12-28T09:14:01+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/transition/on_resolve_failed_again_test.py", "rule": "reportArgumentType", "time": "2026-12-28T09:14:01+00:00", "tool": "pyright"},
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-28T09:14:26+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/transition/ops/find_next.py", "rule": "parameter-only-tests-pass", "time": "2026-12-28T09:14:26+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/catalog_test.py", "rule": "uv run pytest", "time": "2026-12-28T09:16:36+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/transition/on_resolve_failed_again_test.py", "rule": "PLR0915", "time": "2026-12-28T09:28:25+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T09:39:39+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-28T09:40:50+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-28T09:40:50+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "d4bf109a5471ca58dc29adbe8a331f06b39f553644f3eac9ec2deb30c664f824"
+  "fingerprint": "cc4f0e18d0cacf21f850c8d4d9a2d9f1a3edf519bb3238181bb8e011d1069051"
 }

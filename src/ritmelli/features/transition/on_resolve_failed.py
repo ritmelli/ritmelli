@@ -17,36 +17,32 @@ def _retry_later(state: State, /, unmoved: bool) -> Outcome[Result]:
     transition = state[TransitionState]
     waits = try_again(state, unmoved=unmoved)
     burst = "asked" if waits else "changed"
-    due = state.put(replace(transition, stage="due", qid=transition.qid, burst=burst))
+    due = state.put(replace(transition, stage="due", burst=burst))
     return Outcome(due, effects=waits)
 
 
-def _similar_failure(
-    state: State, event: ResolveFailed, transition: TransitionState, deck: PlaybackState
-) -> Outcome[Result] | None:
-    same = deck.track and deck.track.ref == event.of.on_air
-    if not same or possible(state) is None:
-        return Outcome(
-            state.put(replace(transition, stage="idle", qid=None, burst=None))
-        )
-    if event.reason == "no longer requested":
-        return find_next(state, retry=True)
-    if event.again and deck.status != "playing":
-        return find_next(state, retry=True)
-    return None
-
-
-def _failed_without_stream(
-    state: State, event: ResolveFailed, reason: str, /
+def _failed_at_front(
+    state: State, event: ResolveFailed, deck: PlaybackState, /
 ) -> Outcome[Result]:
+    reason = event.reason
+    if event.of.similar:
+        same = deck.track and deck.track.ref == event.of.on_air
+        if not same or possible(state) is None:
+            idle = replace(state[TransitionState], stage="idle", qid=None)
+            return Outcome(state.put(idle))
+        if reason == "no longer requested" or (
+            event.again and deck.status != "playing"
+        ):
+            return find_next(state, retry=True)
+    if retry := stream_again(state, event):
+        return retry
     pipe = reason.startswith(("[Errno 32] ", "[Errno 22] "))
-    if pipe or offline(reason) or reason.endswith(" source quit without an answer"):
-        if event.of.similar:
-            return _retry_later(state, unmoved=False)
-        return given_up(state, "finding", again=True)
+    dropped = (
+        pipe or offline(reason) or reason.endswith(" source quit without an answer")
+    )
     if not event.of.similar:
-        return given_up(state, "finding")
-    return _retry_later(state, unmoved=True)
+        return given_up(state, "finding", again=dropped)
+    return _retry_later(state, unmoved=not dropped)
 
 
 @on(ResolveFailed)
@@ -55,21 +51,13 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
     deck = state[PlaybackState]
     if event.again and deck.starting:
         return Outcome(state.put(TransitionState()))
-    entry = finding_entry(state)
-    if entry is None and transition.stage != "finding":
+    if transition.stage != "finding":
         return Outcome(state)
+    entry = finding_entry(state)
     if entry is None:
         if event.reason == "no longer requested":
-            return Outcome(state.put(replace(transition, stage="due", burst=None)))
+            return Outcome(state.put(replace(transition, stage="due")))
         return given_up(state, "finding")
     if entry.ref != event.of.ref:
         return Outcome(state)
-    reason = event.reason
-    if (
-        event.of.similar
-        and (similar := _similar_failure(state, event, transition, deck)) is not None
-    ):
-        return similar
-    if retry := stream_again(state, event):
-        return retry
-    return _failed_without_stream(state, event, reason)
+    return _failed_at_front(state, event, deck)

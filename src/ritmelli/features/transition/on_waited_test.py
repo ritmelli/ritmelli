@@ -64,7 +64,8 @@ def test_another_song_on_air_or_first_entry_or_a_stopped_deck_asks_nothing() -> 
 
 def test_a_wait_that_ends_in_another_stage_asks_nothing() -> None:
     for stage in ("idle", "waiting", "finding", "planning", "armed", "overlap"):
-        state = PLAYING.put(TransitionState(stage=stage, qid="q20"))
+        qid = None if stage in ("idle", "waiting") else "q20"
+        state = PLAYING.put(TransitionState(stage=stage, qid=qid))
         assert waited(state, ENDED) == Outcome(state)
 
 

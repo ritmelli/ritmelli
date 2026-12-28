@@ -19,9 +19,9 @@ from ritmelli.storage.effects import AudioFound
 
 def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[Result]:
     transition = state[TransitionState]
-    entry = finding_entry(state)
-    if entry is None and transition.stage != "finding":
+    if transition.stage != "finding":
         return Outcome(state)
+    entry = finding_entry(state)
     if entry is None:
         return Outcome(state.put(replace(transition, stage="due", qid=None)))
     if entry.ref != ref:
