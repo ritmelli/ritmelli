@@ -30,10 +30,10 @@ class PC:
     """Its clock at NOW, its event log, the oldest event first, each with one more text
     after the path than the one before, and what the reader told."""
 
-    def __init__(self, recorded: Told, patch: pytest.MonkeyPatch) -> None:
+    def __init__(self, recorded: Told, patch: pytest.MonkeyPatch, logs: Path) -> None:
         self.log, self.recorded, self.bookmark = list[Logged](), recorded, "null"
         self.windows: Wevtapi | None = None
-        self.patch = patch
+        self.patch, self.logs = patch, logs
         patch.setattr(crashes.time, "time", lambda: NOW)
         patch.setattr(crashes.windows_log, "events", self.events)
 
@@ -50,8 +50,10 @@ class PC:
         *,
         folder: str = APP,
         account: str | None = ME,
+        opened: str = "",
     ) -> None:
-        about = (others, pid, others, rf"{folder}\{name}", *[others] * len(self.log))
+        about = (others, pid, opened or others, rf"{folder}\{name}")
+        about += (others,) * len(self.log)
         texts = (name, *[others] * 5, "c0000005", *about)
         self.log.append(Logged(len(self.log) + 1, at, account, texts))
 
@@ -62,15 +64,15 @@ class PC:
     def turn(self) -> list[tuple[str, int, bool]]:
         """The app opens and the reader has one turn. Gives the crashes it told."""
         self.recorded.clear()
-        opening = Opening(Path(APP), Event())
+        opening = Opening(Path(APP), self.logs, Event())
         kept = readers["crashes"](opening, json.loads(self.bookmark))
         self.bookmark = json.dumps(kept)
         return [(r["process"], r["numbers"]["pid"], r["opens"]) for r in self.recorded]
 
 
 @pytest.fixture
-def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> PC:
-    return PC(recorded, monkeypatch)
+def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> PC:
+    return PC(recorded, monkeypatch, tmp_path)
 
 
 def test_each_crash_is_told_once_even_after_a_clock_or_log_reset(pc: PC) -> None:
@@ -100,7 +102,7 @@ def event(record: int, name: str = "ritmelli.exe") -> str:
 
 
 def retry_first_read(pc: PC, file: Path, *, reopen: bool) -> None:
-    opening = Opening(Path(APP), Event())
+    opening = Opening(Path(APP), pc.logs, Event())
     reading = start.Reading(file, opening)
     pc.recorded.clear()
     pc.windows = log = Wevtapi(None)
@@ -162,7 +164,7 @@ def test_with_no_good_bookmark_only_crashes_since_the_run_before_are_told(
         return [pid for _, pid, _ in pc.turn()]
 
     for pid, at in enumerate((T - PULSE_S - 1, T - 0.5, T, NOW, NOW + 0.5)):
-        pc.crash(f"{pid}", at, "ritmelli.exe")
+        pc.crash(f"{pid}", at, "audiodg.exe")
     line: Record = {"at": BEGAN.isoformat(), "pid": 0}
     assert [first_turn(line), pc.turn()] == [[2, 3], []]
     no_zone = (BEGAN - timedelta(days=1)).replace(tzinfo=None).isoformat()
