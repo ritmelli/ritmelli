@@ -9,6 +9,7 @@ from ritmelli.features.playback.ops.filled import filled
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.ops.waveform_key import keep_waveform
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.drop_similar import drop_same_song
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retry import retry_before
@@ -49,6 +50,6 @@ def play_stream(state: State, found: Resolved | AudioFound, /) -> Outcome[NowPla
     if given and ref_by_video(track.ref, track.video) != ap.counted:
         told = follow(told, track)
     elif track.title != prior_title and not track.similar and ap.found_of == track.ref:
-        told = told.put(replace(ap, seed_title=track.title))
+        told = drop_same_song(told.put(replace(ap, seed_title=track.title)), track)
     events = (*wanted, *next_changed(state, told))
     return Outcome(told, events=events, reply_on=load_deck)

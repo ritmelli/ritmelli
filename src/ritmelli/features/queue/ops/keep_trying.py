@@ -48,9 +48,7 @@ def _in_queue(state: State, entry: Entry | None, /) -> State:
     if entry is None:
         return state
     left = state.put(replace(state[PlaybackState], track=None))
-    queued = {video_of(state, each.ref) for each in state[QueueState].items}
-    again = video_of(state, entry.ref) in queued
-    stays = not entry.similar or (state[AutoplayState].on and not again)
+    stays = state[AutoplayState].on or not entry.similar
     return place(left, entry, entry.pinned or not entry.similar)[0] if stays else left
 
 

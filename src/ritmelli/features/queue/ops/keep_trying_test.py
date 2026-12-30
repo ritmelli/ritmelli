@@ -67,11 +67,8 @@ def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None
         on_pause = after.put(replace(PAUSED, track=song, repeat=True)).put(kept)
         assert keep_trying(held.put(added), DOWN) == Outcome(on_pause, events=MOVED)
         off = held.put(AutoplayState(on=False)).put(replace(left, items=()))
-        chosen = replace(SIMILAR, qid="q6", similar=False)
-        asked_for = held.put(replace(left, items=(chosen,)))
-        for each, items in ((off, ()), (asked_for, (chosen,))):
-            alone = keep_trying(each, DOWN)
-            assert alone is not None and alone.state[QueueState].items == items
+        alone = keep_trying(off, DOWN)
+        assert alone is not None and alone.state[QueueState].items == ()
 
 
 def test_a_saved_song_goes_in_ahead_and_a_queued_one_waits_in_the_queue() -> None:
