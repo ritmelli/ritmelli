@@ -33,6 +33,7 @@ class Record:
     icon: str | None = None
     from_youtube: bool = False
     source_title: str | None = None
+    link: str | None = None
 
 
 @dataclass(frozen=True)
