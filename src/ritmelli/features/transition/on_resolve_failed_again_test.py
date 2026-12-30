@@ -25,6 +25,10 @@ NO_ANSWER = (
     "the youtube source quit without an answer",
     "[Errno 12] Cannot allocate memory",
     "[WinError 5] Access is denied",
+    "EOF occurred in violation of protocol (_ssl.c:2406) (caused by SSLError('EOF",
+    "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed",
+    "SSLV3_ALERT_HANDSHAKE_FAILURE: The server may not support the current cipher list",
+    "Error reading response: 0 bytes read (caused by <IncompleteRead: 0 bytes read>)",
 )
 ON_AIR = State().put(PlaybackState(ONE, "playing"))
 
@@ -78,4 +82,5 @@ def test_a_similar_song_stays_when_the_source_gave_no_answer(
     sources = pytestconfig.rootpath / "src" / "ritmelli" / "sources"
     stopped, quits = (sources / name for name in ("run.py", "children.py"))
     assert "no longer requested" in stopped.read_text("utf-8")
-    assert "source quit without an answer" in quits.read_text("utf-8")
+    quit_line = 'raise SourceQuit(f"the {name} source quit without an answer")'
+    assert quit_line in quits.read_text("utf-8")

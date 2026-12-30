@@ -1,28 +1,52 @@
-from ritmelli.features.library.state import LibraryState, Record
+from dataclasses import replace
+
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed import deck_changed
 from ritmelli.features.transition.on_deck_changed_test import MOVED
-from ritmelli.features.transition.state import PassedOver, TransitionState
+from ritmelli.features.transition.on_resolve_failed import resolve_failed
+from ritmelli.features.transition.on_resolve_failed_again_test import LOOKUP, REFUSED
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 
 VIDEO = "abcdefghijk"
-PASSED = PassedOver(f"youtube:{VIDEO}", 2)
-START = State().put(TransitionState(stage="due", passed=PASSED))
-SHELF = LibraryState(shelf=(Record("r1", "One", None, VIDEO, None, None, ""),))
 LINK = "https://a.example/one"
+ITEMS = tuple(
+    Entry(f"q{n}", f"youtube:similar000{n}", "", similar=True) for n in range(4)
+)
+START = State().put(QueueState(items=ITEMS))
+LINKED = Track(f"youtube:{LINK}", "One", video=LINK)
+STREAM = replace(LINKED, video=VIDEO)
+COPY = Track(f"shelf:{VIDEO}", "One", video=LINK)
+NUMBERED = replace(COPY, ref="shelf:1234567890")
+OTHER = Track("youtube:abcdefghijK", "Two", video="abcdefghijK")
 
 
-def test_the_count_of_the_songs_that_left_stays_while_the_same_song_plays() -> None:
-    for library, track in (
-        (SHELF, Track("shelf:r1", "One", video=LINK)),
-        (LibraryState(), Track("shelf:r1", "One", video=VIDEO)),
-        (LibraryState(), Track(f"youtube:{LINK}", "One", video=VIDEO)),
+def _refused(state: State, track: Track) -> State:
+    playing = PlaybackState(track, "playing")
+    changed = deck_changed(state.put(playing), MOVED).state
+    first = changed[QueueState].items[0]
+    finding = replace(changed[TransitionState], stage="finding", qid=first.qid)
+    failed = replace(REFUSED, of=replace(LOOKUP, ref=first.ref))
+    return resolve_failed(changed.put(finding), failed).state
+
+
+def _left_after(before: Track, after: Track) -> tuple[Entry, ...]:
+    two_left = _refused(_refused(START, before), before)
+    again = PlaybackState(LINKED, "loading", starting=True)
+    loading = deck_changed(two_left.put(again), MOVED).state
+    return _refused(loading, after)[QueueState].items
+
+
+def test_a_third_song_stays_while_the_same_song_plays_under_another_name() -> None:
+    for before, after in (
+        (STREAM, STREAM),
+        (STREAM, COPY),
+        (LINKED, NUMBERED),
+        (NUMBERED, LINKED),
     ):
-        state = START.put(library).put(PlaybackState(track, "playing"))
-        assert deck_changed(state, MOVED).state[TransitionState].passed == PASSED
+        assert _left_after(before, after) == ITEMS[2:]
 
 
-def test_another_song_or_an_empty_deck_starts_the_count_over() -> None:
-    for track in (Track("youtube:abcdefghijK", "Two"), None):
-        state = START.put(PlaybackState(track, "playing"))
-        assert deck_changed(state, MOVED).state[TransitionState].passed is None
+def test_another_song_starts_the_count_over() -> None:
+    assert _left_after(STREAM, OTHER) == ITEMS[3:]

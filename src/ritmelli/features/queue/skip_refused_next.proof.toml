@@ -10,4 +10,4 @@ role = "remote"
 command = "skip"
 args = {}
 reply = {ok = true, data = {title = "One"}}
-state = {"queue.items" = [{qid = "q3"}], "transition.stage" = "armed", "transition.qid" = "q3", "transition.passed" = {song = "mock:one", count = 1}, "autoplay.refused" = ["mock:refuse"]}
+state = {"queue.items" = [{qid = "q3"}], "transition.stage" = "armed", "transition.qid" = "q3", "transition.passed" = {song = "one", count = 1}, "autoplay.refused" = ["mock:refuse"]}

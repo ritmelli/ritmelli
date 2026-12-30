@@ -13,11 +13,11 @@ role = "remote"
 command = "skip"
 args = {}
 reply = {ok = true, data = {title = "One"}}
-state = {"queue.items" = [{qid = "q4"}, {qid = "q5"}, {qid = "q6"}], "transition.stage" = "due", "transition.passed" = {song = "mock:one", count = 2}}
+state = {"queue.items" = [{qid = "q4"}, {qid = "q5"}, {qid = "q6"}], "transition.stage" = "due", "transition.passed" = {song = "one", count = 2}}
 
 [[step]]
 role = "phone"
 command = "play_queued"
 args = {qid = "q5"}
 reply = {ok = true, data = {title = "Two"}}
-state = {"queue.items" = [{qid = "q6"}], "transition.stage" = "due", "transition.passed" = {song = "mock:two", count = 1}}
+state = {"queue.items" = [{qid = "q6"}], "transition.stage" = "due", "transition.passed" = {song = "two", count = 1}}

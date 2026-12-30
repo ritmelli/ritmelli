@@ -23,7 +23,7 @@ DUE = replace(FINDING, stage="due", qid=None)
 def test_a_refused_similar_song_leaves_and_the_one_behind_it_is_looked_up() -> None:
     queue = QueueState(items=(SIMILAR, AFTER), shuffle=True, built_order=("q20", "q21"))
     state = ON_AIR.put(queue).put(FINDING)
-    found = replace(FINDING, qid="q21", passed=PassedOver(ONE.ref, 1))
+    found = replace(FINDING, qid="q21", passed=PassedOver("one", 1))
     left = state.put(replace(queue, items=(AFTER,), built_order=("q21",))).put(found)
     lookup = replace(LOOKUP, ref=AFTER.ref, similar=True, on_air=ONE.ref)
     assert resolve_failed(state, REFUSED) == Outcome(
@@ -44,7 +44,7 @@ def test_past_the_limit_of_one_song_a_refused_one_stays_and_is_tried_again() -> 
     refused = replace(REFUSED, of=replace(LOOKUP, ref=items[2].ref))
     third = resolve_failed(state, refused)
     assert third.state[QueueState].items == items[2:]
-    assert third.state[TransitionState] == replace(DUE, passed=PassedOver(ONE.ref, 2))
+    assert third.state[TransitionState] == replace(DUE, passed=PassedOver("one", 2))
     again = f"transition.again:mock:one q22 {items[2].ref} unmoved"
     assert third.effects == (replace(UNMOVED, lane=again),)
 
