@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/session/offer_session.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-28T17:58:33+00:00", "tool": "pyright"},
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-28T17:59:19+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "79db7a00420d7cc86efe91082660a2834ded6ea1a6788859e8a9ce5bda9128a6"
+}

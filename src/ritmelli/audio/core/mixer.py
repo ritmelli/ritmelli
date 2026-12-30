@@ -63,6 +63,7 @@ class Loaded:
     token: int
     started: bool = False
     over: bool = False
+    cut: bool = False
     paused: bool = False
     says_starved: bool = False
     starved: bool = False
@@ -476,6 +477,7 @@ class Mixer:
         seconds = deck.seconds
         block = deck.peek() if loaded.paused else deck.take()
         failed = deck.failed
+        loaded.cut = deck.cut_generation == deck.generation
         if block is not None:
             if not loaded.started:
                 loaded.started, self.aired = True, self.frame

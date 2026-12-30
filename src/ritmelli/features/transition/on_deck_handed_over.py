@@ -22,7 +22,9 @@ def deck_handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Result]:
             pass
         case _:
             return Outcome(state)
-    state, track = take(state, entry.qid) or (state, track_of(state, entry))
+    state, track = take(state, entry.qid) or (state, None)
+    if track is None or track.ref != entry.ref:
+        track = track_of(state, entry)
     state, _ = retire(state)
     state = follow(state, track, similar=entry.similar)
     played = handed(state, track, event.frame, event.seconds, event.of.tag)

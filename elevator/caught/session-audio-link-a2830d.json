@@ -1,0 +1,10 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "PLR0915", "time": "2026-12-26T17:45:34+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/session/audio_link.py", "rule": "packed-module-constants", "time": "2026-12-28T00:02:19+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "B007", "time": "2026-12-28T06:51:05+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "C901", "time": "2026-12-28T10:37:00+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "uv run ruff format --check", "time": "2026-12-28T10:37:00+00:00", "tool": "ruff format"}
+  ],
+  "fingerprint": "fc243f0b87cba8797d6dd7071d019a0208bb45f9cb7c67d9f7ad13965be0f4c6"
+}

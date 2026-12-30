@@ -74,6 +74,8 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
         talked["skip"] = sent(pc, "skip", {}, {REMOTE: ports["remote"]})
         hosted = ports["hosted"].removeprefix("http://")
         talked["hosted"] = role_heard(asked(hosted, "GET", "/api/events"))
+        each = [ports[name][7:] for name in ("pc", "phone", "public", "hosted")]
+        talked["passes"] = [asked(one, "POST", "/link/pass").read() for one in each]
         talked["open"] = phone
         return ""
 
@@ -82,6 +84,7 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
     assert mock.main(["--seed", str(seed)]) == 0
     assert talked["skip"] == {"ref": "mock:one", "title": "One"}
     assert talked["hosted"] == "remote"
+    assert talked["passes"] == [b'{"pass": "mock-%d"}' % n for n in (1, 2, 3, 4)]
     assert talked["open"].sock.recv(1) == b""
 
 

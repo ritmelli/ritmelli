@@ -73,8 +73,8 @@ def test_the_third_drop_goes_to_the_history_once_and_the_next_one_loads() -> Non
 def test_with_repeat_on_an_end_near_the_stated_length_starts_the_track_over() -> None:
     deck = PlaybackState(DROPPED, "playing", repeat=True)
     start = State().put(QueueState(items=(Q1,))).put(deck)
-    again = start.put(replace(deck, anchor=Anchor(9, 299.95)))
-    assert deck_ended(start, DeckEnded(DROPPED_LOAD, 9, 299.95)) == Outcome(
+    again = start.put(replace(deck, anchor=Anchor(9, 295.0)))
+    assert deck_ended(start, DeckEnded(DROPPED_LOAD, 9, 295.0)) == Outcome(
         again, effects=(SeekDeck(0.0),)
     )
 
