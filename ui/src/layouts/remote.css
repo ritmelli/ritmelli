@@ -46,3 +46,14 @@
   #pane-player { height: calc(100dvh - var(--top) - var(--home-bar)); margin-bottom: 16px; }
   #pane-queue > #queue { overflow-y: visible; }
 }
+/* A small window holds the player alone, in all the room between the margins and up to the 460px of above less the
+   volume, and the name small-player makes it give up what does not fit. The pane clips nothing, so the focus ring of the
+   transport, at its edge here, shows whole. The keyboard may leave the page of a phone this low, and the field would go
+   away under the person who types in it: so on a touch screen only a window narrower than any phone is small. */
+@media (max-height: 259.98px) and (not (pointer: coarse)), (max-width: 279.98px) {
+  #mix, #pane-queue { display: none; }
+  #pane-player {
+    grid-column: 1 / -1; height: 100%; max-height: 414px; margin-bottom: 0; overflow: visible;
+    container-name: player small-player;
+  }
+}

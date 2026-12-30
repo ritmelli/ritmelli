@@ -145,3 +145,21 @@
   #player .sub { margin-bottom: calc(6px + var(--player-gap)); }
   #player .time { margin-bottom: var(--player-gap); }
 }
+/* A layout names the column of the player small-player too when its title and its transport must stay in view with no
+   scroll. The cover may give up all its room, and hides once it is a dot, the title ends after as many lines as always
+   fit, and the artist after one. Under 200px the artist and the time leave. The keys come closer where the column is
+   narrow. The margins of the cover take 18px, the artist 34, the time 39, the transport 52 and a line of the title 26.55:
+   two lines fit from 124px with no artist and no time, and four from 250px with them. */
+@container small-player (height > 0px) {
+  #player .art { min-height: 0; }
+  #player > .title {
+    display: -webkit-box; flex-shrink: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  }
+  #player .sub > :not(.bpm) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #player .bar { min-width: 0; }
+  #player .buttons { gap: clamp(0px, (100cqw - 176px) / 2, 37px); }
+}
+@container small-player (height < 200px) { #player :is(.sub, .time) { display: none; } }
+@container small-player (height < 124px) { #player > .title { -webkit-line-clamp: 1; } }
+@container small-player (height >= 250px) { #player > .title { -webkit-line-clamp: 4; } }
+@container (height < 24px) { #player .art .cover { visibility: hidden; } }
