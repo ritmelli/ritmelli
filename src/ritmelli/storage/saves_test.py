@@ -49,6 +49,10 @@ def next_start(folder: Path, /) -> State:
     return state
 
 
+def refused(*_: object, **__: object) -> None:
+    raise PermissionError(13, "held by another program")
+
+
 def test_each_failed_write_raises_and_a_file_is_unsaved_while_a_start_would_differ(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -97,6 +101,8 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     def full(*_: object) -> None:
         raise OSError(28, "No space left on device")
 
+    old: Json = {"vol": 0.0, "volume_auto": False}
+    disk.write(tmp_path / "library/config.json", old)
     disk.write(tmp_path / SETTINGS, {"version": 1, "values": {"mix.volume": False}})
     row: Json = {"id": "r1", "title": "One", "added": "2000"}
     last: Json = {"ref": "a", "label": "A", "starts": 2}
@@ -107,9 +113,9 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     turned: list[Event] = []
     for name, value, told in (
         ("mix.volume", 0.0, (SETTINGS, True)),
-        ("mix.auto_level", False, (SETTINGS, True)),
+        ("mix.auto_level", True, (SETTINGS, True)),
         ("mix.volume", MixState().volume, (SETTINGS, True)),
-        ("mix.auto_level", True, (SETTINGS, False)),
+        ("mix.auto_level", False, (SETTINGS, False)),
         ("library.shelf", (), (SHELF, True)),
         ("library.shelf", (ONE,), (SHELF, False)),
         ("library.asked", (DownloadAsked("a", "A"),), (SHELF, True)),
@@ -159,9 +165,11 @@ def test_what_another_program_adds_stays_and_only_a_choice_the_file_lacks_is_uns
     level = "mix.auto_level"
     chosen(("mix.volume", 0.2, True), ("mix.volume", 0.5, False), (level, False, False))
     chosen((level, True, True), (level, False, False))
-    file.write_bytes(file.read_bytes().replace(b"false", b"true"))
-    chosen((level, False, True), (level, True, False))
-    assert len(turned) == 6
+    disk.write(file, alone)
+    for read_text in (Path.read_text, refused):
+        monkeypatch.setattr(Path, "read_text", read_text)
+        chosen((level, False, True), (level, True, False))
+    assert len(turned) == 8
 
 
 def test_a_setting_added_while_a_save_reaches_the_disk_or_waits_for_the_file_stays(
@@ -244,9 +252,6 @@ def test_a_file_cut_unread_or_of_a_newer_version_while_the_app_is_open_is_writte
     disk.write(file, {"version": 1, "values": {"mix.auto_level": False}})
     load((*FILES,), tmp_path)
     unread = b'{"version": 1, "values": {"mix.new": 1}}'
-
-    def refused(*_: object, **__: object) -> None:
-        raise PermissionError(13, "held by another program")
 
     for found in (unread[:20], unread.replace(b"1", b"2", 1), unread):
         file.write_bytes(found)

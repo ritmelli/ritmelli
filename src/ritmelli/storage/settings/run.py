@@ -23,6 +23,7 @@ type Fields = Mapping[str, tuple[type[Any], str]]
 class Opened(NamedTuple):
     saves: Saves[dict[str, object]]
     fields: Fields
+    first: dict[str, object]
     values: dict[str, Json]
     unknown: dict[str, Json]
     blocked: str | None
@@ -66,7 +67,7 @@ def _read(path: Path, /) -> tuple[dict[str, Json], dict[str, Json], str | None]:
     match data:
         case disk.Unreadable(reason):
             return {}, {}, reason
-        case {"values": dict(values), **others}:
+        case {"version": _, "values": dict(values), **others}:
             return values, others, None
         case _:
             return {}, {}, None
@@ -103,7 +104,8 @@ def opened(
             f"{LIBRARY}/{NAME} is blocked ({blocked}):"
             " none of its settings come in this run, and none is saved"
         )
-    for name, value in {**old_pedal, **choices, **values}.items():
+    old = {**old_pedal, **choices}
+    for name, value in {**old, **values}.items():
         if name not in fields:
             notes.append(f"setting {name}: no slice has this field. {LEFT_OUT}")
             continue
@@ -111,20 +113,23 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    used = {name: getattr(state[kind], at) for name, (kind, at) in fields.items()}
-    memory[:] = [Opened(Saves(path, used), fields, values, unknown, blocked)]
+    first = {name: getattr(State()[kind], at) for name, (kind, at) in fields.items()}
+    first |= _taken(fields, old)
+    saves = Saves(path, first | _taken(fields, values))
+    memory[:] = [Opened(saves, fields, first, values, unknown, blocked)]
     return state, tuple(notes)
 
 
 def _taken(fields: Fields, values: Mapping[str, Json], /) -> dict[str, object]:
-    """What a start takes from values."""
+    """What a start takes from values: the default for one that does not fit."""
     taken: dict[str, object] = {}
     for name, value in values.items():
         if name in fields:
             kind, field = fields[name]
+            state = State()
             with suppress(ValueError):
-                state = _set(State(), fields, name, value)
-                taken[name] = getattr(state[kind], field)
+                state = _set(state, fields, name, value)
+            taken[name] = getattr(state[kind], field)
     return taken
 
 
@@ -156,6 +161,8 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    now.saves.kept |= _taken(now.fields, _read(now.saves.path)[0])
+    found, _, unread = _read(now.saves.path)
+    if unread is None:
+        now.saves.kept = now.first | _taken(now.fields, found)
     gets = now.saves.kept | _taken(now.fields, now.values)
     now.saves.write(partial(_merged, now), gets, emit)
