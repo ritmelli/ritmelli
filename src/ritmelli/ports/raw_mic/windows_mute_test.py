@@ -176,15 +176,15 @@ def test_a_search_thrown_away_changes_no_look_and_one_that_fails_is_a_mute(
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows Core Audio")
-def test_windows_has_no_reader_for_a_missing_microphone() -> None:
+def test_windows_has_no_read_for_a_missing_microphone() -> None:
     target = target_of(NOWHERE)
     calls = SimpleQueue[tuple[int, Thread]]()
 
-    def lookup(chosen: int) -> ReadMute | None:
+    def search(chosen: int) -> ReadMute | None:
         calls.put((chosen, current_thread()))
         return MicMute().of(chosen)
 
-    mute = WindowsMute(lookup)
+    mute = WindowsMute(search)
     mute.shut(target)
     close = mute.listen()
     try:

@@ -62,9 +62,9 @@ def test_its_thread_keeps_one_read_until_it_is_closed(now: list[float]) -> None:
 
 
 def test_the_close_waits_for_a_slow_answer_and_the_end_of_its_thread() -> None:
-    lookup, read = SlowRead(), SlowRead()
-    lookup.closed(lambda _target: lookup() or mock.Mock(return_value=False))
-    assert not lookup.thread.is_alive()
+    search, read = SlowRead(), SlowRead()
+    search.closed(lambda _target: search() or mock.Mock(return_value=False))
+    assert not search.thread.is_alive()
     read.closed(lambda _target: read)
     assert not read.thread.is_alive()
     gone = SlowRead()
@@ -87,18 +87,18 @@ def test_the_close_leaves_a_read_that_never_answers() -> None:
 def test_a_search_that_outlives_the_close_starts_no_read(
     now: list[float], recorded: list[dict[str, Any]]
 ) -> None:
-    lookup = SlowRead(9)
+    search = SlowRead(9)
     read = mock.Mock(return_value=False)
-    mute = WindowsMute(lambda _target: lookup() or read)
+    mute = WindowsMute(lambda _target: search() or read)
     mute.shut(7)
     close = mute.listen()
-    assert lookup.asked.wait(5)
+    assert search.asked.wait(5)
     close()
     mute.shut(7)
-    assert lookup.thread.is_alive()
-    lookup.answered.set()
-    lookup.thread.join(5)
-    assert (lookup.thread.is_alive(), mute.shut(7)) == (False, "windows_mute")
+    assert search.thread.is_alive()
+    search.answered.set()
+    search.thread.join(5)
+    assert (search.thread.is_alive(), mute.shut(7)) == (False, "windows_mute")
 
     def closes(_target: int) -> ReadMute | None:
         mute.closed.set()
