@@ -43,11 +43,11 @@ const waiting = new Map();
 /** @type {Set<() => void>} */
 const listeners = new Set();
 let asking = Promise.resolve(noReply());
-let shares = "SharedWorker" in globalThis && "locks" in navigator;
+let shares = "locks" in navigator;
 /** @type {SharedWorker | null} */
 let worker = null;
 /**
- * The port of the worker, once it knows the lock of the page.
+ * The port of the last worker that knows the lock of the page.
  * @type {MessagePort | null}
  */
 let port = null;
@@ -128,12 +128,12 @@ function withoutWorker(tools) {
 }
 
 /**
- * A tab that crashes can take the worker with it: then a new one gets what this page still waits for. With the data of
- * the site blocked, the constructor throws in Firefox, and in Chrome the worker does not load and the lock is refused.
+ * A tab that crashes can take the worker with it: then a new one gets what this page still waits for. The constructor
+ * throws where there is no shared worker, and in Firefox with the data of the site blocked. In Chrome with that data
+ * blocked, the worker does not load and the lock is refused.
  * @param {Tools} tools
  */
 function connect(tools) {
-  port = null;
   try {
     worker = new SharedWorker(new URL("waves_worker.js", import.meta.url));
   } catch {
