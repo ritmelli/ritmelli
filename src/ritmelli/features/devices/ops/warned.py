@@ -9,8 +9,9 @@ from ritmelli.kernel import Message, State, message
 def warned(
     state: State, mic: str, headphones: str | None, /, *, earlier: bool = False
 ) -> State:
-    """An `earlier` open, with a newer one on its way, only brings up to date a device
-    that the deck already says is missing."""
+    """An `earlier` open, with a newer one on its way, puts no new message on the deck.
+    It takes `devices.unopened` off, and brings up to date a device that the deck
+    already says is missing."""
     said = _missing(state[DevicesState], mic, headphones)
     error = state[PlaybackState].error
     key = "" if error is None else error.key
