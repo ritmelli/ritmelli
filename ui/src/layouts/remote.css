@@ -15,12 +15,14 @@
 /* A notice lies over the cover, so it covers no key of a page that is not scrolled. Over a key of one that is, it keeps
    the press, as layouts/remote.js has it take the click: no mouse or finger presses a key that nobody sees. */
 #notice { inset: var(--top) 50% auto var(--left); }
-/* A control that the keyboard reaches stops below a notice, and not behind it. The room holds four lines, which a title
-   of 100 characters takes on a page 320px wide. A press does not get this room: with it, the browser would scroll the
-   page more often as a song leaves the queue, and the next press at that place would take out the song before. */
+/* A control that the keyboard reaches stops below a notice, and not behind it. The room is four lines of its text, which
+   a title of 100 characters takes on a page 320px wide, its paddings and its borders. A press does not get this room:
+   with it, the browser would scroll the page more often as a song leaves the queue, and the next press at that place
+   would take out the song before. */
 #app:has(:focus-visible):has(~ #notice:not([hidden])) {
-  scroll-padding-top: calc(var(--top) + 6.25rem);
-  & #pane-player { scroll-padding-top: 6.25rem; }
+  --notice-room: calc(4 * 1.45 * .9375rem + 2 * 10px + 2 * 1px);
+  scroll-padding-top: calc(var(--top) + var(--notice-room));
+  & #pane-player { scroll-padding-top: var(--notice-room); }
 }
 /* The parts of the player stack in the column of the pane, up to 460px tall: the sum, rounded up, of the cover, 244px
    tall, a title of one line, the artist, the time, the keys, the volume and their margins. A longer title shrinks the
