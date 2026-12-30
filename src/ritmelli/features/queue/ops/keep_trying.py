@@ -65,13 +65,10 @@ def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     first = queue.items[0] if queue.items else None
     if stays or first is None or not first.similar or first.ref == waiting.track.ref:
         return None
-    if (tried := went_on(state)) is None:
+    if (tried := went_on(state.put(replace(queue, history=(), played=())))) is None:
         return None
-    after = tried.state[QueueState]
-    history, played = (*queue.history, *after.history[-1:]), queue.played
-    if after.played != played:
-        played = (*played, *after.played[-1:])
-    held = replace(waiting, entry=first)
+    after, held = tried.state[QueueState], replace(waiting, entry=first)
+    history, played = (*queue.history, *after.history), (*queue.played, *after.played)
     left = replace(after, history=history, played=played, waiting=held)
     return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
 

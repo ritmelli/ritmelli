@@ -19,8 +19,10 @@ def ends_internet_wait(state: State, /) -> State:
     queue = state[QueueState]
     if queue.waiting is None:
         return state
-    entry, left = queue.waiting.entry, replace(within_limits(queue), waiting=None)
-    ended = no_retries(state) if entry else state.put(left)
-    if entry and entry.similar:
+    entry = queue.waiting.entry
+    if entry is None:
+        return state.put(replace(within_limits(queue), waiting=None))
+    ended = no_retries(state)
+    if entry.similar:
         return follow(ended, track_of(state, entry), similar=True)
     return ended
