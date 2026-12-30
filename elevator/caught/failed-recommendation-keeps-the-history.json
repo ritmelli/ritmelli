@@ -1,6 +1,8 @@
 {
   "caught": [
-    {"file": "src/ritmelli/features/queue/ops/keep_trying_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T14:17:00+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/features/queue/ops/keep_trying_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T14:17:00+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/queue/skip_test.py", "rule": "uv run python tools/check_layout.py", "time": "2026-12-30T17:30:23+00:00", "tool": "python tools/check_layout.py"},
+    {"file": "src/ritmelli/features/queue/skip_test.py", "rule": "PLR0915", "time": "2026-12-30T17:39:16+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "17b6de69564921fd33ab3833978e963ac2057a5bfe0e7bbdb9a784c27985de3b"
+  "fingerprint": "7c96a39b44798e217b50483efea359e326465a24d7272b46b82e455b76377b73"
 }

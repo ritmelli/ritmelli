@@ -53,8 +53,11 @@ class Skip(Command):
             if queue.stopped_empty and autoplay.asking_similar:
                 return Outcome(state, result=Stopped(stopped=True))
             return Outcome(state, rejected=Rejected("queue.empty"))
-        waits = queue.waiting
-        dropped = waits and (waits.tries or waits.track.ref != deck.track.ref)
+        waits, track = queue.waiting, deck.track
+        dropped = waits and (
+            waits.tries
+            or (waits.track.ref, waits.track.similar) != (track.ref, track.similar)
+        )
         never_started = deck.starting and not (queue.retrying or dropped)
         if never_started and autoplay.on:
             return Outcome(state, result=Stopped(stopped=False))

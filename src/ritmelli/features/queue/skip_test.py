@@ -52,6 +52,7 @@ MINE = Entry(
 )
 SHELF = Entry("q1", "shelf:r1", "Record", 200.0)
 ANOTHER = Entry("q1", "youtube:ccccccccccc", "Another", similar=True, seed_title="Old")
+ALIKE = replace(ANOTHER, ref=MINE.ref)
 LOAD = Resolve(MINE.ref, lane="deck.load")
 FOUND = Resolved(LOAD, "memory:mine", "bbbbbbbbbbb", 200.0)
 PLAN = Plan(True, 180, 0, 8, 1, 0, 0, 0, 6, 6, 0, 1, 6, None, None, None, None)
@@ -223,8 +224,10 @@ def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> No
     assert _waits(_held(plays))
     dropped = deck_ended(plays, DeckEnded(load, 99, 50.0)).state
     assert _waits(dropped)
-    for items in ((), (ANOTHER,)):
-        queued = dropped.put(replace(dropped[QueueState], items=items))
+    again = deck_ended(_plays(ANOTHER), DeckEnded(load, 99, 50.0)).state
+    tried = (dropped, ()), (dropped, (ANOTHER,)), (dropped, (ALIKE,)), (again, (ALIKE,))
+    for lost, items in tried:
+        queued = lost.put(replace(lost[QueueState], items=items))
         assert _waits(resolve_failed(queued, ResolveFailed(LOAD, "timed out")).state)
     assert _waits(resolved(dropped, FOUND).state)
     assert _waits(deck_ended(plays, DeckEnded(load, 99, 200.0)).state)
