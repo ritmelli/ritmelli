@@ -202,7 +202,7 @@ def test_a_session_is_refused_until_the_child_of_the_one_before_it_ends(
         opened.prepare(ready=lambda: False)
         opened.ask(QUIET)
         assert [opened.heard(), opened.heard()] == [CRASHED, OFF]
-        assert (stuck.wait(0), kill.mock_calls) == (None, [call(stuck.pid)] * 2)
+        assert (stuck.wait(0), kill.mock_calls) == (None, [call(stuck.target)] * 2)
     opened.prepare()
     opened.ask(f"print('linked', flush=True); {QUIET}")
     assert (opened.heard(), len(opened)) == (SessionLinked(ASKED), 2)
