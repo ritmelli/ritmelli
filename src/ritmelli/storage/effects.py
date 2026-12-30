@@ -61,7 +61,8 @@ class AudioMissing(Event):
 @dataclass(frozen=True)
 class DeleteAudio(Effect):
     """With in_use, the file waits for the AudioReleased of its stream, and goes then
-    unless the record is back on the shelf."""
+    unless the record is back on the shelf. A file still there as the app closes goes
+    at the next start, or once no download left can bring its record back."""
 
     record: str
     in_use: bool
