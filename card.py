@@ -1,5 +1,5 @@
 import json, os, sys, tempfile, time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -53,10 +53,11 @@ class App:
     def __init__(self, folder):
         self.folder, here = folder, folder / "library"
         self.audio, self.mark = here / NAME, here / f"{NAME}.deleted"
+        self.shelf = here / "shelf.json"
+        asked.clear()
         here.mkdir()
         self.audio.write_bytes(AUDIO)
-        shelf = {"version": 1, "records": [ROW], "imported": []}
-        (here / "shelf.json").write_text(json.dumps(shelf))
+        self.shelf.write_text(json.dumps({"version": 1, "records": [ROW], "imported": []}))
 
     def open(self):
         self.keeper, _ = run.keeper_of(REGISTRY, self.folder)
@@ -80,6 +81,13 @@ class App:
             while self.keeper.snapshot().state[PlaybackState].status != "playing":
                 time.sleep(0.01)
         self.ask("delete", id=SONG)
+        while not self.saved():
+            time.sleep(0.01)
+
+    def saved(self):
+        """The disk has the shelf without the song."""
+        with suppress(OSError):
+            return SONG not in self.shelf.read_text()
 
     def there(self, path=None):
         path = path or self.audio
@@ -117,6 +125,8 @@ def hold_2(app, by, calls, starts):
     app.delete("playing")
     with held(app.mark, *calls):
         app.ask("save", **ASKS[by])
+        while not asked:
+            time.sleep(0.01)
         if starts:
             app.keeper.post(DownloadFailed(asked[-1], "gone"))
         app.keeper.stop()

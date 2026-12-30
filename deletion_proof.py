@@ -1,4 +1,5 @@
 import hashlib, json, os, subprocess, sys, tempfile, time, wave
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -112,7 +113,15 @@ def deleted(folder, how):
         while keeper.snapshot().state[PlaybackState].status != "playing":
             time.sleep(0.01)
     ask(keeper, "delete", id=SONG)
+    while not saved(folder / "library" / "shelf.json"):
+        time.sleep(0.01)
     return keeper
+
+
+def saved(shelf):
+    """The disk has the shelf without the song."""
+    with suppress(OSError):
+        return SONG not in shelf.read_text()
 
 
 def ffmpeg_reads(audio):
