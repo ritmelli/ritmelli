@@ -1,6 +1,7 @@
 import asyncio
 import ssl
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager
 from itertools import product
 from typing import Any, get_args, override
 from unittest.mock import AsyncMock, patch
@@ -92,6 +93,11 @@ async def later(seconds: float) -> None:
     loop.time = lambda: clock() + seconds
     for _ in range(20):
         await asyncio.sleep(0)
+
+
+def frozen() -> AbstractContextManager[object]:
+    now = (loop := asyncio.get_running_loop()).time()
+    return patch.object(loop, "time", lambda: now)
 
 
 @pytest.fixture(autouse=True)
@@ -272,9 +278,8 @@ def test_a_silent_relay_cannot_extend_opening_or_shutdown(blocked: bool) -> None
         bad.left[:], drop.left[:] = [wrong := ValueError()], [ConnectionError()]
         relay.audio_answer = 503
         opening = Voice().start(link, relay.resume)
-        now = (loop := asyncio.get_running_loop()).time()
-        with patch.object(loop, "time", lambda: now):
-            loop.call_later(2 if blocked else 0.5, release.set)
+        with frozen():
+            asyncio.get_running_loop().call_later(2 if blocked else 0.5, release.set)
             for seconds, over in ((0.5, 0), (0.1, 0), (0.6, 3), (8.2, 3), (0.7, 4)):
                 ending.cancel()
                 while len(writes) < (3 if blocked or not release.is_set() else 6):

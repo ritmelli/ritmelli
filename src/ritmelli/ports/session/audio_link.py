@@ -18,7 +18,7 @@ TURNS_PER_PING = Constant(50, "turns", why="About 1 s, so a stall queues little.
 HEARTBEAT_S = Constant(10.0, "s", why="A silent relay would hold the voice for good.")
 OPEN_S = Constant(10.0, "s", why="The relay reaches the call before it answers.")
 CLOSE_S = Constant(1.0, "s", why="The goodbye shows the part was read. The app waits.")
-RELAY_BYTES = Constant(1024, "bytes", why="The relay says only goodbye here.")
+RELAY_BYTES = Constant(1024, "bytes", why="The relay sends no text or sound here.")
 OLD_RESUME = 401
 REFUSED = 4400
 Opened = Callable[[], None]

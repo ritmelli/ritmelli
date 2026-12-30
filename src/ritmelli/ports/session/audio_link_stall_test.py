@@ -1,5 +1,4 @@
 import asyncio
-from contextlib import AbstractContextManager
 from unittest.mock import patch
 
 from aiohttp.http import WebSocketWriter as Writer
@@ -17,6 +16,7 @@ from ritmelli.ports.session.audio_link_test import (
     SOUND,
     Slow,
     Voice,
+    frozen,
     later,
     played,
     running_tasks,
@@ -34,11 +34,6 @@ async def halted(voice: Voice, left: int) -> None:
             await asyncio.sleep(0)
         await asyncio.sleep(0.02)
     assert len(voice.left) == left
-
-
-def frozen() -> AbstractContextManager[object]:
-    now = (loop := asyncio.get_running_loop()).time()
-    return patch.object(loop, "time", lambda: now)
 
 
 async def stuck(link: AudioLink, relay: Slow) -> Stuck:
