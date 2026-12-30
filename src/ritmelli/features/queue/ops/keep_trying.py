@@ -60,11 +60,19 @@ def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
 
 
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
-    deck, items = state[PlaybackState], state[QueueState].items
+    deck, queue = state[PlaybackState], state[QueueState]
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
-    if stays or not (items and items[0].similar and (tried := went_on(state))):
+    first = queue.items[0] if queue.items else None
+    if stays or first is None or not first.similar or first.ref == waiting.track.ref:
         return None
-    left = replace(tried.state[QueueState], waiting=replace(waiting, entry=items[0]))
+    if (tried := went_on(state)) is None:
+        return None
+    after = tried.state[QueueState]
+    history, played = (*queue.history, *after.history[-1:]), queue.played
+    if after.played != played:
+        played = (*played, *after.played[-1:])
+    held = replace(waiting, entry=first)
+    left = replace(after, history=history, played=played, waiting=held)
     return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
 
 

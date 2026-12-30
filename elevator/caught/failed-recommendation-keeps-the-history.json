@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/queue/ops/keep_trying_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T14:17:00+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "2ab75dcf18414cb646e109a18695cc8eca0b160d69068ca569c0b094ecf756ba"
+}

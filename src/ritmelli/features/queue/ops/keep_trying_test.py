@@ -32,8 +32,10 @@ NEW = {"title": "New"}
 
 def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
     failed = replace(LOADING, error=Message("queue.empty", {}, ""), load_sent=True)
+    same = replace(SIMILAR, ref=VIDEO)
     for items, deck, closing in (
         ((), failed, False),
+        ((same,), LOADING, False),
         ((MINE, SIMILAR), LOADING, False),
         ((SIMILAR,), replace(LOADING, repeat=True), False),
         ((SIMILAR,), LOADING, True),
