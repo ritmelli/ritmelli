@@ -1,11 +1,15 @@
+from dataclasses import replace
+
 import pytest
 
+from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.retry import retry
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve
+from ritmelli.storage.effects import FindAudio
 
 VIDEO = "youtube:aaaaaaaaaaa"
 DROPPED = Track(VIDEO, "Dropped", 300.0)
@@ -34,3 +38,19 @@ def test_no_new_stream_near_the_end_off_youtube_with_no_length_or_no_track(
     track: Track | None, seconds: float
 ) -> None:
     assert retry(State().put(PlaybackState(track, "playing")), seconds) is None
+
+
+def test_a_dropped_stream_of_a_song_saved_since_goes_on_from_its_file() -> None:
+    record = Record("R1", "One", 300.0, "aaaaaaaaaaa", None, None, "2026-01-01")
+    library = LibraryState(shelf=(record,), listen_ref=VIDEO, listen_left=0.0)
+    for similar in (False, True):
+        track = replace(DROPPED, similar=similar)
+        deck = PlaybackState(track, "playing", repeat=True)
+        again = retry(State().put(library).put(deck), 200.0)
+        assert again is not None
+        assert again.effects == (FindAudio("R1", lane="deck.load"),)
+        loaded = again.state[PlaybackState]
+        assert loaded.track == replace(track, ref="shelf:R1")
+        assert (loaded.anchor, loaded.repeat) == (Anchor(0, 200.0), True)
+        assert again.state[LibraryState] == replace(library, listen_ref="shelf:R1")
+        assert again.state[QueueState].retries == 1

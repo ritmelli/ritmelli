@@ -1,5 +1,6 @@
 from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.playback.ops.load import load
+from ritmelli.features.queue.ops.as_record import as_record
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.take import take
@@ -24,6 +25,7 @@ def advance(
     if taken is None:
         return None
     state, track = taken
+    track = as_record(state, track)
     state, read = retire(state)
     similar = any(item.qid == qid and item.similar for item in items)
     state = follow(state, track, similar=similar)

@@ -11,6 +11,30 @@ change = "(Entry, Track) -> (Entry,)"
 why = "Only pyright reads the types T takes: changed runs the same on an Entry and on a Track."
 
 [[mutant]]
+file = "src/ritmelli/features/queue/ops/as_record.py"
+function = "<module>"
+change = "from ritmelli.features.playback.state import Track -> pass"
+why = "Only the types T takes name Track, and Python does not read them when it runs."
+
+[[mutant]]
+file = "src/ritmelli/features/queue/ops/as_record.py"
+function = "<module>"
+change = "from ritmelli.features.queue.state import Entry -> pass"
+why = "Only the types T takes name Entry, and Python does not read them when it runs."
+
+[[mutant]]
+file = "src/ritmelli/features/queue/ops/as_record.py"
+function = "as_record"
+change = "(Entry, Track) -> (Track,)"
+why = "Only pyright reads the types T takes: as_record runs the same on an Entry and on a Track."
+
+[[mutant]]
+file = "src/ritmelli/features/queue/ops/as_record.py"
+function = "as_record"
+change = "(Entry, Track) -> (Entry,)"
+why = "Only pyright reads the types T takes: as_record runs the same on an Entry and on a Track."
+
+[[mutant]]
 file = "src/ritmelli/features/queue/ops/as_stream.py"
 function = "<module>"
 change = "from ritmelli.features.playback.state import Track -> pass"
