@@ -13,7 +13,7 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * Keeps a name that reads from right to left from turning the text around it.
  * @param {string | null} name
  */
-const apart = (name) => `\u2068${name ?? ""}\u2069`;
+const apart = (name) => `\u2068${name}\u2069`;
 
 /** @param {EventTarget | null} target */
 const control = (target) => (target instanceof Element ? target.closest("button, label") : null);
@@ -28,7 +28,7 @@ const control = (target) => (target instanceof Element ? target.closest("button,
  */
 export function mount(root, { send, mirror, t }) {
   root.innerHTML = `<dialog class="glass-floating compact scrolls" aria-labelledby="offer-title"><div class="scroll">
-    <h2 id="offer-title" tabindex="-1" autofocus aria-live="polite" aria-describedby="offer-says"></h2>
+    <h2 id="offer-title" tabindex="-1" aria-live="polite" aria-describedby="offer-says"></h2>
     <div id="offer-says" class="says"><p class="sees">${t("offer.sees")}</p><p class="why"></p></div><p class="ends"></p>
     <label><input type="checkbox">${t("offer.mic")}<small>${t("offer.mic_goes")}</small></label></div>
     <div class="choices"><button class="glass-key no"></button><button class="glass-key yes">${t("offer.join")}</button></div></dialog>`;
@@ -106,6 +106,12 @@ export function mount(root, { send, mirror, t }) {
     title.focus({ preventScroll: true });
   });
   dialog.addEventListener("mousedown", (event) => event.preventDefault());
+  // The browser gives the focus to the box after a click on its text.
+  label.addEventListener("click", (event) => {
+    if (event.target === box) return;
+    event.preventDefault();
+    box.click();
+  });
   // A finger that lifts once the offer is gone would click what lies under it, and one that lifts a little past its key
   // still clicks that key.
   dialog.addEventListener("touchend", (event) => {

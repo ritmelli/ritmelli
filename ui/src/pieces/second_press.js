@@ -24,6 +24,16 @@ let pressed = [];
 let clicked = [];
 /** @type {EventTarget[]} */
 let before = [];
+/**
+ * The dialogs that the notice lies over: the ones open as it came up, each until it opens again.
+ * @type {EventTarget[]}
+ */
+let under = [];
+/**
+ * The control under a lost press, and its value as the press came.
+ * @type {{control: HTMLInputElement, value: string} | null}
+ */
+let kept = null;
 
 /**
  * Stops the second press of a double click when the first one took away what it pressed, such as a result that closes
@@ -35,8 +45,8 @@ let before = [];
  * @param {MouseEvent & {pointerType?: string, sourceCapabilities?: {firesTouchEvents: boolean} | null}} event
  */
 function check(event) {
-  // The click of a key or of a screen reader has no pointer.
-  if (lost && (event.type === "mousedown" || event.pointerType)) return stop(event);
+  // The click of a key has a count of 0.
+  if (lost && event.detail) return stop(event);
   if (event.type === "mousedown") {
     if (event.sourceCapabilities?.firesTouchEvents) return;
     // With another button down, a press may have no pointerdown of its own: the guard forgets, and the next press acts.
@@ -69,14 +79,33 @@ function goesOn({ timeStamp, clientX, clientY, pointerType }) {
 }
 
 /**
- * An open dialog leaves the notice inert, so a press on it would go through to a key of the dialog that it hides.
+ * A finger moves a slider with no mousedown, from a touch that nothing here can cancel: under a lost press the slider
+ * goes back at once and tells nothing.
+ * @param {Event} event
+ */
+function putBack(event) {
+  if (!kept || event.target !== kept.control) return;
+  if (event.type === "input") kept.control.value = kept.value;
+  event.stopImmediatePropagation();
+}
+
+/**
+ * Whether a press lands on a notice over a dialog, which leaves it inert: the press would go through to a key that the
+ * notice hides. A dialog that opened after the notice covers it, and so does each one on the phone, where it is no
+ * popover.
  * @param {PointerEvent} event
  */
 function onNotice({ clientX: x, clientY: y }) {
   const box = document.querySelector(NOTICE)?.getBoundingClientRect();
   const inside = box && box.left < x && x < box.right && box.top < y && y < box.bottom;
-  return Boolean(inside && document.querySelector("dialog[open]"));
+  const open = [...document.querySelectorAll("dialog[open]")];
+  return Boolean(inside && open.length && open.every((each) => under.includes(each)));
 }
+
+addEventListener("beforetoggle", ({ target, newState }) => {
+  if (newState !== "open" || !(target instanceof Element)) return;
+  under = target.matches(NOTICE) ? [...document.querySelectorAll("dialog[open]")] : under.filter((each) => each !== target);
+}, true);
 
 new MutationObserver((changes) => {
   if (changes.some(({ target }) => target instanceof HTMLDialogElement)) turns += 1;
@@ -90,6 +119,7 @@ addEventListener("pointerdown", (event) => {
   stray = goesOn(event) && (stray || atPress !== turns);
   lost = stray || onNotice(event);
   [last, atPress] = [event, turns];
+  kept = lost && event.target instanceof HTMLInputElement ? { control: event.target, value: event.target.value } : null;
   if (lost) return event.stopImmediatePropagation();
   // A press with no click, as on a disabled button or on a row drawn again before the release, leaves nothing.
   before = clicked;
@@ -105,6 +135,14 @@ addEventListener("pointerdown", (event) => {
 // With another button held, a press comes as a pointermove, and on a disabled button as nothing more.
 addEventListener("pointermove", (event) => {
   if (event.button === 0 && event.buttons & 1) stopped = false;
+}, true);
+for (const name of ["input", "change"]) addEventListener(name, putBack, true);
+// The change of a slider comes right after the pointerup.
+for (const name of ["pointerup", "pointercancel"]) addEventListener(name, () => {
+  const done = kept;
+  setTimeout(() => {
+    if (kept === done) kept = null;
+  });
 }, true);
 addEventListener("mousedown", check, true);
 addEventListener("click", check, true);
