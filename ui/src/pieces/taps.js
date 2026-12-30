@@ -2,9 +2,9 @@ const MOST_TAPS = 10;
 
 /**
  * Stops the click of a tap that began on a different item or button of `root`, as a list can move before release. Match
- * by the item, which `attribute` names, and by action, so a redraw of the same item keeps its tap. WebKit reports a tap
- * as a mouse click, so remember which pointer lifted; a mouse can click before pointerup while another of its buttons
- * is down.
+ * by the item, which `attribute` names, and by action, the first class of the button, so a redraw of the same item keeps
+ * its tap. WebKit reports a tap as a mouse click, so remember which pointer lifted; a mouse can click before pointerup
+ * while another of its buttons is down.
  * A real mouse needs no check where each item has buttons of its own, as its click needs the same one at both ends. With
  * `mouse` its press is checked too, for buttons that stay in place and take another item.
  * @param {HTMLElement} root
