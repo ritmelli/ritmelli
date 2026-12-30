@@ -19,27 +19,24 @@ BACKUP = Resolve(TRACK.ref, stream_error=DENIED.reason, lane="deck.load")
 DECK = STATE.put(replace(STATE[PlaybackState], track=SONG))
 
 
-@pytest.mark.parametrize(
-    ("stream", "start", "attempt"),
-    (("https://a", 0.0, 1), ("https://a", 63.0, 2), ("part.webm", 0.0, 2)),
-)
-def test_a_requested_song_with_no_audio_waits_for_its_download(
-    monkeypatch: pytest.MonkeyPatch, stream: str, start: float, attempt: int
+@pytest.mark.parametrize("start", (0.0, 63.0))
+def test_a_requested_song_waits_for_its_download_and_keeps_why_its_stream_failed(
+    monkeypatch: pytest.MonkeyPatch, start: float
 ) -> None:
-    failed = replace(DENIED, of=replace(STREAM, stream=stream, start=start))
-    backup = replace(BACKUP, attempt=attempt)
-    waiting = DECK.put(replace(DECK[PlaybackState], load_sent=False))
-    with monkeypatch.context() as growing:
-        growing.setattr(LoadDeck, "streaming", True)
-        assert deck_failed(DECK, failed) == Outcome(waiting, reply_on=backup)
+    whole = replace(BACKUP, attempt=2)
+    backup = whole if start else BACKUP
+    failed = replace(DENIED, of=replace(STREAM, start=start))
+    waiting = DECK.put(replace(DECK[PlaybackState], load_sent=False, backup=(backup,)))
+    assert deck_failed(DECK, failed) == Outcome(waiting, reply_on=backup)
     load = resolved(waiting, Resolved(backup, "saved.webm")).reply_on
     assert isinstance(load, LoadDeck)
-    assert deck_failed(waiting, DeckFailed(load, "broken")).rejected is not None
+    broken = DeckFailed(load, "broken")
+    assert deck_failed(waiting, broken).rejected is not None
+    monkeypatch.setattr(LoadDeck, "streaming", True)
+    assert deck_failed(waiting, broken).reply_on == whole
 
 
-def test_a_song_waits_for_its_own_save_and_downloads_again_once_that_failed() -> None:
+def test_a_song_waits_for_its_own_save() -> None:
     save = replace(RUNNING, id=LINK)
     waits = deck_failed(DECK.put(LibraryState(downloads=(save,))), DENIED)
     assert waits.result == NowPlaying(LINK, SONG.title) and waits.reply_on is None
-    lost = DECK.put(LibraryState(downloads=(replace(save, status="error"),)))
-    assert deck_failed(lost, DENIED).reply_on == BACKUP

@@ -7,7 +7,7 @@ from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_failed_test import STOPPED
 from ritmelli.features.queue.ops.advance_test import Q1
-from ritmelli.features.queue.ops.stream_failed import saves_the_deck, stream_failed
+from ritmelli.features.queue.ops.stream_failed import stream_failed
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, State
@@ -38,7 +38,6 @@ def test_a_retried_track_that_waits_for_its_download_stays_out_of_history() -> N
     assert stream_failed(start, "403", None) == Outcome(
         start.put(LOADING), result=NowPlaying(VIDEO, "Dropped")
     )
-    assert not saves_the_deck(start.put(PlaybackState()))
 
 
 def test_an_unplayable_similar_track_advances_to_the_next_one() -> None:

@@ -27,7 +27,9 @@ SONG = Resolve(REF, stream_error="403", lane="deck.load")
 WHOLE = replace(SONG, attempt=2)
 REFUSED = ResolveFailed(SONG, "403")
 LINK = "youtube:https://www.youtube.com/live/abcdefghijk"
-DECK = State().put(PlaybackState(Track(LINK, "One", video=REF[8:]), "loading"))
+LOADING = PlaybackState(Track(LINK, "One", video=REF[8:]), "loading", backup=(SONG,))
+DECK = State().put(LOADING)
+REPLACED = State().put(replace(LOADING, backup=(replace(SONG),)))
 SAVING = DECK.put(LibraryState(downloads=(replace(RUNNING, id=LINK),)))
 
 
@@ -72,7 +74,8 @@ def test_a_song_of_a_link_that_was_cut_midway_waits_for_the_whole_file(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = delayed(monkeypatch)
-    state = DECK.put(QueueState(retrying=REF, retries=1))
+    deck = replace(LOADING, backup=(WHOLE,))
+    state = State().put(deck).put(QueueState(retrying=REF, retries=1))
     keeper = Recording(discover(ritmelli.features), {}, state)
     files: list[Path] = []
 
@@ -128,8 +131,8 @@ def test_a_skip_ends_the_wait_and_the_download_goes_on_until_three_newer_ones(
     assert [call[2]() > 0 for call in calls] == [False, True, True, True]
 
 
-@pytest.mark.parametrize("after", (SAVING, State()))
-def test_a_save_or_a_skip_just_before_it_starts_leaves_no_download(
+@pytest.mark.parametrize("after", (SAVING, REPLACED))
+def test_a_save_or_a_newer_request_just_before_it_starts_leaves_no_download(
     monkeypatch: pytest.MonkeyPatch, after: State
 ) -> None:
     calls = delayed(monkeypatch)

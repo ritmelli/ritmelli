@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import MarkDeck
 from ritmelli.features.playback.ops.positioned import positioned
+from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
@@ -17,7 +18,7 @@ def upcoming(state: State, /) -> tuple[PrepareAudio, ...]:
     head = items[0]
     if not head.similar or not head.ref.startswith("youtube:"):
         return ()
-    return (PrepareAudio(head.ref, track.ref),)
+    return (PrepareAudio(head.ref, ref_by_video(track.ref, track.video)),)
 
 
 def wait_for_mark(state: State, mark: float, /) -> Outcome[Result]:

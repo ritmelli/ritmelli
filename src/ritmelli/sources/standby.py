@@ -153,10 +153,10 @@ def _pending(
     target: str,
     timeout: float,
     retrying: bool,
-    wanted: Callable[[], bool] | None = None,
+    wanted: Callable[[], bool | None] | None = None,
 ) -> Pending | None:
     with lock:
-        if wanted is not None and not wanted():
+        if wanted is not None and wanted() is False:
             return None
         if retrying:
             previous = kept.get(effect.ref)
@@ -276,14 +276,14 @@ def audio(
     stream: Callable[[], Resolved] | None = None,
     *,
     retrying: bool = False,
-    unsaved: Callable[[], bool] | None = None,
 ) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None
     refused = None
     found = None
     try:
-        download = _pending(effect, target, timeout, retrying, unsaved)
+        first = wanted if effect.stream_error and not effect.similar else None
+        download = _pending(effect, target, timeout, retrying, first)
         if download is None:
             return None
         wanted()

@@ -28,7 +28,7 @@ def test_a_forbidden_stream_keeps_the_skip_waiting_for_the_file() -> None:
     retry = Resolve(
         TRACK.ref, similar=True, stream_error=DENIED.reason, lane="deck.load"
     )
-    waiting = STATE.put(replace(STATE[PlaybackState], load_sent=False))
+    waiting = STATE.put(replace(STATE[PlaybackState], load_sent=False, backup=(retry,)))
     assert deck_failed(STATE, DENIED) == Outcome(waiting, reply_on=retry)
     file = resolved(waiting, Resolved(retry, "saved.webm")).reply_on
     assert isinstance(file, LoadDeck)

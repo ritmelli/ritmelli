@@ -13,7 +13,7 @@ from typing import Any, LiteralString
 from ritmelli import diagnostics
 from ritmelli.features.autoplay.ops.ask_album_tracks import wanted_lookups
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.features.queue.ops.stream_failed import saves_the_deck
+from ritmelli.features.queue.ops.stream_failed import saving
 from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.ops.upcoming import upcoming
@@ -102,19 +102,17 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
 
 
 def _on_deck(effect: Resolve, state: State) -> bool:
-    track = state[PlaybackState].track
-    return track is not None and ref_by_video(track.ref, track.video) == effect.ref
-
-
-def _unsaved(effect: Resolve, emit: Emit) -> bool:
-    owner = getattr(emit, "__self__", None)
-    if not isinstance(owner, Keeper):
+    deck = state[PlaybackState]
+    track = deck.track
+    if track is None or ref_by_video(track.ref, track.video) != effect.ref:
+        return False
+    if effect.similar:
         return True
-    state = owner.snapshot().state
-    return _on_deck(effect, state) and not saves_the_deck(state)
+    waits = any(each is effect for each in deck.backup)
+    return waits and (effect.ref in standby.kept or not saving(state, track.ref))
 
 
-def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> None:
+def _wanted(effect: Resolve, emit: Emit) -> None:
     owner = getattr(emit, "__self__", None)
     chosen = not effect.similar and effect.stream_error is None
     if chosen or not isinstance(owner, Keeper):
@@ -127,7 +125,7 @@ def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> No
             return
     elif _on_deck(effect, state):
         return
-    raise children.NotRequested(why)
+    raise children.NotRequested(effect.stream_error or "no longer requested")
 
 
 def _retrying(effect: Resolve, emit: Emit) -> bool:
@@ -174,15 +172,10 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
                 stream = partial(ask, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
             prepared = standby.audio(
-                effect,
-                target,
-                wanted,
-                stream,
-                retrying=_retrying(effect, emit),
-                unsaved=None if effect.similar else partial(_unsaved, effect, emit),
+                effect, target, wanted, stream, retrying=_retrying(effect, emit)
             )
             if prepared is None and effect.stream_error is not None:
-                wanted(effect.stream_error)
+                wanted()
                 raise NoStandby(effect.stream_error)
             if effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT

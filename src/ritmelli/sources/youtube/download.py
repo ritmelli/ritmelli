@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from yt_dlp.postprocessor.common import PostProcessor
+from yt_dlp.utils import match_filter_func
 
 from ritmelli.sources.youtube import address, attested, client, failures, ids
 
@@ -24,10 +25,6 @@ class IdOfLinkPP(PostProcessor):
         extractor = information.get("extractor_key")
         named = ids.id_of(information["id"], extractor, self.link)
         return [], information | {"id": named}
-
-
-def _live(info: Mapping[str, Any], **_: object) -> str | None:
-    return "a live video has no end" if info.get("is_live") else None
 
 
 def _refused(error: Exception) -> bool:
@@ -110,7 +107,7 @@ def download(
     }
     if temporary:
         chosen["nopart"] = True
-        chosen["match_filter"] = _live
+        chosen["match_filter"] = match_filter_func("!is_live")
     file, kept = _save(url, chosen, temporary)
     channel = kept["channel"] or kept["uploader"]
     return {
