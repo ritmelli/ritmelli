@@ -15,7 +15,8 @@ The room takes no album track that the lookups so far give a video that stays ou
 another video with its title once that video started or a person took it out, or with
 its title and artist while it is here. When a lookup gives a song, the similar entries
 of it that nobody moved leave if it is on the deck, or if a person chose or moved it in
-the queue. If not, one of them stays.
+the queue. If not, one of them stays, but all can leave once a person took the song out
+or one with its title started.
 See `automatico.py:76-83` of `v0.7.0`, `automatico.py:114-129` of `v0.7.0`,
 `automatico.py:210-238` of `v0.7.0`, `server.py:588-589` of `v0.7.0` and
 `server.py:2240-2242` of `v0.7.0`.

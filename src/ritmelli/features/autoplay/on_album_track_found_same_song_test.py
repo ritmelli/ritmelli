@@ -22,7 +22,7 @@ from ritmelli.features.queue.ops.track_of import track_of
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Event, State
-from ritmelli.sources.effects import AlbumTrack, AlbumTrackFound, Similar
+from ritmelli.sources.effects import AlbumTrack, AlbumTrackFound, Hit, Similar
 
 TRACK = AlbumTrack(ALBUM, "Song", "Artist, Guest", None, 238.0)
 RECORD = Record("r1", "Mine", None, ALBUM[8:], None, None, "")
@@ -72,9 +72,17 @@ def test_a_similar_video_of_a_song_a_person_chose_leaves_and_asks_for_another(
 def test_the_video_that_left_does_not_come_back_as_its_album_track() -> None:
     mine = replace(CHOSEN, title="Song", channel="Artist Records")
     single = VideoAlbumTrack(mine.ref, replace(TRACK, ref="youtube:single00001"))
-    listed = AutoplayState(found=(Similar(ASKED.hit, "video"),), looked_up=(single,))
+    third = Hit("youtube:third000001", "Other", 200.0, "Channel", None)
+    again = VideoAlbumTrack(third.ref, replace(TRACK, ref="youtube:album000002"))
+    found = (Similar(ASKED.hit, "video"), Similar(third, "song"))
+    listed = AutoplayState(found=found, looked_up=(single, again))
     left = answered(State().put(listed), TRACK, mine, VIDEO)
     assert left == (["q1"], (SimilarAsked(),))
+    deleted = track_of(State(), replace(CHOSEN, ref=f"shelf:{ALBUM[8:]}"))
+    named = Similar(replace(third, title="Song", channel="Artist"), "song")
+    deck = State().put(PlaybackState(deleted, "playing"))
+    playing = answered(deck.put(AutoplayState(found=(named,))), TRACK, VIDEO)
+    assert playing == ([], (NextChanged(), SimilarAsked()))
 
 
 def test_another_song_with_the_same_title_or_the_same_words_stays() -> None:
