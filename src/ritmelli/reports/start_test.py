@@ -15,7 +15,6 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine.build import Build
 from ritmelli.ports.sound_device.start_test import until
 from ritmelli.reports import post, sender, start
-from ritmelli.reports.destination import DSN
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.installation_test import YES
 from ritmelli.reports.outline import registry_with_contract
@@ -26,6 +25,7 @@ from ritmelli.reports.spool import Spool
 from ritmelli.reports.spool_test import names
 
 BUILT = Build("0.900.1", "c0", "test")
+NOWHERE = "http://0123abcd@127.0.0.1:9/4512"
 
 
 class App:
@@ -37,14 +37,14 @@ class App:
         state = State().put(telemetry)
         mocks = executors("mock", EFFECT_PACKAGES)
         self.keeper = Keeper(registry_with_contract()[0], mocks, state)
-        self.code = Installation(folder)
+        self.code, self.shown = Installation(folder), shown
         self.sender = start.ready(self.keeper, self.code, shown, folder)
         self.keeper.start()
         self.stop = start.start(self.keeper, self.sender)
 
     def choose(self, *answers: bool) -> None:
         for on in answers:
-            said: dict[str, Json] = {"on": on, "text": "3"}
+            said: dict[str, Json] = {"on": on, "text": self.shown}
             self.keeper.submit("telemetry", said, Role.PC, "").result()
 
     def close(self) -> None:
@@ -54,7 +54,7 @@ class App:
 
 @pytest.fixture(autouse=True)
 def built(dsn: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(DSN, "test", dsn)
+    monkeypatch.setattr(start, "DSN", {"test": dsn, "production": NOWHERE})
     monkeypatch.setattr(start, "build", lambda: BUILT)
 
 
@@ -100,10 +100,13 @@ def test_with_no_yes_no_file_is_made_and_only_what_a_person_asked_for_leaves(
 
 
 def test_a_yes_sends_what_has_its_code_and_a_no_takes_it_back_though_a_yes_follows(
-    tmp_path: Path,
+    tmp_path: Path, dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(start, "DSN", {"test": NOWHERE, "production": dsn})
+    published = Build("1.2.0", "c0", "production")
+    monkeypatch.setattr(start, "build", lambda: published)
     Answering.reply = b"HTTP/1.1 503 Service Unavailable\r\n\r\n"
-    app = App(tmp_path, TelemetryState())
+    app = App(tmp_path, TelemetryState(), "4")
     app.choose(True)
     assert until(lambda: app.code.id is not None) and app.sender
     code = app.code.id
@@ -111,7 +114,7 @@ def test_a_yes_sends_what_has_its_code_and_a_no_takes_it_back_though_a_yes_follo
     app.sender.wake()
     assert until(lambda: arrived() == ["own"])
     app.close()
-    app = App(tmp_path, YES)
+    app = App(tmp_path, app.keeper.snapshot().state[TelemetryState], "4")
     assert until(lambda: arrived() == ["own", "own"])
     app.choose(False, True)
     assert until(lambda: app.code.id not in (None, code))
