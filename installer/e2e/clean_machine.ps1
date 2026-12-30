@@ -348,5 +348,5 @@ try {
   Remove-TestHook
 }
 # netsh without the rule (1) and curl on the event stream (28) or closed port (7) leave a non-zero $LASTEXITCODE
-& "$PSScriptRoot\..\..\proof\crash.ps1" -Exe $exe
+& "$PSScriptRoot\..\..\proof\crash.ps1" -Exe $exe -Base
 exit 0

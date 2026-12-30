@@ -23,7 +23,7 @@ type Run = dict[str, tuple[int, Raw]]
 KINDS = ("reason", "health", "stall", "child", "fault", "crash")
 PROCESSES = (
     "app source analysis voice_changer ffmpeg deno updater mic_setup mic_check screen"
-    " page filter system session"
+    " page filter system"
 ).split()
 PLACES = (
     "main home native lap asyncio aiohttp.server source analyze voice-changer load"

@@ -3,7 +3,6 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Event
-from unittest.mock import DEFAULT, Mock
 
 import pytest
 
@@ -21,7 +20,6 @@ from ritmelli.machine.protected_folder_test import APP, SY
 from ritmelli.machine.windows_log import Logged
 from ritmelli.machine.windows_log_test import AT, Wevtapi, read, xml
 from ritmelli.reports.allowlist_test import SECRETS
-from ritmelli.storage import disk
 
 T = 1_798_000_000.0
 NOW = T + PULSE_S + 30
@@ -32,10 +30,10 @@ class PC:
     """Its clock at NOW, its event log, the oldest event first, each with one more text
     after the path than the one before, and what the reader told."""
 
-    def __init__(self, recorded: Told, patch: pytest.MonkeyPatch, logs: Path) -> None:
+    def __init__(self, recorded: Told, patch: pytest.MonkeyPatch) -> None:
         self.log, self.recorded, self.bookmark = list[Logged](), recorded, "null"
         self.windows: Wevtapi | None = None
-        self.patch, self.logs = patch, logs
+        self.patch = patch
         patch.setattr(crashes.time, "time", lambda: NOW)
         patch.setattr(crashes.windows_log, "events", self.events)
 
@@ -52,10 +50,8 @@ class PC:
         *,
         folder: str = APP,
         account: str | None = ME,
-        opened: str = "0",
     ) -> None:
-        about = (others, pid, opened, rf"{folder}\{name}")
-        about += (others,) * len(self.log)
+        about = (others, pid, others, rf"{folder}\{name}", *[others] * len(self.log))
         texts = (name, *[others] * 5, "c0000005", *about)
         self.log.append(Logged(len(self.log) + 1, at, account, texts))
 
@@ -66,15 +62,15 @@ class PC:
     def turn(self) -> list[tuple[str, int, bool]]:
         """The app opens and the reader has one turn. Gives the crashes it told."""
         self.recorded.clear()
-        opening = Opening(Path(APP), self.logs, Event())
+        opening = Opening(Path(APP), Event())
         kept = readers["crashes"](opening, json.loads(self.bookmark))
         self.bookmark = json.dumps(kept)
         return [(r["process"], r["numbers"]["pid"], r["opens"]) for r in self.recorded]
 
 
 @pytest.fixture
-def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> PC:
-    return PC(recorded, monkeypatch, tmp_path)
+def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> PC:
+    return PC(recorded, monkeypatch)
 
 
 def test_each_crash_is_told_once_even_after_a_clock_or_log_reset(pc: PC) -> None:
@@ -99,12 +95,12 @@ def test_each_crash_is_told_once_even_after_a_clock_or_log_reset(pc: PC) -> None
 
 def event(record: int, name: str = "ritmelli.exe") -> str:
     data = f"<Data>{name}</Data>" + "<Data/>" * 5 + "<Data>c0000005</Data><Data/>"
-    path = rf"<Data>0</Data><Data>{APP}\{name}</Data>"
-    return xml(record, f"{data}<Data>{record:x}</Data>{path}")
+    path = rf"{APP}\{name}"
+    return xml(record, f"{data}<Data>{record:x}</Data><Data/><Data>{path}</Data>")
 
 
 def retry_first_read(pc: PC, file: Path, *, reopen: bool) -> None:
-    opening = Opening(Path(APP), pc.logs, Event())
+    opening = Opening(Path(APP), Event())
     reading = start.Reading(file, opening)
     pc.recorded.clear()
     pc.windows = log = Wevtapi(None)
@@ -114,12 +110,8 @@ def retry_first_read(pc: PC, file: Path, *, reopen: bool) -> None:
     if reopen:
         pc.ran_before({}, AT)
         log.told[2] = new
-    refused_once = Mock(wraps=disk.write_bytes, side_effect=[OSError, DEFAULT])
-    with pc.patch.context() as full:
-        full.setattr(disk, "write_bytes", refused_once)
-        reading.turn()
-    wheres = [r["where"] for r in pc.recorded]
-    assert wheres == ["aftermath.bookmarks", "aftermath.crashes"]
+    reading.turn()
+    assert [r["where"] for r in pc.recorded] == ["aftermath.crashes"]
     now = AT + 600
     if reopen:
         pc.ran_before({}, now)
@@ -128,7 +120,7 @@ def retry_first_read(pc: PC, file: Path, *, reopen: bool) -> None:
     log.told.update({1: event(10).replace("05:40:00", old_time), 2: new})
     reading.turn()
     reading.turn()
-    _, _, crash = pc.recorded
+    _, crash = pc.recorded
     assert (crash["process"], crash["numbers"]["pid"]) == ("filter", 11)
 
 
@@ -170,7 +162,7 @@ def test_with_no_good_bookmark_only_crashes_since_the_run_before_are_told(
         return [pid for _, pid, _ in pc.turn()]
 
     for pid, at in enumerate((T - PULSE_S - 1, T - 0.5, T, NOW, NOW + 0.5)):
-        pc.crash(f"{pid}", at, "audiodg.exe")
+        pc.crash(f"{pid}", at, "ritmelli.exe")
     line: Record = {"at": BEGAN.isoformat(), "pid": 0}
     assert [first_turn(line), pc.turn()] == [[2, 3], []]
     no_zone = (BEGAN - timedelta(days=1)).replace(tzinfo=None).isoformat()
@@ -242,10 +234,8 @@ def test_a_crash_says_which_program_it_was_and_a_task_apart(pc: PC) -> None:
     for name in ("ffmpeg.exe", "deno.exe", "notepad.exe"):
         pc.crash("3", T, name, APP, folder=rf"{APP}\_internal\bin".upper())
         pc.crash("4", T, name, APP, folder=f"{APP}2")
-    pc.crash("5", NOW, "ritmelli.exe", account=SY)
     named = [("app", 1, True)] * 2 + [("system", 1, True), ("filter", 2, False)]
-    named += [("ffmpeg", 3, False), ("deno", 3, False), ("system", 5, True)]
-    assert pc.turn() == named
+    assert pc.turn() == [*named, ("ffmpeg", 3, False), ("deno", 3, False)]
 
 
 def test_no_event_text_gets_out(pc: PC, capsys: pytest.CaptureFixture[str]) -> None:

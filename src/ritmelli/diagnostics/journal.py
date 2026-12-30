@@ -22,7 +22,6 @@ from ritmelli.diagnostics import calls
 from ritmelli.diagnostics.calls import Record, stamped
 
 FILE = "diagnostics.jsonl"
-COPY = f"{FILE}.previous"
 MOST_BYTES = 2 << 20
 SLACK_BYTES = 256 << 10
 MOST_WAITING = 5000
@@ -89,7 +88,7 @@ def previous_of(file: Path, /) -> Previous | None:
     gone = re.search(rb'{"kind": "end".*\n.', rest)
     if start is None or gone or _marked(told):
         return None
-    with contextlib.suppress(OSError), file.with_name(COPY).open("rb") as full:
+    with contextlib.suppress(OSError), Path(f"{file}.previous").open("rb") as full:
         _, same_run, older = full.read().rpartition(first)
         if same_run and not os.path.samestat(seen, os.fstat(full.fileno())):
             rest = older + b"\n" + rest
@@ -259,7 +258,7 @@ class Journal:
         if size > MOST_BYTES:
             self._close()
             try:
-                self._path.replace(self._path.with_name(COPY))
+                self._path.replace(f"{self._path}.previous")
             except OSError:
                 if size > MOST_BYTES + SLACK_BYTES:
                     raise

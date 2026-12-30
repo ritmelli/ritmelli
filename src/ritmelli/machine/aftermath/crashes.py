@@ -1,10 +1,9 @@
 """Windows logs each program that crashes in native code, which leaves no error of
 Python. This reader tells the crashes of the app, of audiodg.exe, which runs the filter,
 and of the programs that come with the app. A child of the app is ritmelli.exe too, and
-the journal says which one it was. It names no module yet."""
+it tells it as the app. It names no module yet."""
 
 import contextlib
-import json
 import time
 from collections import deque
 from collections.abc import Iterable, Iterator
@@ -15,23 +14,17 @@ from typing import LiteralString, NamedTuple
 from zlib import crc32
 
 from ritmelli import diagnostics
-from ritmelli.diagnostics.journal import COPY, FILE, PULSE_S
-from ritmelli.kernel import Constant
+from ritmelli.diagnostics.journal import PULSE_S
 from ritmelli.kernel.codec import Json
 from ritmelli.machine import windows_log
-from ritmelli.machine.aftermath.readers import Opening, Retry, Stopped, follow, reads
+from ritmelli.machine.aftermath.readers import Opening, Retry, reads
 from ritmelli.machine.protected_folder import SYSTEM
 from ritmelli.machine.windows_log import Logged
-from ritmelli.ports.process.child import PROCESS_OF, broke_by_itself
 
 SOURCE = "Application Error"
 CRASHED = 1000
 MOST = 200
 EPOCH = datetime.fromtimestamp(0, UTC)
-FROM_1601_TO_1970_S = 11_644_473_600
-WAIT_S = Constant(60.0, "s", why="A child that crashed leaves its line a bit later.")
-APART_S = Constant(1.0, "s", why="Windows and the journal time one opening apart.")
-CHILDREN: dict[str, LiteralString] = {name: name for name in PROCESS_OF.values()}
 ANYWHERE: dict[str, LiteralString] = {"ritmelli.exe": "app", "audiodg.exe": "filter"}
 IN_THE_APP: dict[str, LiteralString] = {
     **ANYWHERE,
@@ -43,20 +36,8 @@ IN_THE_APP: dict[str, LiteralString] = {
 class Crash(NamedTuple):
     logged: Logged
     process: LiteralString
-    opens: bool
     exception: int
     pid: int
-    opened_at: float
-
-
-class Ran(NamedTuple):
-    """A process of the app that is in the journal: the app, by its start line, or a
-    child that ended badly. A child that broke by itself already opened a report."""
-
-    process: LiteralString
-    pid: int
-    opened_at: float
-    reported: bool
 
 
 def _bookmark(*last: Json) -> Json:
@@ -75,84 +56,18 @@ class Window(NamedTuple):
         return _bookmark(*last, [self.began, self.until, *self.through])
 
 
-def _seconds(at: str, /) -> float:
-    return (datetime.fromisoformat(at) - EPOCH).total_seconds()
-
-
 def _crash(logged: Logged, app: Path, /) -> Crash | None:
     """None for a program that is not ours, and for an event out of form. A task of ours
     runs as SYSTEM, and only the account tells it from the app."""
     crash = None
     with contextlib.suppress(ValueError):
-        name, _, _, _, _, _, exception, _, pid, opened, path, *_ = logged.texts
+        name, _, _, _, _, _, exception, _, pid, _, path, *_ = logged.texts
         inside = PureWindowsPath(path).is_relative_to(app)
         if process := (IN_THE_APP if inside else ANYWHERE).get(name.lower()):
             by_task = process == "app" and logged.account == SYSTEM
-            crash = Crash(
-                logged,
-                "system" if by_task else process,
-                process == "app",
-                int(exception, 16),
-                int(pid, 16),
-                int(opened, 16) / 1e7 - FROM_1601_TO_1970_S,
-            )
+            named = "system" if by_task else process
+            crash = Crash(logged, named, int(exception, 16), int(pid, 16))
     return crash
-
-
-def _ran(line: bytes, /) -> Ran | None:
-    """Only the start line of a run has a pid of its own, and only the line of a child
-    has one next to an exit code. Its other numbers say which time limit ended it, and
-    then it opened no report. None for a line that a power cut damaged."""
-    ran = None
-    with contextlib.suppress(LookupError, TypeError, ValueError):
-        match json.loads(line):
-            case {"pid": pid, "at": at}:
-                ran = Ran("app", pid, _seconds(at), False)
-            case {
-                "process": name,
-                "at": at,
-                "numbers": {"pid": pid, "exit": code, "seconds": lived, **limit},
-            }:
-                reported = broke_by_itself(code, limit)
-                ran = Ran(CHILDREN[name], pid, _seconds(at) - lived, reported)
-            case _:
-                pass
-    return ran
-
-
-def _journaled(opening: Opening, told: Iterable[Crash], /) -> dict[int, list[Ran]]:
-    """What the journal and its copy hold of each pid of a crash of ritmelli.exe. With
-    none, they are not read."""
-    journaled = {each.pid: list[Ran]() for each in told if each.process == "app"}
-
-    def keep(lines: bytes) -> None:
-        for ran in filter(None, map(_ran, lines.splitlines())):
-            if ran.pid in journaled:
-                journaled[ran.pid].append(ran)
-
-    if journaled:
-        follow(opening.logs / FILE, opening.logs / COPY, [], opening.stopped, keep)
-    return journaled
-
-
-def _named(
-    told: Iterable[Crash], journaled: dict[int, list[Ran]], /
-) -> Iterator[Crash]:
-    """Gives each its process, down to the first that the journal may name only later.
-    Windows gives a pid again, so the process also has to open between the opening and
-    the end that Windows logged. Two can fit after the clock went back, and then one
-    that opened no report comes first: a report twice is better than none."""
-    for crash in told:
-        if crash.process == "app":
-            first, last = crash.opened_at - APART_S, crash.logged.at + APART_S
-            same = journaled[crash.pid]
-            fit = [each for each in same if first <= each.opened_at <= last]
-            if fit:
-                ran = min(fit, key=lambda each: each.reported)
-                crash = crash._replace(process=ran.process, opens=not ran.reported)
-            elif abs(time.time() - crash.logged.at) < WAIT_S:
-                return
-        yield crash
 
 
 def _resume(bookmark: Json) -> tuple[list[Json] | None, Window | None]:
@@ -174,7 +89,7 @@ def _resume(bookmark: Json) -> tuple[list[Json] | None, Window | None]:
     alive = before.last_alive
     began = alive - PULSE_S
     with contextlib.suppress(LookupError, TypeError, ValueError):
-        at = _seconds(before.start["at"])
+        at = (datetime.fromisoformat(before.start["at"]) - EPOCH).total_seconds()
         began = at if at <= alive else began
     return [], Window(began, alive + PULSE_S, [])
 
@@ -201,8 +116,8 @@ def crashes(opening: Opening, bookmark: Json, /) -> Json | Retry:
     tell it, since the clock of the PC can go back and the numbers of the log can begin
     again. A log that no longer holds it is all new. With no good bookmark, what came
     since the run before this one began is new, also what a damaged one had told: twice
-    is better than never. The oldest comes first, up to MOST or to one that waits for
-    the journal to name it, and the next read goes on from there."""
+    is better than never. The oldest comes first, up to MOST, and the next read goes on
+    from there."""
     last, window = _resume(bookmark)
     try:
         found = windows_log.events(SOURCE, CRASHED, opening.stopped)
@@ -216,14 +131,14 @@ def crashes(opening: Opening, bookmark: Json, /) -> Json | Retry:
         new = _new(chain((newest,), found), last, window)
         ours = filter(None, (_crash(each, opening.app) for each in new))
         told = deque(ours, MOST)
-        named = [*_named(reversed(told), _journaled(opening, told))]
-    except (OSError, Stopped) as error:
+    except OSError as error:
         if last or not window:
             raise
         return Retry(window.save(), error)
-    for logged, process, opens, exception, pid, _ in named:
+    for _, process, exception, pid in reversed(told):
+        opens = process in ("app", "system")
         diagnostics.crash(process, None, opens=opens, exception=exception, pid=pid)
-        last = [logged.record, logged.at]
-    if len(named) == len(told) < MOST:
-        return _bookmark(newest.record, newest.at)
-    return (window.save if window else _bookmark)(*last)
+    if len(told) == MOST:
+        end = told[0].logged
+        return (window.save if window else _bookmark)(end.record, end.at)
+    return _bookmark(newest.record, newest.at)

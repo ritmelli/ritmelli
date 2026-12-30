@@ -71,11 +71,6 @@ def broke(code: int) -> bool:
     return code < 0 or code >= NATIVE or code == RAISED
 
 
-def broke_by_itself(code: int, limit: dict[str, float]) -> bool:
-    """Whether a child broke and no time limit ended it, which is worth a report."""
-    return broke(code) and not limit
-
-
 class Child:
     """A process that the app opened. Its cause is why the app ended it: app, on
     purpose; late, past its time limit; frozen, with no output for too long; or gone,
@@ -187,7 +182,7 @@ def _tell_end(
     fault = dump.fault(code)
     diagnostics.child(
         process,
-        opens=broke_by_itself(code, limit) and fault is None,
+        opens=broke(code) and not limit and fault is None,
         seconds=seconds,
         exit=code,
         pid=child.pid,
