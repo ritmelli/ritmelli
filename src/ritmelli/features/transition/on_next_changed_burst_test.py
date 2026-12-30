@@ -12,10 +12,15 @@ from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Effect, Event, Outcome, State
 from ritmelli.kernel.command import discover
 from ritmelli.ports.clock.effects import Wait, Waited
-from ritmelli.sources.effects import Resolve, Resolved
+from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
 ITEMS = tuple(Entry(f"q{at}", f"mock:{at}", f"Song {at}") for at in range(42))
+SIMILAR = tuple(
+    Entry(f"q{at}", f"youtube:{at:011}", f"Song {at}", similar=True, pinned=True)
+    for at in range(42)
+)
 DUE = TransitionState(stage="due")
+WAITING = TransitionState(stage="waiting")
 PLAYING = State().put(PlaybackState(ONE, "playing")).put(QueueState(items=ITEMS))
 FOUND = discover(ritmelli.features)
 
@@ -34,11 +39,10 @@ def _sent(effects: Iterable[Effect], now: float, /) -> dict[str, tuple[float, Ev
 
 
 def _asked(
-    name: str, changes: Iterable[Mapping[str, object]], apart: float, /
-) -> list[str]:
+    state: State, name: str, changes: Iterable[Mapping[str, object]], apart: float, /
+) -> tuple[TransitionState, list[str]]:
     command: Any = FOUND.commands[name]
-    state, asked = PLAYING.put(DUE), list[str]()
-    coming = dict[str, tuple[float, Event]]()
+    asked, coming = list[str](), dict[str, tuple[float, Event]]()
     left = [(at * apart, command(**change)) for at, change in enumerate(changes)]
     while left or coming:
         lane = min(coming, key=lambda each: coming[each][0], default="")
@@ -53,12 +57,13 @@ def _asked(
         for event in events:
             done = FOUND.reactions["transition", type(event)](state, event)
             state = done.state
-            asked += [each.ref for each in done.effects if isinstance(each, Resolve)]
+            asked += [
+                each.ref
+                for each in done.effects
+                if isinstance(each, Resolve | PrepareAudio)
+            ]
             coming.update(_sent(done.effects, now))
-    assert state[TransitionState] == TransitionState(
-        stage="planning", qid=state[QueueState].items[0].qid
-    )
-    return asked
+    return state[TransitionState], asked
 
 
 def test_40_quick_changes_ask_for_the_first_and_last_song_and_slow_ones_for_each() -> (
@@ -66,10 +71,14 @@ def test_40_quick_changes_ask_for_the_first_and_last_song_and_slow_ones_for_each
 ):
     moves = [{"qid": f"q{at}", "to": 0} for at in range(1, 41)]
     removals = [{"qid": f"q{at}"} for at in range(40)]
-    each = [f"mock:{at}" for at in range(1, 41)]
-    for name, changes in (("move", moves), ("remove", removals)):
-        assert _asked(name, changes, 0.2) == ["mock:1", "mock:40"]
-        assert _asked(name, changes, 1.5) == each
+    planning = TransitionState(stage="planning", qid="q40")
+    waiting = PLAYING.put(QueueState(items=SIMILAR)).put(WAITING)
+    for start, left in ((PLAYING.put(DUE), planning), (waiting, WAITING)):
+        each = [item.ref for item in start[QueueState].items[1:41]]
+        for name, changes in (("move", moves), ("remove", removals)):
+            quick = _asked(start, name, changes, 0.2)
+            assert quick == (left, [each[0], each[-1]])
+            assert _asked(start, name, changes, 1.5) == (left, each)
 
 
 def test_a_change_in_the_wait_keeps_a_lookup_and_starts_the_wait_again() -> None:

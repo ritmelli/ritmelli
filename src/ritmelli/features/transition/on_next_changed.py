@@ -13,8 +13,10 @@ from ritmelli.kernel import Outcome, Result, State, on
 @on(NextChanged)
 def next_changed(state: State, _event: NextChanged, /) -> Outcome[Result]:
     transition = state[TransitionState]
-    if transition.stage not in ("due", "finding", "planning", "armed"):
-        return Outcome(state, effects=upcoming(state))
+    if transition.stage == "waiting":
+        return _before_mark(state)
+    if transition.stage in ("idle", "overlap"):
+        return Outcome(state)
     qids = [each.qid for each in state[QueueState].items]
     planned = prepared(state)
     usable = qids[:1] if planned else qids
@@ -30,3 +32,14 @@ def next_changed(state: State, _event: NextChanged, /) -> Outcome[Result]:
         return Outcome(state.put(left), effects=drop)
     found = find_next(state.put(replace(left, burst="asked")))
     return replace(found, effects=(*drop, *found.effects, quiet()))
+
+
+def _before_mark(state: State, /) -> Outcome[Result]:
+    transition, early = state[TransitionState], upcoming(state)
+    if transition.burst is not None:
+        changed = replace(transition, burst="changed")
+        return Outcome(state.put(changed), effects=(quiet(),))
+    if not early:
+        return Outcome(state)
+    asked = replace(transition, burst="asked")
+    return Outcome(state.put(asked), effects=(*early, quiet()))

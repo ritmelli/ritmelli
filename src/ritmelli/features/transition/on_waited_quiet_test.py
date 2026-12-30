@@ -1,7 +1,9 @@
 from dataclasses import replace
 
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE
+from ritmelli.features.transition.on_deck_marked_test import WAITING
 from ritmelli.features.transition.on_resolve_failed_again_test import (
     AFTER,
     CHOSEN,
@@ -11,6 +13,7 @@ from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.on_waited_test import ENDED, QUEUED
 from ritmelli.features.transition.ops.quiet import quiet
 from ritmelli.features.transition.state import TransitionState
+from ritmelli.features.transition.upcoming_test import EARLY, FIRST, SIMILAR
 from ritmelli.kernel import Outcome
 from ritmelli.ports.clock.effects import Waited
 
@@ -47,3 +50,18 @@ def test_a_connection_retry_looks_up_unless_a_change_already_waits_to() -> None:
     asked = QUEUED.put(replace(DUE, burst="asked"))
     finding = asked.put(replace(FINDING, burst="asked"))
     assert waited(asked, ENDED) == Outcome(finding, effects=(LOOKUP,))
+
+
+def test_a_second_with_no_change_before_the_mark_asks_for_the_first_song_then() -> None:
+    changed = replace(WAITING, burst="changed")
+    for status in ("playing", "paused"):
+        for items, early in (
+            ((SIMILAR, CHOSEN), (EARLY,)),
+            ((CHOSEN, SIMILAR), ()),
+            ((), ()),
+        ):
+            state = FIRST.put(PlaybackState(ONE, status)).put(QueueState(items=items))
+            ended = waited(state.put(changed), QUIET)
+            assert ended == Outcome(state.put(WAITING), effects=early)
+            asked = state.put(replace(WAITING, burst="asked"))
+            assert waited(asked, QUIET) == Outcome(state.put(WAITING))

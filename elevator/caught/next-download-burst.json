@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/transition/on_next_changed_burst_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T15:00:01+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/transition/upcoming_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T15:00:01+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "c219ec8f124e2e800fc46888b6013bdb2ab02b57093d9290222e5144cd4dc7a3"
+}
