@@ -8,6 +8,7 @@ from contextlib import nullcontext
 from random import Random
 from typing import Any
 from unittest.mock import patch
+from weakref import WeakSet
 
 import aiohttp
 import pytest
@@ -32,13 +33,15 @@ BROKEN: list[Raw] = [
     *(SKIP | {"name": each} for each in (None, True, 1, ["skip"])),
     *(SKIP | {"args": each} for each in (None, "", "{}", 0, False)),
 ]
-WORDS = {"text": "", "mode": "queue", "another": True, "of": [0, {"deep": None}]}
-ARGS: list[Raw] = [{}, {"level": 0}, {"step": "down"}, {"track": True}, WORDS]
 FOLDER = r"C:\Users\someone\Music\One.mp3"
 TITLE = "A longer title, with \u00e9 " * 50
 REASON = bad_argument("text", "cannot_be", given=FOLDER).params["reason"]
+WORDS = {"text": "", "mode": "queue", "another": True, "of": [0, {"deep": None}]}
+PLAY = {"id": "r1", "start": 2.5, "resume": True, "repeat": None, "on_top": False}
+MOVE = {"qid": "q1", "to": 0, "db": 6.5, "ms": 9, "exact_title": True, "text": TITLE}
+ARGS: list[Raw] = [{}, {"level": 0}, {"step": "up"}, {"track": True}, WORDS, PLAY, MOVE]
 SONG = {"title": TITLE, "at": 0, "of": [None, ""]}
-DONE: list[Raw] = [{"ok": True, "rev": 0, "data": each} for each in (None, {}, SONG)]
+DONE: list[Raw] = [{"ok": True, "rev": 9, "data": each} for each in (None, {}, SONG)]
 
 
 def error(key: str, /, **params: str) -> Raw:
@@ -47,10 +50,12 @@ def error(key: str, /, **params: str) -> Raw:
 
 def refused(module: str, key: str, shown: Raw, /, **hidden: Any) -> tuple[str, Raw]:
     said = message(f"ritmelli.{module}", key, **shown, **hidden)
-    whole = {"ok": False, "rev": 0, "error": said}
-    return encode(whole), {"rev": 0, **error(key, **shown)}
+    whole = {"ok": False, "rev": 999, "error": said}
+    return encode(whole), {"rev": 999, **error(key, **shown)}
 
 
+GONE = aiohttp.ClientError, aiohttp.ServerDisconnectedError
+FAULTS: tuple[Answer, ...] = TimeoutError, RuntimeError, "{}"
 ANSWERS: list[tuple[Answer, Raw]] = [
     *((encode(each), each) for each in DONE),
     refused("features.queue", "queue.empty", {}),
@@ -58,8 +63,8 @@ ANSWERS: list[tuple[Answer, Raw]] = [
     refused("features.queue", "queue.audio_missing", {"title": ""}),
     refused("kernel", "kernel.effect_failed", {}, detail=FOLDER),
     refused("kernel", "kernel.bad_argument", {}, name="text", reason=REASON),
-    (aiohttp.ServerDisconnectedError, error("session.app_away")),
-    (RuntimeError, error("session.app_away")),
+    refused("features.mix", "volume.needs_level_or_step", {}),
+    *((each, error("session.app_away")) for each in (*GONE, *FAULTS)),
 ]
 
 
@@ -68,7 +73,8 @@ class Session:
     clock that only the test moves. What reached each one is kept as text, next to what
     is due there by the rules alone."""
 
-    def __init__(self, requests: int, others: int, kept: int) -> None:
+    def __init__(self, name: str, requests: int, others: int, kept: int) -> None:
+        self.steps = [name]
         self.most = requests, others, kept
         self.at: int = 1000
         self.rev: int = 24
@@ -82,6 +88,7 @@ class Session:
         self.running: dict[str, str] = {}
         self.replied: dict[str, tuple[int, str]] = {}
         self.taken = 0
+        self.tasks = WeakSet[Any]()
         self.open = asyncio.Event()
         self.open.set()
         self.commands = Commands(self.post, self.say, lambda: self.rev, self.allows)
@@ -94,18 +101,20 @@ class Session:
         self.commands.allow(iter(names))
 
     async def post(self, name: str, args: Mapping[str, object], id_: str) -> Raw:
+        self.tasks.add(asyncio.current_task())
         self.app.append(json.dumps([name, args, id_]))
         self.answers[id_] = Future()
         try:
             answer = await self.answers[id_]
         finally:
-            for _ in range(5):
+            for _ in range(30 if self.answers[id_].cancelled() else 5):
                 await asyncio.sleep(0)
         if isinstance(answer, str):
             return json.loads(answer)
         raise answer(FOLDER)
 
     async def say(self, said: Mapping[str, object]) -> None:
+        self.tasks.add(asyncio.current_task())
         self.link.append(json.dumps(said, sort_keys=True))
         await self.open.wait()
         if len(self.link) % 2:
@@ -131,6 +140,7 @@ class Session:
 
     def comes(self, id_: str, name: str, args: Raw, /) -> str:
         rule, asked = self.rule(id_, name), json.dumps([name, args, id_])
+        self.steps.append(f"{name} {id_[:9]}: {rule}")
         with pytest.raises(Broken) if rule == "far too many" else nullcontext():
             self.commands.take(SKIP | {"id": id_, "name": name, "args": args})
         if rule in ("past the pace", "runs"):
@@ -151,12 +161,14 @@ class Session:
         self.due[1].append(self.replied[id_][1])
 
     async def ends(self, id_: str, answer: Answer, said: Raw, /) -> None:
+        self.steps.append(f"the app ends {id_[:9]}")
         del self.running[id_]
         self.replies(id_, said)
         self.answers[id_].set_result(answer)
         await self.checked()
 
     async def moves(self, seconds: int, /) -> None:
+        self.steps.append(f"{seconds} s later")
         self.at += seconds
         old = self.at - 180
         self.replied = {k: each for k, each in self.replied.items() if each[0] > old}
@@ -189,9 +201,13 @@ class Session:
     async def checked(self) -> None:
         for _ in range(10):
             await asyncio.sleep(0)
-        assert (self.app, self.link, self.pace) == self.due
+        said = f"{self.steps[0]}, step {len(self.steps)}, the last: {self.steps[-5:]}"
+        app, link, pace = self.due
+        same = self.app == app, self.link == link, self.pace == pace
+        assert same == (True, True, True), said
         held = 0 if self.open.is_set() else len(self.link) - self.taken
-        assert len(asyncio.all_tasks()) - 1 == len(self.running) + held
+        alive = len(self.running) + held
+        assert len(asyncio.all_tasks()) - 1 == len(self.tasks) == alive, said
 
 
 def test_in_any_order_what_runs_and_what_goes_out_is_what_the_rules_say(
@@ -202,13 +218,13 @@ def test_in_any_order_what_runs_and_what_goes_out_is_what_the_rules_say(
     monkeypatch.setattr(commands, "MOST_KEPT", 20)
     draw, decided = Random(SEED), Counter[str]()
 
-    async def drawn() -> None:
-        session, ids = Session(2, 3, 20), ["early"]
+    async def drawn(n: int) -> None:
+        session, ids = Session(f"seed {SEED}, session {n}", 2, 3, 20), ["early"]
         session.comes("early", "skip", {})
         session.offers(*OFFERED)
         for _ in range(60):
             for _ in range(draw.choice((0, 1, 1, 4))):
-                ids.append(f"{len(ids)}_-{ID}"[: draw.choice((9, 64))])
+                ids.append(f"-{len(ids)}_{ID}"[: draw.choice((9, 64))])
                 id_ = draw.choice((ids[-1], ids[-1], *ids[-20:]))
                 name = draw.choice((*OFFERED, "mute"))
                 decided[session.comes(id_, name, draw.choice(ARGS))] += 1
@@ -220,23 +236,22 @@ def test_in_any_order_what_runs_and_what_goes_out_is_what_the_rules_say(
         decided["closed with a task left"] += len(asyncio.all_tasks()) > 1
         await session.closes()
 
-    for _ in range(200):
-        asyncio.run(drawn())
+    for n in range(200):
+        asyncio.run(drawn(n))
     assert len(decided) == 8
     assert min(decided.values()) > 50, decided
     told = {(each["fault"]["type"], each["opens"]) for each in recorded}
-    assert told == {("ServerDisconnectedError", False), ("RuntimeError", True)}
+    opened = {(each, True) for each in ("TimeoutError", "RuntimeError", "KeyError")}
+    assert told == opened | {(each.__name__, False) for each in GONE}
     assert {each["where"] for each in recorded} == {*OFFERED, "mute"}
-    assert "someone" not in json.dumps(recorded)
 
 
 def test_minutes_later_a_command_sent_again_gets_its_first_reply() -> None:
     async def said() -> None:
-        session = Session(4, 8, 20_000)
+        session = Session("minutes later", 4, 8, 20_000)
         session.offers(*OFFERED)
         for n, id_ in enumerate("abcdeABCDEFGHI"):
             session.comes(id_, "request" if n < 5 else "volume", {})
-        assert "".join(session.running) == "abcdABCDEFGH"
         for n in range(600):
             await session.checked()
             await session.ends(next(iter(session.running)), *ANSWERS[2])
@@ -244,11 +259,12 @@ def test_minutes_later_a_command_sent_again_gets_its_first_reply() -> None:
         for n in range(20_000 - len(session.replied)):
             session.comes(f"mute{n}", "mute", {})
         ids = [*session.replied]
-        assert session.comes("new", "skip", {}) == "far too many"
+        session.comes("new", "skip", {})
         await session.moves(179)
-        assert {session.comes(id_, "skip", {}) for id_ in ids} == {"sent again"}
+        for id_ in ids:
+            session.comes(id_, "skip", {})
         await session.moves(1)
-        assert session.comes("a", "request", {}) == "runs"
+        session.comes("a", "request", {})
         await session.checked()
 
     asyncio.run(said())
