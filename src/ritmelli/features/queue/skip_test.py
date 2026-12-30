@@ -25,7 +25,7 @@ from ritmelli.features.queue.on_deck_ended import deck_ended
 from ritmelli.features.queue.on_deck_started import deck_started
 from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_resolved import resolved
-from ritmelli.features.queue.ops.keep_trying_saved_test import SAVED_AND_GONE
+from ritmelli.features.queue.ops.keep_trying_test import SAVED_AND_GONE
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.skip import Skip, Stopped
