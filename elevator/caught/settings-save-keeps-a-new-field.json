@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/storage/saves.py", "rule": "W505", "time": "2026-12-30T14:13:16+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/sources/children_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T14:18:19+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "bfd0c3dab07cba135d4f9682da44cd870d5f564c004b38de41e91fb1d4dfa313"
+  "fingerprint": "cd507549e3c29972aacae13f6b00ce2b4f90fdbc8948e278787c4d337c55f9f4"
 }

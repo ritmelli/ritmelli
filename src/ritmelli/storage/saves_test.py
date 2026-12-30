@@ -19,6 +19,7 @@ from ritmelli.storage import disk
 from ritmelli.storage.effects import AudioFile, SaveSettings, SaveShelf, SaveTurned
 from ritmelli.storage.settings import run as settings
 from ritmelli.storage.shelf import run as shelf
+from ritmelli.storage.shelf.downloaded_again_test import refuse
 from ritmelli.storage.start import load
 
 SHELF = "library/shelf.json"
@@ -47,10 +48,6 @@ def next_start(folder: Path, /) -> State:
     state = load((*FILES,), folder).state
     settings.memory[:], shelf.memory[:] = run
     return state
-
-
-def refused(*_: object, **__: object) -> None:
-    raise PermissionError(13, "held by another program")
 
 
 def test_each_failed_write_raises_and_a_file_is_unsaved_while_a_start_would_differ(
@@ -110,6 +107,7 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     disk.write(tmp_path / SHELF, held)
     load((*FILES,), tmp_path)
     monkeypatch.setattr(disk, "rewrite", full)
+    monkeypatch.setattr(Path, "read_text", refuse)
     turned: list[Event] = []
     for name, value, told in (
         ("mix.volume", 0.0, (SETTINGS, True)),
@@ -166,7 +164,7 @@ def test_what_another_program_adds_stays_and_only_a_choice_the_file_lacks_is_uns
     chosen(("mix.volume", 0.2, True), ("mix.volume", 0.5, False), (level, False, False))
     chosen((level, True, True), (level, False, False))
     disk.write(file, alone)
-    for read_text in (Path.read_text, refused):
+    for read_text in (Path.read_text, refuse):
         monkeypatch.setattr(Path, "read_text", read_text)
         chosen((level, False, True), (level, True, False))
     assert len(turned) == 8
@@ -256,7 +254,7 @@ def test_a_file_cut_unread_or_of_a_newer_version_while_the_app_is_open_is_writte
     for found in (unread[:20], unread.replace(b"1", b"2", 1), unread):
         file.write_bytes(found)
         if found == unread:
-            monkeypatch.setattr(Path, "open", refused)
+            monkeypatch.setattr(Path, "open", refuse)
         save("mix.volume", 0.5, [])
         monkeypatch.undo()
 
