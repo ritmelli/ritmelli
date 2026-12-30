@@ -13,10 +13,12 @@ from typing import Any, LiteralString
 from ritmelli import diagnostics
 from ritmelli.features.autoplay.ops.ask_album_tracks import wanted_lookups
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.stream_failed import saves_the_deck
+from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import TransitionState
-from ritmelli.kernel import Constant, Emit, Event, runs
+from ritmelli.kernel import Constant, Emit, Event, State, runs
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.sources import children, standby
 from ritmelli.sources.children import SourceFailed, SourceLate, SourceQuit
@@ -99,9 +101,23 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
         standby.prepare(effect, lambda: effect in upcoming(owner.snapshot().state))
 
 
+def _on_deck(effect: Resolve, state: State) -> bool:
+    track = state[PlaybackState].track
+    return track is not None and ref_by_video(track.ref, track.video) == effect.ref
+
+
+def _unsaved(effect: Resolve, emit: Emit) -> bool:
+    owner = getattr(emit, "__self__", None)
+    if not isinstance(owner, Keeper):
+        return True
+    state = owner.snapshot().state
+    return _on_deck(effect, state) and not saves_the_deck(state)
+
+
 def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> None:
     owner = getattr(emit, "__self__", None)
-    if not effect.similar or not isinstance(owner, Keeper):
+    chosen = not effect.similar and effect.stream_error is None
+    if chosen or not isinstance(owner, Keeper):
         return
     state = owner.snapshot().state
     if effect.lane == "transition.next":
@@ -109,17 +125,16 @@ def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> No
         finding = state[TransitionState].stage == "finding"
         if finding and items and items[0].ref == effect.ref:
             return
-    else:
-        track = state[PlaybackState].track
-        if track is not None and track.ref == effect.ref:
-            return
+    elif _on_deck(effect, state):
+        return
     raise children.NotRequested(why)
 
 
 def _retrying(effect: Resolve, emit: Emit) -> bool:
     owner = getattr(emit, "__self__", None)
     return (
-        effect.lane == "deck.load"
+        effect.similar
+        and effect.lane == "deck.load"
         and isinstance(owner, Keeper)
         and owner.snapshot().state[QueueState].retrying == effect.ref
     )
@@ -151,14 +166,20 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         name, target = children.split(effect.ref)
         ask = partial(_stream, effect, name, target, refused)
         prepared = None
-        if effect.similar and effect.attempt == 1 and name == "youtube":
+        recommended = effect.similar and effect.attempt == 1
+        if name == "youtube" and (recommended or effect.stream_error is not None):
             _wanted(effect, emit)
             stream = None
             if effect.lane == "deck.load":
                 stream = partial(ask, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
             prepared = standby.audio(
-                effect, target, wanted, stream, retrying=_retrying(effect, emit)
+                effect,
+                target,
+                wanted,
+                stream,
+                retrying=_retrying(effect, emit),
+                unsaved=None if effect.similar else partial(_unsaved, effect, emit),
             )
             if prepared is None and effect.stream_error is not None:
                 wanted(effect.stream_error)

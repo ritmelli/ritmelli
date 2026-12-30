@@ -26,6 +26,10 @@ class IdOfLinkPP(PostProcessor):
         return [], information | {"id": named}
 
 
+def _live(info: Mapping[str, Any], **_: object) -> str | None:
+    return "a live video has no end" if info.get("is_live") else None
+
+
 def _refused(error: Exception) -> bool:
     return failures.kind(error) == "bot"
 
@@ -106,6 +110,7 @@ def download(
     }
     if temporary:
         chosen["nopart"] = True
+        chosen["match_filter"] = _live
     file, kept = _save(url, chosen, temporary)
     channel = kept["channel"] or kept["uploader"]
     return {

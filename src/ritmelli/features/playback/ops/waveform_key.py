@@ -7,7 +7,9 @@ from ritmelli.storage.effects import AudioFound
 
 
 def keep_waveform(found: Resolved | AudioFound) -> bool:
-    return isinstance(found, Resolved) and found.of.similar
+    if not isinstance(found, Resolved):
+        return False
+    return found.of.similar or found.of.stream_error is not None
 
 
 def waveform_key(state: State, ref: str, /) -> str:

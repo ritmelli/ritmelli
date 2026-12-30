@@ -57,9 +57,14 @@ def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
 
 
 @pytest.mark.parametrize(
-    "track", (replace(TRACK, similar=False), replace(TRACK, ref="mock:one"))
+    "track",
+    (
+        replace(TRACK, similar=False, duration=None),
+        replace(TRACK, similar=False, ref="youtube:https://example.com/two"),
+        replace(TRACK, ref="mock:one"),
+    ),
 )
-def test_an_unrelated_stream_gets_no_temporary_download(track: Track) -> None:
+def test_a_live_or_unrelated_stream_gets_no_temporary_download(track: Track) -> None:
     deck = STATE.put(PlaybackState(track, "loading"))
     assert deck_failed(deck, DENIED).rejected is not None
 

@@ -22,7 +22,7 @@ class LoadDeck(Effect):
     `lufs` is the loudness already measured for the track, or None. Each load brings
     its own. `tag` belongs to whoever asks, the ref the loudness and the stream
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
-    them by it. `keep_waveform` also keeps the columns when a recommendation
+    them by it. `keep_waveform` also keeps the columns when a temporary download
     arrives as a complete file. With `paused`, the deck plays nothing until a
     ResumeDeck. Only cuts before `retry_before` defer the handover for a retry."""
 
