@@ -38,10 +38,15 @@ def test_a_second_with_no_change_looks_up_the_song_that_is_first_then() -> None:
 def test_the_wait_ends_with_no_lookup_when_none_is_missing() -> None:
     front = QUEUED.put(QueueState(items=(AFTER, CHOSEN)))
     armed = TransitionState(stage="armed", qid=AFTER.qid, burst="changed")
+    planning = replace(armed, stage="planning")
     for queued, before in (
         (QUEUED, replace(DUE, burst="asked")),
         (front, replace(FINDING, qid=AFTER.qid, burst="changed")),
         (front, armed),
+        (QUEUED, armed),
+        (front, planning),
+        (QUEUED, planning),
+        (front, TransitionState(burst="changed")),
     ):
         state = queued.put(before)
         left = replace(before, burst=None)

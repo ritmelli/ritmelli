@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/transition/on_next_changed_burst_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T15:00:01+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/features/transition/upcoming_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T15:00:01+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "249511f852d5cf4bc4a4af7076790e9e96026a113c56b3f97ac1dd2ef5d51d64"
+  "fingerprint": "8f71712ca0888ccbd8739e8f3abfee4faf0c1d5c6f73ce697c89d3fb58255fc6"
 }
