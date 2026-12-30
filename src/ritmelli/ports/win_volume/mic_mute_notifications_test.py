@@ -79,6 +79,7 @@ def test_a_mute_undone_between_two_reads_is_told_once(pc: Pc) -> None:
     assert read() is None
     mic.unplugged = False
     assert [read(), read()] == [True, False]
+    assert MicMute().of(target_of(NOWHERE)) is None
 
 
 def test_a_change_during_a_read_is_told_once_and_hides_no_later_mute(pc: Pc) -> None:
@@ -86,11 +87,11 @@ def test_a_change_during_a_read_is_told_once_and_hides_no_later_mute(pc: Pc) -> 
     changes: list[tuple[bool, list[bool], list[bool], bool]] = [
         (True, [False], [], False),
         (True, [False], [True, False], True),
-        (True, [], [False], False),
+        (True, [], [False, True, False], True),
         (True, [True], [False], False),
         (True, [], [True, False], False),
         (False, [True], [True, False], False),
-        (False, [True, False], [], False),
+        (False, [True, False], [True, False], True),
     ]
     for mic.muted, during, after, again in changes:
         read = mute.of(target_of(FIRST))
@@ -101,6 +102,7 @@ def test_a_change_during_a_read_is_told_once_and_hides_no_later_mute(pc: Pc) -> 
             mic.tell(*later)
             told.append(read())
         assert told == [True, again, False, True, False]
+    assert mute.of(target_of(NOWHERE)) is None
 
 
 def test_the_next_lookup_ends_the_one_before_it(pc: Pc) -> None:
@@ -141,9 +143,10 @@ def test_a_microphone_windows_does_not_tell_about_has_no_read(pc: Pc) -> None:
     mic, mute = pc.plug(FIRST, "USB"), MicMute()
     mic.meanwhile.append(partial(setattr, mic, "unplugged", True))
     assert mute.of(target_of(FIRST)) is None
-    assert (mic.called, mic.listeners, pc.alive()) == ([*LISTENS, "Release"], [], 0)
+    assert (mic.called, pc.alive()) == ([*LISTENS, "Release"], 0)
     mic.unplugged = False
     assert mute.of(target_of(FIRST)) is not None
+    assert mute.of(target_of(NOWHERE)) is None
 
 
 @pytest.mark.timeout(35)

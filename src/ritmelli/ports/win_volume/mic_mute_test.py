@@ -45,6 +45,9 @@ class Mic:
         self.called.append(method)
         self.threads.add(threading.get_ident())
 
+    def released(self) -> None:
+        self.log("Release")
+
     def reached(self, method: str) -> None:
         from comtypes import ReturnHRESULT
 
@@ -59,9 +62,9 @@ class Mic:
 
         def told() -> None:
             for self.muted in states:
-                notice = sdk_callback()[0](muted=self.muted, volume=0.5, channels=1)
+                notification = sdk_callback()[0](muted=self.muted)
                 for listener in self.listeners:
-                    listener.OnNotify(notice)
+                    listener.OnNotify(notification)
 
         thread = threading.Thread(target=told)
         thread.start()
@@ -103,7 +106,7 @@ def sdk_callback() -> tuple[type[Any], type[Any]]:
 
     from comtypes import GUID, STDMETHOD, IUnknown
 
-    class Notice(Structure):
+    class Notification(Structure):
         _fields_ = [
             ("context", GUID),
             ("muted", c_int),
@@ -112,9 +115,9 @@ def sdk_callback() -> tuple[type[Any], type[Any]]:
             ("volumes", c_float * 1),
         ]
 
-    methods = [STDMETHOD(HRESULT, "OnNotify", [POINTER(Notice)])]
+    methods = [STDMETHOD(HRESULT, "OnNotify", [POINTER(Notification)])]
     named = {"_iid_": GUID(CALLBACK), "_methods_": methods}
-    return Notice, type("SdkCallback", (IUnknown,), named)
+    return Notification, type("SdkCallback", (IUnknown,), named)
 
 
 def sdk_volume() -> type[Any]:
@@ -159,11 +162,11 @@ def plugged(monkeypatch: pytest.MonkeyPatch) -> Pc:
 
         def Activate(self, iid: Any, context: int, params: int | None) -> Any:
             self.mic.reached("Activate")
-            self.gone = self.mic.log
+            self.gone = self.mic.released
             return self.QueryInterface(comtypes.IUnknown)
 
         def _final_release_(self) -> None:
-            self.gone("Release")
+            self.gone()
 
     for name in SDK_TABLE:
         setattr(Endpoint, name, slot(name))
@@ -183,10 +186,9 @@ def plugged(monkeypatch: pytest.MonkeyPatch) -> Pc:
 
 @pytest.fixture
 def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
-    """The last lookup of a scenario listens until the thread looks up again."""
+    """The thread of pytest goes on, so a scenario ends its last lookup with another."""
     windows = plugged(monkeypatch)
     yield windows
-    run.MicMute().of(target_of(NOWHERE))
     assert windows.alive() == 0
 
 
@@ -202,6 +204,7 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     mic.unplugged = True
     assert read() is None
     assert other.called == []
+    assert run.MicMute().of(target_of(NOWHERE)) is None
 
 
 def test_the_mute_is_read_only_on_a_bus_of_known_delay(pc: Pc) -> None:
@@ -223,6 +226,7 @@ def test_no_mute_is_read_while_two_microphones_have_the_target(pc: Pc) -> None:
         pc.mics.remove(both[1])
         assert mute.of(target) is not None
         pc.mics.clear()
+        assert mute.of(target) is None
 
 
 def test_a_lookup_windows_fails_finds_no_mute_and_the_next_one_does(
@@ -262,6 +266,7 @@ def test_a_lookup_windows_fails_finds_no_mute_and_the_next_one_does(
         looked_up.append((failed, mute.of(target_of(FIRST)) is not None))
     assert looked_up == [(None, True)] * len(failures)
     assert log == ["enter", *["create"] * 6]
+    assert mute.of(target_of(NOWHERE)) is None
 
 
 def test_an_error_of_the_program_is_not_taken_for_one_of_windows(

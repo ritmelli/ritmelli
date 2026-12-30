@@ -70,7 +70,7 @@ def core_audio() -> SimpleNamespace:
     class PropVariant(Structure):
         _fields_ = [("head", c_uint64), ("text", c_wchar_p), ("tail", c_void_p)]
 
-    class Notice(Structure):
+    class Notification(Structure):
         _fields_ = [("context", GUID), ("muted", c_int)]
 
     made: dict[str, Any] = {}
@@ -112,7 +112,7 @@ def core_audio() -> SimpleNamespace:
     callback = interface(
         "IAudioEndpointVolumeCallback",
         "{657804FA-D6AD-4496-8A60-352752AF4F89}",
-        COMMETHOD([], HRESULT, "OnNotify", ([], POINTER(Notice))),
+        COMMETHOD([], HRESULT, "OnNotify", ([], POINTER(Notification))),
     )
     interface(
         "IAudioEndpointVolume",
@@ -132,19 +132,19 @@ def core_audio() -> SimpleNamespace:
         method("GetMute", gives=c_int),
     )
 
-    class MuteNotices(COMObject):
+    class MuteNotifications(COMObject):
         _com_interfaces_: ClassVar[list[Any]] = [callback]
 
         def __init__(self) -> None:
             self.states = deque[int]()
 
-        def OnNotify(self, notice: Any) -> None:
-            self.states.append(notice[0].muted)
+        def OnNotify(self, notification: Any) -> None:
+            self.states.append(notification[0].muted)
 
     described = GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}")
     return SimpleNamespace(
         **made,
-        MuteNotices=MuteNotices,
+        MuteNotifications=MuteNotifications,
         friendly_name=PropertyKey(described, 14),
         bus=PropertyKey(described, 24),
     )
@@ -253,9 +253,9 @@ class _Listening:
     change on a thread of its own, which only queues it: the read does the rest."""
 
     def __init__(self, endpoint: Any) -> None:
-        self._endpoint, self._notices = endpoint, core_audio().MuteNotices()
+        self._endpoint, self._notifications = endpoint, core_audio().MuteNotifications()
         self._muted = False
-        endpoint.RegisterControlChangeNotify(self._notices)
+        endpoint.RegisterControlChangeNotify(self._notifications)
         self._thread = get_ident()
 
     def read(self) -> bool | None:
@@ -264,7 +264,7 @@ class _Listening:
         now = _unless_windows_fails(lambda: bool(self._endpoint.GetMute()))
         if now is None:
             return None
-        waiting = self._notices.states
+        waiting = self._notifications.states
         told: list[int] = [waiting.popleft() for _ in range(len(waiting))]
         began = any(b and not a for a, b in pairwise([self._muted, *told]))
         self._muted = [now, *told][-1]
@@ -278,7 +278,7 @@ class _Listening:
             return
         self._thread, endpoint = None, self._endpoint
         _unless_windows_fails(
-            lambda: endpoint.UnregisterControlChangeNotify(self._notices)
+            lambda: endpoint.UnregisterControlChangeNotify(self._notifications)
         )
         endpoint.Release()
         c_void_p.from_buffer(endpoint).value = None
