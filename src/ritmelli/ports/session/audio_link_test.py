@@ -135,6 +135,7 @@ def test_each_message_leaves_whole_on_its_turn(waited: list[object]) -> None:
 
     played(said, 3605)
     assert 0 < audio_link.SEND_EVERY_S < LIMITS["audio_time_every_ms"] / 1000
+    assert audio_link.HEARTBEAT_S == LIMITS["heartbeat_s"]
 
 
 def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_resume(
