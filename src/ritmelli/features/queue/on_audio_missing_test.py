@@ -47,8 +47,10 @@ def test_a_record_of_a_video_whose_file_is_gone_plays_from_its_stream(
 ) -> None:
     track = Track("shelf:R2", "Mine", 181.0, "Channel", similar=similar)
     deck = PlaybackState(track, "loading", anchor=Anchor(0, 42.0), starting=True)
-    start, ref = State().put(LibraryState(shelf=(TWO,))), "youtube:AbcdefghijK"
+    library = LibraryState(shelf=(TWO,), listen_ref="shelf:R2")
+    start, ref = State().put(library), "youtube:AbcdefghijK"
     streamed = replace(deck, track=replace(track, ref=ref))
+    heard = start.put(replace(library, listen_ref=ref))
     assert audio_missing(start.put(deck), MISSING) == Outcome(
-        start.put(streamed), reply_on=Resolve(ref, lane="deck.load", similar=similar)
+        heard.put(streamed), reply_on=Resolve(ref, lane="deck.load", similar=similar)
     )
