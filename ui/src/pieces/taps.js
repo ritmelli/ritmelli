@@ -5,7 +5,7 @@ const MOST_TAPS = 10;
  * by the item, which `attribute` names, and by action, so a redraw of the same item keeps its tap. WebKit reports a tap
  * as a mouse click, so remember which pointer lifted; a mouse can click before pointerup while another of its buttons
  * is down.
- * A real mouse needs no check where a change draws the buttons again, as its click needs the same one at both ends. With
+ * A real mouse needs no check where each item has buttons of its own, as its click needs the same one at both ends. With
  * `mouse` its press is checked too, for buttons that stay in place and take another item.
  * @param {HTMLElement} root
  * @param {string} attribute
