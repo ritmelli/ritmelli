@@ -242,8 +242,10 @@ def test_a_crash_says_which_program_it_was_and_a_task_apart(pc: PC) -> None:
     for name in ("ffmpeg.exe", "deno.exe", "notepad.exe"):
         pc.crash("3", T, name, APP, folder=rf"{APP}\_internal\bin".upper())
         pc.crash("4", T, name, APP, folder=f"{APP}2")
+    pc.crash("5", NOW, "ritmelli.exe", account=SY)
     named = [("app", 1, True)] * 2 + [("system", 1, True), ("filter", 2, False)]
-    assert pc.turn() == [*named, ("ffmpeg", 3, False), ("deno", 3, False)]
+    named += [("ffmpeg", 3, False), ("deno", 3, False), ("system", 5, True)]
+    assert pc.turn() == named
 
 
 def test_no_event_text_gets_out(pc: PC, capsys: pytest.CaptureFixture[str]) -> None:
