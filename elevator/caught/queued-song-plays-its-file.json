@@ -7,7 +7,8 @@
     {"file": "zz_plants.py", "rule": "I001", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
     {"file": "zz_plants.py", "rule": "E702", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
     {"file": "zz_plants.py", "rule": "E741", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
-    {"file": "zz_plants.py", "rule": "uv run ruff format --check", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff format"}
+    {"file": "zz_plants.py", "rule": "uv run ruff format --check", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/queue/skip_test.py", "rule": "uv run python tools/check_layout.py", "time": "2026-12-30T14:28:31+00:00", "tool": "python tools/check_layout.py"}
   ],
-  "fingerprint": "d507b8161df9784918f00e955c9729dcea589dddaa6a03d3d8298fbea73254e8"
+  "fingerprint": "bba78df02df78a4a8bcd5745ebe9c785569eb3f2a2a0d80a283a28730487e2f4"
 }
