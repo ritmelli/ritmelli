@@ -70,12 +70,13 @@ def test_a_song_starts_with_its_first_audio_and_later_plays_from_the_same_downlo
     assert len(calls) == 1
 
 
-def test_a_song_of_a_link_that_was_cut_midway_waits_for_the_whole_file(
+def test_a_link_cut_midway_waits_for_the_whole_file_beside_a_later_save(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = delayed(monkeypatch)
     deck = replace(LOADING, backup=(WHOLE,))
-    state = State().put(deck).put(QueueState(retrying=REF, retries=1))
+    state = SAVING.put(deck).put(QueueState(retrying=REF, retries=1))
+    standby.prepare(EARLY, lambda: True)
     keeper = Recording(discover(ritmelli.features), {}, state)
     files: list[Path] = []
 

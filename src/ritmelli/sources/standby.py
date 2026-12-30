@@ -143,11 +143,6 @@ def _download(target: str, timeout: float) -> Pending:
     return pending
 
 
-def _failed(pending: Pending) -> bool:
-    ended = pending.answer.done()
-    return ended and isinstance(pending.answer.result(), children.SourceFailed)
-
-
 def _pending(
     effect: Resolve,
     target: str,
@@ -167,9 +162,10 @@ def _pending(
         if effect.stream_error is not None and not requested:
             return kept.get(effect.ref)
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
-        if saved and requested and _failed(saved):
-            saved.folder.cleanup()
-            saved = None
+        if saved and requested and saved.answer.done():
+            if isinstance(saved.answer.result(), children.SourceFailed):
+                saved.folder.cleanup()
+                saved = None
         pending = saved or _download(target, timeout)
         if saved and effect.lane == "deck.load":
             pending = Pending(saved.folder, saved.answer, saved.ready, saved.life)
@@ -282,7 +278,7 @@ def audio(
     refused = None
     found = None
     try:
-        first = wanted if effect.stream_error and not effect.similar else None
+        first = None if effect.similar else wanted
         download = _pending(effect, target, timeout, retrying, first)
         if download is None:
             return None

@@ -102,13 +102,12 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
 
 
 def _on_deck(effect: Resolve, state: State) -> bool:
-    deck = state[PlaybackState]
-    track = deck.track
+    track = state[PlaybackState].track
     if track is None or ref_by_video(track.ref, track.video) != effect.ref:
         return False
     if effect.similar:
         return True
-    waits = any(each is effect for each in deck.backup)
+    waits = any(each is effect for each in state[PlaybackState].backup)
     return waits and (effect.ref in standby.kept or not saving(state, track.ref))
 
 
