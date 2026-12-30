@@ -75,32 +75,49 @@ def watched(step: Callable[..., None], folder_there: list[bool]) -> Callable[...
     return watching
 
 
-def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_attested(
+def new_child(
+    monkeypatch: pytest.MonkeyPatch, answer: Callable[[str], object], *visitors: str
+) -> list[str]:
+    """What the child asks YouTube with: a visitor, or `usual` for the usual stream."""
+    asked: list[str] = []
+
+    def by_stream(options: dict[str, Any]) -> object:
+        fast = options.get("extractor_args")
+        asked.extend(fast["youtube"]["visitor_data"] if fast else ["usual"])
+        return answer(asked[-1])
+
+    monkeypatch.setattr(address, "breaker", 0)
+    plant_music(monkeypatch, *(FakeMusic(visitor, {}) for visitor in visitors))
+    plant_youtube_dl(monkeypatch, {WATCH: by_stream})
+    return asked
+
+
+def test_a_refusal_holds_in_every_child_until_edge_attests_a_new_visitor(
     monkeypatch: pytest.MonkeyPatch, attested_apart: Begun
 ) -> None:
-    monkeypatch.setattr(address, "breaker", 0)
+    now = [2_000_000_000.0]
+    monkeypatch.setattr(attested, "clock", lambda: now[0])
     monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
-    plant_music(monkeypatch, FakeMusic("visitor-1", {}))
-    trusted = {"attested-1"}
+    monkeypatch.setattr(attested, "run", edge_run([], PAGE, PLAYED))
+    answers = {"usual": USUAL, "visitor-1": NOT_A_BOT}
 
-    def by_visitor(options: dict[str, Any]) -> object:
-        if "extractor_args" not in options:
-            return USUAL
-        asked = options["extractor_args"]["youtube"]["visitor_data"]
-        return FAST if set(asked) & trusted else NOT_A_BOT
+    def answer(asked: str) -> object:
+        return answers.get(asked, FAST)
 
-    made = plant_youtube_dl(monkeypatch, {WATCH: by_visitor})
+    first = new_child(monkeypatch, answer, "visitor-1")
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    assert (len(attested_apart), kept()["running"]) == (1, True)
-    plant("attested-1", attested.clock())
-    monkeypatch.setattr(address, "breaker", 0)
+    second = new_child(monkeypatch, answer, "visitor-2")
+    assert address.resolve(VIDEO)["stream"] == USUAL["url"]
+    [attestation] = attested_apart
+    assert kept()["running"]
+    attestation()
     assert address.resolve(VIDEO)["stream"] == FAST["url"]
-    fast = made[-1].options["extractor_args"]["youtube"]
-    assert fast["visitor_data"] == ["attested-1"]
-    trusted.clear()
-    monkeypatch.setattr(address, "breaker", 0)
-    assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    assert kept() == {"visitor": None, "at": 0.0, "running": False}
+    third = new_child(monkeypatch, answer, "visitor-3")
+    address.resolve(VIDEO)
+    now[0] += 2400
+    address.resolve(VIDEO)
+    assert (first, second) == (["visitor-1", "usual"], ["usual", "attested-1"])
+    assert third == ["attested-1", "visitor-3"]
 
 
 def test_an_attestation_keeps_the_visitor_only_when_the_player_sent_its_attestation(
@@ -192,7 +209,7 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
         monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
         begun[-1]()
     assert attested.visitor() == "attested-1"
-    attested.forget("attested-0")
+    attested.refuse("attested-0", True)
     assert attested.visitor() == "attested-1"
     now[0] += 2400.0
     assert attested.visitor() is None
@@ -232,17 +249,14 @@ def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file
     def held(_: object, __: object) -> None:
         raise PermissionError(13, "the file is open in another process")
 
-    plant("attested-1", attested.clock())
     monkeypatch.setattr(attested.disk, "TRIES", 1)
     monkeypatch.setattr(attested.os, "replace", held)
-    attested.forget("attested-1")
     plant(None, 0.0)
     attested.refresh()
     names = sorted(path.name for path in tmp_path.iterdir())
     assert names == ["plain", "visitor.json", "x86"]
     monkeypatch.setattr(attested.os, "replace", swap)
     attested.place.write_text("{", encoding="utf-8")
-    attested.forget("attested-1")
     attested.refresh()
     assert (attested_apart, attested.visitor()) == ([], None)
     assert attested.place.read_text(encoding="utf-8") == "{"

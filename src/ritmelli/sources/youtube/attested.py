@@ -5,9 +5,12 @@ then plays with Chrome in place of HeadlessChrome. Every child shares it through
 file, since a child lives at most an hour. A thread attests, since a child answers one
 request after the other; one a killed child left running starts again past TIMEOUT.
 Each one that ends tells how, and a child that can start none, with no Edge or no use
-of the file, tells that once."""
+of the file, tells that once. A "not a bot" to the fast stream holds in every child
+until Edge attests a new visitor, or for HOLD. Each refused visitor is an empty file of
+its own, dated by the refusal, so no child writes over what another one saved."""
 
 import contextlib
+import hashlib
 import os
 import re
 import shutil
@@ -33,10 +36,12 @@ EDGE = Path("Microsoft", "Edge", "Application", "msedge.exe")
 HEADLESS = ("--headless=new", "--no-first-run", "--dump-dom")
 PROGRAM_FOLDERS = ("ProgramFiles(x86)", "ProgramFiles")
 FOLDER_PREFIX = "ritmelli-edge-"
+REFUSED = "ritmelli-youtube-refused"
 BUDGET = Constant(20000, "ms", why="Edge attested within it on the owner's PC.")
 TIMEOUT = Constant(60, "s", why="The slowest attestation took 6.4 s on the owner's PC.")
 TRUST = Constant(2400, "s", why="An attested visitor still passed 54 min later.")
-RETRY = Constant(600, "s", why="Where the attestation fails, Edge runs once in it.")
+RETRY = Constant(600, "s", why="With no visitor YouTube takes, Edge runs once in it.")
+HOLD = Constant(3600, "s", why="With no Edge, only time ends a refusal.")
 
 place = Path(tempfile.gettempdir()) / "ritmelli-youtube-visitor.json"
 clock = time.time
@@ -75,12 +80,49 @@ def edge() -> Path | None:
     return next((program for program in programs if program.is_file()), None)
 
 
+def _mark(asked: str | None) -> Path:
+    """Each child gets another visitor of YouTube Music: they share the mark of None."""
+    name = "music" if asked is None else hashlib.sha256(asked.encode()).hexdigest()
+    return place.with_name(REFUSED) / name
+
+
+def _refusals() -> set[Path]:
+    with contextlib.suppress(OSError):
+        marks = list(place.with_name(REFUSED).iterdir())
+        return {mark for mark in marks if abs(clock() - mark.stat().st_mtime) < HOLD}
+    return set()
+
+
+def _drop_refusals(attested: str) -> None:
+    with contextlib.suppress(OSError):
+        for mark in place.with_name(REFUSED).iterdir():
+            if mark != _mark(attested):
+                mark.unlink()
+
+
 def visitor() -> str | None:
     kept = _read()
     if isinstance(kept, disk.Unreadable):
         return None
     found, at, _ = kept
-    return found if clock() - at < TRUST else None
+    usable = clock() - at < TRUST and _mark(found) not in _refusals()
+    return found if usable else None
+
+
+def refused() -> bool:
+    return bool(_refusals()) and visitor() is None
+
+
+def refuse(asked: str | None, trusted: bool) -> bool:
+    """Whether the refusal was saved, for every child to see."""
+    mark, now = _mark(asked if trusted else None), clock()
+    try:
+        mark.parent.mkdir(exist_ok=True)
+        mark.touch()
+        os.utime(mark, (now, now))
+    except OSError:
+        return False
+    return True
 
 
 def _sweep() -> None:
@@ -131,7 +173,9 @@ def attest(program: Path) -> None:
         except OSError:
             found, code = None, "youtube.attest_not_run"
         if found is not None:
-            if not _write(found, clock(), running=False):
+            if _write(found, clock(), running=False):
+                _drop_refusals(found)
+            else:
                 code = "youtube.attest_file_held"
         elif visitor() is None:
             _write(None, clock(), running=False)
@@ -152,16 +196,11 @@ def refresh() -> None:
     kept = _read()
     if not isinstance(kept, disk.Unreadable):
         found, at, running = kept
-        wait = TIMEOUT if running else TRUST if found is not None else RETRY
+        lasting = found is not None and _mark(found) not in _refusals()
+        wait = TIMEOUT if running else TRUST if lasting else RETRY
         if clock() - at < wait:
             return
         if _write(None, clock(), running=True):
             start(lambda: attest(program))
             return
     _tell_once("youtube.attest_file_held")
-
-
-def forget(asked: str | None) -> None:
-    kept = _read()
-    if asked is not None and not isinstance(kept, disk.Unreadable) and asked == kept[0]:
-        _write(None, 0.0, running=False)

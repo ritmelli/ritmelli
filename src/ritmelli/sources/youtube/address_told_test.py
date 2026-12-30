@@ -46,7 +46,7 @@ def test_the_fast_stream_is_told_with_the_visitor_it_sent_though_dropped_or_with
 
     def dropped_once_read() -> str | None:
         visitor = read()
-        attested.forget(visitor)
+        plant(None, 0.0)
         return visitor
 
     monkeypatch.setattr(attested, "visitor", dropped_once_read)
