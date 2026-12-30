@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.features.autoplay.ops.ask_similar import ask_similar
@@ -32,3 +34,14 @@ def test_the_base_is_asked_until_it_answers_then_the_last_similar_track_once(
     assert asked == tuple(
         FindSimilar(each, 50, 60.0, 600.0, lane=lane) for each in radios
     )
+
+
+def test_a_link_asks_no_radio_while_it_loads_until_its_title_comes() -> None:
+    link = Track("youtube:linked00001", "https://youtu.be/linked00001")
+    loads = PlaybackState(link, "loading", starting=True)
+    named = replace(loads, track=replace(link, title="Linked"))
+    start = State().put(AutoplayState(found_of=link.ref))
+    plays, empty = replace(loads, starting=False), replace(loads, track=None)
+    decks = (loads, named, plays, empty)
+    asks = [ask_similar(start.put(each)).effects != () for each in decks]
+    assert asks == [False, True, True, True]

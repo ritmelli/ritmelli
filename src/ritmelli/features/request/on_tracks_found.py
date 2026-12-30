@@ -1,6 +1,6 @@
 import re
 import unicodedata
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from ritmelli.features.autoplay.ops.ask_album_tracks import ask_album_tracks
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
@@ -11,8 +11,7 @@ from ritmelli.features.playback.ops.resumed import resumed
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.next_changed import next_changed
-from ritmelli.features.queue.ops.numbered import numbered
-from ritmelli.features.queue.ops.place import after_chosen, place
+from ritmelli.features.queue.ops.place_chosen import place_chosen
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.too_long import too_long
@@ -20,7 +19,6 @@ from ritmelli.features.queue.ops.track_video import track_video
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.ops.forget_swapped import forget_swapped
-from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Constant, Outcome, Rejected, Result, State, on
 from ritmelli.sources.effects import Hit, SongsFound, TracksFound
 
@@ -96,19 +94,6 @@ def _asked(state: State, track: Track, title: str, /) -> Outcome[Requested]:
     return Outcome(state, events=(asked,), result=said)
 
 
-def _placed(state: State, entry: Entry, old: Entry | None, /) -> tuple[State, int]:
-    if old is None:
-        return place(*numbered(state, entry), False)
-    before, entry = state[QueueState], replace(entry, qid=old.qid)
-    placed, at = place(state, entry, False)
-    queue, was = placed[QueueState], before.items.index(old)
-    items = tuple(each for each in queue.items if each != old)
-    order = tuple(dict.fromkeys(queue.built_order))
-    if was < after_chosen(before):
-        at, items = was, (*before.items[:was], entry, *before.items[was + 1 :])
-    return placed.put(replace(queue, items=items, built_order=order)), at
-
-
 def _added(
     state: State, track: Track, now: bool, old: Entry | None, /
 ) -> Outcome[Requested]:
@@ -117,12 +102,10 @@ def _added(
     if now or state[PlaybackState].status in ("idle", "ended"):
         taken = take(state, old.qid) if old else None
         return _asked(taken[0] if taken else state, track, track.title)
-    placed, at = _placed(state, entry_of(track), old)
+    placed, at = place_chosen(state, entry_of(track), False)
     ordered = order_by_tempo(placed)
     said = Requested("queued", track.title, at + 1)
-    was_first = state[QueueState].items[:1] == (old,)
-    swapped = (NextChanged(),) if was_first else ()
-    events = (*swapped, *next_changed(state, ordered.state), TempoAsked())
+    events = (*next_changed(state, ordered.state), TempoAsked())
     events = (*events, *ask_album_tracks(ordered))
     left = forget_swapped(state, ordered.state)
     return Outcome(left.state, left.effects, events, said)
