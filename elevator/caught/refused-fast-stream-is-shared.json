@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/sources/youtube/attested_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T18:09:27+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "797071fe448be65db5d60b7cbb32c11848eea11abfee5a0f32dfcfbd66a73314"
+  "fingerprint": "19090e4220d8d350c03ac21d853afc5672a46ea9b9a4571e7ff58543f80a7b10"
 }

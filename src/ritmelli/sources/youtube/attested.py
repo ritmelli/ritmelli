@@ -5,13 +5,14 @@ then plays with Chrome in place of HeadlessChrome. Every child shares it through
 file, since a child lives at most an hour. A thread attests, since a child answers one
 request after the other; one a killed child left running starts again past TIMEOUT.
 Each one that ends tells how, and a child that can start none, with no Edge or no use
-of the file, tells that once. A "not a bot" to the fast stream holds in every child
+of the file, tells that once. A "not a bot" puts the fast stream last in every child
 until Edge attests a new visitor, or for HOLD. A refusal is an empty file, dated by it:
-each visitor that Edge attested has its own, and those of YouTube Music share one, so no
-child writes over the refusal of another visitor."""
+each visitor that Edge attested has its own and, at any date, is not sent again. Those
+of YouTube Music share one."""
 
 import contextlib
 import hashlib
+import math
 import os
 import re
 import shutil
@@ -42,7 +43,7 @@ BUDGET = Constant(20000, "ms", why="Edge attested within it on the owner's PC.")
 TIMEOUT = Constant(60, "s", why="The slowest attestation took 6.4 s on the owner's PC.")
 TRUST = Constant(2400, "s", why="An attested visitor still passed 54 min later.")
 RETRY = Constant(600, "s", why="With no visitor YouTube takes, Edge runs once in it.")
-HOLD = Constant(3600, "s", why="With no Edge, only time ends a refusal.")
+HOLD = Constant(3600, "s", why="With no Edge, only time puts the fast stream first.")
 
 place = Path(tempfile.gettempdir()) / "ritmelli-youtube-visitor.json"
 clock = time.time
@@ -87,11 +88,18 @@ def _refusal(asked: str | None) -> Path:
     return place.with_name(REFUSED) / name
 
 
-def _refusals() -> set[Path]:
+def _refusals() -> list[Path]:
     with contextlib.suppress(OSError):
-        saved = list(place.with_name(REFUSED).iterdir())
-        return {each for each in saved if abs(clock() - each.stat().st_mtime) < HOLD}
-    return set()
+        return list(place.with_name(REFUSED).iterdir())
+    return []
+
+
+def _holds(refusal: Path, most: float = math.inf) -> bool:
+    """One that is there and cannot be read holds: a song still asks both streams."""
+    try:
+        return abs(clock() - refusal.stat().st_mtime) < most
+    except OSError as error:
+        return not isinstance(error, FileNotFoundError)
 
 
 def visitor() -> str | None:
@@ -99,22 +107,22 @@ def visitor() -> str | None:
     if isinstance(kept, disk.Unreadable):
         return None
     found, at, _ = kept
-    usable = clock() - at < TRUST and _refusal(found) not in _refusals()
-    return found if usable else None
+    if not clock() - at < TRUST or _holds(_refusal(found)):
+        return None
+    return found if _read() == kept else visitor()
 
 
 def refused() -> bool:
-    return bool(_refusals()) and visitor() is None
+    return any(_holds(each, HOLD) for each in _refusals()) and visitor() is None
 
 
 def refuse(asked: str | None, trusted: bool) -> bool:
-    """Whether the refusal was saved, for every child to see. One that is gone before it
-    is dated was saved: only a new visitor drops it."""
+    """Whether every child sees it, or saw it until a new visitor ended it."""
     refusal, now = _refusal(asked if trusted else None), clock()
     try:
         refusal.parent.mkdir(exist_ok=True)
+        refusal.touch()
         with contextlib.suppress(FileNotFoundError):
-            refusal.touch()
             os.utime(refusal, (now, now))
     except OSError:
         return False
@@ -169,8 +177,11 @@ def attest(program: Path) -> None:
         except OSError:
             found, code = None, "youtube.attest_not_run"
         if found is not None:
+            ended = _refusals()
             if _write(found, clock(), running=False):
-                shutil.rmtree(place.with_name(REFUSED), ignore_errors=True)
+                for refusal in ended:
+                    with contextlib.suppress(OSError):
+                        refusal.unlink()
             else:
                 code = "youtube.attest_file_held"
         elif visitor() is None:

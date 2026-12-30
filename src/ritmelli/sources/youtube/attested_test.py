@@ -108,9 +108,8 @@ def test_a_refusal_holds_in_every_child_until_edge_attests_a_new_visitor(
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
     second = new_child(monkeypatch, answer, "visitor-2")
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    [attestation] = attested_apart
-    assert kept()["running"]
-    attestation()
+    assert (len(attested_apart), kept()["running"]) == (1, True)
+    attested_apart.pop()()
     assert address.resolve(VIDEO)["stream"] == FAST["url"]
     third = new_child(monkeypatch, answer, "visitor-3")
     address.resolve(VIDEO)
@@ -208,10 +207,12 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
         assert len(begun) == started + 1
         monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
         begun[-1]()
+    old = iter([kept() | {"visitor": "attested-0"}])
+    monkeypatch.setattr(attested.disk, "read", lambda _="": next(old, None) or kept())
     assert attested.visitor() == "attested-1"
     now[0] += 2400.0
     assert attested.visitor() is None
-    for wrong in ({"visitor": 1}, {"at": "x"}, {"running": 1}):
+    for wrong in ({"at": float("nan")}, {"visitor": 1}, {"at": "x"}, {"running": 1}):
         shaped = {"visitor": "v", "at": now[0], "running": False} | wrong
         attested.place.write_text(json.dumps(shaped), encoding="utf-8")
         assert attested.visitor() is None
