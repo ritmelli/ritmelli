@@ -126,7 +126,9 @@
    takes a touch as tall as the keys of a row, and that of Autoplay stays under Shuffle and Repeat. It belongs to the
    switch and covers the word too: Chrome gives a touch on a layer of the label to a button near it. So the switch has
    no position of its own, and its pin lies in the flow, in the same place. */
-[data-role="phone"] #queue > .scroll { display: contents; }
+:is([data-role="phone"], [data-role="remote"]) #queue > .scroll { display: contents; }
+/* A list that shows nothing would still take a gap over the line that says the queue is empty. */
+[data-role="remote"] #queue ol:not(:has(> :not([hidden]))) { display: none; }
 [data-role="phone"] #queue { display: flex; flex-direction: column; gap: 10px; line-height: normal; }
 [data-role="phone"] #queue header { flex-wrap: wrap; padding: 0; }
 [data-role="phone"] #queue h2 { font-size: 26px; font-weight: 600; letter-spacing: -.035em; line-height: normal; }
