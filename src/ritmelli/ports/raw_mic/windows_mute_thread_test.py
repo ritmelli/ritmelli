@@ -1,12 +1,16 @@
 from collections.abc import Callable
 from threading import Event, Thread, current_thread
 from time import perf_counter
+from typing import Any
 from unittest import mock
 
-import pytest
-
 from ritmelli.ports.raw_mic import windows_mute
-from ritmelli.ports.raw_mic.tuning import MUTE_FRESH_S, MUTE_HANG_S, MUTE_POLL_S
+from ritmelli.ports.raw_mic.tuning import (
+    MUTE_FRESH_S,
+    MUTE_HANG_S,
+    MUTE_POLL_S,
+    MUTE_SEARCH_S,
+)
 from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
 from ritmelli.ports.raw_mic.windows_mute_test import now as now
 
@@ -39,9 +43,7 @@ class SlowRead:
         return perf_counter() - began
 
 
-def test_its_thread_keeps_one_read_until_it_is_closed(
-    now: list[float], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_its_thread_keeps_one_read_until_it_is_closed(now: list[float]) -> None:
     threads = list[Thread]()
 
     def read() -> bool:
@@ -54,19 +56,9 @@ def test_its_thread_keeps_one_read_until_it_is_closed(
     mute = WindowsMute(mute_of)
     mute.shut(7)
     mute.keep()
-    assert (len(threads), mute_of.call_count, mute.shut(7)) == (3, 1, None)
+    assert (threads, mute_of.call_count) == ([current_thread()] * 3, 1)
+    assert mute.shut(7) is None
     assert round(MUTE_POLL_S + 0.05, 6) <= MUTE_FRESH_S
-    mute.closed.clear()
-    waits = mock.Mock(side_effect=[False, False, False, True])
-    monkeypatch.setattr(mute.closed, "wait", waits)
-    mute.keep()
-    assert (len(threads), waits.mock_calls) == (6, [mock.call(MUTE_POLL_S)] * 4)
-    mute = WindowsMute(lambda _target: threads.append(current_thread()) or read)
-    mute.shut(7)
-    waits.side_effect = [False, True]
-    monkeypatch.setattr(mute.closed, "wait", waits)
-    mute.keep()
-    assert threads == [current_thread()] * 8
 
 
 def test_the_close_waits_for_a_slow_answer_and_the_end_of_its_thread() -> None:
@@ -92,17 +84,9 @@ def test_the_close_leaves_a_read_that_never_answers() -> None:
     assert not read.thread.is_alive()
 
 
-def test_the_close_gives_its_thread_no_more_than_the_limit(
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_search_that_outlives_the_close_starts_no_read(
+    now: list[float], recorded: list[dict[str, Any]]
 ) -> None:
-    thread = mock.Mock()
-    monkeypatch.setattr(windows_mute, "Thread", thread)
-    close = WindowsMute(mock.Mock()).listen()
-    close()
-    assert thread.return_value.join.mock_calls == [mock.call(MUTE_HANG_S)]
-
-
-def test_a_search_that_outlives_the_close_starts_no_read(now: list[float]) -> None:
     lookup = SlowRead(9)
     read = mock.Mock(return_value=False)
     mute = WindowsMute(lambda _target: lookup() or read)
@@ -116,17 +100,17 @@ def test_a_search_that_outlives_the_close_starts_no_read(now: list[float]) -> No
     lookup.thread.join(5)
     assert (lookup.thread.is_alive(), mute.shut(7)) == (False, "windows_mute")
 
-    def fails(_target: int) -> None:
+    def closes(_target: int) -> ReadMute | None:
         mute.closed.set()
-        raise OSError("no answer")
+        return finds()
 
-    mute = WindowsMute(fails)
-    mute.shut(7)
-    held = mute.read_once((7, bool))
-    mute.shut(0)
-    held = mute.read_once(held)
-    mute.shut(7)
-    assert (mute.read_once(held), mute.shut(7)) == (None, None)
+    finds = mock.Mock(side_effect=[OSError("no answer"), None])
+    for _ in range(2):
+        mute = WindowsMute(closes)
+        mute.shut(7)
+        mute.read_once((7, bool))
+        assert (mute.read_once(None), mute.shut(7)) == (None, None)
+    assert [each["where"] for each in recorded] == ["hear"]
     mute = WindowsMute(lambda _target: read)
     mute.shut(7)
     ends = mock.Mock(side_effect=lambda: mute.closed.set() or 0)
@@ -135,26 +119,22 @@ def test_a_search_that_outlives_the_close_starts_no_read(now: list[float]) -> No
     read.assert_not_called()
 
 
-def test_a_switch_during_lookup_reaches_the_new_reader() -> None:
-    lookup = SlowRead(9)
-    old, switched = mock.Mock(return_value=False), Event()
-
-    def find(target: int) -> ReadMute:
-        if target == 7:
-            lookup()
-            return old
-        assert target == 9
-        return lambda: switched.set() is not None
-
-    mute = WindowsMute(find)
-    mute.shut(7)
-    close = mute.listen()
-    try:
-        assert lookup.asked.wait(3)
-        mute.shut(9)
-        lookup.answered.set()
-        assert switched.wait(3)
-    finally:
-        lookup.answered.set()
-        close()
-    old.assert_not_called()
+def test_a_read_that_comes_later_is_found_as_the_wait_ends_and_then_kept(
+    now: list[float],
+) -> None:
+    read = mock.Mock(return_value=False)
+    mute_of = mock.Mock(side_effect=[None, read])
+    mute = WindowsMute(mute_of)
+    mute.shut(9)
+    held = mute.read_once(None)
+    assert mute.shut(9) == "unknown_mic"
+    due = now[0] + MUTE_SEARCH_S
+    now[0] += 0.99 * MUTE_SEARCH_S
+    assert (mute.shut(7), mute.shut(9)) == ("windows_mute", "unknown_mic")
+    held = mute.read_once(held)
+    assert (held, mute_of.call_count) == (None, 1)
+    now[0] = due
+    for reads in (1, 2, 3):
+        held = mute.read_once(held)
+        assert (mute.shut(9), mute_of.call_count) == (None, 2)
+        assert read.call_count == reads

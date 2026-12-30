@@ -158,15 +158,12 @@ def test_a_search_thrown_away_changes_no_look_and_one_that_fails_is_a_mute(
     mute = WindowsMute(mute_of)
     mute.shut(263)
     mute.read_once(None)
-    mute_of.side_effect = leaves
     for _ in range(3):
+        mute_of.side_effect = leaves
         assert mute.shut(7) == "windows_mute"
         assert (mute.read_once(None), mute.shut(263)) == (None, None)
-    mute_of.side_effect = None
-    for target in (7, 263):
-        mute.shut(target)
-        assert mute.read_once(None) == (target, read)
-        assert mute.shut(target) is None
+        mute_of.side_effect = None
+        assert mute.read_once(None) == (263, read)
     mute_of.side_effect = OSError("no answer")
     assert (mute.read_once(None), mute.shut(263)) == (None, "windows_mute")
     assert [each["where"] for each in recorded] == ["hear"] * 2

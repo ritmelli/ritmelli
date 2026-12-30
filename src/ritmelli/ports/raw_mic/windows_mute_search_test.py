@@ -32,14 +32,14 @@ def ran(
 def test_the_wait_before_a_new_search_starts_when_the_failed_attempt_ends(
     now: list[float],
 ) -> None:
-    def slow(_target: int) -> None:
+    def slow(*_target: int) -> None:
         now[0] += 2 * MUTE_SEARCH_S
 
     for mute_of, reason in (
         (mock.Mock(return_value=None), "unknown_mic"),
         (slow, "unknown_mic"),
         (mock.Mock(side_effect=OSError("no answer")), "windows_mute"),
-        (mock.Mock(return_value=mock.Mock(return_value=None)), "windows_mute"),
+        (mock.Mock(return_value=slow), "windows_mute"),
         (mock.Mock(return_value=mock.Mock(side_effect=LookupError)), "windows_mute"),
     ):
         searches, looks = ran(now, mute_of, [263] * 51)

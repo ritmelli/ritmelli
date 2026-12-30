@@ -86,8 +86,6 @@ class WindowsMute:
             and (perf_counter_ns() - last.failed_ns) * 1e-9 < MUTE_SEARCH_S
         ):
             return None
-        if self._obsolete(target):
-            return None
         read: ReadMute | None = None
         began_ns, kept = -math.inf, None
         shut: Blocked | None = "windows_mute"
