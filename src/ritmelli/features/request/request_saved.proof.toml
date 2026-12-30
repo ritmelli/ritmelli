@@ -1,10 +1,6 @@
-[seed.library]
-shelf = [
-    {id = "r2", title = "Two", duration = 180.0, youtube_id = "mock:two", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00", tempo = {start = 120.0, end = 120.0}},
-]
-
-[seed.queue]
-items = [{qid = "q1", ref = "youtube:mock:two", title = "Two", similar = true}]
+[seed]
+library.shelf = [{id = "r2", title = "Two", duration = 180.0, youtube_id = "mock:two", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00", tempo = {start = 120.0, end = 120.0}}]
+queue.items = [{qid = "q1", ref = "youtube:mock:two", title = "Two", similar = true}]
 
 [[step]]
 role = "remote"

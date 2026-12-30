@@ -41,11 +41,7 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_shows_what_it_showed() -> N
     "track",
     [
         Track(LINK, "https://example.com/two"),
-        Track(
-            "youtube:https://example.com/2",
-            "https://example.com/2",
-            video="abcdefghijk",
-        ),
+        Track("youtube:https://a.example", "https://a.example", video="abcdefghijk"),
         Track(VIDEO, "abcdefghijk", video="abcdefghijk"),
     ],
 )
@@ -56,9 +52,6 @@ def test_a_link_or_a_bare_id_takes_what_it_lacks_from_its_record(track: Track) -
     assert as_record(STATE, bare) == Entry("q1", *known, tempo=BPM)
 
 
-@pytest.mark.parametrize("entry", [OFF, SHELF])
-def test_a_record_and_what_is_no_video_of_the_shelf_stay_as_they_are(
-    entry: Entry,
-) -> None:
-    for each in (entry, CASED, LONGER, FILE):
+def test_a_record_and_what_is_no_video_of_the_shelf_stay_as_they_are() -> None:
+    for each in (OFF, SHELF, CASED, LONGER, FILE):
         assert as_record(STATE, each) == each

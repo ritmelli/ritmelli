@@ -1,13 +1,6 @@
-[seed.library]
-shelf = [
-    {id = "r2", title = "Two", duration = 180.0, youtube_id = "abcdefghijk", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00"},
-]
-
-[seed.queue]
-items = [
-    {qid = "q1", ref = "mock:one", title = "One"},
-    {qid = "q2", ref = "youtube:abcdefghijk", title = "Two", similar = true, seed_title = "One"},
-]
+[seed]
+library.shelf = [{id = "r2", title = "Two", duration = 180.0, youtube_id = "abcdefghijk", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00"}]
+queue.items = [{qid = "q1", ref = "mock:one", title = "One"}, {qid = "q2", ref = "youtube:abcdefghijk", title = "Two", similar = true, seed_title = "One"}]
 
 [[step]]
 role = "phone"
