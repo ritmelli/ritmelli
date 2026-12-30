@@ -2,8 +2,7 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Mapping
-from contextlib import suppress
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,25 +51,47 @@ def versioned(
 
 
 def write(path: Path, data: Json, /) -> None:
-    write_bytes(path, json.dumps(data, indent=1).encode())
+    write_bytes(path, encoded(data))
+
+
+def encoded(data: Json, /) -> bytes:
+    return json.dumps(data, indent=1).encode()
 
 
 def write_bytes(path: Path, data: bytes, /) -> None:
+    rewrite(path, lambda: data)
+
+
+def _fill(file: int | str, data: bytes, /) -> None:
+    with open(file, "wb") as opened:
+        opened.write(data)
+        opened.flush()
+        os.fsync(opened.fileno())
+
+
+def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
+    """made gives the bytes to write, from the file at path when they depend on it. It
+    runs again right before each swap, which waits while it gives other bytes."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    data = made()
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
     )
     try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-            file.flush()
-            os.fsync(file.fileno())
-        for _ in range(int(TRIES) - 1):
-            with suppress(PermissionError):
+        _fill(handle, data)
+        for left in reversed(range(int(TRIES))):
+            try:
+                if (latest := made()) != data:
+                    _fill(temporary, latest)
+                    data = latest
+                    if made() != data:
+                        raise PermissionError(f"{path.name} keeps changing")
                 os.replace(temporary, path)
                 return
+            except PermissionError:
+                if not left:
+                    raise
             time.sleep(STEP)
-        os.replace(temporary, path)
     except BaseException:
         Path(temporary).unlink()
         raise

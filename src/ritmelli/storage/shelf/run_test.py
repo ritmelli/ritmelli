@@ -156,7 +156,7 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
     def held(*_: object) -> None:
         raise PermissionError(13, "held by another program")
 
-    monkeypatch.setattr(disk, "write", held)
+    monkeypatch.setattr(disk, "rewrite", held)
     asked = SaveShelf((renamed, new), (audio,), (DownloadAsked("d", "d"),), ("b",))
     with pytest.raises(PermissionError):
         run.save_shelf(asked, events.append)

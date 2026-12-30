@@ -205,7 +205,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     now.shelf, data = file.written(now.shelf, rows, now.files, asked, effect.ended)
     now.files |= _files(now.shelf.records)
     gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
-    now.saves.write(data, gets, emit)
+    now.saves.write(lambda: data, gets, emit)
     for each in copies:
         _delete_copy(now, now.here / each.name)
 

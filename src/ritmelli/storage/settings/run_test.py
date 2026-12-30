@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -95,16 +96,16 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "Ritmelli"
-    written: list[Json] = []
-    write = disk.write
+    written: list[bytes] = []
+    rewrite = disk.rewrite
 
-    def full_once(path: Path, data: Json, /) -> None:
-        written.append(data)
+    def full_once(path: Path, made: Callable[[], bytes], /) -> None:
+        written.append(made())
         if len(written) == 1:
             raise OSError(28, "No space left on device")
-        write(path, data)
+        rewrite(path, made)
 
-    monkeypatch.setattr(disk, "write", full_once)
+    monkeypatch.setattr(disk, "rewrite", full_once)
 
     _, notes = run.opened(folder, SLICES, State())
     created = folder.exists()
