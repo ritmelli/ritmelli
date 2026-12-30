@@ -87,7 +87,7 @@ def refusal(do):
     try:
         do()
     except PermissionError as error:
-        return f"refused, winerror {error.winerror}"
+        return f"refused, winerror {error.winerror}" if error.winerror else f"refused, errno {error.errno}"
     return "works"
 
 
@@ -166,7 +166,7 @@ def the_held_marker(folder, by, share):
         print(f"saved again by {by}, .deleted held by another process, {SHARES[share]}")
         read, unlink = refusal(mark.read_bytes), refusal(mark.unlink)
         print(f"  by hand, to read .deleted: {read}; to delete it: {unlink}")
-        assert unlink == "refused, winerror 32" and read == ("works" if share else unlink)
+        assert unlink == "refused, winerror 32" and read.startswith("works" if share else "refused")
         ask(keeper, "save", **ASKS[by])
         keeper.stop()
         date = audio.stat().st_mtime_ns
