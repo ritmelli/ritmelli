@@ -9,13 +9,11 @@ from fnmatch import fnmatchcase
 from functools import cache
 from typing import Any, Literal, NamedTuple, get_args, get_origin, get_type_hints
 
-import ritmelli.features
 from ritmelli.diagnostics.outside import CODE
 from ritmelli.kernel import Command, Effect, Role
 from ritmelli.kernel.codec import Json
-from ritmelli.kernel.command import discover
-from ritmelli.kernel.contract import contract
 from ritmelli.machine.modules import public_name
+from ritmelli.reports.outline import registry_with_contract
 from ritmelli.reports.trace import OTHER
 
 type Raw = dict[str, Any]
@@ -38,12 +36,16 @@ PLACES = (
     " concurrent.futures pywebview Timer run-log ritmelli-sound ritmelli-feeder-0"
     " ritmelli-feeder-1 ritmelli-pump ritmelli-waveform ritmelli-planner _drain look"
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
-    " _check_apart _copy _decode _reserve _tell aftermath.updater stall-watch"
+    " _check_apart _copy _decode _expire _reserve _tell aftermath.updater stall-watch"
     " aftermath"
     " aftermath.filter_log"
+    " aftermath.filter_state"
     " aftermath.bookmarks"
+    " aftermath.crashes"
     " aftermath.updater_silent"
     " ritmelli-reports"
+    " aftermath.mic_setup"
+    " aftermath.setup_log"
 ).split()
 VERSION = re.compile(r"[0-9.]+")
 DEBUG_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")
@@ -108,7 +110,7 @@ def _is_number(value: object, /) -> bool:
 
 @cache
 def _declared() -> tuple[Mapping[str, type], Rules, Rules]:
-    registry = discover(ritmelli.features)
+    registry, contract = registry_with_contract()
     events = {event.__name__: event for _, event in registry.reactions}
     effects = {effect.__name__: effect for effect in Effect.__subclasses__()}
     kinds = {**registry.commands, **events, **effects}
@@ -122,7 +124,7 @@ def _declared() -> tuple[Mapping[str, type], Rules, Rules]:
         "name": {"?", *kinds}.__contains__,
         "of": {feature for feature, _ in registry.reactions}.__contains__,
         "role": {role.value for role in Role}.__contains__,
-        "result": {"ok", "defect", *contract(registry)["messages"]}.__contains__,
+        "result": {"ok", "defect", *contract["messages"]}.__contains__,
         "ms": _is_number,
     }
     return kinds, record, step

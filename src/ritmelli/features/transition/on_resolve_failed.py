@@ -12,6 +12,6 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
     items = state[QueueState].items
     qid = state[TransitionState].qid
     if not items or items[0].qid != qid or items[0].ref != event.of.ref:
-        return Outcome(state)
+        return given_up(state, "finding")
     dropped = offline(event.reason)
     return stream_again(state, event) or given_up(state, "finding", again=dropped)

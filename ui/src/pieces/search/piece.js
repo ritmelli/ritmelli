@@ -1,4 +1,5 @@
 import { notice, noticeDone } from "../../notice.js";
+import { alone, ofPress } from "../../presses.js";
 import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
@@ -28,6 +29,7 @@ import { splitTitle } from "../title.js";
  *   dry: number, more: boolean, stuck: boolean, end: boolean}} Looked
  */
 
+const MOST_TAPS = 10;
 const PAUSE_MS = 600;
 const FEWEST = 3;
 const PAGE = 20;
@@ -110,6 +112,50 @@ export function cancels(target) {
 }
 
 /**
+ * A tap can click a different result or button if the list moves before release. Match by ref and action so a
+ * redraw of the same result keeps its tap. WebKit reports a tap as a mouse click, so remember which pointer lifted.
+ * A real mouse needs no check and can click before pointerup while another mouse button is down.
+ * @param {HTMLElement} roll
+ */
+function guardTaps(roll) {
+  /** @param {EventTarget | null} target */
+  const named = (target) => {
+    const at = target instanceof Element ? target : null;
+    return { ref: at?.closest("li[data-ref]")?.getAttribute("data-ref"), button: at?.closest("button")?.classList[0] };
+  };
+  /** @type {Map<number, {event: PointerEvent, on: ReturnType<typeof named>}>} */
+  const taps = new Map();
+  /** @type {number | undefined} */
+  let lifted;
+  document.addEventListener("pointerdown", (event) => {
+    lifted = undefined;
+    if (event.pointerType === "mouse") return;
+    taps.set(event.pointerId, { event, on: named(event.target) });
+    // Clicks can lag behind later taps, and some gestures never click.
+    if (taps.size > MOST_TAPS) taps.delete([...taps.keys()][0]);
+  }, true);
+  document.addEventListener("pointerup", (event) => {
+    lifted = event.pointerId;
+  }, true);
+  document.addEventListener("pointercancel", (event) => taps.delete(event.pointerId), true);
+  document.addEventListener("click", (event) => {
+    const id = event.buttons || ["touch", "pen"].includes(event.pointerType) ? event.pointerId : lifted;
+    if (id === undefined || !event.detail) return;
+    const tap = taps.get(id);
+    if (!tap) return;
+    taps.delete(id);
+    const { target, clientX, clientY } = tap.event;
+    if (target === document.documentElement || !roll.contains(/** @type {Node} */ (event.target))) return;
+    const { ref, button } = tap.on;
+    const clicked = named(ref || button ? event.target : document.elementFromPoint(clientX, clientY));
+    const beside = ref && !(button && clicked.button);
+    if (clicked.ref === ref && (clicked.button === button || beside)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -141,7 +187,7 @@ export function mount(root, { send, mirror, t }) {
   const watchers = [false, true].map((early) => new IntersectionObserver(
     (entries) => {
       if (early && lit && !shelf.hidden) return;
-      if (entries.some((each) => each.isIntersecting)) next();
+      if (entries.some((each) => each.isIntersecting)) alone(next);
     },
     { scrollMargin: early ? "0px 0px 600px 0px" : "0px" },
   ));
@@ -480,6 +526,7 @@ export function mount(root, { send, mirror, t }) {
     const video = videoOf(ref);
     const id = ref.startsWith("shelf:") ? ref.slice("shelf:".length) : "";
     const li = document.createElement("li");
+    li.dataset.ref = ref;
     const line = made(video || id ? "button" : "div", "line");
     const from = link ? t("search.pasted_link") : (channel ?? t("search.result.no_channel"));
     const words = made("span", "words");
@@ -640,9 +687,9 @@ export function mount(root, { send, mirror, t }) {
     const text = input.value.trim();
     if (PASTED.test(text)) look(text);
     else if (text.length >= FEWEST) {
-      timer = setTimeout(() => {
+      timer = setTimeout(ofPress(() => {
         if (fresh(text)) look(text);
-      }, PAUSE_MS);
+      }), PAUSE_MS);
     }
   });
   form.addEventListener("submit", (event) => {
@@ -657,6 +704,7 @@ export function mount(root, { send, mirror, t }) {
     if (event.pointerType !== "touch" || document.activeElement !== input) return;
     if (!form.contains(/** @type {Node} */ (event.target))) input.blur();
   }, true);
+  guardTaps(roll);
   retry.addEventListener("click", next);
   pill.addEventListener("click", open);
   esc.addEventListener("click", shut);

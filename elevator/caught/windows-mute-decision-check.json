@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/raw_mic/windows_mute_test.py", "rule": "B007", "time": "2026-12-27T01:39:56+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/raw_mic/windows_mute.py", "rule": "parameter-only-tests-pass", "time": "2026-12-27T01:40:51+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/raw_mic/windows_mute_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:34:04+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "ac919f4143b1fd1b484b1cc25e9ad3a8ed08609108f6889758464c281f8b3ae5"
+}

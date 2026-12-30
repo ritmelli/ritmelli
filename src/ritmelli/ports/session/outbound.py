@@ -4,6 +4,13 @@ from types import SimpleNamespace
 import aiohttp
 
 
+class Socket(aiohttp.ClientWebSocketResponse):
+    async def goodbye(self) -> int:
+        while (msg := await self._reader.read()).type != aiohttp.WSMsgType.CLOSE:
+            pass
+        return msg.data
+
+
 async def _refuse(
     _session: aiohttp.ClientSession,
     _context: SimpleNamespace,
@@ -26,5 +33,7 @@ class Outbound:
         refusing = aiohttp.TraceConfig()
         refusing.on_request_redirect.append(_refuse)
         return aiohttp.ClientSession(
-            connector=aiohttp.TCPConnector(ssl=self._tls), trace_configs=[refusing]
+            connector=aiohttp.TCPConnector(ssl=self._tls),
+            trace_configs=[refusing],
+            ws_response_class=Socket,
         )

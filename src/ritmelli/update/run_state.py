@@ -5,6 +5,7 @@ values on disk stay in Portuguese, as v0.7.0 writes them, and a key this code do
 know stays as it is. The one key v0.7.0 does not write is fault: the error as data, as
 ritmelli.diagnostics describes it. The app reads that one while it is open, for its
 journal.
+The app reads log for it too.
 """
 
 import contextlib
@@ -17,6 +18,7 @@ from pathlib import Path
 from typing import cast
 
 NAME = "estado.json"
+LOG = "instalador-{}.log"
 TRIES = 20
 
 

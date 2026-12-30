@@ -1,17 +1,17 @@
-"""Sends the voice of a session to the relay, on a link of its own. It opens one link,
-and says when another may open. The wait and the next try are for its caller."""
+"""Send whole audio frames on a separate link. The caller waits and tries again."""
 
 import asyncio
-from asyncio import sleep
+from asyncio import CancelledError, Task, shield, sleep, timeout
 from collections.abc import Callable
 from contextlib import suppress
+from itertools import count
 from typing import Literal, Protocol
 
 import aiohttp
 from aiohttp import ClientWebSocketResponse as Dialed
-from aiohttp import WSMsgType
 
 from ritmelli.kernel import Constant
+from ritmelli.ports.session.outbound import Socket
 
 SEND_EVERY_S = Constant(0.02, "s", why="As long as one frame, so none waits here.")
 TURNS_PER_PING = Constant(50, "turns", why="About 1 s, so a stall queues little.")
@@ -21,116 +21,104 @@ CLOSE_S = Constant(1.0, "s", why="The goodbye shows the part was read. The app w
 RELAY_BYTES = Constant(1024, "bytes", why="The relay says only goodbye here.")
 OLD_RESUME = 401
 REFUSED = 4400
-
+Opened = Callable[[], None]
 After = Literal["again", "next_link", "never"]
 
 
 class Frames(Protocol):
-    """`part` is the frame that tells the relay to drop the speech that is not text yet.
-    `due` is the whole frames to send now, in one message, or nothing."""
-
     def part(self) -> bytes: ...
     def due(self) -> bytes: ...
 
 
 class AudioLink:
     def __init__(self, relay: str, session: aiohttp.ClientSession) -> None:
-        self._address = f"{relay}/session/v1/audio"
-        self._session = session
+        self._session, self._address = session, f"{relay}/session/v1/audio"
 
-    async def run(
-        self, resume: str, frames: Frames, opened: Callable[[], None]
-    ) -> After:
-        """When another link may open: after a wait, with the resume of the next link of
-        the session, or never. Cancelled, it sends a part and says goodbye first, also
-        when it is cancelled again meanwhile. The error of a refused link never leaves
-        here: its repr shows the resume."""
+    async def run(self, resume: str, frames: Frames, opened: Opened) -> After:
         try:
-            async with asyncio.timeout(OPEN_S):
+            async with timeout(OPEN_S):
                 socket = await self._session.ws_connect(
                     self._address,
                     headers={"Authorization": f"Bearer {resume}"},
+                    autoclose=False,
                     autoping=False,
                     heartbeat=HEARTBEAT_S,
                     max_msg_size=int(RELAY_BYTES) + 1,
                 )
-            opened()
-            return await _carried(socket, frames)
         except aiohttp.WSServerHandshakeError as refused:
             return "next_link" if refused.status == OLD_RESUME else "again"
         except (aiohttp.ClientError, TimeoutError):
             return "again"
+        opened()
+        return await _carried(socket, frames)
 
 
 async def _carried(socket: Dialed, frames: Frames) -> After:
-    """The end is a task apart, so a cancel waits for it and is raised after it."""
-    loop, cancel = asyncio.get_running_loop(), None
-    heard = asyncio.Event()
-    answer = loop.create_task(_answer(socket, heard))
-    try:
-        await _send(socket, frames, answer, heard)
-    finally:
-        ending = asyncio.Task(_end(socket, frames, answer), loop=loop, eager_start=True)
-        while not ending.done():
-            try:
-                await asyncio.shield(ending)
-            except asyncio.CancelledError as asked:
-                cancel = asked
-        if cancel:
-            raise cancel
-    return "again" if answer.cancelled() else answer.result()
-
-
-async def _send(
-    socket: Dialed, frames: Frames, answer: asyncio.Task[After], heard: asyncio.Event
-) -> None:
-    """A cancel of `run` lands in the sleep or in the wait for `heard`, before the next
-    `due`. Nothing waits after `due`, so what goes out is still due. Past a ping that
-    the relay did not hear, only the sound of its second is asked for, so a stall queues
-    little. The answer ends this, also when a send waits. A lost link is for the answer
-    to tell."""
-
-    def stop(_: object) -> None:
+    async def listen() -> int | None:
+        await _receive(socket, pings, heard)
         with suppress(RuntimeError):
-            sending.reschedule(asyncio.get_running_loop().time())
+            sending.reschedule(loop.time())
+        return socket.close_code
 
-    with suppress(ConnectionError, TimeoutError):
-        async with asyncio.timeout(None) as sending:
-            answer.add_done_callback(stop)
-            while True:
-                heard.clear()
-                await socket.ping(b"heard")
-                for _ in range(int(TURNS_PER_PING)):
+    loop = asyncio.get_running_loop()
+    pings: list[bytes] = []
+    (heard := asyncio.Event()).set()
+    answer = loop.create_task(listen())
+    try:
+        with suppress(ConnectionError, TimeoutError, aiohttp.ClientError):
+            async with timeout(None) as sending:
+                for turn in count():
+                    if turn % TURNS_PER_PING == 0:
+                        await heard.wait()
+                        heard.clear()
+                        await socket.ping(b"heard")
                     await sleep(SEND_EVERY_S)
-                    if sound := frames.due():
+                    if answer.done():
+                        break
+                    if pings:
+                        await socket.pong(pings.pop())
+                    elif sound := frames.due():
                         await socket.send_bytes(sound)
-                await heard.wait()
+    finally:
+        ending = Task(_end(socket, frames, answer), loop=loop, eager_start=True)
+        try:
+            await shield(ending)
+        except CancelledError:
+            while not ending.done():
+                with suppress(CancelledError):
+                    await shield(ending)
+            raise
+    return ending.result()
 
 
-async def _end(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> None:
-    """One limit for all of it. `close` leaves the goodbye to the answer when something
-    of the relay comes in the same pass. Past the limit, nothing waits for the relay."""
+async def _receive(socket: Dialed, pings: list[bytes], heard: asyncio.Event) -> None:
+    async for msg in socket:
+        if msg.type == aiohttp.WSMsgType.PING:
+            pings[:] = [msg.data]
+        elif msg.type == aiohttp.WSMsgType.PONG and msg.data:
+            heard.set()
+
+
+async def _end(socket: Dialed, frames: Frames, answer: Task[int | None]) -> After:
     try:
         with suppress(TimeoutError):
-            async with asyncio.timeout(CLOSE_S):
+            async with timeout(CLOSE_S):
                 with suppress(ConnectionError):
-                    await socket.send_bytes(frames.part())
+                    part = frames.part()
+                    if socket.close_code is None:
+                        await socket.send_bytes(part)
                 await socket.close()
-                await asyncio.gather(answer, return_exceptions=True)
+                await asyncio.wait((answer,))
     finally:
         answer.cancel()
-        await socket.close()
-
-
-async def _answer(socket: Dialed, heard: asyncio.Event) -> After:
-    """The code comes from the goodbye: `close_code` loses it if the relay hangs up. A
-    pong with no text answers the heartbeat, not `_send`. Ours fails if the relay hung
-    up, with its goodbye still to read."""
-    kept = WSMsgType.TEXT, WSMsgType.BINARY, WSMsgType.PING, WSMsgType.PONG
-    while (said := await socket.receive()).type in kept:
-        if said.type is WSMsgType.PING:
-            with suppress(ConnectionError):
-                await socket.pong(said.data)
-        elif said.type is WSMsgType.PONG and said.data:
-            heard.set()
-    return "never" if said.data == REFUSED else "again"
+        await asyncio.gather(answer, return_exceptions=True)
+        code, reply = None, None if answer.cancelled() else answer.result()
+        with suppress(Exception):
+            async with timeout(0):
+                await socket.close()
+                match socket:
+                    case Socket(close_code=aiohttp.WSCloseCode.ABNORMAL_CLOSURE):
+                        code = await socket.goodbye()
+                    case _:
+                        code = socket.close_code
+    return "never" if REFUSED in (code, reply) else "again"

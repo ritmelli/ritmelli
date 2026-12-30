@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_devices_opened import devices_opened
+from ritmelli.features.devices.ops.track_open import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.sound_device.effects import (
@@ -20,6 +21,7 @@ def test_a_chosen_microphone_that_comes_after_a_list_with_no_device_is_opened(
     chosen = DevicesState("Mic", headphones, list_read=True)
     away = replace(chosen, reader_lost=True, reader_reopens=3)
     back = DeviceListChanged(("Mic",), ("Phones",), "Mic", "Phones")
+    chosen = replace(chosen, mics_waiting=(OPENING,))
     assert device_list_changed(State().put(away), back) == Outcome(
         State().put(replace(chosen, **asdict(back), list_reopens=1)),
         effects=(OpenDevices("Mic", headphones or None),),
@@ -48,20 +50,24 @@ def test_headphones_on_the_default_in_place_of_a_name_follow_it_after_a_choice()
     assert asked == [False, True]
 
 
-@pytest.mark.parametrize("left", [("Usb Pro",), ("Buds Pro",)])
+@pytest.mark.parametrize(
+    ("left", "mic", "headphones"),
+    [(("Usb Pro",), "USB PRO", "Buds Pro"), (("Buds Pro",), "Usb Pro", "BUDS PRO")],
+)
 def test_a_device_open_in_place_of_the_one_chosen_that_leaves_opens_the_default(
-    left: tuple[str],
+    left: tuple[str], mic: str, headphones: str
 ) -> None:
     every = DeviceListChanged(
         ("Mic", "Usb Pro"), ("Phones", "Buds Pro"), "Mic", "Phones"
     )
     by_a_part = DevicesState("Usb", "Buds", **asdict(every), list_read=True)
-    opened = replace(by_a_part, active_mic="USB PRO", active_headphones="BUDS PRO")
+    opened = replace(by_a_part, active_mic="Usb Pro", active_headphones="Buds Pro")
+    renamed = replace(by_a_part, active_mic=mic, active_headphones=headphones)
     fewer = replace(
         every,
         inputs=tuple(each for each in every.inputs if each not in left),
         outputs=tuple(each for each in every.outputs if each not in left),
     )
-    lists = [every, fewer]
-    asked = [device_list_changed(State().put(opened), each).effects for each in lists]
-    assert asked == [(), (OpenDevices("default", "default"),)]
+    lists = [(opened, every), (opened, fewer), (renamed, fewer)]
+    asked = [device_list_changed(State().put(each), now).effects for each, now in lists]
+    assert asked == [(), *[(OpenDevices("default", "default"),)] * 2]
