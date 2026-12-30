@@ -1,3 +1,4 @@
+import { box as noticeBox } from "../notice.js";
 import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { mount as player } from "../pieces/player/piece.js";
@@ -25,7 +26,8 @@ await document.fonts.load("1rem Inter").catch(() => {});
  * over the queue. This module ends only once each sheet of the page came or failed, its own and those of the pieces, and
  * then the font drawn where the system has none of its own, so on a page that is ready neither moves a key away from
  * under a press. The queue and the request add their sheets only as they mount, so it adds them before. A sheet that
- * failed is not waited for: only one still on its way has no `sheet`.
+ * failed is not waited for: only one still on its way has no `sheet`. WebKit gives a tap on a box that takes no click to
+ * a key near it, also one under the box, so the notice takes the click and does nothing with it.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -37,4 +39,5 @@ export function mount(root, tools) {
   }
   offline(root.appendChild(place("offline")), tools);
   pressUnderFinger(root, PRESSABLE);
+  noticeBox.addEventListener("click", () => {});
 }

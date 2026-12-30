@@ -13,7 +13,7 @@
   padding: var(--top) var(--right) var(--bottom) var(--left); scrollbar-color: rgb(255 255 255 / 14%) transparent;
 }
 /* A notice lies over the cover, so it covers no key of a page that is not scrolled. Over a key of one that is, it keeps
-   the press, as on the phone: a key that nobody sees never acts. */
+   the press, as layouts/remote.js has it take the click: a key that nobody sees never acts. */
 [data-role="remote"] #notice { inset: var(--top) 50% auto var(--left); }
 /* The parts of the player stack in the column of the pane, up to 460px tall: the sum, rounded up, of the cover, 244px
    tall, a title of one line, the artist, the time, the keys, the volume and their margins. A longer title shrinks the
