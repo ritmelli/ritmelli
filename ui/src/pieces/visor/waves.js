@@ -43,7 +43,7 @@ const waiting = new Map();
 /** @type {Set<() => void>} */
 const listeners = new Set();
 let asking = Promise.resolve(noReply());
-let shares = "locks" in navigator;
+let shares = Boolean(globalThis.navigator?.locks);
 /** @type {SharedWorker | null} */
 let worker = null;
 /**
