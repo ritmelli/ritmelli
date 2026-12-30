@@ -55,28 +55,27 @@ def test_a_song_starts_with_its_first_audio_and_later_plays_from_the_same_downlo
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = delayed(monkeypatch)
-    events: list[Event] = []
+    keeper = Recording(discover(ritmelli.features), {}, SAVING)
     standby.prepare(EARLY, lambda: True)
     meanwhile(monkeypatch, lambda _: first_audio(calls[0]))
-    run.resolve(SONG, events.append)
-    [playing] = events
+    run.resolve(SONG, keeper.post)
+    [playing] = keeper.posted
     assert isinstance(playing, Resolved) and isinstance(playing.stream, Growing)
     monkeypatch.setattr(children, "clock", lambda: 9e9)
     assert calls[0][2]() == standby.RECHECK
     file = finish(calls[0])
-    run.resolve(SONG, events.append)
-    again = events[-1]
+    run.resolve(SONG, keeper.post)
+    again = keeper.posted[-1]
     assert isinstance(again, Resolved) and again.stream == str(file)
     assert len(calls) == 1
 
 
-def test_a_link_cut_midway_waits_for_the_whole_file_beside_a_later_save(
+def test_a_song_of_a_link_that_was_cut_midway_waits_for_the_whole_file(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = delayed(monkeypatch)
     deck = replace(LOADING, backup=(WHOLE,))
-    state = SAVING.put(deck).put(QueueState(retrying=REF, retries=1))
-    standby.prepare(EARLY, lambda: True)
+    state = State().put(deck).put(QueueState(retrying=REF, retries=1))
     keeper = Recording(discover(ritmelli.features), {}, state)
     files: list[Path] = []
 
