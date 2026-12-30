@@ -36,6 +36,7 @@ ANSWER = AlbumTrackFound(FindAlbumTrack(MIX.hit, None), TRACK)
 THIRD = Similar(replace(MIX.hit, ref="youtube:third000001", channel="Artist"), "song")
 UPLOAD = Similar(replace(THIRD.hit, channel="Artist Topic"), None)
 MATCH = replace(ANSWER, of=FindAlbumTrack(UPLOAD.hit, None))
+DUO = replace(MATCH, track=replace(GUEST, artist="Duo"))
 DIRECT = replace(MATCH, track=replace(TRACK, ref=FOUND.ref))
 SAME = replace(MATCH, track=replace(TRACK, ref="youtube:album000003"))
 EMPTY = SAVED.put(QueueState())
@@ -138,8 +139,7 @@ def test_previous_and_pins_keep_their_recording_in_either_reply_order() -> None:
     known = reply(radio(moved, 2, THIRD), ANSWER)
     assert known[QueueState].items == radio(known, 3, THIRD)[QueueState].items == (pin,)
     offer = radio(known, 3, UPLOAD)
-    duo = replace(GUEST, artist="Duo")
-    saved, other = reply(offer, replace(MATCH, track=duo))[QueueState].items
+    saved, other = reply(offer, DUO)[QueueState].items
     assert (saved, other.ref) == (pin, GUEST.ref)
     assert other.qid == offer[QueueState].items[1].qid
     copy = Similar(replace(OTHER.hit, ref=ALBUM), "song")
