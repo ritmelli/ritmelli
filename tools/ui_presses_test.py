@@ -90,6 +90,7 @@ await wrong({
     does("keyup", shift);
     closes();
   }],
+  "a dialog that closes with no form": [no, old, () => { tap(two); does("close", { target: {} }); }],
   "a key on a slider under an old finger": [no, () => down(one), () => { does("keydown", enter); does("input", one); }],
   "a list of the system beside an old finger": [no, () => down(one), () => does("change", two)],
   "a slider whose old finger the page took back": [no, () => { down(one); does("pointercancel", one); }, () => does("change", one)],
@@ -113,4 +114,4 @@ for (role of ["pc", "public"]) {
 }
 """
     )
-    assert told == [[19, []], [1, []], [1, []]]
+    assert told == [[20, []], [1, []], [1, []]]
