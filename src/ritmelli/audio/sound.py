@@ -231,6 +231,7 @@ class Sound:
         self._preparing: Prepare | None = None
         self._answered: Prepare | None = None
         self._next: int | None = None
+        self._taken: int | None = None
         self._armed: StartTransition | None = None
         self._threads = [
             Thread(target=body, name=f"ritmelli-{name}", daemon=True)
@@ -329,6 +330,17 @@ class Sound:
         self._armed = start
         self._feeders[start.in_deck].cue(start.in_generation, start.in_seconds)
         self.send(start)
+
+    def play_prepared(self, deck: int, generation: int) -> bool:
+        feeder = self._feeders[deck]
+        kept = feeder.kept()
+        if kept is None or kept.generation != generation:
+            return False
+        self._taken = generation
+        self._preparing = self._next = None
+        feeder.cue(generation, kept.seconds)
+        self.halt(1 - deck)
+        return True
 
     def drop(self) -> None:
         self._preparing = None
@@ -464,7 +476,8 @@ class Sound:
             if both is None:
                 if self._running() and on_air and on_air.over and not on_air.cut:
                     diagnostics.reason("transition.next_not_ready", **ready)
-                self.halt(into)
+                if self._taken != prepare[0].generation:
+                    self.halt(into)
                 continue
             began = time.perf_counter()
             try:

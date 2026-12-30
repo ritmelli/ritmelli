@@ -1,9 +1,12 @@
 from ritmelli.audio import run
 from ritmelli.audio.effects import (
+    PREPARED,
     ArmTransition,
+    DeckFailed,
     DeckMoved,
     DeckPaused,
     DeckResumed,
+    DeckStarted,
     LoadDeck,
     PauseDeck,
     PositionRead,
@@ -26,6 +29,7 @@ from ritmelli.audio.messages import (
     Load,
     Loop,
     Moved,
+    Started,
     Unload,
 )
 from ritmelli.audio.run_test import NOW, A, B, attached
@@ -130,3 +134,41 @@ def test_with_deck_1_on_air_each_executor_reaches_deck_1_and_its_feeder() -> Non
         Unload(token=7, deck=1),
     ]
     assert sound.decks == [1, 1, 1, 1]
+
+
+def test_a_prepared_load_puts_the_next_deck_on_air_only_when_the_sound_holds_it() -> (
+    None
+):
+    sound, posted = attached()
+    early, quiet, loud, late = (
+        LoadDeck(PREPARED, 0.0, False, None, tag, lane="deck.load") for tag in "abcd"
+    )
+    stream = LoadDeck("https://b", 0.0, False, None, "youtube:b")
+    run.load_deck(LoadDeck("https://a", 0.0, False, None), posted.append)
+    run.load_deck(early, posted.append)
+    run.prepare_transition(PrepareTransition(stream), posted.append)
+    del sound.calls[:]
+    run.load_deck(quiet, posted.append)
+    run.on_event(Started(token=2, frame=480, seconds=0.0))
+    louder = LoadDeck("c.webm", 0.0, False, -20.0)
+    run.prepare_transition(PrepareTransition(louder), posted.append)
+    run.load_deck(loud, posted.append)
+    sound.holds = False
+    run.load_deck(late, posted.append)
+    run.seek_deck(SeekDeck(30.0), posted.append)
+    assert sound.calls == [
+        ("prepared", 1, 2),
+        Load(token=2, deck=1, generation=2, seconds=0.0),
+        Loop(on=False),
+        (Feed(3, "c.webm", 0.0, False, False), (None, -20.0)),
+        ("prepared", 0, 3),
+        Load(token=3, deck=0, generation=3, seconds=0.0),
+        Loop(on=False),
+        DeckGain(deck=0, db=9.0),
+        ("prepared", 1, 3),
+        Feed(generation=4, stream="c.webm", seconds=30.0, measure=False, repeat=False),
+        Jump(token=4, deck=0, generation=4, seconds=30.0),
+    ]
+    reason = "no audio of the next track was read"
+    refused = [DeckFailed(each, reason) for each in (early, late)]
+    assert posted == [refused[0], DeckStarted(quiet, 480, 0.0), refused[1]]

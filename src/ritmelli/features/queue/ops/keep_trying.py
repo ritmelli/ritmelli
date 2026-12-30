@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.audio.effects import PREPARED, LoadDeck
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
@@ -11,15 +12,17 @@ from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.queue.tuning import FIRST_WAIT, LONGEST_WAIT, MOST_TRIES
-from ritmelli.features.transition.state import DeckChanged
+from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.kernel import Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.offline import offline
 
 
-def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
+def keep_trying(
+    state: State, reason: str, /, down: bool = False
+) -> Outcome[Result] | None:
     queue = state[QueueState]
-    waits = offline(reason) and (queue.waiting or queue.retrying)
+    waits = (down or offline(reason)) and (queue.waiting or queue.retrying)
     match state[PlaybackState]:
         case PlaybackState(Track() as track, anchor=Anchor(seconds=at)) if waits:
             waiting = queue.waiting or Waiting(track, at)
@@ -31,8 +34,12 @@ def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
         done = _saved(back, waiting) or _wait(back, waiting, reason)
         return replace(done, events=(DeckChanged(moved=True),))
     waiting = replace(waiting, seconds=at)
-    instead = _saved(state, waiting) or _first_similar(state, waiting)
-    return instead or _wait(state, waiting, reason)
+    return (
+        _prepared(state, waiting)
+        or _saved(state, waiting)
+        or _first_similar(state, waiting)
+        or _wait(state, waiting, reason)
+    )
 
 
 def make_way(state: State, ref: str, /) -> State:
@@ -59,13 +66,35 @@ def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     return went_on(_in_queue(state, waiting.entry), saved[0])
 
 
+def _prepared(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
+    held = state[TransitionState].stage == "planning"
+    paused = state[PlaybackState].status == "paused"
+    if paused or not (held and (tried := went_on(state))):
+        return None
+    head = state[QueueState].items[0]
+    tried = _instead(tried, state, waiting, head)
+    video = video_of(state, head.ref, head.video)
+    read = LoadDeck(PREPARED, 0.0, False, None, video, lane="deck.load")
+    deck = replace(tried.state[PlaybackState], load_sent=True)
+    return replace(tried, state=tried.state.put(deck), effects=(read,))
+
+
+def _instead(
+    tried: Outcome[Result], state: State, waiting: Waiting, entry: Entry, /
+) -> Outcome[Result]:
+    queue, held = state[QueueState], replace(waiting, entry=entry)
+    order = tuple(qid for qid in queue.built_order if qid != entry.qid)
+    kept = replace(tried.state[QueueState], items=queue.items[1:], built_order=order)
+    left = tried.state.put(replace(kept, waiting=held)).put(state[AutoplayState])
+    return replace(tried, state=left)
+
+
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     deck, items = state[PlaybackState], state[QueueState].items
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
     if stays or not (items and items[0].similar and (tried := went_on(state))):
         return None
-    left = replace(tried.state[QueueState], waiting=replace(waiting, entry=items[0]))
-    return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
+    return _instead(tried, state, waiting, items[0])
 
 
 def _put_back(state: State, waiting: Waiting, /) -> State:
