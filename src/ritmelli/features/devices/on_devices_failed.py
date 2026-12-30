@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.answer_waiting import answer_waiting
+from ritmelli.features.devices.ops.superseded import superseded
 from ritmelli.features.devices.ops.track_open import track_open
 from ritmelli.features.devices.ops.unopened import unopened
 from ritmelli.features.devices.ops.wanted import wanted
@@ -29,7 +30,10 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
             refused = Rejected("devices.not_opened", detail=event.reason)
             back = () if devices.choosing else (wanted(state),)
             return Outcome(closed.state, effects=back, rejected=refused)
-        case _ if devices.list_reopens >= LIST_TRIES:
-            return answer_waiting(errored(closed.state, said), finished=True)
         case _:
-            return Outcome(errored(closed.state, said), closed.effects)
+            told = closed.state
+            if not superseded(devices, event.of):
+                told = errored(told, said)
+            if devices.list_reopens >= LIST_TRIES:
+                return answer_waiting(told, finished=True)
+            return Outcome(told, closed.effects)

@@ -6,12 +6,18 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, State, message
 
 
-def warned(state: State, mic: str, headphones: str | None, /) -> State:
+def warned(
+    state: State, mic: str, headphones: str | None, /, *, earlier: bool = False
+) -> State:
+    """An `earlier` open, with a newer one on its way, only brings up to date a device
+    that the deck already says is missing."""
     said = _missing(state[DevicesState], mic, headphones)
     error = state[PlaybackState].error
-    ours = error is not None and error.key.startswith(
-        ("devices.missing_", "devices.unopened")
-    )
+    key = "" if error is None else error.key
+    missing = key.startswith("devices.missing_")
+    if earlier and not missing:
+        said = None
+    ours = missing or key.startswith("devices.unopened")
     return errored(state, said) if said is not None or ours else state
 
 
