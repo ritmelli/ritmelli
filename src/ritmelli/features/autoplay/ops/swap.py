@@ -60,8 +60,6 @@ def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
         return drop({e for e, ref in similar if ref == video})
     if track.ref in out:
         return state
-    if video in known_songs(state):
-        return state
     items = tuple(
         swapped(state, each, track) if each is entry else each for each in queue.items
     )
