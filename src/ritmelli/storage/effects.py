@@ -62,7 +62,8 @@ class AudioMissing(Event):
 class DeleteAudio(Effect):
     """With in_use, the file waits for the AudioReleased of its stream, and goes then
     unless the record is back on the shelf. A file still there as the app closes goes
-    at the next start, unless a save asked for its record again."""
+    at a later start, unless the shelf or the library of v0.7.0 lists it, or a save
+    made after the delete asked for its record or for any link."""
 
     record: str
     in_use: bool
