@@ -78,7 +78,8 @@ def test_a_second_failure_ends_the_download_and_not_a_bot_drops_its_visitor(
     plant_youtube_dl(monkeypatch, {WATCH: by_request})
     with pytest.raises(RuntimeError):
         download(ID, tmp_path, lambda _: None)
-    assert attested.refused() == (left is None)
+    shared = attested.place.with_name(attested.REFUSED) / "music"
+    assert attested.refused() == shared.exists() == (left is None)
     plant("attested-1", attested.clock())
     made = plant_youtube_dl(monkeypatch, {WATCH: by_request})
     with pytest.raises(RuntimeError) as failed:

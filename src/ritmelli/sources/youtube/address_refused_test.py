@@ -50,7 +50,8 @@ def test_a_song_asks_a_refused_fast_stream_once_after_the_usual_one_fails(
         with pytest.raises(RuntimeError, match="Video unavailable"):
             address.resolve(VIDEO)
     assert asked == [way for way, _ in requests]
-    assert slept == [1.0] * 6
+    assert slept == [address.PAUSE] * 6
+    assert len(list(attested.place.with_name(attested.REFUSED).iterdir())) == 1
 
 
 def test_a_visitor_attested_during_a_song_that_was_refused_waits_for_the_next_song(
