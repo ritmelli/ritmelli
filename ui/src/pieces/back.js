@@ -1,28 +1,30 @@
 const LOAD = performance.timeOrigin;
 /** @type {Array<{key: string, close: () => void}>} */
 const stack = [];
-let leaving = 0;
+/** The depth of the entry that history is at, and whether a step of settle is on its way to another. */
+let depth = 0;
 let going = false;
 /** @type {() => boolean} */
 let held = () => false;
 
-function leave() {
-  going = true;
-  history.go(-leaving);
-  leaving = 0;
+/**
+ * Gives history one entry per overlay of the stack. While a step is on its way it waits, and the landing settles again:
+ * an entry added meanwhile would be the one the step leaves.
+ */
+function settle() {
+  if (going) return;
+  while (depth < stack.length) history.pushState({ load: LOAD, depth: (depth += 1) }, "");
+  going = depth > stack.length;
+  if (going) history.go(stack.length - depth);
 }
 
 history.replaceState({ load: LOAD }, "");
 addEventListener("popstate", (event) => {
-  if (going) {
-    going = false;
-    if (leaving) leave();
-    return;
-  }
   const foreign = Boolean(event.state && event.state.load !== LOAD);
-  const depth = foreign ? 0 : (event.state?.depth ?? 0);
-  if (depth > stack.length) {
-    history.back();
+  depth = foreign ? 0 : (event.state?.depth ?? 0);
+  if (going || depth > stack.length) {
+    going = false;
+    settle();
     return;
   }
   if (held()) {
@@ -42,20 +44,19 @@ addEventListener("popstate", (event) => {
 export function pushBack(key, close) {
   if (stack.some((each) => each.key === key)) return;
   stack.push({ key, close });
-  history.pushState({ load: LOAD, depth: stack.length }, "");
+  settle();
 }
 
 /**
- * Takes back the entry of an overlay that closed by itself. The entries taken before the step back runs leave history
- * in that one step, and those taken while a step is on its way leave together once it lands: as two steps on their way
- * at once, the first would land while the stack is already empty, and the listener above would leave the page.
+ * Takes back the entry of an overlay that closed by itself, also under another one. The entries taken before the step
+ * back runs leave history in that one step, and an overlay that opens before it runs takes the entry over.
  * @param {string} key
  */
 export function popBack(key) {
-  if (stack.at(-1)?.key !== key) return;
-  stack.pop();
-  leaving += 1;
-  if (leaving === 1 && !going) queueMicrotask(leave);
+  const at = stack.findIndex((each) => each.key === key);
+  if (at < 0) return;
+  stack.splice(at, 1);
+  queueMicrotask(settle);
 }
 
 /**

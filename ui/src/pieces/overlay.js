@@ -24,11 +24,17 @@ const steps = new Map();
 /** @type {WeakMap<HTMLDialogElement, (opener: Opener) => void>} */
 const modals = new WeakMap();
 let watched = 0;
+/**
+ * The dialogs that openModal has opened, open or not, the last one opened last.
+ * @type {Set<HTMLDialogElement>}
+ */
+const opened = new Set();
 
 /**
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog or a popover
  * covers the page, only a record in flight goes back, and the key goes on to the browser, which closes the dialog or an
  * auto popover such as the record menu, and leaves open a dialog that takes no close request, such as the closing card.
+ * Of two dialogs of openModal, only the one on top closes here: the browser closes at once all that opened by themselves.
  * The off card keeps the key from the browser, which then closes nothing. When the key went to the search field, the
  * field cancels it to keep its text, and the browser closes nothing.
  * @param {(typeof STEPS)[number]} step
@@ -81,6 +87,9 @@ function typed(target) {
  * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
  * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it. The second click of a
  * double click on the veil closes nothing: the first one can have opened this dialog, or closed one over it.
+ * The browser hides each open popover that does not hold the dialog. It closes here first, with the dialog open in it,
+ * such as the one that asks before the queue is cleared, which would stay modal out of sight, and its opener takes the
+ * focus.
  * @param {HTMLDialogElement} dialog
  * @param {Opener} opener
  */
@@ -144,6 +153,8 @@ function watch(dialog) {
     if (event.detail < 2 && pressed && onVeil(dialog, event)) dialog.close();
   });
   dialog.addEventListener("close", () => {
+    // The event comes later than the close, and the dialog can be open again.
+    if (dialog.open) return;
     popBack(key);
     const at = document.activeElement;
     const control = typeof from === "function" ? from() : from;
@@ -152,7 +163,15 @@ function watch(dialog) {
   /** @param {Opener} opener */
   const open = (opener) => {
     from = opener;
+    for (const popover of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[popover]:not([popover=manual])"))) {
+      if (popover.contains(dialog)) continue;
+      for (const each of opened) if (popover.contains(each)) each.close();
+      popover.hidePopover();
+    }
     dialog.showModal();
+    opened.delete(dialog);
+    opened.add(dialog);
+    popBack(key);
     pushBack(key, () => dialog.close());
   };
   modals.set(dialog, open);
@@ -164,8 +183,11 @@ document.addEventListener("keydown", (event) => {
   const native = document.querySelector(COVERS);
   const walked = STEPS.filter((name) => !native || name === "flight");
   const step = walked.map((name) => steps.get(name)).find((each) => each?.open());
-  if (!step) return;
+  const open = [...opened].filter((each) => each.open);
+  const under = open.length < 2 || document.querySelector("dialog[closedby=none][open]");
+  const top = step ?? (under ? undefined : open.at(-1));
+  if (!top) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  step.close();
+  top.close();
 }, true);
