@@ -38,7 +38,8 @@ def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
     }
     saved = (e for e, ref in related.items() if ref in protected)
     keep = entry if video in protected else next(saved, None)
-    excluded = names.intersection(state[AutoplayState].left_out_songs)
+    loaded = songs.songs(deck) if deck else ()
+    excluded = names.intersection((*state[AutoplayState].left_out_songs, *loaded))
     if heard or excluded:
         restored = (e for e, ref in related.items() if e.ref != ref)
         keep = next((e for e in restored if excluded & set(songs.songs(e))), None)
