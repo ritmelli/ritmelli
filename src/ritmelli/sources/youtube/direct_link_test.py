@@ -1,6 +1,9 @@
 import http.server
+import sys
 from collections.abc import Iterator
+from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,12 +21,13 @@ PLAYERS = {
     "mini": """<script>function initializeMiniAudioPlayer(){
         jQuery("a[href*='.mp3']").mb_miniPlayer()}</script><a href="SOUND">Song</a>""",
 }
+PAGES = PLAYERS | {"live.m3u8": "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\nSOUND\n"}
 
 
 class Sounds(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         sound = f"http://{self.headers['Host']}{self.path}/sound.mp3"
-        page = PLAYERS.get(self.path.rpartition("/")[2], "").replace("SOUND", sound)
+        page = PAGES.get(self.path.rpartition("/")[2], "").replace("SOUND", sound)
         body = (page or self.path.removesuffix("/sound.mp3")).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html" if page else "audio/wav")
@@ -52,3 +56,25 @@ def test_links_that_end_the_same_way_keep_their_own_sound_under_the_stream_id(
     assert len({video for video, _ in named}) == len(places)
     sounds = [(tmp_path / str(each["file"])).read_bytes() for each in saved]
     assert sounds == [f"/{place}".encode() for place in places]
+
+
+def test_ffmpeg_saves_a_live_stream_as_mp4_with_the_audio_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, site: str
+) -> None:
+    asked: list[list[str]] = []
+
+    def start(command: list[str], **_: object) -> nullcontext[SimpleNamespace]:
+        asked.append(command)
+        Path(command[-1].removeprefix("file:")).write_bytes(b"audio")
+        code = 234 if "mpegts" in command else 0
+        return nullcontext(SimpleNamespace(wait=lambda: code))
+
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
+    ffmpeg = "yt_dlp.postprocessor.ffmpeg.FFmpegPostProcessor"
+    monkeypatch.setattr(f"{ffmpeg}._version_cache", {"ffmpeg": "9.0.2"})
+    monkeypatch.setattr("yt_dlp.downloader.external.Popen", start)
+    link = f"{site}live.m3u8"
+    saved = download(link, tmp_path, lambda _: None)
+    assert (tmp_path / str(saved["file"])).read_bytes() == b"audio"
+    [command] = asked
+    assert command[command.index(link) + 1 : -1] == ["-c", "copy", "-f", "mp4", "-vn"]

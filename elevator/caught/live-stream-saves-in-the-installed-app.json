@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/sources/youtube/direct_link_test.py", "rule": "uv run ruff format --check", "time": "2026-12-30T15:01:12+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/sources/youtube/direct_link_test.py", "rule": "reportMissingTypeStubs", "time": "2026-12-30T15:02:48+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "e2709c4608669d3f8573349b5c7827688a4f685349223b597d29e8abef969a49"
+}
