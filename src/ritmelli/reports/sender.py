@@ -97,12 +97,17 @@ class Sender:
         self._woken.set()
 
     def stop(self) -> None:
-        """Wait up to the disk retry limit for cleanup, never for the network."""
+        """Wait up to the disk retry limit for cleanup, never for the network. When the
+        system refuses another thread, the cleanup runs on this one."""
         self._stopped = True
         self._woken.set()
         closing = Thread(target=self._close, name=NAME, daemon=True)
-        closing.start()
-        closing.join(disk.TRIES * disk.STEP)
+        try:
+            closing.start()
+        except RuntimeError:
+            self._close()
+        else:
+            closing.join(disk.TRIES * disk.STEP)
 
     def _close(self) -> None:
         with self._drawing:

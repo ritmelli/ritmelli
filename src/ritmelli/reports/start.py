@@ -1,7 +1,9 @@
-"""The sender beside the app. An error here is told, and the app opens all the same: in
-that run nothing leaves, and a no still takes back the code and what carries it."""
+"""The sender beside the app. When the certificates or a file of the build cannot be
+read, the app opens all the same: in that run nothing leaves, and a no still takes back
+the code and what carries it."""
 
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 from ritmelli import diagnostics
@@ -21,17 +23,19 @@ def ready(
     keeper: Keeper, installation: Installation, shown: str | None, folder: Path, /
 ) -> Sender | None:
     """Called before the sound, since it reads the certificates. None while the usage
-    text the app shows does not say that the reports go out, and from the source."""
+    text the app shows does not say that the reports go out, and from the source. The
+    journal already tells a file of the build that cannot be read."""
     if not sends(shown):
         return None
     server: Server | None = None
-    try:
+    with suppress(OSError, ValueError):
         built = build()
         if built is None:
             return None
-        server = Server(DSN[built.channel])
-    except Exception as error:
-        diagnostics.fault(error, NAME)
+        try:
+            server = Server(DSN[built.channel])
+        except Exception as error:
+            diagnostics.fault(error, NAME)
 
     def may(report: Report) -> bool:
         telemetry = keeper.snapshot().state[TelemetryState]
@@ -45,9 +49,6 @@ def start(keeper: Keeper, sender: Sender | None, /) -> Callable[[], None]:
     send another choice."""
     if sender is None:
         return lambda: None
+    sender.start(keeper.snapshot().state[TelemetryState])
     keeper.subscribe(lambda now: sender.follow(now.state[TelemetryState]))
-    try:
-        sender.start(keeper.snapshot().state[TelemetryState])
-    except Exception as error:
-        diagnostics.fault(error, NAME)
     return sender.stop

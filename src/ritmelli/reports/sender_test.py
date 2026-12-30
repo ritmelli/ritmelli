@@ -397,12 +397,25 @@ def stopped_while_preparing(folder: Path, *, during_read: bool) -> None:
         assert (run.posted, names(run.spool)) == ([(0, "a")], [])
 
 
+def stopped_with_no_new_thread(
+    patch: pytest.MonkeyPatch, folder: Path, http: Server
+) -> None:
+    Installation(folder).draw(lambda: True)
+    app = Sender(Spool(folder), http, Installation(folder), "3", lambda _: True)
+    app.follow(NO)
+    with patch.context() as refused:
+        refused.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError))
+        app.stop()
+    assert Installation(folder).id is None
+
+
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stopped_while_preparing(tmp_path / "list", during_read=True)
     stopped_while_preparing(tmp_path / "envelope", during_read=False)
     server = Server("https://key@example.com/1")
+    stopped_with_no_new_thread(monkeypatch, tmp_path / "refused", server)
     with monkeypatch.context() as start:
         for saved, asked in product((NO, Choice("off", "3")), (False, True)):
             (run := Run(start, tmp_path / "early")).code.draw(lambda: True)
