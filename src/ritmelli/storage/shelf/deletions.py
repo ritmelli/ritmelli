@@ -17,7 +17,8 @@ def _beside(audio: Path, /) -> Path:
 
 
 def begin(audio: Path, /) -> None:
-    """The file gets the date of now, which a copy of it from a backup does not have."""
+    """The file gets the date of now, which a copy of it from a backup does not have. If
+    the disk refuses, only this run can end the deletion."""
     with suppress(OSError):
         os.utime(audio)
         disk.write(_beside(audio), audio.stat().st_mtime_ns)
