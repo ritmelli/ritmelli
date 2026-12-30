@@ -11,6 +11,7 @@ import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "
 import { seen } from "../seen.js";
 import "../sheen.js";
 import { switchButton } from "../switch.js";
+import { guardTaps } from "../taps.js";
 import { tempoOf } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
@@ -278,6 +279,7 @@ export function mount(root, { send, mirror, t }) {
     if (!(await told(send("move", { qid: String(li.dataset.qid), to })))) redraw();
   };
 
+  guardTaps(root, "data-qid");
   list.addEventListener("click", (event) => {
     const at = event.target instanceof Element ? event.target : null;
     const pressed = at?.closest("button");
