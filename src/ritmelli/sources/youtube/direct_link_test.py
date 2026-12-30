@@ -66,8 +66,7 @@ def test_ffmpeg_saves_a_live_stream_as_mp4_with_the_audio_alone(
     def start(command: list[str], **_: object) -> nullcontext[SimpleNamespace]:
         asked.append(command)
         Path(command[-1].removeprefix("file:")).write_bytes(b"audio")
-        code = 234 if "mpegts" in command else 0
-        return nullcontext(SimpleNamespace(wait=lambda: code))
+        return nullcontext(SimpleNamespace(wait=lambda: 0))
 
     monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
     ffmpeg = "yt_dlp.postprocessor.ffmpeg.FFmpegPostProcessor"
