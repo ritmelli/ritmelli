@@ -16,8 +16,9 @@ def gave_place(state: State, /) -> Outcome[Result] | None:
     on_air, passed = positioned(state), transition.passed
     count = passed.count if passed else 0
     head, *behind = queue.items
+    chosen = head.pinned or not head.similar
     last = not any(each.similar for each in behind)
-    if on_air is None or last or count >= MOST_PASSED:
+    if on_air is None or chosen or last or count >= MOST_PASSED:
         return None
     order = tuple(qid for qid in queue.built_order if qid != head.qid)
     left = state.put(replace(queue, items=tuple(behind), built_order=order))

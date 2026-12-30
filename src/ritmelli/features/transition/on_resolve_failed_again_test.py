@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+import pytest
+
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
@@ -17,8 +19,8 @@ REFUSED = ResolveFailed(LOOKUP, "Video unavailable. This video is not available"
 OFFLINE = ResolveFailed(LOOKUP, "<urlopen error [Errno 11001] getaddrinfo failed>")
 CUT = ResolveFailed(LOOKUP, "('Connection aborted.', RemoteDisconnected())")
 AGAIN = Wait(20.0, lane="transition.again:mock:one q20 youtube:similar0002")
+UNMOVED = replace(AGAIN, lane=f"{AGAIN.lane} unmoved")
 NO_ANSWER = (
-    CUT.reason,
     "no longer requested",
     "the youtube source quit without an answer",
     "[Errno 12] Cannot allocate memory",
@@ -61,12 +63,19 @@ def test_the_last_similar_song_stays_and_is_tried_again() -> None:
         state = ON_AIR.put(QueueState(items=(SIMILAR, *behind)))
         finding = state.put(TransitionState(stage="finding", qid="q20"))
         due = state.put(TransitionState(stage="due"))
-        assert resolve_failed(finding, REFUSED) == Outcome(due, effects=(AGAIN,))
+        assert resolve_failed(finding, REFUSED) == Outcome(due, effects=(UNMOVED,))
 
 
-def test_a_similar_song_stays_when_the_source_gave_no_answer() -> None:
+def test_a_similar_song_stays_when_the_source_gave_no_answer(
+    pytestconfig: pytest.Config,
+) -> None:
     state = _finding(SIMILAR)
     due = state.put(TransitionState(stage="due"))
+    assert resolve_failed(state, CUT) == Outcome(due, effects=(AGAIN,))
     for reason in NO_ANSWER:
         failed = replace(REFUSED, reason=reason)
-        assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
+        assert resolve_failed(state, failed) == Outcome(due, effects=(UNMOVED,))
+    sources = pytestconfig.rootpath / "src" / "ritmelli" / "sources"
+    stopped, quits = (sources / name for name in ("run.py", "children.py"))
+    assert "no longer requested" in stopped.read_text("utf-8")
+    assert "source quit without an answer" in quits.read_text("utf-8")

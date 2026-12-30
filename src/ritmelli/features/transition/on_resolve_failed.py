@@ -3,6 +3,7 @@ from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.ops.gave_place import gave_place
 from ritmelli.features.transition.ops.given_up import given_up
 from ritmelli.features.transition.ops.refused import refused
+from ritmelli.features.transition.ops.try_again import again_unless_moved, try_again
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import ResolveFailed
@@ -17,7 +18,6 @@ def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
         return given_up(state, "finding")
     if tried := stream_again(state, event):
         return tried
-    chosen = items[0].pinned or not items[0].similar
-    left = gave_place(state) if refused(event.reason) and not chosen else None
-    again = offline(event.reason) or not chosen
-    return left or given_up(state, "finding", again=again)
+    left = gave_place(state) if refused(event.reason) else None
+    waits = try_again(state) if offline(event.reason) else again_unless_moved(state)
+    return left or given_up(state, "finding", waits)

@@ -24,3 +24,10 @@ command = "enqueue"
 args = {youtube_id = "abcdefghijk", title = "Added"}
 reply = {ok = true, data = {position = 2, playing = false}}
 state = {"queue.items" = [{qid = "q0"}, {title = "Added"}]}
+
+[[step]]
+role = "phone"
+command = "play_now"
+args = {youtube_id = "zyxwvutsrqp", title = "Chosen"}
+reply = {ok = true}
+state = {"playback.track" = {title = "Chosen"}, "queue.items" = [{qid = "q0", similar = true}, {title = "Added"}, {seed_title = "Chosen"}, {seed_title = "Chosen"}, {seed_title = "Chosen"}, {seed_title = "Chosen"}]}

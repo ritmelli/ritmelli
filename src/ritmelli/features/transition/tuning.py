@@ -14,8 +14,8 @@ TRY_AGAIN_AFTER = Constant(
 MOST_PASSED = Constant(
     2,
     "songs",
-    why="A removed video or two in a row is normal in a radio. More would empty the"
-    " queue while YouTube refuses them all.",
+    why="A removed video or two in a row is normal in a radio. More would use up the"
+    " list of similar songs while YouTube refuses them all.",
 )
 QUIET_AFTER = Constant(
     1.0,
