@@ -1,8 +1,11 @@
 import ctypes
+import shutil
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, cast
+from uuid import uuid4
 
 from yt_dlp.postprocessor.common import PostProcessor
 
@@ -14,14 +17,19 @@ Saved = tuple[Path, dict[str, Any]]
 
 
 class IdOfLinkPP(PostProcessor):
-    """Gives the video its id before yt-dlp names the file by it."""
+    """Gives the video its id before yt-dlp names the file by it, and one of YouTube the
+    options of its own file: only here is the site of the video known."""
 
-    def __init__(self, link: str) -> None:
+    def __init__(self, link: str, ydl: Any, own: Mapping[str, object]) -> None:
         super().__init__()
         self.link = link
+        self.ydl = ydl
+        self.own = own
 
     def run(self, information: Any) -> tuple[list[str], Any]:
         extractor = information.get("extractor_key")
+        if extractor == ids.YOUTUBE:
+            self.ydl.params.update(self.own)
         named = ids.id_of(information["id"], extractor, self.link)
         return [], information | {"id": named}
 
@@ -30,10 +38,33 @@ def _refused(error: Exception) -> bool:
     return failures.kind(error) == "bot"
 
 
-def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
+@contextmanager
+def _own_file(library: Path | None) -> Generator[Mapping[str, object]]:
+    """In the library, a video of YouTube has a file name that no other site gives, and
+    that no version before this one gave. Each try downloads in a folder of its own, and
+    only a whole file gets the name. The first one keeps it: the deck may have it open.
+    """
+    if library is None:
+        yield {}
+        return
+    parts = library / f"{uuid4().hex}.part"
+    try:
+        yield {
+            "outtmpl": {"default": "%(id)s.youtube.%(ext)s"},
+            "paths": {"home": str(library), "temp": parts.name},
+            "overwrites": False,
+        }
+    finally:
+        shutil.rmtree(parts, ignore_errors=True)
+
+
+def _ask(
+    url: str, chosen: dict[str, Any], library: Path | None, **more: object
+) -> Saved:
     ydl = client.YoutubeDL(cast(Any, chosen | more))
-    ydl.add_post_processor(IdOfLinkPP(url), when="pre_process")
-    info: Any = ydl.extract_info(url, download=True)
+    with _own_file(library) as own:
+        ydl.add_post_processor(IdOfLinkPP(url, ydl, own), when="pre_process")
+        info: Any = ydl.extract_info(url, download=True)
     if info.get("entries"):
         info = info["entries"][0]
     file = Path(ydl.prepare_filename(info))
@@ -42,14 +73,16 @@ def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
     return file, client.trimmed(info)
 
 
-def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
+def _ask_again(
+    url: str, chosen: dict[str, Any], library: Path, refusal: Exception
+) -> Saved:
     try:
         visitor, trusted = address.fast_visitor()
         fast = address.stream_options(True, visitor)["extractor_args"]
     except Exception:
         raise refusal from None
     try:
-        file, kept = _ask(url, chosen, extractor_args=fast)
+        file, kept = _ask(url, chosen, library, extractor_args=fast)
     except Exception as error:
         failures.reason(error, "download", fast=True, attested=trusted, recovered=False)
         if _refused(error):
@@ -58,15 +91,15 @@ def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
     return file, kept | {"channel": client.channel_of(kept["id"])}
 
 
-def _save(url: str, chosen: dict[str, Any], temporary: bool) -> Saved:
+def _save(url: str, chosen: dict[str, Any], library: Path | None) -> Saved:
     try:
-        return _ask(url, chosen)
+        return _ask(url, chosen, library)
     except Exception as error:
         saved: Saved | None = None
         try:
-            if temporary or not _refused(error):
+            if library is None or not _refused(error):
                 raise
-            saved = _ask_again(url, chosen, error)
+            saved = _ask_again(url, chosen, library, error)
             return saved
         finally:
             first = {"fast": False, "attested": False, "recovered": saved is not None}
@@ -106,7 +139,7 @@ def download(
     }
     if temporary:
         chosen["nopart"] = True
-    file, kept = _save(url, chosen, temporary)
+    file, kept = _save(url, chosen, None if temporary else folder)
     channel = kept["channel"] or kept["uploader"]
     return {
         "file": file.name,

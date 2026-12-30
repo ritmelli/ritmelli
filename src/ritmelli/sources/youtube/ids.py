@@ -3,6 +3,7 @@ import re
 
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 LINK = re.compile(r"(?:v=|youtu\.be/|shorts/|embed/)([A-Za-z0-9_-]{11})")
+YOUTUBE = "Youtube"
 NAMED_BY_A_LINK = (
     "Generic",
     "HTML5MediaEmbed",
@@ -34,7 +35,11 @@ def video_id(text: str) -> str:
 def id_of(name: str, extractor: str | None, link: str) -> str:
     """These extractors of yt-dlp are of no site and take the id from the end of a
     link. Two links can end the same way, so that id carries a hash of the whole link.
+    The app takes what has the form of a video id for a video of YouTube, so such an id
+    of another site carries the name of the site.
     A video id has no ~, so the whole id never has the form of one."""
-    if extractor not in NAMED_BY_A_LINK:
-        return name
-    return f"{name}~{hashlib.sha256(link.encode()).hexdigest()[:8]}"
+    if extractor in NAMED_BY_A_LINK:
+        return f"{name}~{hashlib.sha256(link.encode()).hexdigest()[:8]}"
+    if extractor not in (None, YOUTUBE) and VIDEO_ID.match(name):
+        return f"{name}~{extractor}"
+    return name
