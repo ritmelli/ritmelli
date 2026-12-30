@@ -1,6 +1,6 @@
-"""A reader tells the journal what a process with no journal of its own left behind,
-such as the error in the state of the update task. It is a function in a file of this
-folder, and `start` finds it there."""
+"""A reader tells the journal what a process left behind that is not in it, such as the
+error in the state of the update task or the Windows event of a native crash. It is a
+function in a file of this folder, and `start` finds it there."""
 
 import contextlib
 import os
@@ -31,7 +31,14 @@ class Stopped(BaseException):
     it for an error of its own."""
 
 
-Reader = Callable[[Opening, Json], Json]
+class Retry(NamedTuple):
+    """Where to start again after an error, even if the app closes before then."""
+
+    bookmark: Json
+    error: OSError
+
+
+Reader = Callable[[Opening, Json], Json | Retry]
 
 readers: dict[str, Reader] = {}
 
@@ -40,7 +47,7 @@ def reads(name: str, /) -> Callable[[Reader], None]:
     """The reader gets the bookmark it gave the last time, also before the app opened
     again, or None, and gives the new one: a place, a time or a digest, and never a text
     of what it read. With None, a log can hold failures of months ago, and a file with
-    only the last state holds the one of now."""
+    only the last state holds the one of now. One with nothing to keep gives None."""
 
     def keep(reader: Reader) -> None:
         readers[name] = reader

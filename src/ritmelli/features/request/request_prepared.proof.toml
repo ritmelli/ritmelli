@@ -1,0 +1,23 @@
+[seed.playback]
+track = {ref = "mock:zero", title = "Zero", duration = 200.0}
+status = "playing"
+
+[seed.library]
+shelf = [{id = "r1", title = "Three", duration = 180.0, added = "2026-01-01T00:00:00+00:00", youtube_id = "mock:three", thumb = "mock:cover", channel = "Channel"}]
+
+[seed.queue]
+items = [
+    {qid = "q1", ref = "mock:two", title = "Two", similar = true},
+    {qid = "q2", ref = "youtube:mock:three", title = "Three", similar = true},
+]
+
+[seed.transition]
+stage = "planning"
+qid = "q2"
+
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "three", mode = "queue"}
+reply = {ok = true, data = {outcome = "queued", title = "Three", position = 1}}
+state = {"queue.items" = [{qid = "q2", ref = "shelf:r1"}, {qid = "q1"}], "transition.stage" = "armed", "transition.qid" = "q2"}

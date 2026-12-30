@@ -36,7 +36,7 @@ def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
     assert ready[TransitionState].stage == "planning"
 
 
-def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> None:
+def test_a_missing_file_of_a_song_that_is_no_longer_next_only_ends_its_lookup() -> None:
     again, swapped = replace(HEAD, qid="q6"), replace(HEAD, ref="youtube:album000001")
     moments = (
         ((again, OTHER), FINDING),
@@ -47,7 +47,9 @@ def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> No
     )
     for items, transition in moments:
         start = PLAYING.put(QueueState(items=items)).put(transition)
-        assert audio_missing(start, MISSING) == Outcome(start)
+        due = start.put(TransitionState(stage="due"))
+        left = due if transition == FINDING else start
+        assert audio_missing(start, MISSING) == Outcome(left)
 
 
 def test_the_next_song_is_as_sure_as_its_record_or_as_the_answer_to_its_id() -> None:

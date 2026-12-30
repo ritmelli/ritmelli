@@ -30,6 +30,9 @@ class OfferSession(Command):
             case Offer(invite=self.invite, error=None):
                 return Outcome(state)
             case _:
-                offered = replace(session, offer=Offer(self.invite), ended=None)
+                offer = Offer(self.invite, lookup_id=session.next_lookup_id)
+        offered = replace(
+            session, offer=offer, ended=None, next_lookup_id=session.next_lookup_id + 1
+        )
         find = FindInvite(self.invite, lane="session.offer")
         return Outcome(state.put(offered), effects=(find,))

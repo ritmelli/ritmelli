@@ -5,6 +5,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
+from ritmelli.features.transition.ops.quiet import quiet
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve
@@ -12,7 +13,7 @@ from ritmelli.sources.effects import Resolve
 TWO = Entry("q2", "mock:two", "Two")
 NOW_FIRST = State().put(QueueState(items=(Entry("q3", "mock:three", "Three"), TWO)))
 LOOKUP = Resolve("mock:three", lane="transition.next")
-FINDING = TransitionState(stage="finding", qid="q3")
+FINDING = TransitionState(stage="finding", qid="q3", burst="asked")
 
 
 @pytest.mark.parametrize(
@@ -23,14 +24,14 @@ def test_the_new_first_entry_is_looked_up_with_nothing_to_drop(
 ) -> None:
     state = NOW_FIRST.put(before)
     assert next_changed(state, NextChanged()) == Outcome(
-        state.put(FINDING), effects=(LOOKUP,)
+        state.put(FINDING), effects=(LOOKUP, quiet())
     )
 
 
 def test_a_transition_being_planned_is_dropped_only_for_another_first_entry() -> None:
     state = NOW_FIRST.put(TransitionState(stage="planning", qid="q2"))
     assert next_changed(state, NextChanged()) == Outcome(
-        state.put(FINDING), effects=(DropTransition(), LOOKUP)
+        state.put(FINDING), effects=(DropTransition(), LOOKUP, quiet())
     )
     same = NOW_FIRST.put(TransitionState(stage="planning", qid="q3"))
     assert next_changed(same, NextChanged()) == Outcome(same)
@@ -59,9 +60,10 @@ def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
     now = Track("youtube:aaaaaaaaaaa", "Now", similar=True)
     found = next_changed(start.put(PlaybackState(now, "playing")), NextChanged())
     lookup = Resolve(head.ref, lane="transition.next", similar=True, on_air=now.ref)
-    assert found.effects == (lookup,)
+    assert found.effects == (lookup, quiet())
     assert next_changed(start, NextChanged()).effects == (
         Resolve(head.ref, lane="transition.next", similar=True),
+        quiet(),
     )
     manual = NOW_FIRST.put(PlaybackState(now, "playing")).put(start[TransitionState])
-    assert next_changed(manual, NextChanged()).effects == (LOOKUP,)
+    assert next_changed(manual, NextChanged()).effects == (LOOKUP, quiet())

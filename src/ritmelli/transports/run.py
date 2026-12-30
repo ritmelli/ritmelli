@@ -11,11 +11,10 @@ from asyncio import sleep
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from aiohttp import web
 
-import ritmelli.features
 from ritmelli import diagnostics
 from ritmelli.audio.run import meter
 from ritmelli.audio.voice_changer.latency import latency_ms
@@ -35,8 +34,7 @@ from ritmelli.features.window.state import WindowState
 from ritmelli.health import ends, shelf_gone
 from ritmelli.health import watch as health
 from ritmelli.kernel import Constant, Effect, Event, Role
-from ritmelli.kernel.command import Registry, discover
-from ritmelli.kernel.contract import contract
+from ritmelli.kernel.command import Registry
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
@@ -54,13 +52,15 @@ from ritmelli.ports.voice_changer.voice_manifest import VoiceManifest
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
 from ritmelli.reports.installation import Installation
+from ritmelli.reports.outline import registry_with_contract
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
 from ritmelli.storage.shelf import run as shelf
+from ritmelli.transports import late_page
 from ritmelli.transports.http_local import app
-from ritmelli.transports.phone import by_address, online
+from ritmelli.transports.phone import CameBy, by_address, noted, online
 from ritmelli.transports.run_journal import run_journal
 from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE, ui_folder
@@ -82,6 +82,7 @@ REPLY_WAIT = Constant(
 class Served(NamedTuple):
     port: int
     hosts: set[str]
+    came_by: CameBy
     runner: web.AppRunner
     loop: asyncio.AbstractEventLoop
     close: Callable[[], None]
@@ -167,6 +168,7 @@ async def _opened(runner: web.AppRunner, port: int, /) -> int:
 
 async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> None:
     await closing
+    asyncio.get_running_loop().set_exception_handler(late_page.heard)
     await runner.cleanup()
 
 
@@ -212,16 +214,22 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     return keeper, setup
 
 
+def runner_of(
+    contract: dict[str, Any], keeper: Keeper, token: str, hosts: set[str], /
+) -> tuple[web.AppRunner, CameBy]:
+    """The server of the app, and the hosts by which the phones come to it."""
+    role_of, came_by = noted(keeper, by_address(keeper, token))
+    made = app(keeper, contract, role_of, hosts, online(keeper))
+    return web.AppRunner(made, shutdown_timeout=REPLY_WAIT), came_by
+
+
 def served(port: int, invite: str | None = None, /) -> Served:
-    registry = discover(ritmelli.features)
+    registry, contract = registry_with_contract()
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
     keeper, setup = keeper_of(registry, data_folder)
     hosts: set[str] = set()
-    made = app(
-        keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)
-    )
-    runner = web.AppRunner(made, shutdown_timeout=REPLY_WAIT)
+    runner, came_by = runner_of(contract, keeper, token, hosts)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
@@ -261,7 +269,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         stop_sound()
         children.close()
 
-    return Served(given, hosts, runner, loop, close, keeper.post)
+    return Served(given, hosts, came_by, runner, loop, close, keeper.post)
 
 
 def routed_address() -> str | None:
@@ -284,8 +292,8 @@ def home_address(
     adapters: Sequence[HomeAdapter], last: HomeAdapter | None, /
 ) -> str | None:
     """The address the default route leaves by. When adapters has it on no real card and
-    on none with a gateway, as with a VPN or a public address, the one of homes that had
-    the site last, or else the one of the lowest metric, if there is any."""
+    on none with a gateway, as with a VPN or a public address, the one of homes that was
+    the last to be chosen and opened, or else the one of the lowest metric, if any."""
     routed = routed_address()
     by_route = [each for each in adapters if each.address == routed]
     found = homes(adapters)
@@ -307,39 +315,80 @@ async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
     return Home(address, lambda: listening.fileno() == -1, site.stop)
 
 
+class HomeSites:
+    """The sites open on the network: the one of the chosen address and, beside it, at
+    most one that was the chosen one before. That one stays while a phone that came by
+    it is paired and each look finds, in homes, the network by which the phone came."""
+
+    def __init__(self, running: Served, /) -> None:
+        self._running = running
+        self._networks: set[tuple[str, int, str | None]] = set()
+        self._eligible: list[str] = []
+        self._refused: set[str] = set()
+        self.open: dict[str, Home] = {}
+
+    def _host(self, address: str, /) -> str:
+        return f"{address}:{self._running.port}"
+
+    def _kept(
+        self, chosen: str | None, adapters: Sequence[HomeAdapter], /
+    ) -> list[str]:
+        networks = {(e.address, e.adapter, e.gateway) for e in homes(adapters)}
+        stayed = {self._host(address) for address, *_ in networks & self._networks}
+        self._networks = networks
+        came = self._running.came_by(stayed)
+        left = [each for each in self._eligible if each != chosen]
+        return [each for each in left if self._host(each) in came][:1]
+
+    async def _opened(self, address: str, /) -> bool:
+        try:
+            home = await home_site(self._running.runner, address, self._running.port)
+        except OSError as error:
+            if address not in self._refused:
+                print(
+                    f"home network: no site on {self._host(address)}: {error}",
+                    file=sys.stderr,
+                )
+            return False
+        self.open[address] = home
+        self._running.hosts.add(self._host(address))
+        return True
+
+    async def follow(
+        self, chosen: str | None, adapters: Sequence[HomeAdapter], /
+    ) -> None:
+        kept = self._kept(chosen, adapters)
+        wanted = [chosen, *kept] if chosen else kept
+        for home in list(self.open.values()):
+            if home.fell() or home.address not in wanted:
+                await home.close()
+                self._running.hosts.discard(self._host(home.address))
+                del self.open[home.address]
+        due = [each for each in wanted if each not in self.open]
+        try:
+            self._refused = {each for each in due if not await self._opened(each)}
+        finally:
+            self._eligible = [
+                each for each in wanted if each in self.open or each in self._eligible
+            ]
+
+
 async def at_home(running: Served, /) -> None:
-    home: Home | None = None
+    sites = HomeSites(running)
     last: HomeAdapter | None = None
-    failed = False
     broke = False
     url: str | None = None
     while True:
         try:
+            adapters = home_adapters()
+            address = home_address(adapters, last)
             try:
-                adapters = home_adapters()
-                address = home_address(adapters, last)
-                if home and (home.fell() or address != home.address):
-                    await home.close()
-                    running.hosts.discard(f"{home.address}:{running.port}")
-                    home = None
-                if home is None and address:
-                    try:
-                        home = await home_site(running.runner, address, running.port)
-                    except OSError as error:
-                        if not failed:
-                            print(
-                                f"home network: no site on {address}:{running.port}: {error}",
-                                file=sys.stderr,
-                            )
-                        failed = True
-                    else:
-                        failed = False
-                        running.hosts.add(f"{address}:{running.port}")
-                hosted = home and home.address
+                await sites.follow(address, adapters)
+            finally:
+                hosted = address if address in sites.open else None
                 here = (each for each in homes(adapters) if each.address == hosted)
                 last = next(here, last)
-            finally:
-                now = home and f"http://{home.address}:{running.port}{PAGE}"
+                now = hosted and f"http://{hosted}:{running.port}{PAGE}"
                 if now != url:
                     url = now
                     running.post(

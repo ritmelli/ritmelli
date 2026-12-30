@@ -2,12 +2,13 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.audio.effects import DropTransition
 from ritmelli.features.autoplay.on_album_track_found import swap_for_album_track
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack, VideoTempo
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.state import NextChanged
+from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import (
     AlbumTrack,
@@ -75,10 +76,11 @@ def test_no_album_track_one_that_played_or_an_entry_gone_leaves_the_queue_and_is
     assert swap_for_album_track(start, event) == Outcome(after, effects=(saved,))
 
 
-def test_the_first_album_track_tells_the_transition_and_is_measured() -> None:
+def test_the_first_album_track_drops_the_mix_of_its_clip_and_is_measured() -> None:
     deck = PlaybackState(Track("mock:deck", "Deck"), "playing")
     start = State().put(deck).put(QueueState(items=(VIDEO, OTHER)))
     start = start.put(AutoplayState(settled=True))
+    planning = start.put(TransitionState(stage="planning", qid="q3"))
     album = Entry(
         "q3", ALBUM, "Song", 238.0, "Artist", COVER, similar=True, kind="song"
     )
@@ -92,6 +94,9 @@ def test_the_first_album_track_tells_the_transition_and_is_measured() -> None:
             settled=True,
         )
     )
-    events = (NextChanged(swapped=True),)
-    effects = (SaveAlbumTracks(looked_up), Resolve(ALBUM, lane="autoplay.tempo"))
-    assert swap_for_album_track(start, found(COVER)) == Outcome(after, effects, events)
+    events = (NextChanged(),)
+    lookup = Resolve(ALBUM, lane="autoplay.tempo")
+    effects = (DropTransition(), SaveAlbumTracks(looked_up), lookup)
+    left = after.put(TransitionState(stage="due"))
+    done = swap_for_album_track(planning, found(COVER))
+    assert done == Outcome(left, effects, events)

@@ -21,6 +21,7 @@ from ritmelli.audio.ring import Chain, Lap, Ring
 
 class Fake(Ring):
     def __init__(self, *owners: int) -> None:
+        self.now_ms = lambda: 0
         self.owners = owners
         self.waiting = 0
         self.lost = False
@@ -76,12 +77,18 @@ class Fake(Ring):
         self.after("write")
         return len(block)
 
-    def heartbeat(self, mute: bool) -> None:
+    def heartbeat(self, mute: bool, at: int | None = None) -> None:
         self.calls.append(("heartbeat", mute))
         self.beat.set()
 
     def target(self, value: int) -> None:
         self.calls.append(("target", value))
+
+    def voice_permission(self) -> int:
+        return 0
+
+    def session_voice(self, permission: int) -> None:
+        pass
 
     def shut(self) -> None:
         self.calls.append(("closed", None))
