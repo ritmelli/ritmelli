@@ -1,14 +1,15 @@
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from ritmelli import diagnostics
 from ritmelli.audio import live_input
-from ritmelli.audio.device import Nothing
+from ritmelli.audio.device import Device, Nothing
 from ritmelli.audio.live_input import LiveInput
-from ritmelli.audio.messages import RATE
+from ritmelli.audio.messages import RATE, AudioEvent, ReadersChanged
 from ritmelli.audio.ring import Chain, Layout
 from ritmelli.audio.run import attach, on_event
 from ritmelli.audio.sound import Sound
@@ -28,6 +29,7 @@ from ritmelli.ports.sound_device.effects import (
     MicChecked,
 )
 from ritmelli.ports.sound_device.rescan import rescan
+from ritmelli.ports.sound_device.tuning import LET_GO_S
 from ritmelli.ports.sound_device.wasapi import Opened, open_devices, target_of_mic
 from ritmelli.ports.sound_device.watch import watch
 from ritmelli.ports.voice_dll.run import voice_dll
@@ -44,11 +46,49 @@ class SoundSetup(NamedTuple):
     journal: Path | None
 
 
+class FilterInUse:
+    """The filter keeps its target while no device is open, so the game keeps the music,
+    the mute and the voice effect. The features hear that nobody reads until one opens:
+    a reader seen before that would end their tries to open it."""
+
+    def __init__(self, tell: Callable[[AudioEvent], None]) -> None:
+        self.target = 0
+        self._tell = tell
+        self._readers = 0
+        self._closed = False
+        self._telling = threading.Lock()
+
+    def told(self, event: AudioEvent) -> None:
+        if not isinstance(event, ReadersChanged):
+            self._tell(event)
+            return
+        with self._telling:
+            self._readers = event.count
+            if not self._closed:
+                self._tell(event)
+
+    def close(self, sound: Sound) -> None:
+        with self._telling:
+            self._closed = True
+            self._tell(ReadersChanged(0))
+        sound.use(Nothing(), self.target)
+
+    def open(self, sound: Sound, device: Device, target: int) -> None:
+        if self._readers and target != self.target:
+            sound.use(device, 0)
+            time.sleep(LET_GO_S)
+        self.target = target
+        sound.use(device, target)
+        with self._telling:
+            self._closed = False
+            self._tell(ReadersChanged(self._readers))
+
+
 LIVE_INPUT = r"Local\RitmelliLiveInput"
 one_mic_setup = threading.Lock()
 _one_open = threading.Lock()
 _opened: Opened | None = None
-_sound: Sound | None = None
+_sound: tuple[Sound, FilterInUse] | None = None
 
 
 def open_live() -> tuple[LiveInput, Callable[[], None]] | None:
@@ -105,18 +145,20 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     global _opened, _sound
     above_normal()
     layout = Layout.parse(setup.layout.read_text("utf-8"))
-    sound = _sound = Sound(
+    in_use = FilterInUse(on_event)
+    sound = Sound(
         lambda: opened_ring(layout),
         chain_of(),
         decoder(setup.ffmpeg),
         waveform_decoder(setup.ffmpeg),
         int(WAVE_RATE),
         sound_thread,
-        on_event,
+        in_use.told,
         setup.m1_log,
         setup.journal,
         open_live=open_live,
     )
+    _sound = sound, in_use
     import sounddevice as sd
 
     try:
@@ -125,7 +167,7 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
         diagnostics.fault(error, "devices_at_start")
         post(DevicesNotOpened(str(error)))
     else:
-        _opened = opened
+        _opened, in_use.target = opened, target
         sound.use(opened.device, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
@@ -163,7 +205,8 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     global _opened
     if _sound is None:
         raise RuntimeError("the sound is not started")
-    _sound.use(Nothing(), 0)
+    sound, in_use = _sound
+    in_use.close(sound)
     old, _opened = _opened, None
     if old is not None:
         old.close()
@@ -172,7 +215,7 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     rescan(sd)
     opened, target = _open(sd, mic, headphones)
     _opened = opened
-    _sound.use(opened.device, target)
+    in_use.open(sound, opened.device, target)
     return opened, target
 
 

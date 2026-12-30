@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "packed-module-constants", "time": "2026-12-30T15:06:46+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "875bde1f21ea6046dc0dc76811629c4678eccf035dba83ee20b5e9c94c3a534b"
+}
