@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Generator
 from pathlib import Path
 
@@ -23,6 +24,10 @@ JOB_ACCOUNTING_SIZE = 12
 ACTIVE_PROCESSES = 10
 
 
+def children() -> list[int]:
+    return [*map(int, Path("/proc/thread-self/children").read_bytes().split())]
+
+
 @contextlib.contextmanager
 def contained(command: list[str]) -> Generator[subprocess.Popen[bytes]]:
     """Opens the command. At the end it kills what is left of the command and of every
@@ -31,11 +36,10 @@ def contained(command: list[str]) -> Generator[subprocess.Popen[bytes]]:
         if ctypes.CDLL(None).prctl(ADOPT_ORPHANS, 1):
             raise OSError("Linux did not hand over the orphans of the tests")
         yield subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=sys.stderr)
-        children = Path("/proc/thread-self/children")
         with contextlib.suppress(ChildProcessError):
             while True:
-                for pid in children.read_bytes().split():
-                    os.kill(int(pid), signal.SIGKILL)
+                for pid in children():
+                    os.kill(pid, signal.SIGKILL)
                 os.wait()
         return
     child = subprocess.Popen(
@@ -58,6 +62,19 @@ def contained(command: list[str]) -> Generator[subprocess.Popen[bytes]]:
         pass
 
 
+def exit_code(child: subprocess.Popen[bytes], limit: float) -> int | None:
+    """Waits for the tests, up to the limit. On Linux it also reaps each orphan that
+    ends meanwhile, as init does, so a test that waits until one is gone sees it go."""
+    end = time.monotonic() + limit
+    while child.poll() is None and time.monotonic() < end:
+        if sys.platform != "win32":
+            for pid in children():
+                if pid != child.pid:
+                    os.waitpid(pid, os.WNOHANG)
+        time.sleep(0.02)
+    return child.poll()
+
+
 def end_with_mutate(child: subprocess.Popen[bytes]) -> None:
     os.read(sys.stdin.fileno(), io.DEFAULT_BUFFER_SIZE)
     child.kill()
@@ -66,9 +83,7 @@ def end_with_mutate(child: subprocess.Popen[bytes]) -> None:
 def main(limit: float, command: list[str]) -> None:
     with contained(command) as child:
         threading.Thread(target=end_with_mutate, args=(child,), daemon=True).start()
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            child.wait(limit)
-        code = child.poll()
+        code = exit_code(child, limit)
     print(code)
 
 

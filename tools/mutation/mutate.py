@@ -347,7 +347,7 @@ def main(root: Path, base: str) -> int:
     survived = False
     for path, numbers in changed(root, base).items():
         equivalent = central | equivalents(root / Path(path).parent / "equivalent.toml")
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        with tempfile.TemporaryDirectory() as folder:
             left = survivors(copied(root, Path(folder)), path, numbers, equivalent)
             survived |= bool(left)
         obey()

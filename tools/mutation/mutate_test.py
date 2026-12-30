@@ -4,9 +4,10 @@ import signal
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import mutate
 import pytest
@@ -195,14 +196,6 @@ def planted(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
     return root, done.stdout.decode().strip()
 
 
-@pytest.fixture
-def signals() -> Iterator[None]:
-    before = {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM)}
-    yield
-    for number, handler in before.items():
-        signal.signal(number, handler)
-
-
 def every_change(root: Path, source: str) -> str:
     (root / "pytest.ini").write_bytes(PYTEST_INI.read_bytes())
     (root / "kinds.toml").write_bytes(KINDS.read_bytes())
@@ -238,7 +231,6 @@ def test_tests_ruff_cases_and_removed_files_are_left_out(
 @pytest.mark.timeout(10)
 def test_each_change_on_a_changed_line_is_shown_unless_listed(
     planted: tuple[Path, str],
-    signals: None,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
@@ -247,6 +239,7 @@ def test_each_change_on_a_changed_line_is_shown_unless_listed(
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(written, encoding="cp1252"))
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     monkeypatch.setattr(sys, "argv", [str(TOOL), planted[1]])
+    monkeypatch.setattr(signal, "signal", Mock())
     monkeypatch.chdir(planted[0])
     with pytest.raises(SystemExit) as done:
         runpy.run_path(str(TOOL), run_name="__main__")
@@ -302,18 +295,10 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
         (tmp_path / path).write_text(text, "utf-8")
     assert mutate.survivors(tmp_path, "slow.py", set(), set()) == []
 
-    real: Callable[..., Any] = subprocess.Popen
-    groups: list[int] = []
-
-    def hurried(command: list[Any], process_group: int, **given: Any) -> Any:
-        groups.append(process_group)
-        command[command.index("120.0")] = "0.1"
-        return real(command, process_group=process_group, **given)
-
-    monkeypatch.setattr(subprocess, "Popen", hurried)
+    (tmp_path / "slow_test.py").write_text(SLOW.replace("0.3", "30"), "utf-8")
+    monkeypatch.setattr(mutate, "TESTS_TIMEOUT", 2.0)
     caught = mutate.failure(tmp_path, [tmp_path / "slow_test.py"])
-    assert groups == [0]
-    assert caught == b"the tests ran past 120 s\n"
+    assert caught == b"the tests ran past 2 s\n"
 
 
 @pytest.mark.timeout(10)

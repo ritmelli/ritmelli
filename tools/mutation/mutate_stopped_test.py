@@ -5,7 +5,9 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
@@ -13,7 +15,6 @@ from unittest.mock import Mock
 import mutate
 import pytest
 from mutate_test import FAILING, TOOL, every_change
-from mutate_test import signals as signals
 
 PYTEST_INI = Path(__file__).parents[2] / "pytest.ini"
 KINDS = (
@@ -47,7 +48,7 @@ def test_run():
 BOTH = """planted.py:1: <module>: X = 1 -> pass
 planted.py:1: <module>: 1 -> 2
 """
-SLEEPS = "import time\n\n\ndef test_run():\n    time.sleep(60)\n"
+WAITS_FOR_IT = "    open('held', 'x').close()\n    held.wait()\n"
 NOT_READY = "same.py: the tests the check runs for it fail with no change\n"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 STALLS = "import os, time\n(hasattr(os, 'fork') and os.fork()) or exec({hold!r})\ntime.sleep(60)"
@@ -100,42 +101,45 @@ def test_a_file_the_catalog_kind_covers_runs_the_catalog_tests_and_another_does_
 def test_a_helper_that_outlives_the_tests_does_not_hide_the_next_survivor(
     tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    hold = HOLD.format(lock=str(tmp_path / "lock"))
-    test = LEAVES_A_HELPER.format(hold=hold)
+    test = LEAVES_A_HELPER.format(hold=HOLD.format(lock=str(tmp_path / "lock")))
     (tmp_path / "planted_test.py").write_text(test, "utf-8")
     assert every_change(tmp_path, "X = 1\n") == BOTH
     assert capfd.readouterr() == (BOTH, "")
 
 
 @pytest.mark.timeout(10)
-@pytest.mark.parametrize(
-    ("test", "code", "out"), [(SLEEPS, 130, ""), (FAILING, 143, NOT_READY)]
-)
+@pytest.mark.parametrize(("code", "out"), [(130, ""), (143, NOT_READY)])
 def test_a_signal_ends_an_open_run_and_waits_for_the_copy_to_be_removed(
-    test: str,
     code: int,
     out: str,
-    signals: None,
+    request: pytest.FixtureRequest,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
 ) -> None:
-    root, copies = tmp_path / "root", tmp_path / "copies"
+    root, copies, lock = tmp_path / "root", tmp_path / "copies", str(tmp_path / "lock")
+    helper = LEAVES_A_HELPER.format(hold=HOLD.format(lock=lock)) + WAITS_FOR_IT
     root.mkdir()
     copies.mkdir()
     (root / "pytest.ini").write_bytes(PYTEST_INI.read_bytes())
     (root / "kinds.toml").write_text(KINDS, "utf-8")
     (root / "same.py").write_text(SAME, "utf-8")
-    (root / "same_test.py").write_text(test, "utf-8")
+    (root / "same_test.py").write_text(FAILING if out else helper, "utf-8")
     for git in (["init", "-q"], ["add", "-A"]):
         subprocess.run(["git", *git], cwd=root, check=True)
+    for number in (signal.SIGINT, signal.SIGTERM):
+        request.addfinalizer(partial(signal.signal, number, signal.getsignal(number)))
     popen: Callable[..., Any] = subprocess.Popen
     cleanup = tempfile.TemporaryDirectory[str].cleanup
 
     def opened(command: list[Any], **given: Any) -> Any:
         child = popen(command, **given)
-        if mutate.CONTAINED in command and test == SLEEPS:
+        if mutate.CONTAINED in command and not out:
+            assert given["process_group"] == 0
+            while not [*copies.glob("*/held")]:
+                time.sleep(0.01)
             signal.raise_signal(signal.SIGINT)
+            signal.raise_signal(signal.SIGTERM)
         return child
 
     def removed(folder: tempfile.TemporaryDirectory[str]) -> None:
@@ -151,6 +155,7 @@ def test_a_signal_ends_an_open_run_and_waits_for_the_copy_to_be_removed(
         runpy.run_path(str(TOOL), run_name="__main__")
     assert (done.value.code, [*copies.iterdir()]) == (code, [])
     assert capfd.readouterr().out == out
+    sqlite3.connect(lock, timeout=0).execute("begin exclusive")
 
 
 @pytest.mark.timeout(10)
