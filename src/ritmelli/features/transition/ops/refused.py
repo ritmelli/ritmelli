@@ -8,7 +8,7 @@ from ritmelli.sources.offline import offline
 
 NO_ANSWER = re.compile(
     r"no longer requested|quit without an answer|\[(?:Errno|WinError) "
-    r"|SSL|Error reading response"
+    r"|\[SSL|SSLError|SSLV3_|Error reading response"
 )
 
 

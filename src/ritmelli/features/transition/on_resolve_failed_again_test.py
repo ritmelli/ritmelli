@@ -11,14 +11,14 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Resolve, ResolveFailed
 
-SIMILAR = Entry("q20", "youtube:similar0002", "Two", similar=True)
+SIMILAR = Entry("q20", "youtube:similarSSL2", "Two", similar=True)
 CHOSEN = replace(SIMILAR, similar=False)
 AFTER = Entry("q21", "youtube:similar0003", "Three", similar=True)
 LOOKUP = Resolve(SIMILAR.ref, lane="transition.next")
-REFUSED = ResolveFailed(LOOKUP, "Video unavailable. This video is not available")
+REFUSED = ResolveFailed(LOOKUP, "similarSSL2: Video unavailable")
 OFFLINE = ResolveFailed(LOOKUP, "<urlopen error [Errno 11001] getaddrinfo failed>")
 CUT = ResolveFailed(LOOKUP, "('Connection aborted.', RemoteDisconnected())")
-AGAIN = Wait(20.0, lane="transition.again:mock:one q20 youtube:similar0002")
+AGAIN = Wait(20.0, lane="transition.again:mock:one q20 youtube:similarSSL2")
 UNMOVED = replace(AGAIN, lane=f"{AGAIN.lane} unmoved")
 NO_ANSWER = (
     "no longer requested",
