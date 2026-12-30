@@ -62,5 +62,6 @@ def test_the_next_song_is_as_sure_as_its_record_or_as_the_answer_to_its_id() -> 
     )
     for head, told in cases:
         start = PLAYING.put(QueueState(items=(head,))).put(FINDING)
-        ready = resolved(audio_missing(start, MISSING).state, answer).state
+        looked = start if head.ref == VIDEO else audio_missing(start, MISSING).state
+        ready = resolved(looked, answer).state
         assert ready[QueueState].items == (replace(head, ref=VIDEO, from_youtube=told),)
