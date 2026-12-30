@@ -1,9 +1,9 @@
 /**
  * The waveforms of the page, kept by ref. The page sends one waveform request at a time, and it never sends a second
  * request for a waveform still on the way. When its turn comes, it sends none for a track that is no longer on the deck
- * nor named. The tabs of the pc take turns through waves_worker.js, and share each reply. A phone does not need it, as
- * only its tab in view asks, and a browser with no shared worker does without. A waveform kept for one of the refs a
- * piece names serves the deck when that track goes on air.
+ * nor named. The tabs of the pc take turns through waves_worker.js, and share each reply. A page with no shared worker or
+ * no locks, as that of a phone over http, asks by itself. A waveform kept for one of the refs a piece names serves the
+ * deck when that track goes on air.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
@@ -43,9 +43,14 @@ const waiting = new Map();
 /** @type {Set<() => void>} */
 const listeners = new Set();
 let asking = Promise.resolve(noReply());
+let shares = "SharedWorker" in globalThis && "locks" in navigator;
 /** @type {SharedWorker | null} */
 let worker = null;
-let shares = "SharedWorker" in globalThis && "locks" in navigator;
+/**
+ * The port of the worker, once it knows the lock of the page.
+ * @type {MessagePort | null}
+ */
+let port = null;
 /** @type {Map<string, (reply: Reply | Promise<Reply>) => void>} */
 const unanswered = new Map();
 let onDeck = "";
@@ -113,38 +118,43 @@ function fromPage({ send, mirror }, ref) {
 }
 
 /**
- * A browser that blocks the data of the site refuses the lock and does not load the worker: the page asks by itself.
+ * The page asks by itself from now on, and first for what it still waits for.
  * @param {Tools} tools
  */
-function connected(tools) {
-  const made = new SharedWorker(new URL("waves_worker.js", import.meta.url));
-  made.onerror = () => {
-    shares = false;
-    for (const [ref, done] of unanswered) done(fromPage(tools, ref));
-    unanswered.clear();
-  };
-  made.port.onmessage = async ({ data: { lock, ref, reply } }) => {
-    if (lock) return navigator.locks.request(lock, () => reconnect(tools));
-    const got = reply ?? (unanswered.has(ref) ? await alone(() => tools.send("waveform", { ref })) : noReply());
-    unanswered.get(ref)?.(got);
-    unanswered.delete(ref);
-    if (!reply) made.port.postMessage({ ref, reply: isNone(got) ? null : got });
-  };
-  const lock = crypto.randomUUID();
-  navigator.locks.request(lock, () => {
-    made.port.postMessage({ lock });
-    return new Promise(() => {});
-  }).catch(() => {});
-  return made;
+function withoutWorker(tools) {
+  shares = false;
+  for (const [ref, done] of unanswered) done(fromPage(tools, ref));
+  unanswered.clear();
 }
 
 /**
- * A tab that crashes can take the worker with it: a new one gets what this page still waits for.
+ * A tab that crashes can take the worker with it: then a new one gets what this page still waits for. With the data of
+ * the site blocked, the constructor throws in Firefox, and in Chrome the worker does not load and the lock is refused.
  * @param {Tools} tools
  */
-function reconnect(tools) {
-  worker = connected(tools);
-  for (const ref of unanswered.keys()) worker.port.postMessage({ ref, wanted: true });
+function connect(tools) {
+  port = null;
+  try {
+    worker = new SharedWorker(new URL("waves_worker.js", import.meta.url));
+  } catch {
+    return withoutWorker(tools);
+  }
+  const its = worker.port;
+  worker.onerror = () => withoutWorker(tools);
+  its.onmessage = async ({ data: { lock, ref, reply } }) => {
+    if (lock) return navigator.locks.request(lock, () => connect(tools));
+    const got = reply ?? (unanswered.has(ref) ? await alone(() => tools.send("waveform", { ref })) : noReply());
+    unanswered.get(ref)?.(got);
+    unanswered.delete(ref);
+    if (!reply) its.postMessage({ ref, reply: isNone(got) ? null : got });
+  };
+  const lock = crypto.randomUUID();
+  navigator.locks.request(lock, () => {
+    its.postMessage({ lock });
+    for (const ref of unanswered.keys()) its.postMessage({ ref, wanted: true });
+    port = its;
+    return new Promise(() => {});
+  }).catch(() => withoutWorker(tools));
 }
 
 /**
@@ -153,16 +163,18 @@ function reconnect(tools) {
  * @returns {Promise<Reply>}
  */
 function fromWorker(tools, ref) {
-  worker ??= connected(tools);
-  worker.port.postMessage({ ref, wanted: true });
-  return new Promise((done) => unanswered.set(ref, done));
+  /** @type {Promise<Reply>} */
+  const reply = new Promise((done) => unanswered.set(ref, done));
+  if (!worker) connect(tools);
+  port?.postMessage({ ref, wanted: true });
+  return reply;
 }
 
 /** Tells the worker what the page no longer wants. */
 function leave() {
   for (const [ref, done] of unanswered) {
     if (isWanted(ref)) continue;
-    worker?.port.postMessage({ ref, wanted: false });
+    port?.postMessage({ ref, wanted: false });
     unanswered.delete(ref);
     done(noReply());
   }
@@ -176,7 +188,7 @@ function leave() {
 function waveform(tools, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
-  const reply = shares && tools.mirror.role === "pc" ? fromWorker(tools, ref) : fromPage(tools, ref);
+  const reply = shares ? fromWorker(tools, ref) : fromPage(tools, ref);
   const wave = reply.then((got) => {
     waiting.delete(ref);
     if (!got.ok) {
@@ -237,5 +249,4 @@ export function hush() {
   clearTimeout(again);
   visit += 1;
   [onDeck, ofStream, named] = ["", null, new Set()];
-  leave();
 }

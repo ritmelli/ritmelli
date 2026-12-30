@@ -7,9 +7,10 @@
  * - The tab that gets {ref} asks the app and sends back {ref, reply}. Each tab that wants ref by then gets the reply, a
  *   refusal too: a record that took too long for one tab is not read again for the next. With no reply from the app, or
  *   when the tab no longer wants it, reply is null, and the next tab that wants it asks.
- * - A tab holds a lock of its own for as long as it lives, and sends its name as {lock}. When the tab crashes, the
- *   worker gets the lock, and the next tab has its turn. The worker does the same for the tabs: it runs in the process
- *   of one of them, and a crash there ends it too.
+ * - A tab holds a lock of its own for as long as it lives, and sends its name as {lock} before anything else, or a tab
+ *   closed as it opens would keep its turn for good. When the tab closes or crashes, the worker gets the lock, and the
+ *   next tab has its turn. The worker does the same for the tabs: it runs in the process of one of them, and a crash
+ *   there ends it too.
  *
  * After an update of the app, a tab can still reach the worker of the version before, which another tab holds. So a
  * change of these messages goes in a file with another name.
