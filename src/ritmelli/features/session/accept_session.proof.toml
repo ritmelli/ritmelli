@@ -1,29 +1,89 @@
 [seed.session]
 ready = true
 voice_ready = true
-offer = {invite = "saturday-0123456789abcdef", place = "Saturday crew / General"}
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "saturday-0123456789abcdef"}
+reply = {ok = true}
+state = {"session.offer" = {invite = "saturday-0123456789abcdef", lookup_id = 1, place = "Saturday crew / General", by = "Ana"}}
 
 [[step]]
 role = "pc"
 command = "accept_session"
-args = {invite = "monday-0123456789abcdef", voice = false}
+args = {invite = "monday-0123456789abcdef", voice = false, lookup_id = 1}
 reply = {ok = false, status = 409, error = {key = "session.offer_changed"}}
 
 [[step]]
 role = "phone"
 command = "accept_session"
-args = {invite = "saturday-0123456789abcdef", voice = true}
+args = {invite = "saturday-0123456789abcdef", voice = true, lookup_id = 1}
 reply = {ok = false, status = 403}
 
 [[step]]
 role = "pc"
-command = "accept_session"
-args = {invite = "saturday-0123456789abcdef", voice = true}
+command = "offer_session"
+args = {invite = "monday-0123456789abcdef"}
 reply = {ok = true}
-state = {"session.ready" = true, "session.current" = {place = "Saturday crew / General", status = "on", voice = true}}
+state = {"session.offer" = {invite = "monday-0123456789abcdef", lookup_id = 2, place = "Saturday crew / General", by = "Ana"}}
+
+[[step]]
+role = "pc"
+command = "accept_session"
+args = {invite = "saturday-0123456789abcdef", voice = true, lookup_id = 1}
+reply = {ok = false, status = 409, error = {key = "session.offer_changed"}}
+state = {"session.offer" = {lookup_id = 2, place = "Saturday crew / General"}}
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "saturday-0123456789abcdef"}
+reply = {ok = true}
+state = {"session.offer" = {invite = "saturday-0123456789abcdef", lookup_id = 3, place = "Saturday crew / General", by = "Ana"}}
+
+[[step]]
+role = "pc"
+command = "accept_session"
+args = {invite = "saturday-0123456789abcdef", voice = true, lookup_id = 1}
+reply = {ok = false, status = 409, error = {key = "session.offer_changed"}}
+state = {"session.offer" = {lookup_id = 3, place = "Saturday crew / General"}}
 
 [[step]]
 role = "pc"
 command = "accept_session"
 args = {invite = "saturday-0123456789abcdef", voice = true}
 reply = {ok = false, status = 409, error = {key = "session.offer_changed"}}
+
+[[step]]
+role = "pc"
+command = "accept_session"
+args = {invite = "saturday-0123456789abcdef", voice = true, lookup_id = 0}
+reply = {ok = false, status = 409, error = {key = "session.offer_changed"}}
+
+[[step]]
+role = "pc"
+command = "accept_session"
+args = {invite = "saturday-0123456789abcdef", voice = false, lookup_id = 3}
+reply = {ok = true}
+state = {"session.ready" = true, "session.current" = {place = "Saturday crew / General", status = "on", voice = false}}
+
+[[step]]
+role = "pc"
+command = "accept_session"
+args = {invite = "saturday-0123456789abcdef", voice = false, lookup_id = 3}
+reply = {ok = false, status = 409, error = {key = "session.offer_changed"}}
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "saturday-0123456789abcdef"}
+reply = {ok = true}
+state = {"session.offer" = {invite = "saturday-0123456789abcdef", lookup_id = 4, place = "Saturday crew / General", by = "Ana"}}
+
+[[step]]
+role = "pc"
+command = "accept_session"
+args = {invite = "saturday-0123456789abcdef", voice = true, lookup_id = 4}
+reply = {ok = true}
+state = {"session.ready" = true, "session.current" = {place = "Saturday crew / General", status = "on", voice = true}}

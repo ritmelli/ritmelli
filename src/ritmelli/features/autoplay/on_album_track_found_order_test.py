@@ -81,5 +81,5 @@ def test_past_the_limit_a_clip_whose_album_track_is_left_out_keeps_its_row(
 
 def test_the_transition_is_told_before_the_record_on_the_deck_is_asked() -> None:
     start = ON_DECK.put(QueueState(items=(VIDEO,))).put(AutoplayState(settled=True))
-    events = (NextChanged(swapped=True), AnalysisAsked(RECORD))
+    events = (NextChanged(), AnalysisAsked(RECORD))
     assert swap_for_album_track(start, found(COVER)).events == events

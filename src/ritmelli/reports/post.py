@@ -63,5 +63,5 @@ class Server:
             opener = _opener_with_no_redirect(self._tls)
             with opener.open(request, timeout=TIMEOUT) as reply:
                 return Answer(reply.status, _wait(reply.headers))
-        except (OSError, http.client.HTTPException):
+        except (OSError, ValueError, http.client.HTTPException):
             return Answer(None, 0.0)

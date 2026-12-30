@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-27T21:27:37+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/features/autoplay/on_similar_found_saved_test.py", "rule": "RUF018", "time": "2026-12-28T05:42:22+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "c02268b7c245604877ecc302a47be05d386bc10a80c1552defe816d0b6ea6159"
+}

@@ -29,8 +29,9 @@ LEFT = replace(AFTER, voice_ready=True)
 MUTE = replace(READY, current=ON)
 
 
-def asks(invite: str, rest: SessionState) -> Outcome[Result]:
-    asked = LOUD.put(replace(rest, offer=Offer(invite)))
+def asks(invite: str, rest: SessionState, lookup_id: int = 1) -> Outcome[Result]:
+    offer = Offer(invite, lookup_id=lookup_id)
+    asked = LOUD.put(replace(rest, offer=offer, next_lookup_id=lookup_id + 1))
     return Outcome(asked, effects=(FindInvite(invite, lane="session.offer"),))
 
 
@@ -58,11 +59,13 @@ def test_a_link_takes_the_screen_and_only_its_place_is_asked() -> None:
     failed = SessionState(ready=True, offer=Offer(SHORTEST, error=USED), ended=OVER)
     assert run(LOUD.put(failed), OfferSession(LONGEST)) == asks(LONGEST, READY)
     cut = MADE_BY_THE_SERVER[:-1]
-    assert run(asks(f"{cut}Z", READY).state, whole) == asks(whole.invite, READY)
+    second = asks(whole.invite, READY, 2)
+    assert run(asks(f"{cut}Z", READY).state, whole) == second
     other = f"A{whole.invite[1:]}"
-    assert run(asks(other, READY).state, whole) == asks(whole.invite, READY)
-    assert run(asks(cut, READY).state, whole) == asks(whole.invite, READY)
-    assert run(asks(whole.invite, READY).state, OfferSession(cut)) == asks(cut, READY)
+    assert run(asks(other, READY).state, whole) == second
+    assert run(asks(cut, READY).state, whole) == second
+    before_cut = asks(whole.invite, READY).state
+    assert run(before_cut, OfferSession(cut)) == asks(cut, READY, 2)
     takes("__AMZ--amz__059--AMZ_amz_-", AFTER, None)
     takes("-_zma_ZMA--950__zma--ZMA__", DURING, None)
     takes("__AMZ--amz__059--AMZ_amz_-", DURING, WAITS)
@@ -86,10 +89,11 @@ def test_the_link_on_the_screen_is_asked_again_only_after_a_failure() -> None:
     found = Offer(SENT.invite, "Here", "Ana")
     shown = SessionState(ready=True, offer=found, ended=OVER)
     assert run(LOUD.put(shown), SENT) == Outcome(LOUD.put(shown))
-    used = SessionState(ready=True, offer=Offer(SENT.invite, error=USED), ended=OVER)
-    assert run(LOUD.put(used), SENT) == asks(SENT.invite, READY)
-    silent = SessionState(ready=True, offer=Offer(SENT.invite, error=SILENT))
-    assert run(LOUD.put(silent), SENT) == asks(SENT.invite, READY)
+    failed = Offer(SENT.invite, error=USED, lookup_id=7)
+    used = replace(AFTER, offer=failed, next_lookup_id=8)
+    assert run(LOUD.put(used), SENT) == asks(SENT.invite, READY, 8)
+    silent = replace(used, offer=replace(failed, error=SILENT))
+    assert run(LOUD.put(silent), SENT) == asks(SENT.invite, READY, 8)
     joined = SessionState(ready=True, voice_ready=True, offer=found, current=ON)
     assert run(LOUD.put(joined), SENT) == Outcome(LOUD.put(joined))
     again = replace(joined, offer=Offer(SENT.invite, error=USED))

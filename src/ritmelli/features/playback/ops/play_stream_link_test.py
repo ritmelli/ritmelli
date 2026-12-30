@@ -7,6 +7,7 @@ from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.ops.play_stream import play_stream
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.near_end import STREAM_DROPPED
 from ritmelli.features.queue.state import ChannelWanted, Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
@@ -49,6 +50,7 @@ def test_a_pasted_link_plays_with_the_title_and_length_of_its_stream_and_its_cha
     found = Resolved(Resolve(ref), "https://e.com/3", None, 213.0, "Three", channel)
     told = PlaybackState(Track(ref, "Three", 213.0, channel), "loading", load_sent=True)
     load_deck = LoadDeck(found.stream, 0.0, False, None, lane="deck.load")
+    load_deck = replace(load_deck, retry_before=213.0 - STREAM_DROPPED)
     assert play_stream(state, found) == Outcome(
         state.put(told), events=wanted, reply_on=load_deck
     )

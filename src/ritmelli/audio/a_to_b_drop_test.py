@@ -125,15 +125,15 @@ def test_a_prepare_asked_again_after_a_drop_plans_on_the_same_kept_end_of_a(
     monkeypatch.setattr("ritmelli.audio.sound.plan", kept_end)
     a = Tape(music(*[0.25] * 400), None)
     b, c = (Tape(music(*[0.25] * 100), None) for _ in range(2))
-    with rigged(text, told, opener(a, b, c)) as (sound, _):
+    with rigged(text, told, tracks(a, b, c)) as (sound, _):
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
-        assert told.wait(Planned)
+        told.plans()
         sound.drop()
         sound.send(messages.NotifyAt(5, 0, 61.0))
         sound.send(messages.Continue(6, 0))
-        assert told.wait(messages.ReachedMark)
+        told.wait(messages.ReachedMark)
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
-        assert len(told.wait(Planned, 2)) == 2
+        assert len(told.plans(2)) == 2
     assert ends == [(0, 400, False), (0, 400, True)]
 
 

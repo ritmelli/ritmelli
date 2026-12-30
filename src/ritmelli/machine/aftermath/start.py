@@ -1,5 +1,5 @@
-"""The thread that reads the aftermath: what a process with no journal of its own left
-behind. Each reader runs apart, so one that breaks keeps no other from its turn."""
+"""The thread that reads the aftermath: what a process left behind that the journal does
+not hold. Each reader runs apart, so one that breaks keeps no other from its turn."""
 
 import configparser
 import contextlib
@@ -17,7 +17,7 @@ from ritmelli import diagnostics
 from ritmelli.kernel import Constant
 from ritmelli.kernel.codec import Json
 from ritmelli.machine import aftermath
-from ritmelli.machine.aftermath.readers import Opening, Stopped, lines, readers
+from ritmelli.machine.aftermath.readers import Opening, Retry, Stopped, lines, readers
 from ritmelli.storage import disk
 
 FILE = "aftermath.json"
@@ -42,7 +42,7 @@ def _names() -> list[str]:
 class Reading:
     """The file keeps the bookmark of each reader in a line of JSON of its own, so a
     line that a power cut damaged loses only that one. While the file cannot be read, no
-    reader runs: with no bookmark it would tell again what it told. What breaks leaves
+    reader runs: with no bookmark it would tell twice or never. What breaks leaves
     one fault until it goes well again. A reader that ends once the app closes leaves no
     bookmark: the journal can be closed too, and it is better told twice than lost."""
 
@@ -84,7 +84,11 @@ class Reading:
         self._loaded = True
 
     def _read(self, name: str, /) -> None:
-        self._bookmarks[name] = readers[name](self._opening, self._bookmarks.get(name))
+        kept = readers[name](self._opening, self._bookmarks.get(name))
+        if isinstance(kept, Retry):
+            self._bookmarks[name] = kept.bookmark
+            raise kept.error
+        self._bookmarks[name] = kept
 
     def _save(self) -> None:
         each = [json.dumps({name: kept}) for name, kept in self._bookmarks.items()]

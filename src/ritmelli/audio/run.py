@@ -57,6 +57,7 @@ from ritmelli.audio.effects import (
     SetMusicGain,
     SetVoiceMonitor,
     SetVoiceMonitorGain,
+    ShareRawVoice,
     SilenceQuickSounds,
     StopDeck,
     SwapStream,
@@ -107,6 +108,7 @@ from ritmelli.audio.messages import (
     ReachedMark,
     ReadersChanged,
     Released,
+    ShareVoice,
     SpliceDone,
     Started,
     StartTransition,
@@ -441,6 +443,7 @@ def load_deck(effect: LoadDeck, _emit: Emit, /) -> None:
     attached = _sound()
     _stop_measure_going_off_air(attached, effect.stream)
     token, feed = next(attached.tokens), _feed(attached, effect)
+    feed = feed._replace(retry_before=effect.retry_before)
     attached.loads, attached.fed, attached.lufs = {token: effect}, feed, effect.lufs
     attached.armed, attached.prepared, attached.held = {}, None, None
     attached.goals = {} if effect.lufs is None else {token: gain_db(effect.lufs)}
@@ -568,6 +571,11 @@ def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
 @runs(MuteVoice, rail="sound")
 def mute_voice(effect: MuteVoice, _emit: Emit, /) -> None:
     _sound().sound.send(CutVoice(effect.on))
+
+
+@runs(ShareRawVoice, rail="sound")
+def share_raw_voice(effect: ShareRawVoice, _emit: Emit, /) -> None:
+    _sound().sound.send(ShareVoice(effect.on))
 
 
 @runs(SetVoiceMonitor, rail="sound")
