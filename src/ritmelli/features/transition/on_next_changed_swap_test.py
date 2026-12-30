@@ -3,6 +3,7 @@ from dataclasses import replace
 from ritmelli.audio.effects import DropTransition
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
+from ritmelli.features.transition.on_deck_marked_test import WAITING
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_next_changed_test import NOW_FIRST, TWO
 from ritmelli.features.transition.on_resolve_failed_again_test import CHOSEN
@@ -10,7 +11,9 @@ from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.on_waited_test import ENDED, PLAYING
 from ritmelli.features.transition.ops.quiet import quiet
+from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
+from ritmelli.features.transition.upcoming_test import EARLY, FIRST, SIMILAR
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 
@@ -46,3 +49,20 @@ def test_a_change_in_the_wait_drops_the_plan_of_a_song_no_longer_first() -> None
         assert next_changed(state, NextChanged()) == Outcome(
             state.put(replace(left, burst="changed")), effects=(*drop, quiet())
         )
+
+
+def test_a_change_in_the_wait_before_the_mark_only_starts_the_wait_again() -> None:
+    for burst in ("asked", "changed"):
+        for items in ((SIMILAR, TWO), (TWO, SIMILAR), ()):
+            waiting = PLAYING.put(QueueState(items=items))
+            state = waiting.put(replace(WAITING, burst=burst))
+            changed = waiting.put(replace(WAITING, burst="changed"))
+            assert next_changed(state, NextChanged()) == Outcome(
+                changed, effects=(quiet(),)
+            )
+
+
+def test_a_wait_keeps_the_early_download_that_already_went_out() -> None:
+    waiting = PLAYING.put(FIRST[QueueState])
+    for burst in ("asked", "changed"):
+        assert upcoming(waiting.put(replace(WAITING, burst=burst))) == (EARLY,)

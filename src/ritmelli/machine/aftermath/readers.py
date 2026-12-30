@@ -20,22 +20,25 @@ BLOCK = Constant(16 << 10, "bytes", why="A reader searches it in less than 1 ms.
 
 
 class Opening(NamedTuple):
-    """The folder of the app that is open, and what is set once it closes."""
+    """The folder of the app that is open, the one of its journal, and what is set once
+    it closes."""
 
     app: Path
+    logs: Path
     stopped: Event
 
 
 class Stopped(BaseException):
-    """The app closes during a read, whose bookmark would not be kept. No reader takes
-    it for an error of its own."""
+    """The app closes during a read, whose bookmark would not be kept, unless the reader
+    gives it in a Retry."""
 
 
 class Retry(NamedTuple):
-    """Where to start again after an error, even if the app closes before then."""
+    """Where to start again after an error, even if the app closes before then, or after
+    the app closed in the middle of the read."""
 
     bookmark: Json
-    error: OSError
+    error: OSError | Stopped
 
 
 Reader = Callable[[Opening, Json], Json | Retry]

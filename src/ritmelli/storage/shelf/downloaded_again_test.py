@@ -77,7 +77,7 @@ def test_a_copy_goes_only_once_the_shelf_is_saved_and_stays_when_the_disk_refuse
 ) -> None:
     run.opened(tmp_path, State())
     download(tmp_path, "a.webm")
-    monkeypatch.setattr(disk, "write", refuse)
+    monkeypatch.setattr(disk, "rewrite", refuse)
     with pytest.raises(PermissionError):
         download(tmp_path, "not_saved.webm")
     monkeypatch.undo()
