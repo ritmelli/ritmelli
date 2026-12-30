@@ -79,6 +79,7 @@ played_at = {type = "str | None", default = "None"}
 icon = {type = "str | None", default = "None"}
 from_youtube = {type = "bool", default = "False"}
 source_title = {type = "str | None", default = "None"}
+link = {type = "str | None", default = "None"}
 
 [type.Removed]
 record = {type = "Record"}
