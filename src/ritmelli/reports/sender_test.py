@@ -525,3 +525,10 @@ def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
         run.sender.start()
     assert run.posted == [(last, "b")]
     assert Installation(tmp_path).id is not None
+    run.put("c")
+    run.code.forget()
+    with_no_server = Sender(run.spool, None, run.code, "3", run.may)
+    run.meanwhile = [with_no_server.stop]
+    with_no_server.start(YES)
+    assert (names(run.spool), len(run.posted), len(recorded)) == (["c"], 1, 2)
+    assert Installation(tmp_path).id is not None

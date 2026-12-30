@@ -56,12 +56,13 @@ def _resting(given: Json, /) -> Json:
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
     all that wait, right before the post once more about that one, and again on the open
-    connection. A report that may not leave goes from the disk."""
+    connection. A report that may not leave goes from the disk. With no server it only
+    follows the choice, and what waits stays."""
 
     def __init__(
         self,
         spool: Spool,
-        server: Server,
+        server: Server | None,
         installation: Installation,
         shown: str | None,
         may: Callable[[Report], bool],
@@ -127,14 +128,13 @@ class Sender:
         self._settle(self._choice)
         if self._stopped:
             return 0.0
-        report = self._oldest()
-        if report is None:
+        if (server := self._server) is None or (report := self._oldest()) is None:
             return math.inf
         wait = self._try_at - monotonic()
         if wait > 0:
             return wait
         sleep(PAUSE)
-        self._send(report)
+        self._send(server, report)
         return 0.0
 
     def _settle(self, choice: LastChoice, /) -> None:
@@ -162,7 +162,7 @@ class Sender:
                 self._spool.drop(str(data["id"]))
         return oldest
 
-    def _send(self, report: Report, /) -> None:
+    def _send(self, server: Server, report: Report, /) -> None:
         now = time()
         envelope = report.envelope(now)
 
@@ -174,7 +174,7 @@ class Sender:
                 raise Withdrawn
             if self._stopped:
                 return
-            status, asked = self._server.post(envelope, may)
+            status, asked = server.post(envelope, may)
         except Withdrawn:
             if self._choice is self._settled:
                 self._spool.drop(report.id)
