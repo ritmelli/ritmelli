@@ -25,7 +25,6 @@ def play_stream(state: State, found: Resolved | AudioFound, /) -> Outcome[NowPla
     deck, video = state[PlaybackState], ref_by_id(state, found)
     track = None if deck.track is None else filled(deck.track, found)
     prior = None if deck.track is None else deck.track.video
-    prior_title = None if deck.track is None else deck.track.title
     duration = None if track is None else track.duration
     start = 0.0 if deck.anchor is None else clamped(deck.anchor.seconds, duration)
     lufs = None if track is None else lufs_of(state, track.ref, video)
@@ -49,7 +48,7 @@ def play_stream(state: State, found: Resolved | AudioFound, /) -> Outcome[NowPla
     given = track.video != prior
     if given and ref_by_video(track.ref, track.video) != ap.counted:
         told = follow(told, track)
-    elif track.title != prior_title and not track.similar and ap.found_of == track.ref:
+    elif not track.similar and ap.found_of == track.ref:
         told = drop_same_song(told.put(replace(ap, seed_title=track.title)), track)
     events = (*wanted, *next_changed(state, told))
     return Outcome(told, events=events, reply_on=load_deck)

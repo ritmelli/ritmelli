@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.autoplay.ops.songs import leave_out_songs
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.drop_similar import drop_same_song
 from ritmelli.features.queue.ops.next_changed import next_changed
@@ -14,7 +15,8 @@ def channel_found(state: State, event: ChannelFound, /) -> Outcome[Result]:
     before, deck, ref = state, state[PlaybackState], event.of.ref
     if deck.track is not None and wants_channel(deck.track) == ref:
         named = replace(deck.track, channel=event.channel)
-        state = drop_same_song(state.put(replace(deck, track=named)), named)
+        told = leave_out_songs(state.put(replace(deck, track=named)), (named,))
+        state = drop_same_song(told, named)
     queue = state[QueueState]
     items = tuple(
         replace(each, channel=event.channel) if wants_channel(each) == ref else each

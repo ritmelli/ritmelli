@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.autoplay.ops.songs import leave_out_songs
 from ritmelli.features.autoplay.ops.take_tempos import take_tempos
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.state import LibraryState, Record
@@ -51,7 +52,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     if deck is not None and deck.ref == event.of.ref and not deck.similar:
         if autoplay.found_of == hit.ref:
             named = state.put(replace(autoplay, seed_title=record.title))
-            state = drop_same_song(named, track)
+            state = drop_same_song(leave_out_songs(named, (track,)), track)
         elif not VIDEO_KEY.fullmatch(video_of(state, deck.ref, deck.video)):
             state = follow(state, track)
     changed = next_changed(before, state)

@@ -51,7 +51,7 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
     assert downloaded(start.put(deck).put(seed), event) == Outcome(
         start.put(LibraryState(shelf=(mine,), downloads=(done,)))
         .put(deck)
-        .put(replace(seed, seed_title="Mine"))
+        .put(replace(seed, seed_title="Mine", left_out_songs=("channel mine",)))
         .put(QueueState()),
         effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),), ended=(ref,)),),
         events=(DeckAsked(track, 0.0, False),),
@@ -91,13 +91,8 @@ def test_a_download_names_a_chosen_seed_or_starts_an_unresolved_live_radio() -> 
     )
     out = [downloaded(State().put(a).put(tail).put(d), e) for e, a, d in cases]
     got = [(o.state[AutoplayState].seed_title, o.state[QueueState].items) for o in out]
-    kept = ("Old", tail.items)
-    assert got == [
-        ("Song Two", (other_song,)),
-        *[kept] * 4,
-        *[("Song Two", ())] * 3,
-        kept,
-    ]
+    kept, new = ("Old", tail.items), ("Song Two", ())
+    assert got == [("Song Two", (other_song,)), *[kept] * 4, *[new] * 3, kept]
     moved = [NextChanged() in each.events for each in out]
     assert moved == [*[False] * 5, *[True] * 3, False]
 

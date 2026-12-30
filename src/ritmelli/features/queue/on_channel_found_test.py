@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.on_channel_found import channel_found
 from ritmelli.features.queue.on_channel_wanted import channel_wanted
@@ -61,3 +62,4 @@ def test_a_channel_found_names_its_tracks_and_drops_a_similar_copy_of_the_deck(
     shown = [each.channel for each in state[QueueState].items]
     assert shown == [*left, "Vale", "Tide"]
     assert events == ([] if left else [NextChanged()])
+    assert state[AutoplayState].left_out_songs == (() if left else ("one vale",))
