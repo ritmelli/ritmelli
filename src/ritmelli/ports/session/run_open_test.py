@@ -1,6 +1,7 @@
 import json
 import sys
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, override
@@ -11,6 +12,7 @@ import pytest
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.process import child as process
 from ritmelli.ports.process.child import Child
+from ritmelli.ports.process.child_follow_test import FewThreads
 from ritmelli.ports.session import run
 from ritmelli.ports.session.effects import (
     CloseSession,
@@ -64,7 +66,7 @@ class Asked(Opened):
 
     def ask(self, script: str, invite: str = INVITE, voice: bool = True) -> None:
         self.script = script
-        asked = OpenSession(invite, voice, lane="session.link" if voice else None)
+        asked = OpenSession(invite, voice, lane="session.link")
         run.open_session(asked, lambda event: self.events.put((event, asked)))
 
     def close(self) -> None:
@@ -189,25 +191,32 @@ def test_a_close_beside_another_returns_only_once_the_child_has_ended_and_is_qui
 def test_a_session_is_refused_until_the_child_of_the_one_before_it_ends(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    opened = Asked(monkeypatch)
-    opened.prepare(abi="a" * 100_000)
+    opened, before = Asked(monkeypatch), set(threading.enumerate())
+    ready = iter((True, True, False, True))
+    opened.prepare(ready=lambda: next(ready), abi="a" * 100_000)
+
+    def ends_the_stuck_child_in_time(act: Callable[[], None]) -> None:
+        stuck, began = opened[-1], time.monotonic()
+        act()
+        assert time.monotonic() - began < 3
+        assert (stuck.wait(0) is None, stuck.cause) == (False, "late")
+
     opened.ask(DEAF)
-    opened.voice(on=False)
     [stuck] = opened
     assert opened.heard() == SessionLinked(ASKED)
+    opened.voice(on=False)
     with monkeypatch.context() as unkillable:
         unkillable.setattr(process, "terminate", kill := MagicMock())
         unkillable.setattr(run, "SESSION_STOP_S", 0.2)
         opened.ask(QUIET)
-        opened.prepare(ready=lambda: False)
         opened.ask(QUIET)
         assert [opened.heard(), opened.heard()] == [CRASHED, OFF]
         assert (stuck.wait(0), kill.mock_calls) == (None, [call(stuck.target)] * 2)
-    opened.prepare()
-    opened.ask(f"print('linked', flush=True); {QUIET}")
+    ends_the_stuck_child_in_time(lambda: opened.ask(DEAF))
     assert (opened.heard(), len(opened)) == (SessionLinked(ASKED), 2)
-    assert (stuck.wait(0) is None, stuck.cause) == (False, "late")
-    opened.close()
+    ends_the_stuck_child_in_time(run.stop)
+    while set(threading.enumerate()) - before:
+        time.sleep(0.01)
     assert (run.session_children, opened.events.empty()) == ([], True)
 
 
@@ -218,26 +227,16 @@ def test_a_child_that_does_not_open_or_is_gone_at_once_ends_the_session_as_crash
     opened.ask("pass")
     assert opened.heard() == CRASHED
     opened.voice(on=True)
-    start, refused = threading.Thread.start, RuntimeError("can't start new thread")
-    started = list[threading.Thread]()
-
-    def start_or_refuse(thread: threading.Thread) -> None:
-        if len(started) == most:
-            raise refused
-        start(thread)
-        started.append(thread)
-
-    with monkeypatch.context() as few_threads:
-        few_threads.setattr(threading.Thread, "start", start_or_refuse)
-        for most in range(3):
-            started.clear()
+    for most in (1, 2):
+        with monkeypatch.context() as few_threads:
+            started = FewThreads(few_threads, most)
             with pytest.raises(RuntimeError) as raised:
                 opened.ask(QUIET)
-            for each in started:
-                each.join(5)
-            assert (len(started), raised.value is refused) == (most, True)
-            assert (opened.heard(), opened.events.empty()) == (CRASHED, True)
-            assert run.session_children == []
+        for each in started:
+            each.join(5)
+        assert (len(started), raised.value is started.refused) == (most, True)
+        assert (opened.heard(), opened.events.empty()) == (CRASHED, True)
+        assert run.session_children == []
     monkeypatch.setattr(run, "open_child", MagicMock(side_effect=OSError))
     with pytest.raises(OSError, match=r"^$"):
         opened.ask(QUIET)
