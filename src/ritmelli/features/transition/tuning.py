@@ -11,6 +11,12 @@ TRY_AGAIN_AFTER = Constant(
     why="With 60, a drop of a few seconds in the last minute leaves no time to prepare"
     " the next song. Much less asks again and again while the drop lasts.",
 )
+MOST_PASSED = Constant(
+    2,
+    "songs",
+    why="A removed video or two in a row is normal in a radio. More would empty the"
+    " queue while YouTube refuses them all.",
+)
 QUIET_AFTER = Constant(
     1.0,
     "s",

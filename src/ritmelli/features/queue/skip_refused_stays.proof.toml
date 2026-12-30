@@ -1,0 +1,23 @@
+[seed.queue]
+items = [
+    {qid = "q1", ref = "mock:one", title = "One", duration = 100.0},
+    {qid = "q2", ref = "mock:refuse", title = "Refused", similar = true},
+    {qid = "q3", ref = "mock:refuse", title = "Refused too", similar = true},
+    {qid = "q4", ref = "mock:refuse", title = "Refused later", similar = true},
+    {qid = "q5", ref = "mock:two", title = "Two", duration = 100.0, similar = true},
+    {qid = "q6", ref = "mock:refuse", title = "Refused last", similar = true},
+]
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "One"}}
+state = {"queue.items" = [{qid = "q4"}, {qid = "q5"}, {qid = "q6"}], "transition.stage" = "due", "transition.passed" = {song = "mock:one", count = 2}}
+
+[[step]]
+role = "phone"
+command = "play_queued"
+args = {qid = "q5"}
+reply = {ok = true, data = {title = "Two"}}
+state = {"queue.items" = [{qid = "q6"}], "transition.stage" = "due", "transition.passed" = {song = "mock:two", count = 1}}

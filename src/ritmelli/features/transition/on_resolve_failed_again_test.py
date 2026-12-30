@@ -17,6 +17,13 @@ REFUSED = ResolveFailed(LOOKUP, "Video unavailable. This video is not available"
 OFFLINE = ResolveFailed(LOOKUP, "<urlopen error [Errno 11001] getaddrinfo failed>")
 CUT = ResolveFailed(LOOKUP, "('Connection aborted.', RemoteDisconnected())")
 AGAIN = Wait(20.0, lane="transition.again:mock:one q20 youtube:similar0002")
+NO_ANSWER = (
+    CUT.reason,
+    "no longer requested",
+    "the youtube source quit without an answer",
+    "[Errno 12] Cannot allocate memory",
+    "[WinError 5] Access is denied",
+)
 ON_AIR = State().put(PlaybackState(ONE, "playing"))
 
 
@@ -47,3 +54,19 @@ def test_a_failed_lookup_keeps_the_transition_that_came_and_the_one_armed() -> N
     state = _finding(CHOSEN).put(finding)
     due = replace(finding, stage="due", qid=None)
     assert resolve_failed(state, REFUSED) == Outcome(state.put(due))
+
+
+def test_the_last_similar_song_stays_and_is_tried_again() -> None:
+    for behind in ((), (replace(CHOSEN, qid="q1"),)):
+        state = ON_AIR.put(QueueState(items=(SIMILAR, *behind)))
+        finding = state.put(TransitionState(stage="finding", qid="q20"))
+        due = state.put(TransitionState(stage="due"))
+        assert resolve_failed(finding, REFUSED) == Outcome(due, effects=(AGAIN,))
+
+
+def test_a_similar_song_stays_when_the_source_gave_no_answer() -> None:
+    state = _finding(SIMILAR)
+    due = state.put(TransitionState(stage="due"))
+    for reason in NO_ANSWER:
+        failed = replace(REFUSED, reason=reason)
+        assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
