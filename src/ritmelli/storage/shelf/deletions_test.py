@@ -37,12 +37,12 @@ def closed_too_soon(folder: Path) -> Path:
 
 
 def refuse_write(patch: pytest.MonkeyPatch, name: str) -> None:
-    real = disk.write
+    real = disk.rewrite
 
-    def write(path: Path, data: Json) -> None:
-        return refuse() if path.name == name else real(path, data)
+    def rewrite(path: Path, made: Any) -> None:
+        return refuse() if path.name == name else real(path, made)
 
-    patch.setattr(disk, "write", write)
+    patch.setattr(disk, "rewrite", rewrite)
 
 
 def test_the_file_goes_at_the_next_start_also_with_a_download_asked_for_before(
@@ -80,7 +80,7 @@ def test_a_file_that_is_held_stays_the_app_opens_and_a_later_start_deletes_it(
 def test_a_copy_put_over_the_file_stays_at_the_next_start_and_at_the_release(
     tmp_path: Path,
 ) -> None:
-    for then in ("start", "release", "link and release"):
+    for then in ("start", "release", "link and release", "delete"):
         for copy in (True, False):
             audio = closed_too_soon(tmp_path)
             run.delete_audio(DeleteAudio(SONG.id, in_use=True), list[Event]().append)
@@ -90,6 +90,8 @@ def test_a_copy_put_over_the_file_stays_at_the_next_start_and_at_the_release(
                 os.utime(audio, ns=(SAVED_AT, SAVED_AT))
             if then == "start":
                 run.opened(tmp_path, State())
+            elif then == "delete":
+                run.delete_audio(DeleteAudio(SONG.id, False), list[Event]().append)
             else:
                 run.audio_released(AudioReleased(str(audio)), list[Event]().append)
             assert files(tmp_path) == ({NAME} if copy else set())
