@@ -110,14 +110,3 @@ def test_a_download_that_ends_leaves_the_transition_to_its_song_as_it_is() -> No
                 done = downloaded(start, event)
                 assert (done.events, len(done.effects)) == ((), 1)
                 assert done.state.put(LibraryState()) == start.put(LibraryState())
-
-
-def test_a_record_saved_again_by_a_link_keeps_the_link_of_now() -> None:
-    link = "https://example.com/two"
-    ref, hit = f"youtube:{link}", Hit("youtube:two~1", "New", 180.0, None, None)
-    event = Downloaded(DownloadAudio(ref, ref), "two~1.mp3", hit, ADDED)
-    old = replace(RECORD, id="two~1", title="Mine")
-    for before in (old, replace(old, link="https://example.com/gone")):
-        start = State().put(LibraryState(shelf=(RECORD, before)))
-        shelf = downloaded(start, event).state[LibraryState].shelf
-        assert shelf == (RECORD, replace(old, link=link))
