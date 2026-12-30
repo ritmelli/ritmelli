@@ -3,8 +3,9 @@
 1. Keeper to sound: commands, ready and serializable data, in a queue with no lock,
    with the keeper as its one producer. For the session, the mute and the shared voice
    hold at once, without the queue: each lap reads them in `Lap.sharing`, which the
-   keeper replaces whole. The mute also goes in the queue, which waits for the next
-   block, and a filter that stalls holds it back.
+   keeper replaces whole. A mute cuts the voice in the game at once too. It also goes
+   in the queue, which waits for the next block, and a filter that stalls holds it
+   back: the game gets the voice back only once the mixer takes the unmute.
 2. Sound to keeper: events, in a queue with no lock that the pump empties 15 times a
    second. The sound thread never wakes another thread.
 3. Sound to screens: the meter, a last value that may be lost. It is not state.

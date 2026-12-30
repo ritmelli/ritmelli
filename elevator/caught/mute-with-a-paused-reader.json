@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/library/on_album_track_found_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-30T18:08:50+00:00", "tool": "pyright"},
+    {"file": "", "rule": "uv run pytest -n4", "time": "2026-12-30T18:09:38+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "5be9875430419201ed715fc444826df7b5fb06e8bd30a13409440e062d22dbfb"
+}
