@@ -28,14 +28,14 @@ def end(audio: Path, /) -> None:
         _beside(audio).unlink()
 
 
+def replaced(audio: Path, /) -> bool:
+    """A file of another date is not the one that was deleted."""
+    date = disk.read(_beside(audio))
+    return isinstance(date, int) and audio.exists() and audio.stat().st_mtime_ns != date
+
+
 def left(library: Path, /) -> Iterator[Path]:
-    """The files still to delete, also one that is gone already. A file of another date
-    is not the one that was deleted: it stays, and the deletion ends."""
+    """The files still to delete, also one that is gone already."""
     for each in library.glob(f"*{SUFFIX}"):
-        audio, date = each.with_suffix(""), disk.read(each)
-        if isinstance(date, int):
-            with suppress(OSError):
-                if audio.exists() and audio.stat().st_mtime_ns != date:
-                    end(audio)
-                else:
-                    yield audio
+        if isinstance(disk.read(each), int):
+            yield each.with_suffix("")

@@ -8,7 +8,7 @@ from ritmelli.features.library.state import DownloadAsked, LibraryState
 from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
-from ritmelli.storage.effects import DeleteAudio
+from ritmelli.storage.effects import AudioReleased, DeleteAudio
 from ritmelli.storage.shelf import run
 from ritmelli.storage.shelf.downloaded_again_test import (
     ROW,
@@ -18,10 +18,10 @@ from ritmelli.storage.shelf.downloaded_again_test import (
     refuse,
 )
 from ritmelli.storage.shelf.downloads_test import save
-from ritmelli.storage.shelf.file import STARTS
 
 NAME = f"{SONG.id}.webm"
 WAITING = {NAME, f"{NAME}.deleted"}
+LINK = DownloadAsked("youtube:https://downloads.example.com/song.mp3", "Song")
 SAVED_AT = 10**18
 
 
@@ -32,27 +32,31 @@ def closed_too_soon(folder: Path) -> Path:
     audio = folder / "library" / NAME
     os.utime(audio, ns=(SAVED_AT, SAVED_AT))
     save()
-    run.delete_audio(DeleteAudio(SONG.id, in_use=True), list[Event]().append)
     assert files(folder) == WAITING
     return audio
 
 
-def test_the_file_goes_at_the_next_start_and_what_takes_its_name_later_stays(
+def refuse_write(patch: pytest.MonkeyPatch, name: str) -> None:
+    real = disk.write
+
+    def write(path: Path, data: Json) -> None:
+        return refuse() if path.name == name else real(path, data)
+
+    patch.setattr(disk, "write", write)
+
+
+def test_the_file_goes_at_the_next_start_also_with_a_download_asked_for_before(
     tmp_path: Path,
 ) -> None:
     for gone_already in (False, True):
+        run.opened(tmp_path, State())
+        save(LINK, DownloadAsked(f"youtube:{SONG.id}", "Song"))
         audio = closed_too_soon(tmp_path)
-        deleted_at = audio.stat().st_mtime_ns
         if gone_already:
             audio.unlink()
         save(DownloadAsked("youtube:fixture0002", "Other"))
         run.opened(tmp_path, State())
         assert files(tmp_path) == set()
-
-        audio.write_text("copy")
-        os.utime(audio, ns=(deleted_at, deleted_at))
-        run.opened(tmp_path, State())
-        assert files(tmp_path) == {NAME}
 
 
 def test_a_file_that_is_held_stays_the_app_opens_and_a_later_start_deletes_it(
@@ -73,56 +77,64 @@ def test_a_file_that_is_held_stays_the_app_opens_and_a_later_start_deletes_it(
     assert files(tmp_path) == set()
 
 
-def test_a_copy_put_back_with_the_date_of_the_song_and_a_file_of_the_person_stay(
+def test_a_copy_put_over_the_file_stays_at_the_next_start_and_at_the_release(
+    tmp_path: Path,
+) -> None:
+    for closes in (True, False):
+        audio = closed_too_soon(tmp_path)
+        run.delete_audio(DeleteAudio(SONG.id, in_use=True), list[Event]().append)
+        os.utime(audio, ns=(SAVED_AT, SAVED_AT))
+        if closes:
+            run.opened(tmp_path, State())
+        else:
+            run.audio_released(AudioReleased(str(audio)), list[Event]().append)
+        assert files(tmp_path) == {NAME}
+
+
+def test_the_file_of_a_song_asked_for_again_stays_also_when_the_disk_refuses_the_save(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for asked in (DownloadAsked(f"youtube:{SONG.id}", "Song"), LINK):
+        closed_too_soon(tmp_path)
+        refuse_write(monkeypatch, "shelf.json")
+        with pytest.raises(PermissionError):
+            save(asked)
+        monkeypatch.undo()
+        run.opened(tmp_path, State())
+        assert files(tmp_path) == {NAME}
+
+
+def test_a_file_that_a_record_cites_and_a_file_of_the_person_stay(
     tmp_path: Path,
 ) -> None:
     audio = closed_too_soon(tmp_path)
-    audio.write_text(NAME)
-    os.utime(audio, ns=(SAVED_AT, SAVED_AT))
     audio.with_name("song.deleted").write_text("song")
+    shelf: Json = {"version": 1, "records": [ROW | {"file": NAME}], "imported": []}
+    disk.write(audio.with_name("shelf.json"), shelf)
     run.opened(tmp_path, State())
     assert files(tmp_path) == {NAME, "song.deleted"}
 
 
-def test_the_file_waits_for_each_download_that_may_bring_its_song_back(
-    tmp_path: Path,
+def test_a_delete_that_the_disk_refuses_in_part_loses_neither_the_shelf_nor_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for song in (SONG.id, "https://downloads.example.com/song.mp3"):
-        closed_too_soon(tmp_path)
-        save(DownloadAsked(f"youtube:{song}", "Song"))
-        for _ in range(int(STARTS)):
-            run.opened(tmp_path, State())
-            assert files(tmp_path) == WAITING
-            save()
-        run.opened(tmp_path, State())
-        assert files(tmp_path) == set()
-
-
-def test_a_file_that_a_record_cites_at_the_next_start_stays(tmp_path: Path) -> None:
-    here = tmp_path / "library"
-    unread: Json = {"id": "fixture0002", "file": NAME.upper()}
-    empty: dict[str, Json] = {"version": 1, "records": [], "imported": []}
-    cases: tuple[tuple[str, Json, set[str]], ...] = (
-        ("shelf.json", {**empty, "records": [ROW | {"file": NAME}]}, {NAME}),
-        ("shelf.json", {**empty, "records": [unread]}, WAITING),
-        ("library.json", [ROW | {"file": NAME}], {NAME}),
-    )
-    for name, data, kept in cases:
-        closed_too_soon(tmp_path)
-        disk.write(here / name, data)
-        run.opened(tmp_path, State())
-        assert files(tmp_path) == kept
-        disk.write(here / "shelf.json", empty)
-
-
-def test_no_file_goes_until_the_shelf_file_opens(tmp_path: Path) -> None:
-    closed_too_soon(tmp_path)
-    shelf = tmp_path / "library" / "shelf.json"
-    whole = shelf.read_bytes()
-    shelf.write_bytes(whole[:-1])
-    state, _ = run.opened(tmp_path, State())
-    assert state[LibraryState].unread == ("library/shelf.json",)
-    assert files(tmp_path) == WAITING
-    shelf.write_bytes(whole)
+    run.opened(tmp_path, State())
+    download(tmp_path, NAME)
+    refuse_write(monkeypatch, "shelf.json")
+    with pytest.raises(PermissionError):
+        save()
+    monkeypatch.undo()
+    save()
     run.opened(tmp_path, State())
     assert files(tmp_path) == set()
+
+    for refused in ("date", "deleted"):
+        download(tmp_path, NAME)
+        if refused == "date":
+            monkeypatch.setattr(os, "utime", refuse)
+        else:
+            refuse_write(monkeypatch, f"{NAME}.deleted")
+        save()
+        monkeypatch.undo()
+        state, _ = run.opened(tmp_path, State())
+        assert (state[LibraryState].shelf, files(tmp_path)) == ((), {NAME})

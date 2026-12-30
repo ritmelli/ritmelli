@@ -151,8 +151,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     memory[:] = [Opened(here, saves, shelf, files, cited, shelf.blocked or note, {})]
     saves.kept = tuple(records), {**files}, left(file.STARTS)
     for audio in deletions.left(here):
-        if not _may_come_back(audio):
-            _try_delete(memory[0], audio)
+        _try_delete(memory[0], audio)
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
 
@@ -170,15 +169,9 @@ def left(but: float | None = None, /) -> tuple[DownloadAsked, ...]:
     return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
 
 
-def _may_come_back(audio: Path, /) -> bool:
-    """A download that did not end takes the file of its song that is there. The ref of
-    a link does not say which file that is."""
-    refs = {each.ref for each in left()}
-    return f"youtube:{audio.stem}" in refs or any("://" in ref for ref in refs)
-
-
 def _delete(now: Opened, path: Path, /) -> None:
-    if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records):
+    kept = now.cited | _names(now.shelf.records)
+    if not (ntpath.normcase(path.name) in kept or deletions.replaced(path)):
         path.unlink(missing_ok=True)
     deletions.end(path)
 
@@ -197,6 +190,15 @@ def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:
     for record, name in _files(now.shelf.records).items():
         if record not in kept and (audio := _audio(now.here, name)):
             deletions.begin(audio)
+
+
+def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
+    """The download takes the file of its song that is there. The ref of a link does not
+    say which file that is, so each one stays."""
+    for each in asked:
+        for audio in deletions.left(now.here):
+            if "://" in each.ref or each.ref == f"youtube:{audio.stem}":
+                deletions.end(audio)
 
 
 def _found(now: Opened, record: str, /) -> Path | None:
@@ -221,6 +223,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     rows = [asdict(record) | new.get(record.id, {}) for record in effect.shelf]
     asked = [asdict(each) for each in effect.asked]
     _begin_deletions(now, effect.shelf)
+    _keep_asked(now, effect.asked)
     now.shelf, data = file.written(now.shelf, rows, now.files, asked, effect.ended)
     now.files |= _files(now.shelf.records)
     gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
