@@ -81,9 +81,9 @@ class WindowsMute:
         it up again only MUTE_SEARCH_S later. Discard a lookup if its target is no
         longer selected, or the worker was closed, when the read is due."""
         target, last = self._target, self._last
-        same = last.target == target
         if target == 0 or (
-            same and (perf_counter_ns() - last.failed_ns) * 1e-9 < MUTE_SEARCH_S
+            last.target == target
+            and (perf_counter_ns() - last.failed_ns) * 1e-9 < MUTE_SEARCH_S
         ):
             return None
         if self._obsolete(target):
@@ -107,7 +107,7 @@ class WindowsMute:
             if read is None and self._obsolete(target):
                 return None
         self._shuts += shut is not None
-        told = self._shuts if shut else (last.told if same else 0)
+        told = self._shuts if shut else (last.told if last.target == target else 0)
         failed_ns = -math.inf if kept else perf_counter_ns()
         self._last = Found(target, began_ns, shut, told, failed_ns)
         return kept
