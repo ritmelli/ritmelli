@@ -126,5 +126,6 @@ def test_a_damaged_state_is_told_by_its_own_reader_and_names_no_log(
     assert told(tmp_path, recorded, full) == [NO_VOICES]
     recorded.clear()
     (folder / "atualizacao" / run_state.NAME).mkdir(parents=True)
-    start.Reading(folder / "x", readers.Opening(folder, start.Event())).turn()
+    opening = readers.Opening(folder, folder, start.Event())
+    start.Reading(folder / "x", opening).turn()
     assert [each["where"] for each in recorded] == ["aftermath.updater"]

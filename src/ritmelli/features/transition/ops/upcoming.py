@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import MarkDeck
 from ritmelli.features.playback.ops.positioned import positioned
+from ritmelli.features.queue.ops.as_record import as_record
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
@@ -14,7 +15,7 @@ def upcoming(state: State, /) -> tuple[PrepareAudio, ...]:
     track, items = positioned(state), state[QueueState].items
     if track is None or not items:
         return ()
-    head = items[0]
+    head = as_record(state, items[0])
     if not head.similar or not head.ref.startswith("youtube:"):
         return ()
     return (PrepareAudio(head.ref, track.ref),)

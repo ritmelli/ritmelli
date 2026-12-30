@@ -6,7 +6,7 @@ from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
-from ritmelli.features.transition.state import NextChanged
+from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
 from ritmelli.storage.effects import AudioFile, SaveShelf
@@ -90,3 +90,23 @@ def test_a_download_updates_a_chosen_seed_or_starts_an_unresolved_live_radio() -
     got = [(o.state[AutoplayState].seed_title, NextChanged() in o.events) for o in out]
     want = [("Two", False), *[("Old", False)] * 4, *[("Two", True)] * 3, ("Old", False)]
     assert got == want
+
+
+def test_a_download_that_ends_leaves_the_transition_to_its_song_as_it_is() -> None:
+    ref, link = "youtube:bbbbbbbbbbb", "youtube:https://example.com/two"
+    two = Hit(ref, "Two", 180.0, "Mock", None)
+    other = Hit("youtube:ccccccccccc", "Other", 180.0, "Mock", None)
+    ends = [
+        Downloaded(DownloadAudio(asked, asked), "x.webm", hit, ADDED)
+        for asked, hit in ((ref, two), (link, two), (other.ref, other))
+    ]
+    deck = PlaybackState(Track("mock:deck", "Deck", 90.0), "playing")
+    for similar in (False, True):
+        entry = Entry("q2", ref, "Two", 180.0, similar=similar)
+        for stage in ("finding", "planning", "armed", "overlap"):
+            coming = State().put(TransitionState(stage=stage, qid="q2"))
+            start = coming.put(QueueState(items=(entry,))).put(deck)
+            for event in ends:
+                done = downloaded(start, event)
+                assert (done.events, len(done.effects)) == ((), 1)
+                assert done.state.put(LibraryState()) == start.put(LibraryState())
