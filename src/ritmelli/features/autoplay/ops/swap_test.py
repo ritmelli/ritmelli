@@ -21,6 +21,8 @@ RENAMED = replace(OF_CLIP, album_title=OF_CLIP.title)
 OWN = replace(EDITED, id="r2", title="Own", youtube_id="Album")
 FOUND = replace(VIDEO, ref="youtube:Clip0000001", thumb=" Clip.jpg ")
 CAME_BACK = replace(FOUND, kind=None, video="Clip0000001")
+HEAD = replace(CAME_BACK, qid="q2", ref="shelf:r1", title="One", channel="Artist")
+SAVED = State().put(QueueState((HEAD,))).put(LibraryState(shelf=(OF_CLIP,)))
 PINNED = replace(CAME_BACK, kind="video", pinned=True, seed_title="Seed")
 NAMED = replace(OTHER, album_title="Two, live", album_artist="Duo", video="Clip0000001")
 NEAR = (

@@ -15,6 +15,7 @@ import { mount as search } from "../pieces/search/piece.js";
 import "../pieces/sheen.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
 import { mount as shutdown } from "../pieces/shutdown/piece.js";
+import { mount as unsaved } from "../pieces/unsaved/piece.js";
 import { mount as usage } from "../pieces/usage/piece.js";
 import { mount as welcome } from "../pieces/welcome/piece.js";
 import { mount as windowControls } from "../pieces/window/piece.js";
@@ -28,6 +29,7 @@ const PANEL = ["mix", "mute", "quick", "effects"];
 const BOTTOM = ["dock", "queue"];
 const OVER = ["welcome", "usage", "offline"];
 const COMPACT = matchMedia("(max-width: 999.98px)");
+const SHORT = matchMedia("(max-height: 780px)");
 const TABS = ["shelf", "quick", "mix"];
 const SCROLLED_PX = 20;
 const SEARCH_WIDEST = 600;
@@ -49,7 +51,8 @@ await new Promise((done) => {
  * and 24 px clear of the side panel. Else it moves left only as far as that clearance needs, never past the margin at
  * the left of the window, and is narrower only where the two margins leave less room. In the compact window it is the
  * width of the window less 24 px on each side. It measures as it opens, since the keys beside the pill can move it with
- * no change of size, and again as the top or the pill resize. While it is open, the rest of the desk is inert.
+ * no change of size, and again as the top or the pill resize. While it is open, the rest of the desk is inert, except
+ * the alert of changes not saved.
  * @param {HTMLElement} place
  * @param {HTMLElement} pill
  * @param {HTMLElement} panel
@@ -179,6 +182,7 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
  * the top. In a wide window while the text of the hero shows, the alert lies over it, where it is measured here, and
  * the hero makes room for it. In a compact window or while that text is hidden, the alert sits above the hero.
+ * So it does in a window up to 780 px high under a second warning: over the hero, the open queue would cover its keys.
  * Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
  * the room the open queue leaves under it too. The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
@@ -214,11 +218,12 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * they show now, which the anchoring has kept already, so it puts back only what it moves itself and adds nothing to
  * the anchoring. Then the measure writes --alert-bottom, which takes the bottom of the warning where it lies lower than
  * the alert, so the open queue leaves the same room under it.
+ * The alert of changes not saved lies over the dock, counts in its height, and stays live under the open search.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
-  const ids = [...TOP, "youtube_down", "hero", "shelf", ...PANEL, ...BOTTOM, ...OVER, "window"];
+  const ids = [...TOP, "youtube_down", "hero", "shelf", ...PANEL, "unsaved", ...BOTTOM, ...OVER, "window"];
   const places = Object.fromEntries(ids.map((id) => [id, Object.assign(document.createElement("section"), { id })]));
   const pick = (/** @type {string[]} */ wanted) => wanted.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
@@ -230,7 +235,7 @@ export function mount(root, tools) {
   const panel = area("side-panel", ...pick(PANEL));
   const glass = area("panel-glass glass-anchored");
   const column = area("column", places.youtube_down, places.hero, tabs);
-  const bottom = area("dock-place", ...pick(BOTTOM));
+  const bottom = area("dock-place", places.unsaved, ...pick(BOTTOM));
   const capsule = area("capsule glass-anchored", ...pick(CAPSULE));
   const wordmark = Object.assign(area("wordmark"), { textContent: "Ritmelli" });
   const top = area("top", wordmark, places.search, area("top-right", capsule, places.shutdown));
@@ -257,7 +262,7 @@ export function mount(root, tools) {
   const { text, outgoingCover } = hero(places.hero, tools);
   const measure = (/** @type {string} */ name, /** @type {HTMLElement} */ place) =>
     document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`);
-  for (const [name, place] of Object.entries({ dock: places.dock, queue: places.queue })) {
+  for (const [name, place] of Object.entries({ dock: bottom, queue: places.queue })) {
     new ResizeObserver(() => measure(name, place)).observe(place);
   }
   mix(places.mix, tools);
@@ -283,7 +288,7 @@ export function mount(root, tools) {
     measure("queue", places.queue);
   });
   const { pill } = search(places.search, tools);
-  lockSearch(places.search, pill, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
+  lockSearch(places.search, pill, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, ...pick(BOTTOM)]);
   const { unread, files, records } = shelf(places.shelf, tools);
   const alert = places.youtube_down;
   const alertWithHeroText = () => !alert.hidden && text.checkVisibility();
@@ -312,20 +317,22 @@ export function mount(root, tools) {
   for (const each of [unread, places.hero, alert]) resized.observe(each);
   document.fonts.addEventListener("loadingdone", lay);
   shutdown(places.shutdown, tools);
+  unsaved(places.unsaved, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
   windowControls(places.window, tools);
   youtubeDown(places.youtube_down, tools);
   const layAlert = () => {
     const withText = alertWithHeroText();
-    alert.toggleAttribute("data-over", withText && !COMPACT.matches);
-    places.hero.toggleAttribute("data-room", withText);
+    const lifted = SHORT.matches && !COMPACT.matches && !(places.unsaved.hidden && unread.hidden);
+    alert.toggleAttribute("data-over", withText && !COMPACT.matches && !lifted);
+    places.hero.toggleAttribute("data-room", withText && !lifted);
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
     places.hero.style.setProperty("--live-short", "0px");
     places.hero.removeAttribute("data-short");
-    const room = places.dock.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
+    const room = bottom.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
     const short = () => Math.max(0, places.hero.getBoundingClientRect().height - room);
     places.hero.toggleAttribute("data-short", short() > outgoingCover.offsetWidth);
     places.hero.style.setProperty("--live-short", `${short()}px`);

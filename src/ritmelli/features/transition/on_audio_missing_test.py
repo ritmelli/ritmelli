@@ -9,8 +9,6 @@ from ritmelli.features.transition.on_audio_missing import audio_missing
 from ritmelli.features.transition.on_deck_changed_test import ONE
 from ritmelli.features.transition.on_next_changed_test import TWO as OTHER
 from ritmelli.features.transition.on_resolved import resolved
-from ritmelli.features.transition.on_waited import waited
-from ritmelli.features.transition.on_waited_test import WAITED
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
@@ -38,7 +36,7 @@ def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
     assert ready[TransitionState].stage == "planning"
 
 
-def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> None:
+def test_a_missing_file_of_a_song_that_is_no_longer_next_only_ends_its_lookup() -> None:
     again, swapped = replace(HEAD, qid="q6"), replace(HEAD, ref="youtube:album000001")
     moments = (
         ((again, OTHER), FINDING),
@@ -49,16 +47,6 @@ def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> No
     )
     for items, transition in moments:
         start = PLAYING.put(QueueState(items=items)).put(transition)
-        assert audio_missing(start, MISSING) == Outcome(start)
-
-
-def test_a_file_gone_during_a_burst_leaves_the_first_entry_of_now_to_be_asked() -> None:
-    for first in (OTHER, HEAD, replace(HEAD, qid="q6")):
-        finding = replace(FINDING, qid=first.qid)
-        still = PLAYING.put(QueueState(items=(first, HEAD))).put(finding)
-        changed = still.put(replace(finding, burst="changed"))
-        assert audio_missing(changed, MISSING) == Outcome(changed)
-        assert waited(changed, WAITED).state == still
-        lone = audio_missing(still.put(replace(finding, burst="asked")), MISSING)
-        assert lone.effects == audio_missing(still, MISSING).effects
-        assert lone.state[TransitionState] == replace(finding, burst="asked")
+        due = start.put(TransitionState(stage="due"))
+        left = due if transition == FINDING else start
+        assert audio_missing(start, MISSING) == Outcome(left)

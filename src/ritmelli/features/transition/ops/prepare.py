@@ -29,8 +29,7 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
     load = LoadDeck(
         found.stream, 0.0, False, lufs, video, keep_waveform=keep_waveform(found)
     )
-    burst = transition.burst and "asked"
-    planning = replace(transition, stage="planning", burst=burst)
+    planning = replace(transition, stage="planning")
     queue = state[QueueState]
     head = filled(queue.items[0], found)
     kept = replace(queue, items=(head, *queue.items[1:]))

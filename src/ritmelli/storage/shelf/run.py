@@ -1,5 +1,6 @@
 import ntpath
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path, PureWindowsPath
 
@@ -17,6 +18,7 @@ from ritmelli.storage.effects import (
 )
 from ritmelli.storage.legacy import library
 from ritmelli.storage.legacy.folder import LIBRARY
+from ritmelli.storage.saves import Saves
 from ritmelli.storage.shelf import file
 from ritmelli.storage.shelf.file import Shelf
 
@@ -29,6 +31,7 @@ OPTIONAL = dict.fromkeys(("duration", "youtube_id", "thumb", "channel"))
 @dataclass
 class Opened:
     here: Path
+    saves: Saves
     shelf: Shelf
     files: dict[str, str]
     cited: set[str]
@@ -144,7 +147,9 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     shelf = _shelf(here, _split(f"{LIBRARY}/{OLD}", [*old], notes)[0], notes, unread)
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
-    memory[:] = [Opened(here, shelf, files, cited, shelf.blocked or note, {})]
+    saves = Saves(here / NAME, None)
+    memory[:] = [Opened(here, saves, shelf, files, cited, shelf.blocked or note, {})]
+    saves.kept = tuple(records), {**files}, left(file.STARTS)
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
 
@@ -155,10 +160,10 @@ def _opened() -> Opened:
     return memory[0]
 
 
-def left() -> tuple[DownloadAsked, ...]:
+def left(but: float | None = None, /) -> tuple[DownloadAsked, ...]:
     """The downloads that the last runs did not end. While the shelf file does not open
     there are none, since no record could be saved."""
-    rows = _opened().shelf.downloads
+    rows = [row for row in _opened().shelf.downloads if row["starts"] != but]
     return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
 
 
@@ -167,8 +172,23 @@ def _delete(now: Opened, path: Path, /) -> None:
         path.unlink(missing_ok=True)
 
 
+def _delete_copy(now: Opened, copy: Path, /) -> None:
+    """A copy that the disk refuses to delete stays, and nothing fails."""
+    aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
+    waits = ntpath.normcase(copy) in now.pending
+    if not (now.undeletable or waits or ntpath.normcase(copy.name) in aside):
+        with suppress(OSError):
+            _delete(now, copy)
+
+
+def _found(now: Opened, record: str, /) -> Path | None:
+    path = _audio(now.here, _files(now.shelf.records).get(record))
+    return path if path and path.is_file() else None
+
+
 @runs(SaveShelf, rail="storage")
-def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
+def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
+    """A record on the shelf whose file is there keeps it, and the new one goes."""
     now = _opened()
     if now.shelf.blocked:
         raise RuntimeError(now.shelf.blocked)
@@ -178,19 +198,22 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
                 f"AudioFile({each.record}): {each.name} is not a bare file name"
                 f" in {now.here}."
             )
-    names = now.files | {each.record: each.name for each in effect.files}
-    rows = [asdict(record) for record in effect.shelf]
+    copies = [each for each in effect.files if _found(now, each.record)]
+    new = {e.record: {"file": e.name} for e in effect.files if e not in copies}
+    rows = [asdict(record) | new.get(record.id, {}) for record in effect.shelf]
     asked = [asdict(each) for each in effect.asked]
-    now.shelf, data = file.written(now.shelf, rows, names, asked, effect.ended)
+    now.shelf, data = file.written(now.shelf, rows, now.files, asked, effect.ended)
     now.files |= _files(now.shelf.records)
-    disk.write(now.here / NAME, data)
+    gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
+    now.saves.write(data, gets, emit)
+    for each in copies:
+        _delete_copy(now, now.here / each.name)
 
 
 @runs(FindAudio, rail="storage")
 def find_audio(effect: FindAudio, emit: Emit, /) -> None:
     now = _opened()
-    path = _audio(now.here, _files(now.shelf.records).get(effect.record))
-    if path and path.is_file():
+    if path := _found(now, effect.record):
         emit(AudioFound(effect, str(path)))
     else:
         emit(AudioMissing(effect))

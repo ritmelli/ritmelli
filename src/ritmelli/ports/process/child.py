@@ -12,17 +12,21 @@ from typing import IO, Literal, LiteralString, cast
 
 from ritmelli import diagnostics
 from ritmelli.ports.process.dump import Dump
+from ritmelli.ports.process.windows_job import WindowsJob, let_run, windows_job
 
 STARTF_FORCEOFFFEEDBACK = 0x80
 PROCESS_TERMINATE = 0x1
 BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+CREATE_SUSPENDED = 0x4
 NATIVE = 0xC0000000
 RAISED = 70
 EXIT_S = 1.0
+VOICE_CHANGER = "voice_changer"
 PROCESS_OF: dict[str, LiteralString] = {
     "--source": "source",
     "--analyze": "analysis",
-    "--voice-changer": "voice_changer",
+    "--voice-changer": VOICE_CHANGER,
+    "--session": "session",
 }
 Cause = Literal["app", "late", "frozen", "gone"]
 
@@ -32,15 +36,32 @@ def limit_of(cause: Cause | None) -> dict[str, float]:
     return {cause: 1} if cause in ("late", "frozen") else {}
 
 
-def terminate(pid: int) -> None:
-    if sys.platform == "win32":
+def _with_programs(pid: int, alone: bool) -> int | WindowsJob:
+    """What ends a child with each program it runs: its job on Windows, or its pid alone
+    when Windows refuses the job, and minus its pid on Linux, for its process group. On
+    Windows a child that gets a job opened suspended and runs only now: the python.exe
+    of a virtual environment opens the real one at once, and what opens before the job
+    stays out of it."""
+    if sys.platform != "win32":
+        return -pid
+    if alone:
+        return pid
+    target = windows_job(pid) or pid
+    let_run(pid)
+    return target
+
+
+def terminate(target: int | WindowsJob) -> None:
+    if isinstance(target, WindowsJob):
+        target.end()
+    elif sys.platform == "win32":
         kernel = ctypes.WinDLL("kernel32")
-        handle = ctypes.c_void_p(kernel.OpenProcess(PROCESS_TERMINATE, False, pid))
+        handle = ctypes.c_void_p(kernel.OpenProcess(PROCESS_TERMINATE, False, target))
         kernel.TerminateProcess(handle, 1)
         kernel.CloseHandle(handle)
     else:
         with contextlib.suppress(ProcessLookupError):
-            os.kill(pid, signal.SIGKILL)
+            os.kill(target, signal.SIGKILL)
 
 
 def broke(code: int) -> bool:
@@ -53,7 +74,8 @@ def broke(code: int) -> bool:
 class Child:
     """A process that the app opened. Its cause is why the app ended it: app, on
     purpose; late, past its time limit; frozen, with no output for too long; or gone,
-    when it seemed to have ended already."""
+    when it seemed to have ended already. Its target is what a kill ends: its process
+    alone, or with each program it runs."""
 
     def __init__(self, process: subprocess.Popen[bytes]) -> None:
         self.born = time.monotonic()
@@ -62,6 +84,7 @@ class Child:
         self._input = cast(IO[bytes], process.stdin)
         self.stdout = cast(IO[bytes], process.stdout)
         self.pid = process.pid
+        self.target: int | WindowsJob = process.pid
 
     def send(self, line: str) -> None:
         self.write(f"{line}\n".encode())
@@ -78,15 +101,27 @@ class Child:
         """The first cause stays."""
         if self._process.poll() is None:
             self.cause = self.cause or cause
-            terminate(self.pid)
+            terminate(self.target)
 
     def wait(self, timeout: float) -> int | None:
         with contextlib.suppress(subprocess.TimeoutExpired):
             self._process.wait(timeout)
         return self._process.poll()
 
+    def follow(self, *threads: threading.Thread) -> None:
+        """Starts them. If one does not start, nobody else would end the child."""
+        try:
+            for thread in threads:
+                thread.start()
+        except Exception:
+            self.kill()
+            self.close()
+            raise
 
-def _open(argv: Sequence[str], stderr: int, priority: int) -> subprocess.Popen[bytes]:
+
+def _open(
+    argv: Sequence[str], stderr: int, priority: int, group: int | None = None
+) -> subprocess.Popen[bytes]:
     program = Path(argv[0])
     if not program.is_absolute():
         raise ValueError(f"{program}: give the full path of the program")
@@ -102,7 +137,26 @@ def _open(argv: Sequence[str], stderr: int, priority: int) -> subprocess.Popen[b
         startupinfo=(
             subprocess.STARTUPINFO(dwFlags=STARTF_FORCEOFFFEEDBACK) if windows else None
         ),
+        process_group=group,
     )
+
+
+def _open_with_programs(
+    argv: Sequence[str], priority: int, alone: bool
+) -> tuple[subprocess.Popen[bytes], Child]:
+    """The voice changer is alone: it runs no program and gets no job, so with the app
+    gone it gives the microphone its voice back before it ends. No other child stays
+    suspended: one that does not get to run is ended, and its open fails."""
+    flags = priority if alone else priority | CREATE_SUSPENDED
+    process = _open(argv, subprocess.PIPE, flags, group=0)
+    try:
+        child = Child(process)
+        child.target = _with_programs(child.pid, alone)
+    except BaseException:
+        process.kill()
+        with process:
+            raise
+    return process, child
 
 
 def _text(raw: bytes) -> str:
@@ -146,13 +200,12 @@ def _listen(
 ) -> Child:
     """Whoever hears the end of the output kills the child at once, at times before a
     child that crashed has its exit code. So the cause is read before that."""
-    process = _open(argv, subprocess.PIPE, priority)
-    child = Child(process)
-    dump = Dump()
-    errors = cast(IO[bytes], process.stderr)
     name: LiteralString | None = next(
         (PROCESS_OF[arg] for arg in argv if arg in PROCESS_OF), None
     )
+    process, child = _open_with_programs(argv, priority, name == VOICE_CHANGER)
+    dump = Dump()
+    errors = cast(IO[bytes], process.stderr)
 
     def hear() -> None:
         for raw in child.stdout:
@@ -176,9 +229,8 @@ def _listen(
             child.kill("late")
 
     teller = threading.Thread(target=tell, daemon=True)
-    teller.start()
-    for target in (hear,) if timeout is None else (hear, expire):
-        threading.Thread(target=target, daemon=True).start()
+    others = (hear,) if timeout is None else (expire, hear)
+    child.follow(teller, *(threading.Thread(target=t, daemon=True) for t in others))
     return child
 
 

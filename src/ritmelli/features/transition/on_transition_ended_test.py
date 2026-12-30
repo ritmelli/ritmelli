@@ -58,10 +58,6 @@ def test_out_of_the_overlap_only_the_armed_transition_leaves(
     assert transition_ended(state, event) == Outcome(
         state.put(replace(left, armed=None))
     )
-    changed = replace(left, stage="finding", qid="q3", burst="changed")
-    assert transition_ended(state.put(changed), event) == Outcome(
-        state.put(replace(changed, armed=None))
-    )
 
 
 def test_with_repeat_on_in_the_overlap_the_end_anchors_and_leaves_it_idle() -> None:

@@ -2,9 +2,11 @@
 roles = ["pc"]
 args.invite = {type = "str"}
 args.voice = {type = "bool"}
+args.lookup_id = {type = "int", default = "0"}
 
 [command.decline_session]
 roles = ["pc"]
+args.lookup_id = {type = "int", default = "0"}
 
 [command.duck]
 roles = ["pc", "remote"]
@@ -34,6 +36,7 @@ voice_ready = {type = "bool", default = "False"}
 offer = {type = "Offer | None", default = "None"}
 current = {type = "Current | None", default = "None", shown = ["phone"]}
 ended = {type = "Message | None", default = "None"}
+next_lookup_id = {type = "int", default = "1", unseen = true}
 
 [type.Current]
 place = {type = "str"}
@@ -46,3 +49,4 @@ invite = {type = "str"}
 place = {type = "str | None", default = "None"}
 by = {type = "str | None", default = "None"}
 error = {type = "Message | None", default = "None"}
+lookup_id = {type = "int", default = "0"}

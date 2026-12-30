@@ -4,13 +4,13 @@ from ritmelli.audio.effects import DropTransition
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
-from ritmelli.features.transition.on_next_changed_burst_test import ASKED, LATER
-from ritmelli.features.transition.on_next_changed_test import FINDING, WAIT
+from ritmelli.features.transition.on_next_changed_test import NOW_FIRST, TWO
+from ritmelli.features.transition.on_resolve_failed_again_test import CHOSEN
 from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.on_waited import waited
-from ritmelli.features.transition.on_waited_test import WAITED
-from ritmelli.features.transition.state import NextChanged, TransitionState
-from ritmelli.features.transition.upcoming_test import EARLY, LONGER, WAITING
+from ritmelli.features.transition.on_waited_test import ENDED, PLAYING
+from ritmelli.features.transition.ops.quiet import quiet
+from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 
@@ -18,31 +18,31 @@ ALBUM = "youtube:album000001"
 SWAPPED = State().put(QueueState(items=(Entry("q3", ALBUM, "Song"),)))
 CLIP_LOOKUP = Resolve("youtube:clip0000001", lane="transition.next")
 LOOKUP = Resolve(ALBUM, lane="transition.next")
+FINDING = TransitionState(stage="finding", qid="q3")
 
 
 def test_the_album_track_is_looked_up_and_the_clip_stream_prepares_nothing() -> None:
-    state = SWAPPED.put(replace(FINDING, burst=None))
-    clip = Resolved(CLIP_LOOKUP, "memory:clip")
-    for each in (state, state.put(replace(FINDING, burst="changed"))):
-        assert resolved(each, clip) == Outcome(each)
-    assert next_changed(state, NextChanged(swapped=True)) == Outcome(
-        state.put(FINDING), effects=(LOOKUP, WAIT)
+    state = SWAPPED.put(FINDING)
+    assert resolved(state, Resolved(CLIP_LOOKUP, "memory:clip")) == Outcome(state)
+    due = SWAPPED.put(TransitionState(stage="due"))
+    assert next_changed(due, NextChanged()) == Outcome(
+        state.put(replace(FINDING, burst="asked")), effects=(LOOKUP, quiet())
     )
+    due = PLAYING.put(QueueState(items=(replace(CHOSEN, ref=ALBUM),)))
+    ended = waited(due, ENDED)
+    changed = next_changed(ended.state, NextChanged())
+    assert (*ended.effects, *changed.effects) == (LOOKUP, quiet())
 
 
-def test_a_transition_armed_for_the_clip_is_dropped_for_the_album_track() -> None:
-    state = SWAPPED.put(TransitionState(coming=PLAN, stage="armed", qid="q3"))
-    assert next_changed(state, NextChanged(swapped=True)) == Outcome(
-        state.put(FINDING), effects=(DropTransition(), LOOKUP, WAIT)
-    )
-
-
-def test_the_album_track_of_the_first_entry_counts_as_a_change_of_the_burst() -> None:
-    swap = NextChanged(swapped=True)
-    changed = SWAPPED.put(replace(FINDING, burst="changed"))
-    for state in (SWAPPED.put(FINDING), changed):
-        assert next_changed(state, NextChanged()) == Outcome(state)
-        assert next_changed(state, swap) == Outcome(changed, (WAIT,))
-    waiting = LONGER.put(WAITING)
-    assert next_changed(waiting, swap) == Outcome(waiting.put(ASKED), (EARLY, WAIT))
-    assert waited(waiting.put(LATER), WAITED) == Outcome(waiting, (EARLY,))
+def test_a_change_in_the_wait_drops_the_plan_of_a_song_no_longer_first() -> None:
+    armed = TransitionState(PLAN, None, "armed", "q2", Armed(TWO, PLAN), "asked")
+    due = TransitionState(stage="due", armed=armed.armed)
+    first = NOW_FIRST.put(QueueState(items=(TWO,)))
+    for start, left, drop in (
+        (NOW_FIRST, due, (DropTransition(),)),
+        (first, armed, ()),
+    ):
+        state = start.put(armed)
+        assert next_changed(state, NextChanged()) == Outcome(
+            state.put(replace(left, burst="changed")), effects=(*drop, quiet())
+        )

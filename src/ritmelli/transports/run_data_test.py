@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import shutil
@@ -100,7 +101,7 @@ def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refus
 
     assert opened(None) is None
     assert opened(Refusal("3", None)) == "off"
-    Installation(tmp_path / "Ritmelli" / "reports").draw()
+    Installation(tmp_path / "Ritmelli" / "reports").draw(lambda: True)
     assert opened(None) == "on"
 
 
@@ -184,14 +185,15 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
-    def read() -> Callable[[], None]:
+    def read(data_folder: Path, /) -> Callable[[], None]:
+        assert data_folder == tmp_path / "Ritmelli"
         happened.append("aftermath started")
         return lambda: happened.append("aftermath stopped")
 
-    def stall_watched() -> Callable[[], None]:
+    def stall_watched(loop: asyncio.AbstractEventLoop, /) -> Callable[[], None]:
         threads = str(threading.enumerate())
         happened.append(("stall watch started", "run_until_complete" in threads))
-        return lambda: happened.append("stall watch stopped")
+        return lambda: happened.append(("stall watch stopped", loop.is_closed()))
 
     def watched(
         snapshot: object, read: object, data_folder: Path, /
@@ -233,7 +235,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         CoversDue(),
         ("stall watch started", True),
         "keeper stopped",
-        "stall watch stopped",
+        ("stall watch stopped", True),
         "watch stopped",
         "aftermath stopped",
         "sound stopped",

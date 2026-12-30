@@ -17,8 +17,7 @@ def find_next(state: State, /) -> Outcome[Result]:
 def find_as(state: State, head: Entry, /) -> Outcome[Result]:
     transition, queue = state[TransitionState], state[QueueState]
     kept = replace(queue, items=(head, *queue.items[1:]))
-    burst = transition.burst and "asked"
-    finding = replace(transition, stage="finding", qid=head.qid, burst=burst)
+    finding = replace(transition, stage="finding", qid=head.qid)
     track = state[PlaybackState].track
     on_air = track.ref if track and head.similar else None
     found = find_stream(head.ref, "transition.next", head.similar, on_air)

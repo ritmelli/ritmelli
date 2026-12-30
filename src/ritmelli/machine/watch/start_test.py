@@ -1,8 +1,11 @@
+import signal
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
-from types import SimpleNamespace
+from queue import SimpleQueue
+from types import ModuleType, SimpleNamespace
 from typing import Any, override
 from unittest.mock import Mock, call
 
@@ -18,6 +21,7 @@ from ritmelli.machine.watch import start
 from ritmelli.machine.watch.parts import Part, parts
 from ritmelli.machine.watch.parts_test import scripted
 from ritmelli.machine.watch.start import Clocks
+from ritmelli.machine.watch.tuning import LAST_TURN_S
 from ritmelli.reports.allowlist_test import SECRETS
 
 
@@ -56,6 +60,7 @@ class Pc:
         self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /, *after: int
     ) -> None:
         self.recorded, self.patch, self.after = recorded, monkeypatch, after
+        self.loop = Mock(is_running=lambda: False)
 
     def told(
         self,
@@ -117,14 +122,17 @@ class Pc:
         self.patch.setattr(start, "time", SimpleNamespace(**clocks))
         record_with(put)
 
-        def watched(began: float, /) -> list[Part]:
-            return [scripted(sound, began)] if isinstance(sound, str) else parts(began)
+        def watched(loop: Any, began: float, /) -> list[Part]:
+            if isinstance(sound, str):
+                return [scripted(sound, began)]
+            return parts(loop, began)
 
         meters = iter(sound)
         self.patch.setattr(start, "parts", watched)
         self.patch.setattr(audio, "meter", lambda: next(meters, sound[-1]))
         self.recorded.clear()
-        stop = start.start()
+        self.loop.reset_mock()
+        stop = start.start(self.loop)
         assert ended.wait(1)
         stop()
         lines = self.recorded
@@ -163,8 +171,9 @@ def test_a_night_asleep_is_no_part_of_a_stall_and_the_wait_starts_over(pc: Pc) -
     again = pc.told(0.0, 0.0, NIGHT, 0.0, 0.0, 0.0, sound="xxxxxxx")
     assert again == [SLEPT, STALL]
     assert pc.told(2.0, sound="x") == [suspended(3.0)]
+    assert pc.told(1.9996, sound="x") == [suspended(3.0)]
     assert pc.told(0.0, 1.5, sound="xxx") == [("stall.sound", {"seconds": 3.5})]
-    due = [("stall.sound", {"seconds": pytest.approx(3.99)})]
+    due = [("stall.sound", {"seconds": 3.99})]
     assert pc.told(1.99, 0.0, sound=silence(7)) == due
     quiet = [STALL, over(4.0), SLEPT, ("stall.sound", {"seconds": 60.75})]
     script = "xxx." + "x" * 62
@@ -191,11 +200,73 @@ def test_as_the_app_closes_a_stall_already_told_may_end_and_no_new_one_is_told(
     assert pc.told(0.0, 0.0, 0.0, sound=broken) == [STALL, ("fault", None)]
 
 
+@contextmanager
+def defer_timeout() -> Generator[None]:
+    """An alarm can strand an unstarted thread or leave an event's lock held."""
+    alarm = getattr(signal, "SIGALRM", None)
+    if alarm is None or not callable(handler := signal.getsignal(alarm)):
+        yield
+        return
+    pending = Mock()
+    try:
+        signal.signal(alarm, pending)
+        yield
+    finally:
+        signal.signal(alarm, handler)
+        if pending.called:
+            signal.raise_signal(alarm)
+
+
+@contextmanager
+def held_watch(
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    module: ModuleType,
+    stopped: threading.Event,
+    freed: threading.Event,
+) -> Generator[list[threading.Thread]]:
+    """An interrupted join can mark a thread dead while it is still enumerated."""
+    workers: list[threading.Thread] = []
+    deadline: float | None = None
+
+    class Worker(threading.Thread):
+        @override
+        def start(self) -> None:
+            with defer_timeout():
+                super().start()
+                workers.append(self)
+
+    def finish() -> None:
+        nonlocal deadline
+        if not workers:
+            return
+        if deadline is None:
+            deadline = time.monotonic() + 12.5
+        stopped.set()
+        freed.set()
+        for worker in workers:
+            worker.join(deadline - time.monotonic())
+            while worker in threading.enumerate():
+                left = deadline - time.monotonic()
+                assert left > 0, f"{worker.name} did not stop"
+                time.sleep(min(0.01, left))
+        workers.clear()
+
+    for event in (stopped, freed):
+        monkeypatch.setattr(event, "set", defer_timeout()(event.set))
+    monkeypatch.setattr(module, "Thread", Worker)
+    request.addfinalizer(finish)
+    try:
+        yield workers
+    finally:
+        finish()
+
+
 @pytest.mark.timeout(10)
 def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_hangs(
-    recorded: Told, monkeypatch: pytest.MonkeyPatch
+    recorded: Told, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
-    hung, freed, broken = threading.Event(), threading.Event(), iter([True])
+    hung, freed, broken = SimpleQueue[None](), threading.Event(), iter([True])
 
     class Eager(threading.Event):
         @override
@@ -205,25 +276,31 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     def ask() -> tuple[bool, None]:
         if next(broken, False):
             raise LookupError(*SECRETS)
-        hung.set()
-        return freed.wait(5), None
+        hung.put(None)
+        return freed.wait(), None
 
-    stopping = Mock(wraps=Eager(), join=Mock())
+    def now() -> float:
+        return 0.0
+
+    monkeypatch.setattr(start, "awake", now)
+    monkeypatch.setattr(start, "time", SimpleNamespace(monotonic=now, process_time=now))
+    stopped = Eager()
+    stopping = Mock(wraps=stopped, join=Mock())
     monkeypatch.setattr(start, "Event", lambda: stopping)
     only = Mock(return_value=[Part("stall.sound", 3.0, ask, 0.0)])
     monkeypatch.setattr(start, "parts", only)
-    stop = start.start()
-    assert hung.wait(5)
-    [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
-    stopping.join.side_effect = thread.join
-    monkeypatch.setattr(thread, "join", stopping.join)
-    began = time.monotonic()
-    stop()
-    took = time.monotonic() - began
-    assert stopping.mock_calls[-2:] == [call.set(), call.join(1.0)]
-    freed.set()
-    thread.join(5)
-    assert (0.9 < took < 2, thread.daemon, thread.is_alive()) == (True, True, False)
+    with held_watch(request, monkeypatch, start, stopped, freed) as workers:
+        stop = start.start(Mock())
+        [thread] = workers
+        hung.get()
+        stopping.join.side_effect = thread.join
+        monkeypatch.setattr(thread, "join", stopping.join)
+        before = len(stopping.mock_calls)
+        stop()
+        asked = stopping.mock_calls[before:]
+    assert asked == [call.set(), call.join(LAST_TURN_S)]
+    assert (thread.name, thread.daemon) == (start.NAME, True)
+    assert 0.9 < LAST_TURN_S <= 1.0
     [fault] = recorded
     assert fault["opens"]
     assert (fault["where"], fault["fault"]["type"]) == ("stall-watch", "LookupError")

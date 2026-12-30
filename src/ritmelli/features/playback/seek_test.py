@@ -3,7 +3,6 @@ from dataclasses import replace
 from ritmelli.audio.effects import SeekDeck
 from ritmelli.features.playback.seek import Seek
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
-from ritmelli.features.transition.ops.no_burst import no_burst
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.testing import run, sent
@@ -13,10 +12,9 @@ ONE = Track("mock:one", "One", 100.0)
 
 def test_the_example_seeks_the_playing_deck_and_its_anchor_waits_for_the_deck() -> None:
     playing = State().put(PlaybackState(ONE, "playing", anchor=Anchor(9, 12.0)))
-    example = sent(Seek)
-    assert run(playing, example) == Outcome(playing, effects=(SeekDeck(30.0),))
-    burst = playing.put(TransitionState(stage="finding", qid="q2", burst="changed"))
-    assert run(burst, example).state == no_burst(burst) != burst
+    due = playing.put(TransitionState(stage="due"))
+    idle = playing.put(TransitionState())
+    assert run(due, sent(Seek)) == Outcome(idle, effects=(SeekDeck(30.0),))
 
 
 def test_a_paused_deck_stays_paused_cut_at_its_end_and_an_ended_one_plays() -> None:
