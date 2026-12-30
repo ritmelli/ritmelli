@@ -1,12 +1,14 @@
-from dataclasses import replace
-
 from ritmelli.audio.effects import Plan
 from ritmelli.features.library.delete import Delete
-from ritmelli.features.library.delete_test import ONE, START, TWO
-from ritmelli.features.library.state import LibraryState
+from ritmelli.features.library.delete_test import START, THREE, TWO
+from ritmelli.features.library.on_waited import waited
+from ritmelli.features.library.ops.undo_over import undo_wait
+from ritmelli.features.library.state import LibraryState, Removed
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import Armed, TransitionState
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Effect
+from ritmelli.ports.clock.effects import Waited
 from ritmelli.storage.effects import DeleteAudio, SaveShelf
 from ritmelli.testing import run
 
@@ -14,7 +16,8 @@ PLAN = Plan(False, 0, 0, 0, 1, 0, 0, 0, 6, 6, 0, 1, 6, None, None, None, None)
 
 
 def _delete_audio(transition: TransitionState) -> Effect:
-    return run(START.put(transition), Delete("r3")).effects[-1]
+    start = START.put(LibraryState(removed=(Removed(THREE, ()),)))
+    return waited(start.put(transition), Waited(undo_wait("r3"), "")).effects[-1]
 
 
 def test_a_record_prepared_on_the_next_deck_waits_for_the_sound() -> None:
@@ -32,6 +35,8 @@ def test_the_record_of_an_armed_transition_waits_and_one_looked_up_does_not() ->
     assert _delete_audio(finding) == DeleteAudio("r3", in_use=False)
 
 
-def test_the_file_of_the_record_the_analysis_reads_waits_for_its_end() -> None:
-    analyzing = START.put(replace(START[LibraryState], analyzing="r3"))
-    assert run(analyzing, Delete("r3")).effects == (SaveShelf((ONE, TWO)),)
+def test_a_record_deleted_as_the_app_closes_leaves_no_file() -> None:
+    late = run(START.put(WindowState(closing=True)), Delete("r1"))
+    at_release = DeleteAudio("r1", in_use=True)
+    assert late.effects == (SaveShelf((TWO, THREE)), at_release)
+    assert late.state[LibraryState] == LibraryState(shelf=(TWO, THREE))

@@ -2,12 +2,13 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.library.delete import Delete
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.ops.undo_over import undo_wait
+from ritmelli.features.library.state import LibraryState, Record, Removed
 from ritmelli.features.playback.state import PlaybackState, QuickSound, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, Rejected, State
-from ritmelli.storage.effects import DeleteAudio, SaveShelf
+from ritmelli.storage.effects import SaveShelf
 from ritmelli.testing import run
 
 ONE = Record("r1", "One", 200.0, "aaaaaaaaaaa", None, None, "2000-01-01T00:00:00")
@@ -28,7 +29,7 @@ QUEUE = QueueState(
 START = State().put(LIBRARY).put(DECK).put(QUEUE)
 
 
-def test_the_deck_holds_the_file_of_its_record_and_an_empty_deck_does_not() -> None:
+def test_a_record_can_come_back_and_on_the_deck_its_video_counts_as_played() -> None:
     idle = START.put(PlaybackState())
     shelf = (TWO, THREE)
     left = replace(
@@ -39,29 +40,30 @@ def test_the_deck_holds_the_file_of_its_record_and_an_empty_deck_does_not() -> N
     )
     played = replace(left, played=("youtube:aaaaaaaaaaa",))
     assert run(START, Delete("r1")) == Outcome(
-        START.put(LibraryState(shelf=shelf)).put(played),
-        effects=(SaveShelf(shelf), DeleteAudio("r1", in_use=True)),
+        START.put(LibraryState(shelf, removed=(Removed(ONE, ()),))).put(played),
+        effects=(SaveShelf(shelf), undo_wait("r1")),
         events=(TempoAsked(),),
     )
     assert run(idle, Delete("r1")) == Outcome(
-        idle.put(LibraryState(shelf=shelf)).put(left),
-        effects=(SaveShelf(shelf), DeleteAudio("r1", in_use=False)),
+        idle.put(LibraryState(shelf, removed=(Removed(ONE, ()),))).put(left),
+        effects=(SaveShelf(shelf), undo_wait("r1")),
         events=(TempoAsked(),),
     )
 
 
-def test_a_record_on_top_waits_for_the_sound_and_one_off_both_goes_at_once() -> None:
+def test_a_record_off_the_deck_keeps_the_ones_before_it_for_its_place() -> None:
     left = replace(
         QUEUE, items=(SECOND,), built_order=("q2",), history=(Track("shelf:r1", "One"),)
     )
+    gone = (Removed(THREE, ("r1", "r2")),)
     assert run(START, Delete("r2")) == Outcome(
-        START.put(LibraryState(shelf=(ONE, THREE))),
-        effects=(SaveShelf((ONE, THREE)), DeleteAudio("r2", in_use=True)),
+        START.put(LibraryState((ONE, THREE), removed=(Removed(TWO, ("r1",)),))),
+        effects=(SaveShelf((ONE, THREE)), undo_wait("r2")),
         events=(TempoAsked(),),
     )
     assert run(START, Delete("r3")) == Outcome(
-        START.put(LibraryState(shelf=(ONE, TWO))).put(left),
-        effects=(SaveShelf((ONE, TWO)), DeleteAudio("r3", in_use=False)),
+        START.put(LibraryState((ONE, TWO), removed=gone)).put(left),
+        effects=(SaveShelf((ONE, TWO)), undo_wait("r3")),
         events=(NextChanged(), TempoAsked()),
     )
 

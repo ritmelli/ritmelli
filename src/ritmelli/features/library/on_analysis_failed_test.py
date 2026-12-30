@@ -5,7 +5,7 @@ import pytest
 from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.library.on_analysis_failed import analysis_failed
 from ritmelli.features.library.on_waited import waited
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.state import LibraryState, Record, Removed
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Effect, Outcome, State
 from ritmelli.ports.analysis.effects import AnalysisFailed, AnalyzeTrack
@@ -54,6 +54,8 @@ def test_the_file_of_a_deleted_record_goes_after_ffmpeg_or_when_the_deck_lets_go
     ended = waited(failed.state, EXITED)
     deleted = (DeleteAudio("r1", in_use=in_use),)
     assert ended == Outcome(start.put(LibraryState(analyzed=("r1",))), effects=deleted)
+    undo = LibraryState(analyzing="r1", removed=(Removed(ONE, ()),))
+    assert waited(start.put(undo), EXITED).effects == ()
 
 
 @pytest.mark.parametrize(

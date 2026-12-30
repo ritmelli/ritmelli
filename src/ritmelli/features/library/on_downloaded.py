@@ -18,6 +18,8 @@ from ritmelli.storage.effects import AudioFile, SaveShelf
 
 @on(Downloaded)
 def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
+    """A removed record left its file for the undo. On the shelf again before the new
+    file comes, its record keeps that one, and the new one goes."""
     hit, library = event.hit, state[LibraryState]
     source, _, video = hit.ref.partition(":")
     youtube_id = video if source == "youtube" else None
@@ -44,7 +46,9 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     state = state.put(
         replace(library, shelf=shelf, downloads=downloads, youtube_down=False)
     )
-    saved = SaveShelf(shelf, (AudioFile(video, event.file),), ended=(event.of.ref,))
+    left = any(each.record.id == video for each in library.removed)
+    new_file = SaveShelf(shelf, (AudioFile(video, event.file),), ended=(event.of.ref,))
+    saved = (SaveShelf(shelf), new_file) if left else (new_file,)
     track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
     if deck is not None and deck.ref == event.of.ref and not deck.similar:
@@ -55,7 +59,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     changed = next_changed(before, state)
     on_air = positioned(state)
     if on_air is not None and on_air.ref == event.of.ref:
-        return Outcome(state, effects=(saved,), events=(SwapAsked(video), *changed))
+        return Outcome(state, effects=saved, events=(SwapAsked(video), *changed))
     match state[PlaybackState]:
         case PlaybackState(
             track=Track(ref, similar=similar, seed_title=seed_title),
@@ -69,6 +73,6 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
                 repeat,
                 paused=status == "paused",
             )
-            return Outcome(state, effects=(saved,), events=(asked, *changed))
+            return Outcome(state, effects=saved, events=(asked, *changed))
         case _:
-            return Outcome(state, effects=(saved,), events=changed)
+            return Outcome(state, effects=saved, events=changed)
