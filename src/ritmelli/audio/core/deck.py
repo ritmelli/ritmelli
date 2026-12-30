@@ -40,6 +40,7 @@ class Deck:
         self._start = 0.0
         self._end: tuple[int, int] | None = None
         self._fail: tuple[int, str] | None = None
+        self.cut_generation: int | None = None
         self._rewind: tuple[int, int] | None = None
         self._again: int | None = None
         self._measure: Measure | None = None

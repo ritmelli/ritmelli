@@ -1,0 +1,9 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/session/run_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T16:24:56+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/run_child_test.py", "rule": "reportArgumentType", "time": "2026-12-26T19:35:32+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/run_child_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T19:35:32+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/run_child_test.py", "rule": "uv run pytest", "time": "2026-12-26T21:29:20+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "3dde32eaf2fc4437ea7cf0caf83a82e072416581bb291f2e4b198bbd7ef7b259"
+}

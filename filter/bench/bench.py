@@ -2,6 +2,7 @@
 with no audio service. `build.ps1` builds the DLL this module loads."""
 
 import ctypes
+import uuid
 from functools import cache
 from pathlib import Path
 
@@ -16,6 +17,8 @@ def dll() -> ctypes.CDLL:
     built = ctypes.CDLL(str(Path(__file__).parent / "out" / "bench.dll"))
     built.bench_make.restype = ctypes.HRESULT
     built.bench_lock.restype = ctypes.HRESULT
+    built.bench_clsid.restype = ctypes.HRESULT
+    built.bench_voice_only.restype = ctypes.HRESULT
     return built
 
 
@@ -30,12 +33,18 @@ class Bench:
     instance does not know which one it is on."""
 
     def __init__(
-        self, ring: str, microphone: str | None, rate: int = RATE, channels: int = 1
+        self,
+        ring: str,
+        microphone: str | None,
+        rate: int = RATE,
+        channels: int = 1,
+        host: bool = False,
     ) -> None:
         self._rate = rate
         self._handle = ctypes.c_void_p()
         made = ctypes.byref(self._handle)
-        dll().bench_make(ring, ctypes.c_float(rate), channels, rate, microphone, made)
+        hz = ctypes.c_float(rate)
+        dll().bench_make(ring, hz, channels, rate, microphone, host, made)
 
     def block(
         self, voice: NDArray[np.float32], silent: bool = False
@@ -49,6 +58,20 @@ class Bench:
             self._instance(), voice.ctypes, heard.ctypes, ctypes.byref(frames), silent
         )
         return heard[: frames.value].tolist(), bool(marked)
+
+    def voice_only(self, on: bool) -> None:
+        """Leave effects and music to the host when on. Only filters accept this."""
+        dll().bench_voice_only(self._instance(), on)
+
+    def answers(self) -> int:
+        """One bit per interface, highest first. The fake vendor has only the first."""
+        return dll().bench_answers(self._instance())
+
+    def clsid(self) -> str:
+        """The CLSID under which the instance says it is registered."""
+        given = ctypes.create_string_buffer(16)
+        dll().bench_clsid(self._instance(), given)
+        return f"{{{uuid.UUID(bytes_le=given.raw)}}}".upper()
 
     def unlock(self) -> None:
         """Close the microphone. The instance leaves the ring and stays alive."""

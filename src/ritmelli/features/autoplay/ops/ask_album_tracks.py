@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from ritmelli.features.autoplay.ops.known_songs import known_songs
+from ritmelli.features.autoplay.ops.left_out import known_songs
 from ritmelli.features.autoplay.ops.unmeasured import hour_ahead
 from ritmelli.features.autoplay.state import AlbumTracksAsked, AutoplayState
 from ritmelli.features.autoplay.tuning import ALBUM_LOOKUPS_AT_ONCE
@@ -13,9 +13,9 @@ from ritmelli.sources.effects import FindAlbumTrack, Similar
 def wanted_lookups(state: State, /) -> set[str]:
     if not state[AutoplayState].on:
         return set()
-    items = state[QueueState].items
-    queued = {video_of(state, each.ref) for each in items if each.similar}
-    return (queued | {each.ref for each in hour_ahead(state)}) - known_songs(state)
+    queued = {video_of(state, e.ref) for e in state[QueueState].items if e.similar}
+    wanted = queued | {each.ref for each in hour_ahead(state)}
+    return wanted - known_songs(state, for_lookup=True)
 
 
 def next_album_lookups(state: State, /) -> Outcome[Result]:

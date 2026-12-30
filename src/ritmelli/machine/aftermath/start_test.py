@@ -11,8 +11,8 @@ import pytest
 from ritmelli.diagnostics import calls
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.kernel.codec import Json
-from ritmelli.machine import aftermath
-from ritmelli.machine.aftermath import readers, start
+from ritmelli.machine import aftermath, windows_log
+from ritmelli.machine.aftermath import filter_state, readers, start
 from ritmelli.machine.aftermath.readers import Opening, Reader, lines
 from ritmelli.storage import disk
 from ritmelli.update import client, run_state
@@ -42,6 +42,8 @@ def opened(app: Path, *states: bytes | None) -> list[float | None]:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(calls, "AGAIN_S", 0.0)
         patch.setattr(start, "STOP_S", 9.0)
+        patch.setattr(windows_log, "events", mock.Mock(return_value=iter(())))
+        patch.setattr(filter_state, "FILTER_DLL", "no filter/micfx.dll")
         patch.setattr(sys, "executable", str(app / "ritmelli.exe"))
         patch.setattr(start, "Event", type("Paced", (threading.Event,), {"wait": wait}))
         patch.setattr(start.Event, "is_set", bool)

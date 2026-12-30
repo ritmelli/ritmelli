@@ -18,8 +18,7 @@ def deck_ended(state: State, event: DeckEnded, /) -> Outcome[Result]:
         case PlaybackState(track=Track(duration=duration), repeat=True) if (
             event.seconds and near_end(event.seconds, duration)
         ):
-            again, seek = rewound(over)
-            return Outcome(again, effects=(seek,))
+            return rewound(over)
         case _:
             changed = (DeckChanged(moved=True),)
             return went_on(state) or Outcome(over, events=changed)

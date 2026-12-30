@@ -102,11 +102,17 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
     fault: Raw = {"type": "OSError", "causes": [], "frames": [], "numbers": numbers}
     listed = ("pc.error", "health", "_drain", "ritmelli-waveform", "Timer", "pywebview")
     own = (
+        "_expire",
         "skip",
         "DeckStarted",
         "OpenDevices",
         "aftermath",
         "aftermath.bookmarks",
+        "aftermath.crashes",
+        "aftermath.filter_log",
+        "aftermath.filter_state",
+        "aftermath.mic_setup",
+        "aftermath.setup_log",
         "aftermath.updater",
         "aftermath.updater_silent",
         "stall-watch",

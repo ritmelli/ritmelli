@@ -3,9 +3,9 @@ from dataclasses import replace
 from ritmelli.features.library.ops.heard_as import heard_as
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.ops.load import load
-from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.as_record import as_record
-from ritmelli.features.queue.ops.near_end import near_end
+from ritmelli.features.queue.ops.near_end import cutoff
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Constant, Outcome, Result, State
@@ -15,12 +15,16 @@ STREAM_RETRIES = Constant(
 )
 
 
+def retry_before(track: Track, retries: int, /) -> float:
+    if track.duration and track.ref.startswith("youtube:") and retries < STREAM_RETRIES:
+        return cutoff(track.duration)
+    return 0.0
+
+
 def retry(state: State, seconds: float, /) -> Outcome[Result] | None:
     deck, queue = state[PlaybackState], state[QueueState]
     track = deck.track
-    if track is None or not track.duration or not track.ref.startswith("youtube:"):
-        return None
-    if near_end(seconds, track.duration) or queue.retries >= int(STREAM_RETRIES):
+    if track is None or seconds >= retry_before(track, queue.retries):
         return None
     saved = as_record(state, track)
     state = heard_as(state, track.ref, saved.ref)
