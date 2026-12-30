@@ -8,11 +8,15 @@ last changed, also across away and back, or null before the first change.
 The link refuses with link.not_allowed, link.host_away or link.no_session, the key as
 the text and {"detail": "no answer"} as params. Any other error is as the app gave it.
 POST link/api/command/<name>, on any port, plays the other end for every page: away,
-leave, back, or drop, which closes each socket with 1001 and lets a new pass in.
+leave, back, or drop, which closes each socket with 1001, or 1006 when a state was on
+its way, and lets a new pass in.
 
 Unlike the hosted service, the mock keeps all tracks and their original references.
-It never says link.slow_down, cuts nothing from data, and sends a state at each change
-of the app: a page cannot wait for a state with the rev of its reply.
+It never says link.slow_down, cuts nothing from data or from an error of the app, and
+sends a state at each change of the app. There, a state with the rev of a reply may
+never come, and wrong args get link.not_allowed, not the error of the app. There, a
+playing song that waits for its stream, loading at the same anchor, does not start its
+age again, and the age can be null again after host_away or no_session.
 """
 
 import asyncio

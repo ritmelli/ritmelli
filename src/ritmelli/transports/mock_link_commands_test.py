@@ -11,14 +11,16 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Role, State
-from ritmelli.kernel.codec import Json, encode
+from ritmelli.kernel.codec import Json, decode, encode
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.transports.http_local_test import Client
 from ritmelli.transports.mock_link_test import (
+    LONG,
     NINE,
     Linked,
     a_pass,
     closed,
+    frozen,
     heard,
     hello,
     hop,
@@ -28,13 +30,12 @@ from ritmelli.transports.mock_link_test import linked as linked
 
 TWO = "mock:two:handover"
 ONE = Track("mock:two:one:handover", "Two")
-PLAYING = PlaybackState(ONE, "playing", anchor=Anchor(0, 0.0))
 SONGS = (("mock:five", "Five"), (TWO, "Two"), ("mock:three", "Three"))
 BACK = {"type": "status", "is": "on"}
 ITEMS = tuple(Entry(f"q{n}", *song) for n, song in enumerate(SONGS))
 STATE = (
     State()
-    .put(PLAYING)
+    .put(PlaybackState(ONE, "playing", anchor=Anchor(0, 0.0)))
     .put(QueueState(ITEMS))
     .put(MixState(volume=0.3))
     .put(TransitionState(stage="due"))
@@ -178,20 +179,19 @@ def test_away_and_leave_stop_the_state_not_the_beat_and_refuse_a_command_until_b
             await asked(page, "duck", " aB " * 9)
         held = Future[None]()
         keeper.subscribe(lambda _: held.result(5))
-        await ask(page, "volume", "4", level=0.6)
+        gone = await greeted(http)
+        await ask(gone, "volume", "4", level=0.6)
         assert (await heard(page))[0]["state"]["mix"] == {"volume": 0.6}
+        await gone.close()
+        await ask(page, "volume", "4", level=0.6)
+        await asked(page, "play", "5")
         for name in ("leave", "away", "leave"):
             await far(http, name)
         held.set_result(None)
         said = [each.get("is", each.get("id")) for each in await heard(page, 4)]
         assert said == ["no_session", "host_away", "no_session", "4"]
-        hop(monkeypatch, 100.4)
-        assert (await heard(late, 9))[4:] == [{"type": "beat"}] * 5
         hop(monkeypatch, 4000)
-        assert await heard(late, 200) == [{"type": "beat"}] * 200
-        for name in ("back", "drop"):
-            await far(http, name)
-        assert (await heard(await greeted(http), 2))[1] == BACK
+        assert (await heard(late, 204))[4:] == [{"type": "beat"}] * 200
 
     linked(talk, STATE)
 
@@ -201,17 +201,24 @@ def test_each_beat_comes_in_time_and_drop_closes_every_page_and_keeps_the_age(
 ) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
         now = asyncio.get_running_loop().time()
+        await frozen(http, keeper, 1)
         monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: now)
         page = await greeted(http)
-        await heard(page, 3)
-        no = refused("1", "not_allowed", 0)
+        rev = (await heard(page, 3))[2]["rev"]
+        no = refused("1", "not_allowed", rev)
         for seconds, beats in ((19.9, 0), (5, 1), (15, 0), (0.2, 1)):
             hop(monkeypatch, seconds)
             await ask(page, "play", "1")
             assert await heard(page, beats + 1) == [{"type": "beat"}] * beats + [no]
         silent = await opened(http)
-        await far(http, "drop")
+        dropped = asyncio.create_task(far(http, "drop"))
         assert [await closed(each) for each in (silent, page)] == [1001, 1001]
+        page = await greeted(http)
+        assert (await heard(page, 3))[1] == BACK
+        hop(monkeypatch, 0.6)
+        await dropped
+        assert await asked(page, "play", "1") == no
+        await page.close()
         await far(http, "leave")
         await pc(keeper, "stop")
         hop(monkeypatch, 30.4)
@@ -228,7 +235,7 @@ def test_each_beat_comes_in_time_and_drop_closes_every_page_and_keeps_the_age(
         hop(monkeypatch, 60)
         assert (await heard(await greeted(http), 3))[2]["age"] == pytest.approx(90.4)
 
-    linked(talk, STATE)
+    linked(talk, STATE.put(decode(QueueState, LONG)))
 
 
 def test_a_command_with_a_field_that_is_wrong_missing_or_too_long_closes_its_page(
