@@ -30,7 +30,7 @@ TOP = ["1.2.3", "LICENSE", "SOURCE.txt", "index.html"]
 STOPS = (OSError, ValueError, KeyboardInterrupt)
 THERE = ("full", "full/a", "empty", "empty/missing/..")
 NOWHERE = ("new/far/deep", "full/a/new")
-ODD = ("v1.2.3", "1.2.3/4", "1.2", "1.2.3.4", "1-2-3", "1.2.3-b")
+ODD = ("v1.2.3", "1-2.3", "1.2-3", "1.2", "1.2.3.4", "1.2.3-b")
 REFUSED = (
     *((f"{name!r} already exists", [name, *OPTIONS]) for name in THERE),
     *((f"{name!r} is in a folder that", [name, *OPTIONS]) for name in NOWHERE),
