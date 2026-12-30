@@ -1,9 +1,10 @@
 import io
 import runpy
+import signal
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -194,6 +195,14 @@ def planted(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
     return root, done.stdout.decode().strip()
 
 
+@pytest.fixture
+def signals() -> Iterator[None]:
+    before = {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM)}
+    yield
+    for number, handler in before.items():
+        signal.signal(number, handler)
+
+
 def every_change(root: Path, source: str) -> str:
     (root / "pytest.ini").write_bytes(PYTEST_INI.read_bytes())
     (root / "kinds.toml").write_bytes(KINDS.read_bytes())
@@ -229,6 +238,7 @@ def test_tests_ruff_cases_and_removed_files_are_left_out(
 @pytest.mark.timeout(10)
 def test_each_change_on_a_changed_line_is_shown_unless_listed(
     planted: tuple[Path, str],
+    signals: None,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
@@ -292,11 +302,17 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
         (tmp_path / path).write_text(text, "utf-8")
     assert mutate.survivors(tmp_path, "slow.py", set(), set()) == []
 
-    def stalled(command: list[str], timeout: float, **_: object) -> None:
-        raise subprocess.TimeoutExpired(command, timeout)
+    real: Callable[..., Any] = subprocess.Popen
+    groups: list[int] = []
 
-    monkeypatch.setattr(subprocess, "run", stalled)
+    def hurried(command: list[Any], process_group: int, **given: Any) -> Any:
+        groups.append(process_group)
+        command[command.index("120.0")] = "0.1"
+        return real(command, process_group=process_group, **given)
+
+    monkeypatch.setattr(subprocess, "Popen", hurried)
     caught = mutate.failure(tmp_path, [tmp_path / "slow_test.py"])
+    assert groups == [0]
     assert caught == b"the tests ran past 120 s\n"
 
 
