@@ -18,7 +18,7 @@ const TOUCH = matchMedia("(pointer: coarse)");
  * http:// or https:// goes to the app only when YOUTUBE and LINK both match it, and is refused here otherwise. The keys
  * are off until send gives a reply, and keep the focus. A notice says what the app did. The text leaves the field once
  * the app takes the request, unless the person changed it meanwhile, and stays when the app refuses it or finds no
- * song. On a touch screen the field lets the focus go, which puts away the keyboard that would cover the notice.
+ * song. On a touch screen the field lets the focus go, which puts away the keyboard and shows the whole page again.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */

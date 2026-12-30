@@ -9,6 +9,7 @@ from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.ops.resumed import resumed
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.as_record import as_record
 from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
@@ -91,7 +92,7 @@ def _picked(state: State, hit: Hit, /) -> Track:
 
 
 def _asked(state: State, track: Track, title: str, /) -> Outcome[Requested]:
-    asked = DeckAsked(track, 0.0, False)
+    asked = DeckAsked(as_record(state, track), 0.0, False)
     said = Requested("playing_now", title, None)
     return Outcome(state, events=(asked,), result=said)
 
