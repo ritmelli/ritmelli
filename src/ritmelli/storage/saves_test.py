@@ -4,7 +4,6 @@ import random
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from dataclasses import replace
-from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -127,46 +126,52 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
 def test_what_another_program_adds_stays_and_only_a_choice_the_file_lacks_is_unsaved(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    file = tmp_path / SETTINGS
     values: dict[str, Json] = {"voice.used": "robot", "mix.gone": 1}
-    disk.write(tmp_path / SETTINGS, {"version": 1, "values": values, "later": [1]})
+    disk.write(file, {"version": 1, "values": values, "later": [1]})
     load((*FILES,), tmp_path)
     added: dict[str, Json] = {"mix.auto_level": False, "mix.new": [2]}
     theirs: dict[str, Json] = {"voice.used": "deep", "mix.volume": 0.9, **added}
-    both: dict[str, Json] = {"version": 1, "values": theirs, "later": 2, "theme": {}}
-    disk.write(tmp_path / SETTINGS, both)
+    disk.write(file, {"version": 1, "values": theirs})
+    alone: Json = {"version": 1, "values": {**values, "mix.volume": 0.5}, "later": [1]}
     turned: list[Event] = []
 
-    def full(_descriptor: int) -> None:
-        raise OSError(28, "No space left on device")
+    def full(descriptor: int) -> None:
+        if os.fstat(descriptor).st_size > len(disk.encoded(alone)):
+            raise OSError(28, "No space left on device")
+
+    def chosen(*choices: tuple[str, Json, bool]) -> None:
+        for name, value, unsaved in choices:
+            with pytest.raises(OSError, match="No space left"):
+                save(name, value, turned)
+            assert turned[-1] == SaveTurned(SETTINGS, unsaved), (name, value)
 
     save("mix.volume", 0.5, turned)
-    monkeypatch.setattr(os, "fsync", full)
-    for name, value in (
-        ("mix.volume", 0.2),
-        ("mix.volume", 0.5),
-        ("mix.auto_level", True),
-    ):
-        with pytest.raises(OSError, match="No space left"):
-            save(name, value, turned)
-
-    assert disk.read(tmp_path / SETTINGS) == {
+    both = {
         "version": 1,
         "values": {**values, "mix.volume": 0.5, **added},
         "later": [1],
-        "theme": {},
     }
+    assert (disk.read(file), turned) == (both, [])
     assert next_start(tmp_path)[MixState] == MixState(volume=0.5, auto_level=False)
-    assert turned == [SaveTurned(SETTINGS, each) for each in (True, False, True)]
+
+    monkeypatch.setattr(os, "fsync", full)
+    level = "mix.auto_level"
+    chosen(("mix.volume", 0.2, True), ("mix.volume", 0.5, False), (level, False, False))
+    chosen((level, True, True), (level, False, False))
+    file.write_bytes(file.read_bytes().replace(b"false", b"true"))
+    chosen((level, False, True), (level, True, False))
+    assert len(turned) == 6
 
 
 def test_a_setting_added_while_a_save_reaches_the_disk_or_waits_for_the_file_stays(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     file = tmp_path / SETTINGS
-    disk.write(file, {"version": 1, "values": {}})
     load((*FILES,), tmp_path)
+    disk.write(file, {"version": 1, "values": {"mix.read": 1}})
     fsync, swap, read_text = os.fsync, os.replace, Path.read_text
-    left, waits = ["fsync", "replace", "read"], list[float]()
+    left = ["fsync", "replace"]
 
     def adds(step: str, /) -> bool:
         if step not in left:
@@ -187,62 +192,68 @@ def test_a_setting_added_while_a_save_reaches_the_disk_or_waits_for_the_file_sta
         swap(source, target)
 
     def unread(path: Path, encoding: str) -> str:
-        if adds("read"):
+        if "fsync" in left:
             raise PermissionError(13, "held by another program")
         return read_text(path, encoding)
 
     monkeypatch.setattr(os, "fsync", synced)
     monkeypatch.setattr(os, "replace", held)
     monkeypatch.setattr(Path, "read_text", unread)
-    monkeypatch.setattr(disk.time, "sleep", waits.append)
     save("mix.volume", 0.5, [])
 
     names = {f"mix.{step}": 1 for step in ("fsync", "replace", "read")}
     whole = {"version": 1, "values": {**names, "mix.volume": 0.5}}
     assert (left, json.loads(file.read_bytes())) == ([], whole)
-    assert waits == [0.01]
 
 
-def test_a_file_that_changes_at_each_try_is_left_alone_and_the_next_save_takes_both(
+def test_a_file_that_keeps_changing_is_left_alone_and_the_next_save_takes_both(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     file, fsync = tmp_path / SETTINGS, os.fsync
     load((*FILES,), tmp_path)
     file.parent.mkdir()
-    turned, waits, turns = list[Event](), list[float](), count()
+    turned, writes = list[Event](), list[int]()
 
     def changed(descriptor: int) -> None:
         fsync(descriptor)
-        whole = {"version": 1, "values": {"mix.new": next(turns)}}
+        writes.append(descriptor)
+        whole = {"version": 1, "values": {"mix.new": len(writes)}}
         file.write_text(json.dumps(whole), encoding="utf-8")
 
+    def each_write_takes_the_whole_wait() -> float:
+        return len(writes) * disk.TRIES * disk.STEP
+
     monkeypatch.setattr(os, "fsync", changed)
-    monkeypatch.setattr(disk.time, "sleep", waits.append)
-    with pytest.raises(PermissionError, match=r"settings\.json keeps changing"):
+    monkeypatch.setattr(disk.time, "monotonic", each_write_takes_the_whole_wait)
+    with pytest.raises(TimeoutError, match=r"settings\.json keeps changing"):
         save("mix.volume", 0.5, turned)
     monkeypatch.setattr(os, "fsync", fsync)
     alone = disk.read(file)
     save("mix.auto_level", False, turned)
 
-    assert (alone, len(waits)) == ({"version": 1, "values": {"mix.new": 100}}, 99)
-    both: Json = {"mix.new": 100, "mix.volume": 0.5, "mix.auto_level": False}
+    assert alone == {"version": 1, "values": {"mix.new": 3}}
+    both: Json = {"mix.new": 3, "mix.volume": 0.5, "mix.auto_level": False}
     assert disk.read(file) == {"version": 1, "values": both}
     assert turned == [SaveTurned(SETTINGS, True), SaveTurned(SETTINGS, False)]
 
 
-def test_a_file_cut_gone_or_of_a_newer_version_while_the_app_is_open_is_written_over(
-    tmp_path: Path,
+def test_a_file_cut_unread_or_of_a_newer_version_while_the_app_is_open_is_written_over(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     file = tmp_path / SETTINGS
-    newer = b'{"version": 2, "values": {"mix.new": 1}}'
-    for found in (b'{"version": 1, "val', None, newer):
-        disk.write(file, {"version": 1, "values": {"mix.auto_level": False}})
-        load((*FILES,), tmp_path)
-        file.unlink()
-        if found:
-            file.write_bytes(found)
+    disk.write(file, {"version": 1, "values": {"mix.auto_level": False}})
+    load((*FILES,), tmp_path)
+    unread = b'{"version": 1, "values": {"mix.new": 1}}'
 
+    def refused(*_: object, **__: object) -> None:
+        raise PermissionError(13, "held by another program")
+
+    for found in (unread[:20], unread.replace(b"1", b"2", 1), unread):
+        file.write_bytes(found)
+        if found == unread:
+            monkeypatch.setattr(Path, "open", refused)
         save("mix.volume", 0.5, [])
+        monkeypatch.undo()
 
         values: Json = {"mix.auto_level": False, "mix.volume": 0.5}
         assert disk.read(file) == {"version": 1, "values": values}, found

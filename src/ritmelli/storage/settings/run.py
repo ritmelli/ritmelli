@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -20,10 +21,9 @@ type Fields = Mapping[str, tuple[type[Any], str]]
 
 
 class Opened(NamedTuple):
-    saves: Saves
+    saves: Saves[dict[str, object]]
     fields: Fields
     values: dict[str, Json]
-    used: dict[str, object]
     unknown: dict[str, Json]
     blocked: str | None
 
@@ -112,14 +112,26 @@ def opened(
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
     used = {name: getattr(state[kind], at) for name, (kind, at) in fields.items()}
-    memory[:] = [Opened(Saves(path, {**used}), fields, values, used, unknown, blocked)]
+    memory[:] = [Opened(Saves(path, used), fields, values, unknown, blocked)]
     return state, tuple(notes)
 
 
-def _merged(now: Opened, /) -> Json:
-    values, others, _ = _read(now.saves.path)
-    values = {**values, **now.values}
-    return {**others, **now.unknown, "version": VERSION, "values": values}
+def _taken(fields: Fields, values: Mapping[str, Json], /) -> dict[str, object]:
+    """What a start takes from values."""
+    taken: dict[str, object] = {}
+    for name, value in values.items():
+        if name in fields:
+            kind, field = fields[name]
+            with suppress(ValueError):
+                state = _set(State(), fields, name, value)
+                taken[name] = getattr(state[kind], field)
+    return taken
+
+
+def _merged(now: Opened, /) -> bytes:
+    values = {**_read(now.saves.path)[0], **now.values}
+    data: Json = {"version": VERSION, "values": values, **now.unknown}
+    return disk.encoded(data)
 
 
 @runs(SaveSettings, rail="storage")
@@ -143,9 +155,7 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             f"{LIBRARY}/{NAME} is blocked in this run ({now.blocked}):"
             " no setting is saved"
         )
-    now.values[effect.name] = now.used[effect.name] = effect.value
-    now.saves.write(partial(_merged, now), {**now.used}, emit)
-    for name in _read(now.saves.path)[0]:
-        if name not in now.values:
-            now.used.pop(name, None)
-    now.saves.kept = {**now.used}
+    now.values[effect.name] = effect.value
+    now.saves.kept |= _taken(now.fields, _read(now.saves.path)[0])
+    gets = now.saves.kept | _taken(now.fields, now.values)
+    now.saves.write(partial(_merged, now), gets, emit)

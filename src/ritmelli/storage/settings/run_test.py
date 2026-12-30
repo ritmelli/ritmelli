@@ -96,11 +96,11 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "Ritmelli"
-    written: list[bytes] = []
+    written: list[Path] = []
     rewrite = disk.rewrite
 
     def full_once(path: Path, made: Callable[[], bytes], /) -> None:
-        written.append(made())
+        written.append(path)
         if len(written) == 1:
             raise OSError(28, "No space left on device")
         rewrite(path, made)

@@ -71,7 +71,8 @@ def _fill(file: int | str, data: bytes, /) -> None:
 
 def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
     """made gives the bytes to write, from the file at path when they depend on it. It
-    runs again right before each swap, which waits while it gives other bytes."""
+    runs again right before each swap. While it gives other bytes, they are written
+    first, for as long as a refused swap is tried again."""
     path.parent.mkdir(parents=True, exist_ok=True)
     data = made()
     handle, temporary = tempfile.mkstemp(
@@ -79,16 +80,19 @@ def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
     )
     try:
         _fill(handle, data)
-        for left in reversed(range(int(TRIES))):
+        left, last = int(TRIES), time.monotonic() + TRIES * STEP
+        while True:
             try:
-                if (latest := made()) != data:
-                    _fill(temporary, latest)
-                    data = latest
-                    if made() != data:
-                        raise PermissionError(f"{path.name} keeps changing")
-                os.replace(temporary, path)
-                return
+                latest = made()
+                if latest == data:
+                    os.replace(temporary, path)
+                    return
+                if time.monotonic() > last:
+                    raise TimeoutError(f"{path.name} keeps changing")
+                _fill(temporary, latest)
+                data = latest
             except PermissionError:
+                left -= 1
                 if not left:
                     raise
             time.sleep(STEP)
