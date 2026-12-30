@@ -1,0 +1,11 @@
+[seed]
+autoplay.on = false
+library.shelf = [{id = "two:broken", title = "Two", duration = 200.0, youtube_id = "mockvideo05", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"}]
+queue.items = [{qid = "q1", ref = "youtube:mockvideo05", title = "Two"}]
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "youtube:mockvideo05", title = "Two"}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "youtube:mockvideo05"}, "queue.items" = []}

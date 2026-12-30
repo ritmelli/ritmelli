@@ -1,0 +1,11 @@
+{
+  "caught": [
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-30T18:16:38+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/features/queue/ops/keep_trying_test.py", "rule": "command-cases-packed", "time": "2026-12-30T18:17:06+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/queue/on_deck_failed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T18:17:06+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/queue/ops/keep_trying_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T18:17:06+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/queue/ops/retry_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T18:17:06+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T18:18:10+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "2a853c15efb6eece4e6a1d0fac0c564971e42981033e10067ef63a7b103069ae"
+}
