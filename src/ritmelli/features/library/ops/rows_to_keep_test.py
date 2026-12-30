@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.library.ops.lufs_of_test import LINK
 from ritmelli.features.library.ops.rows_to_keep import rows_to_keep
@@ -55,3 +57,15 @@ def test_a_row_past_the_limit_stays_only_while_its_video_is_in_use() -> None:
     *newest, new = _measured(*FULL)
     rows = (*in_use, *left, *newest)
     assert rows_to_keep(state, rows, new) == (*in_use, *newest, new)
+
+
+def test_the_clips_of_the_album_track_of_one_played_or_taken_out_stay_known() -> None:
+    clip, album = "youtube:Clip0000003", "youtube:album000005"
+    kept = (_album_of(clip, album), _album_of("youtube:clip0000004", album))
+    gone = [_album_of(f"youtube:{each}0000003", LINK) for each in ("clip", "Clyp")]
+    *past, new = (VideoAlbumTrack(ref, None) for ref in FULL)
+    known = AutoplayState(looked_up=(*kept, *gone, *past, new))
+    played = State().put(known).put(QueueState(played=(clip,)))
+    for state in (played, State().put(replace(known, refused=(clip,)))):
+        rows = rows_to_keep(state, (*kept, *gone, *past), new)
+        assert rows == (*kept, *past, new)

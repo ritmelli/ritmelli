@@ -1,4 +1,5 @@
 import { notice } from "../../notice.js";
+import { ofPress } from "../../presses.js";
 import { icon, iconOf } from "../icons.js";
 import { onEscape, pageKeyActs } from "../overlay.js";
 import "../sheen.js";
@@ -251,10 +252,10 @@ export function mount(root, { send, mirror, t }) {
         return;
       }
       const off = mirror.state.voice?.effect !== PEDAL;
-      send("pedal_voice", { voice }).then((reply) => {
+      send("pedal_voice", { voice }).then(ofPress((reply) => {
         answered(reply);
         if (reply.ok && off) send("voice_effect", { id: PEDAL }).then(answered);
-      });
+      }));
     }
 
     again.addEventListener("click", () => {
@@ -287,10 +288,10 @@ export function mount(root, { send, mirror, t }) {
       }, HOLD_MS);
       level.style.setProperty("--level", `${level.value}%`);
       clearTimeout(later);
-      const go = () => {
+      const go = ofPress(() => {
         sentAt = Date.now();
         send("voice_monitor_volume", { level: (Number(level.value) / 100) ** 3 }).then(answered);
-      };
+      });
       if (Date.now() - sentAt > EVERY_MS) go();
       else later = setTimeout(go, EVERY_MS);
     });

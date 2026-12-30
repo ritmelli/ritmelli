@@ -1,19 +1,29 @@
-from ritmelli.features.autoplay.ops.left_out import left_out
-from ritmelli.features.autoplay.ops.songs import held_songs, songs
+from ritmelli.features.autoplay.ops.left_out import known_songs, left_out
+from ritmelli.features.autoplay.ops.songs import held_songs, song_keys
 from ritmelli.features.autoplay.ops.swap import swapped
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
+from ritmelli.features.autoplay.ops.with_album_tracks import linked, lookups, matches
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.autoplay.tuning import NEXT_HOUR
-from ritmelli.features.queue.state import Entry
+from ritmelli.features.library.state import LibraryState
+from ritmelli.features.queue.ops.video_of import video_of
+from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
+from ritmelli.sources.effects import AlbumTrack
 
 
-def _listed(state: State, /) -> list[tuple[str, Entry]]:
+def _listed(
+    state: State, known: dict[str, AlbumTrack | None], out: set[str], mix: set[str], /
+) -> list[tuple[str, Entry]]:
     autoplay = state[AutoplayState]
-    known = {each.ref: each.track for each in autoplay.looked_up}
     listed: list[tuple[str, Entry]] = []
-    for each in autoplay.found:
+    for each in sorted(autoplay.found, key=lambda row: row.hit.ref not in mix):
         hit = each.hit
+        refs = linked(known, {hit.ref})
+        available = out.isdisjoint(refs)
+        out.update(refs)
+        if not available:
+            continue
         entry = Entry(
             "",
             hit.ref,
@@ -26,29 +36,37 @@ def _listed(state: State, /) -> list[tuple[str, Entry]]:
             tempo=tempo_of(state, hit.ref),
             seed_title=autoplay.seed_title,
         )
-        listed.append((hit.ref, swapped(state, entry, known.get(hit.ref))))
+        listed.append((hit.ref, entry))
     return listed
 
 
 def places(state: State, /) -> dict[str, int]:
-    backwards = [*enumerate(_listed(state))][::-1]
-    return {ref: at for at, (video, entry) in backwards for ref in (video, entry.ref)}
+    known = lookups(state)
+    backwards = [*enumerate(state[AutoplayState].found)][::-1]
+    return {ref: at for at, row in backwards for ref in linked(known, {row.hit.ref})}
 
 
 def left_to_add(state: State, /) -> list[Entry]:
+    known, protected = lookups(state), known_songs(state)
     out, held, free = left_out(state), held_songs(state), list[Entry]()
-    for video, entry in _listed(state):
-        keys = songs(entry)
-        if not {video, entry.ref} & out and held.isdisjoint(keys):
+    saved = {f"youtube:{each.youtube_id}" for each in state[LibraryState].shelf}
+    queued = {video_of(state, each.ref) for each in state[QueueState].items}
+    for video in (protected & out) | (queued & saved):
+        held.update(song_keys(matches(known, video).values()))
+    mix = {r.hit.ref for r in state[AutoplayState].found if r.kind is None}
+    for video, entry in _listed(state, known, linked(known, out), mix & protected):
+        if video not in protected:
+            entry = swapped(state, entry, known.get(video))
+        keys = song_keys(matches(known, entry.ref).values(), entry)
+        if held.isdisjoint(keys):
             free.append(entry)
             held.update(keys)
-        out |= {video, entry.ref}
     return free
 
 
 def next_hour(state: State, block: tuple[Entry, ...], room: int, /) -> list[Entry]:
     place, free = places(state), left_to_add(state)
-    pool = sorted([*block, *free], key=lambda each: place.get(each.ref, -1))
+    pool = sorted([*block, *free], key=lambda e: place.get(video_of(state, e.ref), -1))
     taken, total = list[Entry](), 0.0
     for each in pool:
         if len(taken) >= room and total >= NEXT_HOUR:

@@ -8,7 +8,9 @@ e o seu instalador acessam a internet nas seguintes situações:
 - **YouTube e YouTube Music:** quando você busca, ouve, baixa ou pede músicas parecidas (e, para links colados de outros
   sites, o site do link); quando ele busca a faixa de álbum no YouTube Music para clipes da fila automática e para as
   capas dos discos da prateleira (pelo título, com o nome do canal na frente quando o título não o traz, exceto em
-  envios comuns), carregando as capas dos servidores de imagens do YouTube e do YouTube Music; ao preparar a conexão com
+  envios comuns), carregando as capas dos servidores de imagens do YouTube e do YouTube Music; quando ele procura um
+  canal no YouTube Music pelo identificador da música atual no prato (mesmo quando pausada), da primeira música da
+  fila ou de uma música baixada na segunda tentativa; ao preparar a conexão com
   o YouTube (`youtube.com/robots.txt`) e ao abrir um vídeo público do YouTube em uma instância temporária e sem janela
   do Microsoft Edge para obter um identificador de visitante para a reprodução e para uma nova tentativa quando o
   YouTube recusa um download; e quando você escolhe **Abrir no YouTube** na prateleira. O YouTube e o YouTube Music são
@@ -23,7 +25,11 @@ e o seu instalador acessam a internet nas seguintes situações:
 
 A troca de voz é feita no seu computador: a sua voz é convertida ali mesmo, pela placa de vídeo, e só vai para onde o
 seu microfone já vai (o jogo ou a chamada). O ONNX Runtime, a biblioteca da Microsoft que executa os modelos, vem com a
-telemetria da Microsoft ligada no Windows, e o Ritmelli a desliga. A DirectML, o componente da Microsoft que leva essa
+telemetria da Microsoft ligada no Windows. O Ritmelli a desliga logo que a biblioteca abre, e de novo antes de abrir
+cada modelo. Alguns avisos ainda podem chegar ao Windows: a versão da biblioteca, o nome e o driver da placa de vídeo e,
+se houver, do processador neural (NPU), qual modelo é aberto, quanto ele é usado e, numa falha, a mensagem do
+erro, que pode ter o caminho do arquivo no seu computador. O som da sua voz não vai em nenhum deles. O Windows os envia
+ou não à Microsoft conforme as suas configurações de diagnóstico. A DirectML, o componente da Microsoft que leva essa
 conta para a placa de vídeo, segue os termos de licença da Microsoft (no arquivo `TERCEIROS.txt`, na pasta do Ritmelli),
 que preveem a coleta de dados de uso pela Microsoft.
 
@@ -57,7 +63,9 @@ connect to the internet in the following situations:
 - **YouTube and YouTube Music:** when you search for, listen to, download, or request similar songs (and, for pasted
   links from other sites, the site of the link); when it looks up the album track on YouTube Music for music videos in
   autoplay and for record covers on your shelf (by title, with the channel name in front when the title doesn't include
-  it, except for regular uploads), loading covers from YouTube and YouTube Music image servers; to warm up the
+  it, except for regular uploads), loading covers from YouTube and YouTube Music image servers; when it looks up a
+  channel on YouTube Music using the ID of the current song on the deck (even when paused), the first song in the
+  queue, or a song downloaded on the second try; to warm up the
   connection to YouTube (`youtube.com/robots.txt`) and open a public YouTube video in a temporary headless Microsoft
   Edge instance to obtain a visitor ID for playback and for a second try when YouTube refuses a download; and when you
   choose **Open on YouTube** on the shelf. YouTube and YouTube Music are Google services, covered by
@@ -72,9 +80,13 @@ connect to the internet in the following situations:
 
 The voice changer works on your computer: your voice is converted right there, on the graphics card, and only goes
 where your microphone already goes (the game or the call). ONNX Runtime, the Microsoft library that runs the models,
-comes with Microsoft telemetry turned on in Windows, and Ritmelli turns it off. DirectML, the Microsoft component that
-runs those calculations on the graphics card, follows Microsoft's license terms (in the `TERCEIROS.txt` file, in the
-Ritmelli folder), which provide for Microsoft collecting usage data.
+comes with Microsoft telemetry turned on in Windows. Ritmelli turns it off as soon as the library opens, and again
+before it opens each model. A few events can still reach Windows: the version of the library, the name and the driver of
+the graphics card and, if the PC has one, of the neural processor (NPU), which model opens, how much it is used
+and, when something fails, the error message, which can have the path of the file on your computer. The sound of your
+voice is in none of them. Windows sends them to Microsoft or not according to your diagnostics settings. DirectML, the
+Microsoft component that runs those calculations on the graphics card, follows Microsoft's license terms (in the
+`TERCEIROS.txt` file, in the Ritmelli folder), which provide for Microsoft collecting usage data.
 
 ## Usage data and error reports
 

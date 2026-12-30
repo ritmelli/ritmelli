@@ -7,6 +7,7 @@ from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_device_list_changed_test import NONE_YET
 from ritmelli.features.devices.on_devices_failed import devices_failed
 from ritmelli.features.devices.on_devices_opened import devices_opened
+from ritmelli.features.devices.ops.track_open import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Effect, Outcome, Result, State
 from ritmelli.ports.sound_device.effects import (
@@ -35,7 +36,12 @@ def _opens(effects: tuple[Effect, ...]) -> list[Effect]:
 @pytest.mark.parametrize(
     ("asked", "listed", "opened", "again"),
     [
-        (replace(HEADPHONES, headphones=None), MOVED, ("Mic", None), []),
+        (
+            replace(HEADPHONES, headphones=None),
+            MOVED,
+            ("Mic", None),
+            [OpenDevices("default", None)],
+        ),
         (
             replace(HEADPHONES, headphones="Phones"),
             MOVED,
@@ -67,6 +73,7 @@ def test_a_list_waits_for_a_choice_and_its_answer_opens_only_what_moved_since(
         **asdict(listed),
         list_read=True,
         list_reopens=len(again),
+        mics_waiting=(OPENING,) * len(again),
     )
     saved = (
         SaveSettings("devices.chosen_mic", asked.mic),

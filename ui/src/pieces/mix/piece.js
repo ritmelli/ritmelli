@@ -1,4 +1,5 @@
 import { notice } from "../../notice.js";
+import { ofPress } from "../../presses.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
 
@@ -38,8 +39,8 @@ function answered(reply) {
 
 /**
  * A row shows only while this role may send its command. With the volume alone, as in the remote role, it is called Music
- * and goes out less often, its slider stays on the last level until the app has answered it, and a level that waits for
- * its turn goes as the page leaves. A page that the browser kept, and brings back, follows the app.
+ * and goes out less often, its slider stays on the last level until the state has it or the app refuses it, and a level
+ * that waits for its turn goes as the page leaves. A page that the browser kept, and brings back, follows the app.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -70,14 +71,14 @@ export function mount(root, { send, mirror, t }) {
    */
   function soon(name, sending, replied) {
     clearTimeout(later[name]?.timer);
-    const go = () => {
+    const go = ofPress(() => {
       delete later[name];
       sentAt[name] = Date.now();
       sending().then((reply) => {
         answered(reply);
         replied?.(reply);
       });
-    };
+    });
     const every = alone() ? ALONE_EVERY_MS : EVERY_MS;
     if (Date.now() - (sentAt[name] ?? 0) > every) go();
     else later[name] = { timer: setTimeout(go, every), go };
@@ -145,8 +146,8 @@ export function mount(root, { send, mirror, t }) {
       if (alone()) {
         const mine = { level: gain, rev: Infinity };
         edit = mine;
-        moved(gain, ({ rev }) => {
-          mine.rev = rev;
+        moved(gain, ({ ok, rev }) => {
+          mine.rev = ok ? rev : -1;
           draw();
         });
         return;
