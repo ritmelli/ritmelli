@@ -179,7 +179,7 @@ export function mount(root, tools) {
     const link = await navigator.clipboard?.readText?.().catch(() => null);
     if (typeof link !== "string") hint.textContent = tools.t("phone.paste_hint");
     else if (YOUTUBE.test(link) || videoIn(link)) {
-      field.value = link;
+      field.value = link.replace(/\s+/g, " ");
       field.dispatchEvent(new Event("input"));
     }
   });

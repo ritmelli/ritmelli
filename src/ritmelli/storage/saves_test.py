@@ -96,7 +96,7 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
         raise OSError(28, "No space left on device")
 
     disk.write(tmp_path / SETTINGS, {"version": 1, "values": {"mix.volume": False}})
-    row: Json = {"id": "r1", "title": "One", "added": "2000"}
+    row: Json = {"id": "r1", "title": "One", "added": "2000", "file": "one.webm"}
     last: Json = {"ref": "a", "label": "A", "starts": 2}
     held: Json = {"version": 1, "records": [row], "imported": [], "downloads": [last]}
     disk.write(tmp_path / SHELF, held)

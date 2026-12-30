@@ -56,6 +56,9 @@ ${icon("search")}</button><button class="clear" type="button">
 const SHELF_HITS = 5;
 
 /** @param {string} text */
+const isLink = (text) => PASTED.test(text) || Boolean(videoIn(text));
+
+/** @param {string} text */
 const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** @param {string} text */
@@ -252,7 +255,7 @@ export function mount(root, { send, mirror, t }) {
 
   /** @param {string} text */
   async function look(text) {
-    const link = PASTED.test(text) || videoIn(text) ? text : null;
+    const link = isLink(text) ? text : null;
     const hits = link ? [pasted(link)] : looked && !looked.link ? looked.hits : [];
     /** @type {Looked} */
     const now = {
@@ -685,7 +688,7 @@ export function mount(root, { send, mirror, t }) {
     clearTimeout(timer);
     showCancel();
     const text = input.value.trim();
-    if (PASTED.test(text) || videoIn(text)) look(text);
+    if (isLink(text)) look(text);
     else if (text.length >= FEWEST) {
       timer = setTimeout(ofPress(() => {
         if (fresh(text)) look(text);

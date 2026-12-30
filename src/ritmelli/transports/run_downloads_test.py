@@ -12,9 +12,11 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.sources import children
 from ritmelli.sources.effects import DownloadAudio, Downloaded, DownloadFailed, Hit
 from ritmelli.storage import disk
+from ritmelli.storage.effects import SaveShelf
 from ritmelli.storage.legacy import folder
+from ritmelli.storage.saves_test import ONE as KEPT
 from ritmelli.storage.shelf import run as shelf
-from ritmelli.storage.shelf.downloads_test import held, no_room, opened, rows, save
+from ritmelli.storage.shelf.downloads_test import held, no_room, opened, rows
 from ritmelli.storage.shelf.file import STARTS
 from ritmelli.storage.start_test import REGISTRY
 from ritmelli.transports import run
@@ -164,20 +166,20 @@ def test_a_start_counts_only_once_the_port_and_the_sound_opened(
     count = shelf.count_start
 
     def counted(shown: tuple[Record, ...], /) -> None:
-        happened.append("counted")
+        happened.append(shown)
         count(shown)
 
     monkeypatch.setattr(shelf, "count_start", counted)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     left = DownloadAsked(f"youtube:{ONE}", "One")
     opened(here)
-    save(left)
+    shelf.save_shelf(SaveShelf((KEPT,), asked=(left,)), happened.append)
     with socket.create_server((run.HOST, 0)) as other:
         with pytest.raises(OSError) as refused:
             run.served(other.getsockname()[1])
     assert refused.value.errno == errno.EADDRINUSE
     assert (held(here), live) == (rows(0, left), [])
     run.served(0).close()
-    assert happened == ["sound started", "counted", "sound stopped"]
+    assert happened == ["sound started", (KEPT,), "sound stopped"]
     assert held(here) == rows(1, left)
     assert [each.ref for each in live] == [left.ref]

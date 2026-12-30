@@ -5,7 +5,8 @@ LINK = re.compile(
     r"(?:[^/]*//)?(?:[^/?#]*[^\w/?#-])?"
     r"(?=(?:youtube(?:kids|-nocookie|\.googleapis)?\.com|youtu\.be)(?::\d+)?[/?#])"
     r"(?!.*/(?:videoseries|live_stream))"
-    r"(?:[^/]+/(?:v|e|live)/|.*?(?:\bv=|youtu\.be/|shorts/|embed/))([\w-]{11})",
+    r"(?:[^/]+/(?:v|e|live)/|.*?(?:(?:\b|%[\da-f]+)v=|youtu\.be/|shorts/|embed/))"
+    r"([\w-]{11})",
     re.ASCII | re.IGNORECASE,
 )
 
