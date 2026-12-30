@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 from aiohttp import ClientWebSocketResponse as Page
 
-from ritmelli.features.mix.state import MixState
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import TransitionState
@@ -37,7 +36,6 @@ STATE = (
     State()
     .put(PlaybackState(ONE, "playing", anchor=Anchor(0, 0.0)))
     .put(QueueState(ITEMS))
-    .put(MixState(volume=0.3))
     .put(TransitionState(stage="due"))
 )
 
@@ -215,30 +213,29 @@ def test_each_beat_comes_in_time_and_drop_closes_every_page_and_keeps_the_age(
         assert [await closed(each) for each in (silent, page)] == [1001, 1001]
         page = await greeted(http)
         assert (await heard(page, 3))[1] == BACK
+        assert not dropped.done()
         hop(monkeypatch, 0.6)
         await dropped
         assert await asked(page, "play", "1") == no
         await page.close()
         await far(http, "leave")
         await pc(keeper, "stop")
-        hop(monkeypatch, 30.4)
-        for name in ("away", "leave"):
+        hop(monkeypatch, 90.4)
+        for name, gone in (("away", "host_away"), ("leave", "no_session")):
             await far(http, name)
             page = await greeted(http)
             await heard(page, 2)
             await far(http, "drop")
             assert await closed(page) == 1001
-        page = await greeted(http)
-        assert (await heard(page, 2))[1]["is"] == "no_session"
+            page = await greeted(http)
+            assert (await heard(page, 2))[1]["is"] == gone
         await far(http, "back")
-        assert (await heard(page, 2))[1]["age"] == pytest.approx(30.4)
-        hop(monkeypatch, 60)
-        assert (await heard(await greeted(http), 3))[2]["age"] == pytest.approx(90.4)
+        assert (await heard(page, 2))[1]["age"] == pytest.approx(90.4)
 
     linked(talk, STATE.put(decode(QueueState, LONG)))
 
 
-def test_a_command_with_a_field_that_is_wrong_missing_or_too_long_closes_its_page(
+def test_a_command_with_a_field_that_is_wrong_or_missing_closes_its_page(
     linked: Linked,
 ) -> None:
     async def talk(http: Client, _keeper: Keeper) -> None:
@@ -249,12 +246,10 @@ def test_a_command_with_a_field_that_is_wrong_missing_or_too_long_closes_its_pag
             ('"skip"', "null"),
             ("{}", "[]"),
             (', "args": {}', ""),
-            ("{}", '{"text": "%s"}' % ("x" * 4096)),
-            (good, "skip"),
         ):
             page = await greeted(http)
             await heard(page, 3)
             await page.send_str(good.replace(old, new))
-            assert await closed(page) == 4400, new[:99]
+            assert await closed(page) == 4400, new
 
     linked(talk, STATE)

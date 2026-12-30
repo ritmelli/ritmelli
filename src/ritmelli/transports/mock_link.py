@@ -1,15 +1,16 @@
 """In --mock, POST link/pass gives a single use of link/live on any port.
 A page sends {"type": "hello", "protocol": 1, "pass": "mock-1"} and then its commands,
-as {"type": "command", "id": "7", "name": "skip", "args": {}}. Only it hears the reply.
+as {"type": "command", "id": "7", "name": "skip", "args": {}}. Only it hears the reply,
+{"type": "reply", "id": "7", "ok": true, "rev": 4, "data": ...}, or ok false and error.
 It hears caps, status and each state in order. A full outbox disconnects that page.
 A beat comes every BEAT. The age is the seconds since the song, the status or the anchor
 last changed, also across away and back, or null before the first change.
 
 The link refuses with link.not_allowed, link.host_away or link.no_session, the key as
-the text and {"detail": "no answer"} as params. Any other error is as the app gave it.
-POST link/api/command/<name>, on any port, plays the other end for every page: away,
-leave, back, or drop, which closes each socket with 1001, or 1006 when a state was on
-its way, and lets a new pass in.
+the text, {"detail": "no answer"} as params and, while the status is not on, rev -1.
+POST link/api/command/<name>, on any port, plays the other end for every page: away says
+host_away and leave says no_session, with no state until back says on, and drop closes
+each socket with 1001, or 1006 when a state was on its way, and lets a new pass in.
 
 Unlike the hosted service, the mock keeps all tracks and their original references.
 It never says link.slow_down, cuts nothing from data or from an error of the app, and
@@ -38,7 +39,7 @@ from ritmelli.kernel.keeper import Keeper, Reply, Snapshot
 
 HELLO = Constant(5, "s", why="A page says hello, or answers a close, in far less.")
 STOP = Constant(0.5, "s", why="A page that reads takes the close in far less.")
-BACKLOG = Constant(64, "messages", why="Allow a second of volume changes at 60 Hz.")
+BACKLOG = Constant(64, "messages", why="Half a second of volume commands at 60 Hz.")
 BEAT = Constant(20, "s", why="A page gives up on a socket after 45 s of silence.")
 MAX_BYTES = 4096
 INVALID = 4400
