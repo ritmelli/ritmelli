@@ -11,13 +11,13 @@ $raiz = Join-Path $env:LOCALAPPDATA 'ritmelli-msys2'
 $bash = Join-Path $raiz 'msys64\usr\bin\bash.exe'
 $ucrt64 = Join-Path $raiz 'msys64\ucrt64\bin'
 
-# the seconds between the tries of a download that fails: a third failure ends it
+# the seconds between the tries of a download that fails
 $WAITS = 5, 15
 # the seconds a server has to begin its answer: the file itself may take longer
 $ANSWER = 60
 
-# what may pass on its own: a 5xx, a 429, and a connection that fails or takes too long. One cut in the middle of the
-# file is an IOException with the HResult 0x80131620: one of the disk, such as a full one, has another HResult
+# what may pass on its own. The HResult is the one of a connection reset in the middle of the file: an error of the
+# disk, such as a full one, has another
 function MayPass($e) {
   $status = [int]$e.Response.StatusCode
   $status -ge 500 -or $status -eq 429 -or $e.HResult -eq 0x80131620 -or ($e -is [Net.WebException] -and $status -eq 0)
@@ -29,7 +29,13 @@ function Baixa($p, $pasta = $raiz) {
   if (-not (Test-Path $arq) -or (Get-FileHash $arq -Algorithm SHA256).Hash -ne $p.Sha) {
     Write-Host "baixando $(Split-Path $arq -Leaf)..."
     for ($n = 0; ; $n++) {
-      try { Invoke-WebRequest $p.Url -OutFile $arq -UseBasicParsing -TimeoutSec $ANSWER; break } catch {
+      try {
+        $all = (Invoke-WebRequest $p.Url -OutFile $arq -PassThru -UseBasicParsing -TimeoutSec $ANSWER).BaseResponse.ContentLength
+        $came = (Get-Item $arq).Length
+        # a connection closed in the middle of the file is no error to Invoke-WebRequest
+        if ($came -lt $all) { throw [Net.WebException]::new("Only $came of $all bytes came.") }
+        break
+      } catch {
         if ($n -ge $WAITS.Count -or -not (MayPass $_.Exception)) { throw }
         Write-Host "$($_.Exception.Message) Trying again in $($WAITS[$n]) s..."
         Start-Sleep $WAITS[$n]
