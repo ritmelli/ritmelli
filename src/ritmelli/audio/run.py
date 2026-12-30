@@ -434,6 +434,7 @@ def _feed(attached: Attached, load: LoadDeck) -> Feed:
         load.repeat,
         load.tag,
         load.keep_waveform,
+        load.retry_before,
     )
 
 
@@ -443,7 +444,6 @@ def load_deck(effect: LoadDeck, _emit: Emit, /) -> None:
     attached = _sound()
     _stop_measure_going_off_air(attached, effect.stream)
     token, feed = next(attached.tokens), _feed(attached, effect)
-    feed = feed._replace(retry_before=effect.retry_before)
     attached.loads, attached.fed, attached.lufs = {token: effect}, feed, effect.lufs
     attached.armed, attached.prepared, attached.held = {}, None, None
     attached.goals = {} if effect.lufs is None else {token: gain_db(effect.lufs)}

@@ -495,7 +495,7 @@ class Mixer:
         elif failed is not None and not loaded.started:
             loaded.over = True
             self._outbox.append(Failed(loaded.token, failed))
-        elif failed is not None or (deck.ended and not self._loop):
+        elif failed is not None or (deck.ended and (loaded.cut or not self._loop)):
             self._measured(deck, loaded)
             self._settle(loaded)
             loaded.over, loaded.starved = True, False

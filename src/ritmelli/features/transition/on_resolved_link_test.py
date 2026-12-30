@@ -11,6 +11,7 @@ from ritmelli.audio.effects import (
 from ritmelli.features.autoplay.state import SimilarAsked
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.near_end import STREAM_DROPPED
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_deck_handed_over import deck_handed_over
@@ -78,7 +79,12 @@ def test_a_next_live_link_goes_on_air_with_the_video_of_its_stream() -> None:
 
 def test_a_next_pasted_link_takes_the_title_channel_and_length_of_its_stream() -> None:
     pasted, after = Entry("q2", LINK, URL), Entry("q3", "youtube:abcdefghijk", "Four")
-    state = State().put(QueueState(items=(pasted, after))).put(FINDING)
+    queue = QueueState(items=(pasted, after), retrying=LINK, retries=2)
+    state = State().put(queue).put(FINDING)
     found = Resolved(FOUND.of, "memory:three", None, 213.0, "Three", "Artist")
     told = Entry("q2", LINK, "Three", 213.0, "Artist")
-    assert resolved(state, found).state[QueueState].items == (told, after)
+    prepared = resolved(state, found)
+    [effect] = prepared.effects
+    assert prepared.state[QueueState].items == (told, after)
+    assert isinstance(effect, PrepareTransition)
+    assert effect.load.retry_before == 213.0 - STREAM_DROPPED

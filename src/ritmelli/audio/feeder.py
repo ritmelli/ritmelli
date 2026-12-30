@@ -213,15 +213,18 @@ class Reading:
         self.count = 0
         self.kept: tuple[int, list[NDArray[np.float32]]] | None = None
         self.ended = False
+        self.dropped = False
         self.prepared = prepared
         self.sent = 0
         self.shift = 0
         self.bent: tuple[int, Sequence[float]] | None = None
 
-    def failed_download(self, deck: Deck) -> None:
-        if self.feed.seconds + self.count * BLOCK / RATE < self.feed.retry_before:
-            deck.cut_generation = self.feed.generation
-            self.kept = None
+    def stopped(self, frames: int) -> None:
+        feed, read = self.feed, frames or self.count * BLOCK
+        complete = isinstance(feed.stream, Growing) and frames
+        early = feed.seconds + read / RATE < feed.retry_before
+        if early and streaming(feed.stream) and not complete:
+            self.dropped, self.kept = True, None
 
     def second(self) -> float:
         bent, block = self.bent, self.count - len(self.waiting)
@@ -383,7 +386,8 @@ class Feeder:
         self._decoder = decoder
         try:
             frames, reason = self._read(reading, decoder)
-            if frames and self._wanted == (feed.generation, True):
+            repeats = self._wanted == (feed.generation, True)
+            if frames and repeats and not self._cut(reading):
                 return reading.feed
             self._publish(reading, frames, reason)
         finally:
@@ -423,10 +427,10 @@ class Feeder:
             whole = False
             if isinstance(reading.feed.stream, Growing):
                 frames = 0
-                reading.failed_download(self._deck)
         finally:
             if accumulator is not None:
                 accumulator.flush()
+        reading.stopped(frames)
         if self._wants(feed):
             if whole and reading.feed.keep_waveform and frames and not live:
                 self._waves.finish(key)
@@ -501,18 +505,20 @@ class Feeder:
         self._serve(reading)
         if reading.waiting and self._drained(reading):
             self._deck.end(reading.feed.generation, reading.sent)
-        return self._deck.clear_end() and self._deck.failed is None
+        rewound = not self._cut(reading) and self._deck.clear_end()
+        return rewound and self._deck.failed is None
+
+    def _cut(self, reading: Reading) -> bool:
+        return self._deck.cut_generation == reading.feed.generation
 
     def _serve(self, reading: Reading) -> None:
         reading.measuring.aim()
         generation = reading.feed.generation
-        if self._deck.cut_generation == generation:
-            if self._saved != generation:
-                return
-            self._deck.cut_generation = None
+        cut = reading.dropped and reading.prepared is None and self._saved != generation
+        self._deck.cut_generation = generation if cut else None
         if self._keeping != generation:
             reading.kept = None
-        elif reading.kept is None:
+        elif reading.kept is None and not cut:
             blocks = [*self._deck.pending(generation), *reading.waiting]
             reading.kept = (reading.count - len(blocks), blocks)
 

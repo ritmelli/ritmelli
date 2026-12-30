@@ -169,8 +169,9 @@ class Deck:
 
     @property
     def seconds(self) -> float:
-        frames = self._end_frames()
-        played = self._played if frames is None else min(self._played, frames)
+        frames, played = self._end_frames(), self._played
+        if frames is not None and self._tail == self._head:
+            played = min(played, frames)
         return self._start + played / RATE
 
     @property

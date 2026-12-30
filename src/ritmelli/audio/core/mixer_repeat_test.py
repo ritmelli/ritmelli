@@ -85,3 +85,20 @@ def test_a_load_turns_the_repeat_off() -> None:
     assert not parts.deck.clear_end()
     ended = Ended(6, 3 * BLOCK, BLOCK / RATE)
     assert list(parts.outbox) == [Started(6, 2 * BLOCK, 0.0), ended]
+
+
+def test_a_cut_pass_from_0_ends_there_and_the_pass_before_keeps_its_second() -> None:
+    parts, seconds = Parts(Load(7, 0, 1, 5.0), Loop(True)), list[float]()
+    parts.mixer.render()
+    parts.put(0.5, 0.5)
+    parts.deck.again(1)
+    parts.put(0.25)
+    parts.deck.cut_generation = 1
+    parts.deck.end(1, BLOCK - 1)
+    for _ in range(4):
+        parts.mixer.render()
+        seconds.append(round(parts.deck.seconds, 5))
+    cut = (BLOCK - 1) / RATE
+    assert seconds == [5.01, 5.02, round(cut, 5), round(cut, 5)]
+    ended = Ended(7, 4 * BLOCK, cut)
+    assert list(parts.outbox) == [Started(7, BLOCK, 5.0), ended]
