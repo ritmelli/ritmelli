@@ -4,6 +4,7 @@ after its check, leaves only a text there, and the reader `updater_failing` tell
 
 import hashlib
 import json
+import re
 from typing import Any
 
 from ritmelli import diagnostics
@@ -44,22 +45,32 @@ def read_state(opening: Opening, /) -> bytes:
 def newer(version: str, than: str, /) -> bool:
     """`parse_version` of the update task comes with the library of the signatures,
     which the open app does not load."""
-    first, second = ([int(n) for n in each.split(".")] for each in (version, than))
-    return first > second
+    first, second = (re.findall(r"\d+", each) for each in (version, than))
+    return [*map(int, first)] > [*map(int, second)]
+
+
+def target(state: Any, /) -> Any:
+    """The version of the last offer, or with none of the last setup that started."""
+    offer = state.get("nova")
+    return offer["versao"] if offer else state.get("versao")
+
+
+def functions(state: Any, /) -> list[str]:
+    """The ones that the error went through, or none when it is only a text."""
+    fault = state.get("fault")
+    return [each["function"] for each in fault["fault"]["frames"]] if fault else []
 
 
 def about_installed(state: Any, version: str, /) -> bool:
     """Whether the version that the error is about is already in the app, as after the
     person ran by hand a setup that Windows refused to start. A download and the start
-    of a setup are about the last offer, and so is an error with only a text. With no
-    offer, that text gives up the last setup that started. Any other error, such as one
-    of the check, is about no version."""
-    fault, offer = state.get("fault"), state.get("nova")
-    if fault is not None and fault["where"] != "download":
-        functions = [each["function"] for each in fault["fault"]["frames"]]
-        if "_install" not in functions:
-            return False
-    about = offer["versao"] if offer else state.get("versao")
+    of a setup are about the target, and so is an error with only a text. Any other
+    error, such as one of the check or of the write that puts a new offer in the state,
+    is about no version."""
+    path, about = functions(state), target(state)
+    downloads = "_download" in path and "write" not in path
+    if path and not (downloads or "_install" in path):
+        return False
     return about is not None and not newer(about, version)
 
 
