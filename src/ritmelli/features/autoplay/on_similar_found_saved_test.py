@@ -72,6 +72,9 @@ def test_a_saved_clip_uses_its_video_for_lookup_and_queue_order() -> None:
     heard = leave_out_songs(SAVED, (HEAD,))
     for other in (album, replace(HEAD, channel=None)):
         assert not reply(heard.put(QueueState((other,))), ANSWER)[QueueState].items
+    pin = replace(HEAD, qid="q3", ref=THIRD.hit.ref, pinned=True)
+    pinned = SAVED.put(QueueState((HEAD, pin)))
+    assert swap(pinned, FOUND.ref, TRACK)[QueueState].items == (pin,)
     chosen = replace(HEAD, qid="q4", similar=False)
     mixed = SAVED.put(QueueState((album, chosen)))
     assert known_songs(mixed) == {ALBUM}
@@ -145,9 +148,8 @@ def test_previous_and_pins_keep_their_recording_in_either_reply_order() -> None:
 
 
 def test_remove_and_clear_follow_cached_matches_beyond_the_first_album() -> None:
-    chosen = replace(CHOSEN, ref=GUEST.ref)
-    base = radio(CACHED.put(QueueState((chosen,), next_qid=2)), 1, UPLOAD, OTHER)
-    assert reply(base, MATCH)[QueueState].items == (chosen, base[QueueState].items[2])
+    base = radio(CACHED.put(QueueState(played=(GUEST.ref,))), 1, UPLOAD, OTHER)
+    assert reply(base, MATCH)[QueueState].items == base[QueueState].items[1:]
     upload = Similar(replace(THIRD.hit, channel=GUEST.artist), "song")
     first = radio(CACHED, 1, Similar(replace(upload.hit, ref=OTHER.hit.ref), "song"))
     gone = refuse_with_songs(first.put(QueueState()), first[QueueState].items)

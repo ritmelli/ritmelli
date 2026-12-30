@@ -1,8 +1,9 @@
 from dataclasses import replace
 
+from ritmelli.features.autoplay.ops.drop_same_song import drop_same_song
 from ritmelli.features.autoplay.ops.look_again import look_again
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
-from ritmelli.features.autoplay.ops.swap import drop_same_song, swap
+from ritmelli.features.autoplay.ops.swap import swap
 from ritmelli.features.autoplay.state import (
     AutoplayState,
     SimilarAsked,

@@ -1,4 +1,4 @@
-from ritmelli.features.autoplay.ops.songs import songs
+from ritmelli.features.autoplay.ops.songs import by_artist, songs
 from ritmelli.features.queue.state import Entry
 
 BRACKETS = "Aa Bb (Cc) Dd (Ee) [Ff] Gg [Hh] \u3010Ii\u3011 Jj \u3010Kk\u3011 (Ll"
@@ -21,3 +21,4 @@ KEYS = (
 def test_the_song_keys_of_a_title_and_of_each_artist_of_its_channel() -> None:
     for title, channel, keys in KEYS:
         assert songs(Entry("q1", "mock:one", title, channel=channel)) == keys, title
+    assert not by_artist((), Entry("q1", "mock:one", "Aa", channel="Aa"))

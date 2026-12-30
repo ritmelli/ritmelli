@@ -77,17 +77,21 @@ def test_the_video_that_left_does_not_come_back_as_its_album_track() -> None:
     assert left == (["q1"], (SimilarAsked(),))
 
 
-@pytest.mark.parametrize(
-    ("title", "artist", "other"),
-    [("Open Door", "Bob", "Open Door"), ("Summer", "Rain", "Summer Rain")],
-)
-def test_another_song_stays_and_of_two_similar_videos_of_one_song_one_leaves(
-    title: str, artist: str, other: str
-) -> None:
-    track = replace(TRACK, title=title, artist=artist)
-    mine, similar = (replace(each, title=other) for each in (CHOSEN, OTHER))
-    live = replace(OTHER, title=f"{artist} - {title} (Live)")
-    for apart in (mine, similar):
-        assert answered(State(), track, apart, VIDEO) == ([apart.qid, "q3"], ())
+def test_another_song_with_the_same_title_or_the_same_words_stays() -> None:
+    for title, artist, other in (
+        ("Open Door", "Bob", "Open Door"),
+        ("Summer", "Rain", "Summer Rain"),
+    ):
+        track = replace(TRACK, title=title, artist=artist)
+        for each in (CHOSEN, OTHER):
+            apart = replace(each, title=other)
+            left = answered(State(), track, apart, VIDEO)
+            assert left == ([each.qid, "q3"], ()), title
+
+
+def test_of_two_similar_videos_the_album_track_stays_and_moved_ones_both_do() -> None:
+    live = replace(OTHER, title="Artist - Song (Live)")
     asked = (NextChanged(), SimilarAsked())
-    assert answered(State(), track, live, VIDEO) == (["q3"], asked)
+    assert answered(State(), TRACK, live, VIDEO) == (["q3"], asked)
+    moved = (replace(each, pinned=True) for each in (live, VIDEO))
+    assert answered(State(), TRACK, *moved) == (["q2", "q3"], ())
