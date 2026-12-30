@@ -4,11 +4,16 @@ from ui_mirror_test import ran
 pytestmark = pytest.mark.timeout(20)
 PRESSES = """
 const { alone, ofPress } = await import(process.argv[1] + "/presses.js");
-const one = { pointerId: 2, buttons: 1, detail: 1 };
-const [two, hover] = [{ ...one, pointerId: 3 }, { pointerId: 1, buttons: 0 }];
+const [slider, other] = [{}, {}];
+const one = { pointerId: 2, buttons: 1, detail: 1, target: slider };
+const [two, hover] = [{ ...one, pointerId: 3, target: other }, { pointerId: 1, buttons: 0 }];
 const [noPointer, safari] = [{ pointerId: -1, detail: 0 }, { detail: 1 }];
 const [space, enter, again] = [{ code: "Space" }, { code: "Enter" }, { code: "Enter", repeat: true }];
+const [shift, dialog] = [{ code: "ShiftLeft" }, {}];
+const confirm = (at) => { at(); does("submit", { target: { closest: () => dialog } }); };
+const closes = () => does("close", { target: dialog });
 const down = (at) => does("pointerdown", at);
+const move = (at) => does("pointermove", at);
 const up = (at) => does("pointerup", at);
 const click = (at) => does("click", at);
 const tap = (at) => { down(at); up(at); click(at); };
@@ -47,9 +52,17 @@ await wrong({
   "the click of the first of two taps": [no, () => { down(one); up(one); }, () => { down(two); click(one); }],
   "a tap in Safari": [no, () => { down(one); up(one); }, () => click(safari)],
   "a label": [no, () => down(one), () => { up(one); click(one); click(noPointer); }],
-  "a drag beside another finger": [no, () => down(one), () => { down(two); does("pointermove", one); does("input"); }],
-  "the end of that drag": [no, () => down(one), () => { down(two); up(one); does("change"); }],
+  "a drag as another finger moves": [no, () => down(one), () => { down(two); move(one); move(two); does("input", one); }],
+  "the end of that drag": [no, () => down(one), () => { down(two); up(one); up(two); does("change", one); }],
   "a drag that the page takes back": [no, () => down(one), () => { down(two); does("pointercancel", one); }],
+  "a confirmation, with another key before it closes": [no, () => down(one), () => {
+    confirm(() => { up(one); click(one); });
+    does("keydown", shift);
+    closes();
+  }],
+  "a drag after another key": [no, () => down(one), () => { does("keydown", shift); move(one); does("input", one); }],
+  "an Enter whose click comes later": [no, () => does("keydown", enter), () => { does("keypress", enter); click(noPointer); }],
+  "a held key on a slider under a finger": [no, () => does("keydown", enter), () => { down(one); does("keydown", again); does("input", one); }],
   "a held Enter": [no, () => does("keydown", enter), () => { tap(two); does("keydown", again); click(noPointer); }],
   "a Space let go": [no, () => does("keydown", space), () => { tap(two); does("keyup", space); click(noPointer); }],
   "a key held since another page": [no, no, () => { tap(two); does("keydown", { ...again, code: "KeyA" }); }],
@@ -58,7 +71,7 @@ await wrong({
 }, "send.no_reply");
 """
     )
-    assert told == [[13, []]]
+    assert told == [[17, []]]
 
 
 def test_a_press_that_begins_on_the_state_of_now_is_sent_whatever_came_before() -> None:
@@ -70,7 +83,23 @@ await wrong({
   "a tap": [no, old, () => tap(two)],
   "a tap in Safari": [no, old, () => { down(two); up(two); click(safari); }],
   "a key in Safari after a drag": [no, () => { down(one); up(one); }, () => { does("keydown", enter); click({ detail: 0 }); }],
-  "a key as the mouse passes": [no, old, () => { does("keydown", enter); does("pointermove", hover); }],
+  "a key as the mouse passes": [no, old, () => { does("keydown", enter); move(hover); }],
+  "a drag as an old finger moves": [no, () => down(one), () => { down(two); move(two); move(one); does("input", two); }],
+  "a key on a slider that an old finger left": [no, old, () => { does("keydown", enter); does("input", one); }],
+  "a confirmation, as an old key is let go before it closes": [no, () => does("keydown", shift), () => {
+    confirm(() => tap(two));
+    does("keyup", shift);
+    closes();
+  }],
+  "a dialog that closes again with no form": [() => { confirm(() => tap(one)); closes(); }, no, () => { tap(two); closes(); }],
+  "a form in no dialog": [no, old, () => { tap(two); does("submit", { target: { closest: () => null } }); }],
+  "a key on a slider under an old finger": [no, () => down(one), () => { does("keydown", enter); does("input", one); }],
+  "a list of the system beside an old finger": [no, () => down(one), () => does("change", two)],
+  "a slider that an old finger left unheard": [() => down(one), no, () => {
+    const next = { ...two, target: slider, isPrimary: true };
+    down(next);
+    does("input", next);
+  }],
   "a key as an old timer ends": [no, () => { tap(one); timer = ofPress(sends); }, () => { does("keydown", enter); timer(); }],
   "a click with no pointer and no key": [no, old, () => click(noPointer)],
   "a click of a screen reader that counts one": [no, old, () => click({ pointerId: -1, detail: 1 })],
@@ -86,4 +115,4 @@ for (role of ["pc", "public"]) {
 }
 """
     )
-    assert told == [[13, []], [1, []], [1, []]]
+    assert told == [[21, []], [1, []], [1, []]]

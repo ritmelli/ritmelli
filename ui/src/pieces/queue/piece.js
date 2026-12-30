@@ -343,12 +343,15 @@ export function mount(root, { send, mirror, t }) {
     handle.setPointerCapture(event.pointerId);
     dragging = true;
     li.classList.add("dragged");
+    const another = (/** @type {PointerEvent} */ { pointerId }) => pointerId !== event.pointerId;
     handle.addEventListener("pointermove", (moving) => {
+      if (another(moving)) return;
       moved = moving.clientY - event.clientY;
       held();
     }, { signal: done.signal });
     box.addEventListener("scroll", held, { signal: done.signal });
-    const dropped = () => {
+    const dropped = (/** @type {PointerEvent} */ ended) => {
+      if (another(ended)) return;
       done.abort();
       dragging = false;
       li.style.transform = "";
