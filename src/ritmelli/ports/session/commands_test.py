@@ -175,6 +175,7 @@ class Session:
         await self.checked()
 
     async def changes(self, draw: Random, /) -> None:
+        self.rev += 1
         now = draw.random()
         if now < 0.6 and self.running:
             await self.ends(draw.choice([*self.running]), *draw.choice(ANSWERS))
@@ -185,15 +186,16 @@ class Session:
             self.open.set()
         elif now < 0.9:
             await self.moves(draw.choice((1, 60, 179, 180)))
-            self.rev += 1
             self.passes = draw.random() < 0.8
             self.offers(*draw.choice((OFFERED, OFFERED[1:], ("mute", "skip"))))
 
     async def closes(self) -> None:
-        await self.commands.close()
-        assert len(asyncio.all_tasks()) == 1
+        closing = asyncio.create_task(self.commands.close())
+        await asyncio.sleep(0)
         for each in (BROKEN[0], SKIP):
             self.commands.take(each)
+        await closing
+        assert len(asyncio.all_tasks()) == 1, f"{self.steps[0]}: {self.steps[-5:]}"
         self.running.clear()
         self.open.set()
         await self.checked()
