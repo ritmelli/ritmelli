@@ -20,10 +20,10 @@ const KEPT = 64;
  */
 const begun = new Map();
 /**
- * What each pointer that is down, or that just lifted, went down on.
- * @type {Map<number, EventTarget | null>}
+ * The press of the pointer that last acted on each element, while `live`.
+ * @type {Map<EventTarget | null, number>}
  */
-const landed = new Map();
+const acted = new Map();
 /**
  * The press that last confirmed each dialog.
  * @type {WeakMap<EventTarget, number>}
@@ -44,7 +44,10 @@ function goesOn(id) {
   press = begun.get(id) ?? 0;
   last = id;
   live = true;
-  setTimeout(() => { live = false; });
+  setTimeout(() => {
+    live = false;
+    acted.clear();
+  });
 }
 
 /** @param {number | string} id */
@@ -55,13 +58,10 @@ function begins(id) {
   goesOn(id);
 }
 
-/**
- * The change of a slider comes right after its finger lifts.
- * @param {number} id
- */
-function ends(id) {
-  goesOn(id);
-  setTimeout(() => landed.delete(id));
+/** @param {PointerEvent} event */
+function acts({ pointerId, target }) {
+  goesOn(pointerId);
+  acted.set(target, press);
 }
 
 /** A screen reader, a voice or a list of the system acts with no pointer and no key: a press that begins now. */
@@ -70,15 +70,14 @@ function byItself() {
 }
 
 /**
- * A slider that moves names no finger, and with two fingers down the last one to move can be the other one. A key moves
- * it right after its own event.
+ * A slider that moves names no finger, and with two fingers down the last one to move can be the one beside it. A key
+ * moves it right after its own event.
  * @param {Event} event
  */
 function changes({ target }) {
-  const ofKey = typeof last === "string";
-  const [id] = ofKey ? [] : [...landed.keys()].filter((each) => landed.get(each) === target);
-  if (id === undefined) byItself();
-  else goesOn(id);
+  byItself();
+  const slider = /** @type {HTMLInputElement | null} */ (target)?.type === "range";
+  if (slider && typeof last === "number") press = acted.get(target) ?? press;
 }
 
 /**
@@ -94,19 +93,17 @@ function hear(name, fn) {
 }
 
 hear("pointerdown", (event) => {
-  // With no other finger down, one that is still kept lifted where the page could not hear it.
-  if (event.isPrimary) landed.clear();
-  landed.set(event.pointerId, event.target);
   begins(event.pointerId);
+  acts(event);
 });
 hear("pointermove", (event) => {
-  if (event.buttons) goesOn(event.pointerId);
+  if (event.buttons) acts(event);
 });
 hear("pointerup", (event) => {
   lifted = event.pointerId;
-  ends(lifted);
+  acts(event);
 });
-hear("pointercancel", (event) => ends(event.pointerId));
+hear("pointercancel", acts);
 hear("keydown", (event) => (event.repeat ? goesOn : begins)(event.code));
 hear("keypress", (event) => goesOn(event.code));
 hear("keyup", (event) => goesOn(event.code));

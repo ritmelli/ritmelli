@@ -2,5 +2,5 @@
   "caught": [
     {"file": "tools/ui_presses_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T15:14:48+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "896f848eae050fda4dee9644e616b5bdf9fc3537bfb6bf60cad518e3d06f7a45"
+  "fingerprint": "2debe886aea31de7ce8dd25572c6dd43a98a72b282a09e8590dbd8c582b2e5bc"
 }

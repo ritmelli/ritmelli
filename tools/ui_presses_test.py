@@ -4,9 +4,10 @@ from ui_mirror_test import ran
 pytestmark = pytest.mark.timeout(20)
 PRESSES = """
 const { alone, ofPress } = await import(process.argv[1] + "/presses.js");
-const [slider, other] = [{}, {}];
+const [slider, other, field] = [{ type: "range" }, { type: "range" }, { type: "search" }];
 const one = { pointerId: 2, buttons: 1, detail: 1, target: slider };
 const [two, hover] = [{ ...one, pointerId: 3, target: other }, { pointerId: 1, buttons: 0 }];
+const [beside, mouse] = [{ ...one, pointerId: 4 }, { ...one, pointerId: 1, isPrimary: true }];
 const [noPointer, safari] = [{ pointerId: -1, detail: 0 }, { detail: 1 }];
 const [space, enter, again] = [{ code: "Space" }, { code: "Enter" }, { code: "Enter", repeat: true }];
 const [shift, dialog] = [{ code: "ShiftLeft" }, {}];
@@ -53,6 +54,7 @@ await wrong({
   "a tap in Safari": [no, () => { down(one); up(one); }, () => click(safari)],
   "a label": [no, () => down(one), () => { up(one); click(one); click(noPointer); }],
   "a drag as another finger moves": [no, () => down(one), () => { down(two); move(one); move(two); does("input", one); }],
+  "a drag as the mouse holds the same slider": [no, () => down(one), () => { down(mouse); move(one); does("input", one); }],
   "the end of that drag": [no, () => down(one), () => { down(two); up(one); up(two); does("change", one); }],
   "a drag that the page takes back": [no, () => down(one), () => { down(two); does("pointercancel", one); }],
   "a confirmation, with another key before it closes": [no, () => down(one), () => {
@@ -71,7 +73,7 @@ await wrong({
 }, "send.no_reply");
 """
     )
-    assert told == [[17, []]]
+    assert told == [[18, []]]
 
 
 def test_a_press_that_begins_on_the_state_of_now_is_sent_whatever_came_before() -> None:
@@ -85,6 +87,7 @@ await wrong({
   "a key in Safari after a drag": [no, () => { down(one); up(one); }, () => { does("keydown", enter); click({ detail: 0 }); }],
   "a key as the mouse passes": [no, old, () => { does("keydown", enter); move(hover); }],
   "a drag as an old finger moves": [no, () => down(one), () => { down(two); move(two); move(one); does("input", two); }],
+  "a press on a slider that an old finger moves": [no, () => down(one), () => { move(one); down(beside); does("input", beside); }],
   "a confirmation, as an old key is let go before it closes": [no, () => does("keydown", shift), () => {
     confirm(() => tap(two));
     does("keyup", shift);
@@ -93,6 +96,14 @@ await wrong({
   "a dialog that closes with no form": [no, old, () => { tap(two); does("close", { target: {} }); }],
   "a key on a slider under an old finger": [no, () => down(one), () => { does("keydown", enter); does("input", one); }],
   "a list of the system beside an old finger": [no, () => down(one), () => does("change", two)],
+  "a slider moved with neither, under a finger that lifted unheard": [() => down(one), no, () => does("change", one)],
+  "a slider moved with neither, under an old finger and beside a new one": [no, () => down(one), () => { down(two); does("change", one); }],
+  "a text with no key, as an old finger moves on its field": [no, () => down({ ...one, target: field }), () => {
+    move({ ...one, target: field });
+    down(two);
+    does("beforeinput", { target: field });
+    does("input", { target: field });
+  }],
   "a slider whose old finger the page took back": [no, () => { down(one); does("pointercancel", one); }, () => does("change", one)],
   "a slider that an old finger left unheard": [() => down(one), no, () => {
     const next = { ...two, target: slider, isPrimary: true };
@@ -114,4 +125,4 @@ for (role of ["pc", "public"]) {
 }
 """
     )
-    assert told == [[20, []], [1, []], [1, []]]
+    assert told == [[24, []], [1, []], [1, []]]
