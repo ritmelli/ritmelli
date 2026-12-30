@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -153,10 +154,11 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
     new = Record("fixture0009", "New", 60.0, "fixture0009", None, None, "2000")
     audio = AudioFile("fixture0009", "fixture0009.webm")
 
-    def held(*_: object) -> None:
+    def held(_path: Path, made: Callable[[], bytes], /) -> None:
+        assert made() is made()
         raise PermissionError(13, "held by another program")
 
-    monkeypatch.setattr(disk, "write", held)
+    monkeypatch.setattr(disk, "rewrite", held)
     asked = SaveShelf((renamed, new), (audio,), (DownloadAsked("d", "d"),), ("b",))
     with pytest.raises(PermissionError):
         run.save_shelf(asked, events.append)
