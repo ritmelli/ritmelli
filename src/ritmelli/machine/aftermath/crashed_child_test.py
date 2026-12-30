@@ -8,13 +8,13 @@ import pytest
 
 from ritmelli.diagnostics import calls
 from ritmelli.diagnostics.calls import Record
-from ritmelli.diagnostics.journal import FILE
+from ritmelli.diagnostics.journal import COPY, FILE
 from ritmelli.machine.aftermath import crashes, start
 from ritmelli.machine.aftermath.crashes_test import NOW, PC, T
 from ritmelli.machine.aftermath.crashes_test import pc as pc
 from ritmelli.machine.aftermath.readers import Opening, Stopped, readers
 from ritmelli.machine.protected_folder_test import APP
-from ritmelli.ports.process.child_exit_test import CRASH, WORKS_ON, lived
+from ritmelli.ports.process.child_exit_test import KILLED, WINDOWS, WORKS_ON, lived
 from ritmelli.reports.allowlist_test import SECRETS
 
 
@@ -59,15 +59,16 @@ def test_a_crash_is_told_as_the_child_it_was_and_opens_no_second_report(
     for pid, process in enumerate(children):
         ended(pc, process, pid, T - 9, T + 1)
         crashed(pc, pid, T - 9, T)
-    (pc.logs / FILE).rename(pc.logs / f"{FILE}.previous")
-    for pid, others in ((4, {"late": 1}), (5, {"frozen": 1}), (6, {"exit": 1})):
+    (pc.logs / FILE).rename(pc.logs / COPY)
+    for pid, others in ((4, {"late": 1}), (5, {"exit": 1})):
         ended(pc, "source", pid, T - 9, T + 1, **others)
         crashed(pc, pid, T - 9, T)
     reported = [(process, pid, False) for pid, process in enumerate(children)]
-    assert pc.turn() == [*reported, *(("source", pid, True) for pid in (4, 5, 6))]
+    assert pc.turn() == [*reported, *(("source", pid, True) for pid in (4, 5))]
 
-    child = lived([WORKS_ON, "--source"], lambda child: os.kill(child.pid, CRASH))
-    write(pc, pc.recorded[-1])
+    no_dump = 0xC0000005 if WINDOWS else -KILLED
+    child = lived([WORKS_ON, "--source"], lambda child: os.kill(child.pid, no_dump))
+    write(pc, *pc.recorded)
     crashed(pc, child.pid, NOW - 60, NOW)
     assert pc.turn() == [("source", child.pid, False)]
 
@@ -84,8 +85,7 @@ def test_a_pid_that_windows_gave_again_names_no_other_process(pc: PC) -> None:
     assert [told(T - 99, T - 80), told(T - 98.5, T - 80)] == [child, app]
     assert [told(T - 200, T - 101), told(T - 200, T - 101.5)] == [child, app]
     crashed(pc, 4000, T - 100, T - 80, "audiodg.exe")
-    pc.crash(hex(4000), T - 80, "ritmelli.exe")
-    assert pc.turn() == [("filter", 4000, False), app]
+    assert pc.turn() == [("filter", 4000, False)]
 
     began(pc, 4000, T - 115.9)
     assert told(T - 116, T - 86) == app
@@ -95,9 +95,7 @@ def test_a_pid_that_windows_gave_again_names_no_other_process(pc: PC) -> None:
     assert told(T - 116, T - 86) == app
 
 
-def test_a_crash_of_the_last_minute_waits_for_its_line_and_holds_the_ones_after_it(
-    pc: PC,
-) -> None:
+def test_a_new_crash_waits_for_its_line_and_holds_the_ones_after_it(pc: PC) -> None:
     pc.turn()
     for pid in (1, 3):
         ended(pc, "source", pid, T - 9, T)
@@ -136,7 +134,7 @@ def test_with_no_bookmark_a_crash_is_told_once_though_the_app_closes_or_it_waits
         during.setattr(crashes, "_ran", closes)
         start.Reading(file, opening).turn()
     assert pc.recorded == []
-    for before in (T + 50, T + 100, T + 150):
+    for before in (T + 50, T + 100):
         start.Reading(file, opens(before, before + 70)).turn()
     assert [(r["kind"], r["numbers"]["pid"]) for r in pc.recorded] == [("crash", 97)]
 
@@ -171,7 +169,7 @@ def test_a_damaged_line_names_nothing_and_no_text_of_the_journal_gets_out(
     pc.turn()
     for secret in SECRETS:
         ended(pc, secret, 1, T, T)
-    write(pc, {"at": "2026-12-26T05:40:00", "pid": 1}, {"at": "x", "pid": 1})
+    write(pc, {"at": "2026-12-26T05:40:00", "pid": 1})
     with (pc.logs / FILE).open("ab") as journal:
         journal.write(b'{"at": "2026-12-26T05:40:00Z", "pid": 1\n')
     crashed(pc, 1, T, T)

@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Event
+from unittest.mock import DEFAULT, Mock
 
 import pytest
 
@@ -20,6 +21,7 @@ from ritmelli.machine.protected_folder_test import APP, SY
 from ritmelli.machine.windows_log import Logged
 from ritmelli.machine.windows_log_test import AT, Wevtapi, read, xml
 from ritmelli.reports.allowlist_test import SECRETS
+from ritmelli.storage import disk
 
 T = 1_798_000_000.0
 NOW = T + PULSE_S + 30
@@ -50,9 +52,9 @@ class PC:
         *,
         folder: str = APP,
         account: str | None = ME,
-        opened: str = "",
+        opened: str = "0",
     ) -> None:
-        about = (others, pid, opened or others, rf"{folder}\{name}")
+        about = (others, pid, opened, rf"{folder}\{name}")
         about += (others,) * len(self.log)
         texts = (name, *[others] * 5, "c0000005", *about)
         self.log.append(Logged(len(self.log) + 1, at, account, texts))
@@ -97,8 +99,8 @@ def test_each_crash_is_told_once_even_after_a_clock_or_log_reset(pc: PC) -> None
 
 def event(record: int, name: str = "ritmelli.exe") -> str:
     data = f"<Data>{name}</Data>" + "<Data/>" * 5 + "<Data>c0000005</Data><Data/>"
-    path = rf"{APP}\{name}"
-    return xml(record, f"{data}<Data>{record:x}</Data><Data/><Data>{path}</Data>")
+    path = rf"<Data>0</Data><Data>{APP}\{name}</Data>"
+    return xml(record, f"{data}<Data>{record:x}</Data>{path}")
 
 
 def retry_first_read(pc: PC, file: Path, *, reopen: bool) -> None:
@@ -112,8 +114,12 @@ def retry_first_read(pc: PC, file: Path, *, reopen: bool) -> None:
     if reopen:
         pc.ran_before({}, AT)
         log.told[2] = new
-    reading.turn()
-    assert [r["where"] for r in pc.recorded] == ["aftermath.crashes"]
+    refused_once = Mock(wraps=disk.write_bytes, side_effect=[OSError, DEFAULT])
+    with pc.patch.context() as full:
+        full.setattr(disk, "write_bytes", refused_once)
+        reading.turn()
+    wheres = [r["where"] for r in pc.recorded]
+    assert wheres == ["aftermath.bookmarks", "aftermath.crashes"]
     now = AT + 600
     if reopen:
         pc.ran_before({}, now)
@@ -122,7 +128,7 @@ def retry_first_read(pc: PC, file: Path, *, reopen: bool) -> None:
     log.told.update({1: event(10).replace("05:40:00", old_time), 2: new})
     reading.turn()
     reading.turn()
-    _, crash = pc.recorded
+    _, _, crash = pc.recorded
     assert (crash["process"], crash["numbers"]["pid"]) == ("filter", 11)
 
 

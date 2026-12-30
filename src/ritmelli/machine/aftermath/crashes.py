@@ -5,7 +5,6 @@ the journal says which one it was. It names no module yet."""
 
 import contextlib
 import json
-import math
 import time
 from collections import deque
 from collections.abc import Iterable, Iterator
@@ -16,14 +15,14 @@ from typing import LiteralString, NamedTuple
 from zlib import crc32
 
 from ritmelli import diagnostics
-from ritmelli.diagnostics.journal import FILE, PULSE_S
+from ritmelli.diagnostics.journal import COPY, FILE, PULSE_S
 from ritmelli.kernel import Constant
 from ritmelli.kernel.codec import Json
 from ritmelli.machine import windows_log
 from ritmelli.machine.aftermath.readers import Opening, Retry, Stopped, follow, reads
 from ritmelli.machine.protected_folder import SYSTEM
 from ritmelli.machine.windows_log import Logged
-from ritmelli.ports.process.child import PROCESS_OF, broke
+from ritmelli.ports.process.child import PROCESS_OF, broke_by_itself
 
 SOURCE = "Application Error"
 CRASHED = 1000
@@ -80,14 +79,6 @@ def _seconds(at: str, /) -> float:
     return (datetime.fromisoformat(at) - EPOCH).total_seconds()
 
 
-def _opened_at(count: str, /) -> float:
-    """Windows counts each 100 ns since 1601. No process fits a count out of form."""
-    opened_at = math.nan
-    with contextlib.suppress(ValueError):
-        opened_at = int(count, 16) / 1e7 - FROM_1601_TO_1970_S
-    return opened_at
-
-
 def _crash(logged: Logged, app: Path, /) -> Crash | None:
     """None for a program that is not ours, and for an event out of form. A task of ours
     runs as SYSTEM, and only the account tells it from the app."""
@@ -103,7 +94,7 @@ def _crash(logged: Logged, app: Path, /) -> Crash | None:
                 process == "app",
                 int(exception, 16),
                 int(pid, 16),
-                _opened_at(opened),
+                int(opened, 16) / 1e7 - FROM_1601_TO_1970_S,
             )
     return crash
 
@@ -122,7 +113,7 @@ def _ran(line: bytes, /) -> Ran | None:
                 "at": at,
                 "numbers": {"pid": pid, "exit": code, "seconds": lived, **limit},
             }:
-                reported = broke(code) and not limit
+                reported = broke_by_itself(code, limit)
                 ran = Ran(CHILDREN[name], pid, _seconds(at) - lived, reported)
             case _:
                 pass
@@ -140,8 +131,7 @@ def _journaled(opening: Opening, told: Iterable[Crash], /) -> dict[int, list[Ran
                 journaled[ran.pid].append(ran)
 
     if journaled:
-        log = opening.logs / FILE
-        follow(log, log.with_name(f"{FILE}.previous"), [], opening.stopped, keep)
+        follow(opening.logs / FILE, opening.logs / COPY, [], opening.stopped, keep)
     return journaled
 
 
