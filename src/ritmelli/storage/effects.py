@@ -61,10 +61,10 @@ class AudioMissing(Event):
 @dataclass(frozen=True)
 class DeleteAudio(Effect):
     """With in_use, the file waits for the AudioReleased of its stream, and goes then
-    unless the shelf or the library of v0.7.0 lists it, or another file was put over
-    it. One still there as the app closes goes at a later start, unless one of those
-    holds, the disk refused to note its deletion, or a save made after the delete asked
-    for its record or for any link."""
+    unless the shelf or the library of v0.7.0 lists it, or its date changed since, as
+    with another file put over it. One still there as the app closes goes at a later
+    start, unless one of those holds, its deletion could not be noted beside it, or a
+    save made after the delete asked for its record or for any link."""
 
     record: str
     in_use: bool

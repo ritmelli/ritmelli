@@ -80,15 +80,19 @@ def test_a_file_that_is_held_stays_the_app_opens_and_a_later_start_deletes_it(
 def test_a_copy_put_over_the_file_stays_at_the_next_start_and_at_the_release(
     tmp_path: Path,
 ) -> None:
-    for closes in (True, False):
-        audio = closed_too_soon(tmp_path)
-        run.delete_audio(DeleteAudio(SONG.id, in_use=True), list[Event]().append)
-        os.utime(audio, ns=(SAVED_AT, SAVED_AT))
-        if closes:
-            run.opened(tmp_path, State())
-        else:
-            run.audio_released(AudioReleased(str(audio)), list[Event]().append)
-        assert files(tmp_path) == {NAME}
+    for then in ("start", "release", "link and release"):
+        for copy in (True, False):
+            audio = closed_too_soon(tmp_path)
+            run.delete_audio(DeleteAudio(SONG.id, in_use=True), list[Event]().append)
+            if then == "link and release":
+                save(LINK)
+            if copy:
+                os.utime(audio, ns=(SAVED_AT, SAVED_AT))
+            if then == "start":
+                run.opened(tmp_path, State())
+            else:
+                run.audio_released(AudioReleased(str(audio)), list[Event]().append)
+            assert files(tmp_path) == ({NAME} if copy else set())
 
 
 def test_the_file_of_a_song_asked_for_again_stays_also_when_the_disk_refuses_the_save(
