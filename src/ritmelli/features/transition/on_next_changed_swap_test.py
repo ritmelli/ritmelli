@@ -6,7 +6,7 @@ from ritmelli.audio.effects import DropTransition
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
-from ritmelli.features.transition.on_deck_handed_over_test import TWO
+from ritmelli.features.transition.on_deck_handed_over_test import TWO as VIDEO
 from ritmelli.features.transition.on_deck_marked_test import SAVED
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_next_changed_test import NOW_FIRST, TWO
@@ -56,9 +56,9 @@ def test_a_change_in_the_wait_drops_the_plan_of_a_song_no_longer_first() -> None
 
 @pytest.mark.parametrize("similar", [False, True])
 def test_a_saved_song_that_comes_first_is_looked_up_in_its_file(similar: bool) -> None:
-    queue = QueueState(items=(replace(TWO, similar=similar),))
+    queue = QueueState(items=(replace(VIDEO, similar=similar),))
     state = SAVED.put(PlaybackState(ONE, "playing")).put(queue)
-    found = (FindAudio("r2", lane="transition.next"),)
+    found = (FindAudio("r2", lane="transition.next"), quiet())
     for stage in ("due", "finding"):
         looking = TransitionState(stage=stage, qid="q3")
         assert next_changed(state.put(looking), NextChanged()).effects == found
