@@ -9,6 +9,7 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, T
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
+from ritmelli.features.queue.ops.video_id import VIDEO
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Outcome, Result, State, on
@@ -21,6 +22,8 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     hit, library = event.hit, state[LibraryState]
     source, _, video = hit.ref.partition(":")
     youtube_id = video if source == "youtube" else None
+    target = event.of.ref.partition(":")[2]
+    link = target if "://" in target and not VIDEO.fullmatch(video) else None
     new = Record(
         video,
         hit.title,
@@ -30,11 +33,15 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
         hit.channel,
         event.added,
         source_title=hit.title,
+        link=link,
     )
     shelf = library.shelf
     record = next((each for each in shelf if each.id == video), new)
     if record is new:
         shelf = (*shelf, *take_tempos((new,), state[AutoplayState].analyzed))
+    else:
+        record = replace(record, link=link)
+        shelf = tuple(record if each.id == video else each for each in shelf)
     downloads = tuple(
         replace(each, status="done", progress=1.0, record_id=video, label=record.title)
         if each.id == event.of.job

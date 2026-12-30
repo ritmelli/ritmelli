@@ -1,0 +1,64 @@
+[seed.library]
+shelf = [
+    {id = "mock:missing", title = "Gone", duration = 200.0, youtube_id = "mock:missing", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00", link = "https://example.com/gone.mp3"},
+    {id = "one", title = "One", duration = 200.0, youtube_id = "mockvideo01", thumb = "", channel = "Mock", added = "2000-01-02T00:00:00"},
+]
+
+[seed.autoplay]
+on = false
+
+[seed.queue]
+items = [
+    {qid = "q1", ref = "shelf:mock:missing", title = "Gone", duration = 200.0},
+    {qid = "q2", ref = "shelf:one", title = "One", duration = 200.0},
+    {qid = "q3", ref = "shelf:mock:missing", title = "Gone", duration = 200.0},
+]
+
+[[step]]
+role = "phone"
+command = "play"
+args = {id = "mock:missing", repeat = true}
+reply = {ok = true, data = {on_top = false}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "shelf:mock:missing", title = "Gone"}}
+
+[[step]]
+role = "phone"
+command = "play"
+args = {id = "mock:missing"}
+reply = {ok = true}
+state = {"playback.status" = "playing", "playback.repeat" = true, "queue.history" = []}
+
+[[step]]
+role = "phone"
+command = "edit"
+args = {id = "mock:missing", title = "Mine"}
+reply = {ok = true}
+state = {"playback.track" = {title = "Mine"}, "queue.items" = [{title = "Mine"}, {title = "One"}, {title = "Mine"}]}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "shelf:mock:missing", title = "Mine"}}
+state = {"playback.status" = "playing", "queue.items" = [{qid = "q2"}, {qid = "q3"}]}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "shelf:one"}}
+state = {"transition.stage" = "armed", "queue.items" = [{qid = "q3", ref = "shelf:mock:missing"}]}
+
+[[step]]
+role = "remote"
+command = "previous"
+args = {}
+reply = {ok = true, data = {did = "previous"}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "shelf:mock:missing"}, "queue.history" = [{title = "Mine"}]}
+
+[[step]]
+role = "phone"
+command = "delete"
+args = {id = "mock:missing"}
+reply = {ok = true}
+state = {"library.shelf" = [{id = "one"}], "queue.items" = [{ref = "shelf:one"}], "queue.history" = []}

@@ -3,6 +3,7 @@ from dataclasses import replace
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.link_of import can_stream
 from ritmelli.features.queue.ops.near_end import cutoff
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
@@ -13,8 +14,9 @@ STREAM_RETRIES = Constant(
 )
 
 
-def retry_before(track: Track, retries: int, /) -> float:
-    if track.duration and track.ref.startswith("youtube:") and retries < STREAM_RETRIES:
+def retry_before(state: State, track: Track, /) -> float:
+    left = state[QueueState].retries < STREAM_RETRIES
+    if track.duration and left and can_stream(state, track.ref):
         return cutoff(track.duration)
     return 0.0
 
@@ -22,7 +24,7 @@ def retry_before(track: Track, retries: int, /) -> float:
 def retry(state: State, seconds: float, /) -> Outcome[Result] | None:
     deck, queue = state[PlaybackState], state[QueueState]
     track = deck.track
-    if track is None or seconds >= retry_before(track, queue.retries):
+    if track is None or seconds >= retry_before(state, track):
         return None
     state, resolve = load(state, track, seconds, deck.repeat)
     again = replace(state[QueueState], retrying=track.ref, retries=queue.retries + 1)

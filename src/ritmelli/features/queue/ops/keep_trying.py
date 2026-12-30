@@ -53,10 +53,15 @@ def _in_queue(state: State, entry: Entry | None, /) -> State:
 
 
 def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
-    saved = [e.qid for e in state[QueueState].items if e.ref.startswith("shelf:")]
-    if not saved or state[PlaybackState].status == "paused":
+    """One whose file is gone needs the internet too: it goes back to the top of the
+    queue, and the next look passes over it."""
+    entry, items = waiting.entry, state[QueueState].items
+    saved = [each.qid for each in items if each.ref.startswith("shelf:")]
+    gone = entry is not None and entry.ref.startswith("shelf:")
+    tried = waiting.tries if gone else 0
+    if len(saved) <= tried or state[PlaybackState].status == "paused":
         return None
-    return went_on(_in_queue(state, waiting.entry), saved[0])
+    return went_on(_in_queue(state, entry), saved[tried], tried + gone)
 
 
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:

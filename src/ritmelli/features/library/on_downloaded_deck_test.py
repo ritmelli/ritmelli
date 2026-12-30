@@ -90,3 +90,14 @@ def test_a_download_updates_a_chosen_seed_or_starts_an_unresolved_live_radio() -
     got = [(o.state[AutoplayState].seed_title, NextChanged() in o.events) for o in out]
     want = [("Two", False), *[("Old", False)] * 4, *[("Two", True)] * 3, ("Old", False)]
     assert got == want
+
+
+def test_a_record_saved_again_by_a_link_keeps_the_link_of_now() -> None:
+    link = "https://example.com/two"
+    ref, hit = f"youtube:{link}", Hit("youtube:two~1", "New", 180.0, None, None)
+    event = Downloaded(DownloadAudio(ref, ref), "two~1.mp3", hit, ADDED)
+    old = replace(RECORD, id="two~1", title="Mine")
+    for before in (old, replace(old, link="https://example.com/gone")):
+        start = State().put(LibraryState(shelf=(RECORD, before)))
+        shelf = downloaded(start, event).state[LibraryState].shelf
+        assert shelf == (RECORD, replace(old, link=link))

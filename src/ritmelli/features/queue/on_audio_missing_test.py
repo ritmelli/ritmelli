@@ -14,7 +14,8 @@ from ritmelli.storage.effects import AudioMissing, FindAudio
 MISSING = AudioMissing(FindAudio("R2", lane="deck.load"))
 TWO = Record("R2", "Two", 180.0, "AbcdefghijK", None, None, "2026-01-01")
 LINKED = replace(TWO, youtube_id="two.mp3~ea8baab0")
-LINK = "youtube:https://example.com/two.mp3"
+URL = "https://example.com/two.mp3"
+LINK = f"youtube:{URL}"
 BROUGHT = Download(LINK, "download", "", "done", 1.0, None, "R2", False, 0.0)
 
 
@@ -52,3 +53,13 @@ def test_a_record_of_a_video_whose_file_is_gone_plays_from_its_stream(
     assert audio_missing(start.put(deck), MISSING) == Outcome(
         start.put(streamed), reply_on=Resolve(ref, lane="deck.load", similar=similar)
     )
+
+
+def test_a_record_saved_by_a_link_asks_for_its_link_and_stays_on_the_deck() -> None:
+    track = Track("shelf:R2", "Mine", 181.0)
+    deck = PlaybackState(track, "loading", anchor=Anchor(0, 42.0), starting=True)
+    other = replace(LINKED, id="R1", link="https://example.com/one.mp3")
+    shelf = LibraryState(shelf=(other, replace(LINKED, link=URL)))
+    start = State().put(shelf).put(deck)
+    asked = Resolve(LINK, lane="deck.load")
+    assert audio_missing(start, MISSING) == Outcome(start, reply_on=asked)
