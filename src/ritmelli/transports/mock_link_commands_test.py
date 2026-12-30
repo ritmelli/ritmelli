@@ -10,16 +10,14 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Role, State
-from ritmelli.kernel.codec import Json, decode, encode
+from ritmelli.kernel.codec import Json, encode
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.transports.http_local_test import Client
 from ritmelli.transports.mock_link_test import (
-    LONG,
     NINE,
     Linked,
     a_pass,
     closed,
-    frozen,
     heard,
     hello,
     hop,
@@ -199,8 +197,11 @@ def test_each_beat_comes_in_time_and_drop_closes_every_page_and_keeps_the_age(
 ) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
         now = asyncio.get_running_loop().time()
-        await frozen(http, keeper, 1)
         monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: now)
+        stuck = await greeted(http)
+        await heard(stuck, 3)
+        [writer] = http.server.handler.connections
+        writer.pause_writing()
         page = await greeted(http)
         rev = (await heard(page, 3))[2]["rev"]
         no = refused("1", "not_allowed", rev)
@@ -232,7 +233,7 @@ def test_each_beat_comes_in_time_and_drop_closes_every_page_and_keeps_the_age(
         await far(http, "back")
         assert (await heard(page, 2))[1]["age"] == pytest.approx(90.4)
 
-    linked(talk, STATE.put(decode(QueueState, LONG)))
+    linked(talk, STATE)
 
 
 def test_a_command_with_a_field_that_is_wrong_or_missing_closes_its_page(
