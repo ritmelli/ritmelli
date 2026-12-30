@@ -13,10 +13,11 @@ const KEY_ROOM_S = 0.5;
 /**
  * The bar of the time of the deck and the clock of its elapsed time. The bar follows the second of the deck. A drag
  * moves the clock at once and seeks on release, a key moves it and seeks at once, and both hold the bar until the
- * track, its deckStatus, its starting flag or its anchor changes, or SETTLE_MS after the seek. A touch takes the thumb
- * only within FINGER_PX of its middle, and the input of a touch elsewhere ends a hold and puts the bar and the clock
- * back on the second of the deck. Call it before the caller subscribes its own draw, and call tick from that draw once
- * the bar has its max.
+ * track, its deckStatus, its starting flag or its anchor changes, or SETTLE_MS after the seek. With no track, or one of
+ * unknown length, a change seeks nothing: Chrome gives one to a bar that turns off or hides during a drag, with its
+ * value already at 0. A touch takes the thumb only within FINGER_PX of its middle, and the input of a touch elsewhere
+ * ends a hold and puts the bar and the clock back on the second of the deck. Call it before the caller subscribes its
+ * own draw, and call tick from that draw once the bar has its max.
  * @param {HTMLInputElement} bar
  * @param {HTMLElement} elapsed
  * @param {Tools} tools
@@ -84,7 +85,7 @@ export function seekBar(bar, elapsed, { send, mirror, t }) {
   });
   bar.addEventListener("change", () => {
     if (!grabbed) return;
-    send("seek", { seconds: bar.valueAsNumber }).then((reply) => {
+    if (mirror.state.playback?.track?.duration) send("seek", { seconds: bar.valueAsNumber }).then((reply) => {
       if (!reply.ok) notice(reply.error);
     });
     settle = setTimeout(() => {
