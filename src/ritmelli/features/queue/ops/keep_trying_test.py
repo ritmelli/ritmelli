@@ -34,10 +34,8 @@ NEW = {"title": "New"}
 
 def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
     failed = replace(LOADING, error=Message("queue.empty", {}, ""), load_sent=True)
-    same = replace(SIMILAR, ref=VIDEO)
     for items, deck, closing in (
         ((), failed, False),
-        ((same,), LOADING, False),
         ((MINE, SIMILAR), LOADING, False),
         ((SIMILAR,), replace(LOADING, repeat=True), False),
         ((SIMILAR,), LOADING, True),
@@ -52,19 +50,21 @@ def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
 
 
 def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None:
+    own, similar = replace(DROPPED, ref=SIMILAR.ref), replace(DROPPED, similar=True)
     link = Track("youtube:https://a.example/live", "Link", 300.0)
     history = tuple(Track(f"mock:{n}", "Old") for n in range(int(HISTORY)))
     played = (*(f"youtube:{n:011d}" for n in range(1, int(PLAYED))), VIDEO)
     queue = QueueState((SIMILAR, NEAR), history, True, ("q1", "q5"), played)
-    for song in (DROPPED, link, replace(link, video="linked00001")):
+    for song in (own, similar, link, replace(link, video="linked00001")):
         start = State().put(AutoplayState()).put(replace(LOADING, track=song))
         retrying = replace(queue, retrying=song.ref, retries=1)
         tried = keep_trying(start.put(retrying), DOWN)
         assert tried is not None and tried.events == MOVED
         plays = tried.state.put(retire(start.put(queue))[0][QueueState])
+        forgot = tried.state.put(replace(tried.state[QueueState], waiting=WAITS))
         for ended, usual in (
             (ends_internet_wait(tried.state), plays),
-            (ends_internet_wait(forget(tried.state, SIMILAR.ref)), plays),
+            (ends_internet_wait(forgot), plays),
             (retire(tried.state)[0], retire(plays)[0]),
         ):
             left, right = ended[QueueState], usual[QueueState]

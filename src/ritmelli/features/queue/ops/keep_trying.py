@@ -25,7 +25,7 @@ def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
             waiting = queue.waiting or Waiting(track, at)
         case _:
             return None
-    if track.ref != waiting.track.ref:
+    if (track.ref, track.similar) != (waiting.track.ref, waiting.track.similar):
         back = _put_back(state, waiting)
         waiting = replace(waiting, entry=None)
         done = _saved(back, waiting) or _wait(back, waiting, reason)
@@ -63,7 +63,7 @@ def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     deck, queue = state[PlaybackState], state[QueueState]
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
     first = queue.items[0] if queue.items else None
-    if stays or first is None or not first.similar or first.ref == waiting.track.ref:
+    if stays or first is None or not first.similar:
         return None
     if (tried := went_on(state.put(replace(queue, history=(), played=())))) is None:
         return None
