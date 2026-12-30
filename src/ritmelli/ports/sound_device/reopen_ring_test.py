@@ -13,6 +13,8 @@ from ritmelli.audio.effects import (
     FilterReaderLost,
     MuteVoice,
     SendTestTone,
+    SetMonitor,
+    SetMonitorGain,
     ToneSent,
 )
 from ritmelli.audio.messages import BLOCK, AudioEvent, ReadersChanged
@@ -176,16 +178,25 @@ def test_a_reader_that_comes_while_the_devices_are_closed_is_told_once_they_open
 
 @pytest.mark.parametrize("target", [NEW, 0])
 def test_another_microphone_is_the_target_once_the_filter_of_the_old_one_let_go(
-    started: Started, game: Game, target: int
+    monkeypatch: pytest.MonkeyPatch, started: Started, game: Game, target: int
 ) -> None:
+    another, heard_at = voiced(lambda: None), list[int]()
+
+    def headphones(_block: object) -> None:
+        heard_at.append(int(game.mapping.record["alvo"][0]))
+
+    monkeypatch.setattr(another.device, "headphones", headphones)
+
     def outcomes() -> Iterator[Opened]:
         yield voiced(lambda: None)
         game.blocks.clear()
         until(lambda: len(game.blocks) > 5)
-        yield voiced(lambda: None)
+        yield another
 
     posted = started(outcomes(), [OLD, target])
     assert until(lambda: posted == [*AT_START, FilterReaderBack()])
+    audio.set_monitor(SetMonitor(on=True), posted.append)
+    audio.set_monitor_gain(SetMonitorGain(1.0), posted.append)
     posted.clear()
     began = time.monotonic()
     open_devices(ASKED, posted.append)
@@ -194,6 +205,7 @@ def test_another_microphone_is_the_target_once_the_filter_of_the_old_one_let_go(
     told = [FilterReaderLost(), OPENED, MicChecked(UMC, target != 0)]
     assert posted == [*told, ToneSent(SendTestTone(), 0)]
     assert game.targets() == ([OLD, 0, NEW] if target else [OLD, 0])
+    assert heard_at[0] == 0
 
 
 def test_with_no_reader_each_microphone_is_the_target_as_soon_as_it_opens(

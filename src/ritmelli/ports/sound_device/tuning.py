@@ -13,7 +13,7 @@ HEADPHONES_AGAIN_S = Constant(
 LET_GO_S = Constant(
     0.15,
     "s",
-    why="The filter of the old microphone lets go of the voice effect in its next block of 10 ms, and the news that nobody reads waits 67 ms at most.",
+    why="The filter of the old microphone lets go of the voice effect in its next block, and the news that nobody reads waits for a turn of PUMP_HZ.",
 )
 MODEL_THREADS = Constant(
     2, "threads", why="The downbeat model shares the CPU with a game on the same PC."
