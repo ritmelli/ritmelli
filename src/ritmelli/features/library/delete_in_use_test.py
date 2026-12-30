@@ -1,6 +1,6 @@
 from ritmelli.audio.effects import Plan
 from ritmelli.features.library.delete import Delete
-from ritmelli.features.library.delete_test import START, THREE, TWO
+from ritmelli.features.library.delete_test import ONE, START, THREE, TWO
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.ops.undo_over import undo_wait
 from ritmelli.features.library.state import LibraryState, Removed
@@ -20,23 +20,16 @@ def _delete_audio(transition: TransitionState) -> Effect:
     return waited(start.put(transition), Waited(undo_wait("r3"), "")).effects[-1]
 
 
-def test_a_record_prepared_on_the_next_deck_waits_for_the_sound() -> None:
-    planning = TransitionState(stage="planning", qid="q1")
-    armed = TransitionState(coming=PLAN, stage="armed", qid="q1")
-    assert _delete_audio(planning) == DeleteAudio("r3", in_use=True)
-    assert _delete_audio(armed) == DeleteAudio("r3", in_use=True)
-
-
-def test_the_record_of_an_armed_transition_waits_and_one_looked_up_does_not() -> None:
+def test_the_record_of_an_armed_transition_waits_and_another_does_not() -> None:
     armed = Armed(Entry("q9", "shelf:r3", "Three"), PLAN)
     after = TransitionState(stage="waiting", armed=armed)
-    finding = TransitionState(stage="finding", qid="q1")
+    other = TransitionState(armed=Armed(Entry("q1", "shelf:r1", "One"), PLAN))
     assert _delete_audio(after) == DeleteAudio("r3", in_use=True)
-    assert _delete_audio(finding) == DeleteAudio("r3", in_use=False)
+    assert _delete_audio(other) == DeleteAudio("r3", in_use=False)
 
 
-def test_a_record_deleted_as_the_app_closes_leaves_no_file() -> None:
-    late = run(START.put(WindowState(closing=True)), Delete("r1"))
-    at_release = DeleteAudio("r1", in_use=True)
-    assert late.effects == (SaveShelf((TWO, THREE)), at_release)
-    assert late.state[LibraryState] == LibraryState(shelf=(TWO, THREE))
+def test_a_record_deleted_as_the_app_closes_has_no_undo() -> None:
+    late = run(START.put(WindowState(closing=True)), Delete("r3"))
+    goes = (DeleteAudio("r3", in_use=True), DeleteAudio("r3", in_use=False))
+    assert late.effects == (SaveShelf((ONE, TWO)), *goes)
+    assert late.state[LibraryState] == LibraryState(shelf=(ONE, TWO))

@@ -1,7 +1,8 @@
 """Shut the app down, as closing its window does: a record of the shelf that plays,
 or is paused after it started, keeps the second it stopped at, the deck and the quick
-sounds go silent, and then the window closes. A deleted record can't come back after
-it, so its file goes. Only the pc, since only the pc turns it back on.
+sounds go silent, and then the window closes. Only the pc, since only the pc turns it
+back on.
+A deleted record can't come back after it, so its file goes unless the sound holds it.
 As `server.py:2360-2372` of `v0.7.0`."""
 
 from dataclasses import dataclass, replace

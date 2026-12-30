@@ -1,7 +1,7 @@
-"""Delete a record from the shelf. For a while restore can put it back; then, or as the
-app closes, its file goes. The deck, or a quick sound on top, keeps playing it, or the
-next deck holds it for a transition, and past that time the file goes when the sound
-lets go of it, unless the record is saved again first or the library of
+"""Delete a record from the shelf, and its file once restore can't put it back: after a
+while, or as the app closes. The deck, or a quick sound on top,
+keeps playing it, or the next deck holds it for a transition, and the file goes when
+the sound lets go of it, unless the record is saved again first or the library of
 v0.7.0 lists the file. The file of a record under analysis waits for the end of the
 analysis first. The record and the entries of its video leave the queue and the
 history; the record stays out of both when it leaves the deck, unless it plays from

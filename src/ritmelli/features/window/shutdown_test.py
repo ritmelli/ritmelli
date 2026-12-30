@@ -12,7 +12,7 @@ from ritmelli.ports.window.effects import CloseWindow
 from ritmelli.storage.effects import DeleteAudio
 from ritmelli.testing import run
 
-SILENT = State().put(PlaybackState()).put(AutoplayState())
+SILENT = State().put(PlaybackState()).put(AutoplayState()).put(LibraryState())
 LAST = (*STOP, CloseWindow())
 
 
@@ -29,18 +29,17 @@ def test_with_no_second_to_read_the_sound_stops_and_then_the_window_closes() -> 
 def test_a_record_that_plays_has_its_second_read_before_the_window_closes() -> None:
     deck = PlaybackState(Track("shelf:r1", "One"), "playing")
     assert run(State().put(deck), Shutdown()) == Outcome(
-        State().put(deck).put(WindowState(closing=True)),
+        State().put(deck).put(LibraryState()).put(WindowState(closing=True)),
         reply_on=ReadPosition("shelf:r1"),
     )
 
 
-def test_the_file_of_a_removed_record_goes_as_the_app_closes() -> None:
+def test_the_file_of_a_removed_record_goes_at_once_unless_the_sound_holds_it() -> None:
     record = Record("r1", "One", None, None, None, None, "2000")
     start = State().put(LibraryState(removed=(Removed(record, ()),)))
     held = DeleteAudio("r1", in_use=True)
-    ended = PlaybackState(Track("shelf:r1", "One"), "ended")
-    closed = run(start.put(ended), Shutdown())
-    assert closed.effects == (held, *LAST)
+    closed = run(start, Shutdown())
+    assert closed.effects == (held, DeleteAudio("r1", in_use=False), *LAST)
     assert closed.state[LibraryState] == LibraryState()
-    playing = run(start.put(replace(ended, status="playing")), Shutdown())
-    assert playing.effects == (held,)
+    playing = PlaybackState(Track("shelf:r1", "One"), "playing")
+    assert run(start.put(playing), Shutdown()).effects == (held,)

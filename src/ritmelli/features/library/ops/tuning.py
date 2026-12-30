@@ -27,6 +27,5 @@ NEWEST_ROWS = Constant(
 UNDO = Constant(
     60.0,
     "s",
-    why="A deleted record can come back for this long, and then its file goes. While a"
-    " download runs, or the app measures its tempo, the file waits as long once more.",
+    why="A deleted record can come back for this long, and then its file goes.",
 )

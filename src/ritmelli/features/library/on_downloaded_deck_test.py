@@ -3,7 +3,7 @@ from dataclasses import replace
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
-from ritmelli.features.library.state import Download, LibraryState, Record, Removed
+from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
@@ -54,15 +54,6 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
         .put(replace(seed, seed_title="Mine")),
         effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),), ended=(ref,)),),
         events=(DeckAsked(track, 0.0, False),),
-    )
-
-
-def test_a_record_saved_again_before_its_undo_takes_the_file_it_left() -> None:
-    gone = (Removed(replace(RECORD, plays=3), ()),)
-    start = State().put(LibraryState(removed=gone))
-    assert downloaded(start, TWO) == Outcome(
-        start.put(LibraryState(shelf=(RECORD,), removed=gone)),
-        effects=(SaveShelf((RECORD,)), SAVED),
     )
 
 
