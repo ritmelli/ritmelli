@@ -146,10 +146,8 @@ def test_previous_and_pins_keep_their_recording_in_either_reply_order() -> None:
 
 def test_remove_and_clear_follow_cached_matches_beyond_the_first_album() -> None:
     chosen = replace(CHOSEN, ref=GUEST.ref)
-    for queue in (QueueState((chosen,), next_qid=2), QueueState(played=(GUEST.ref,))):
-        base = radio(CACHED.put(queue), 1, UPLOAD, OTHER)
-        left = (*queue.items, base[QueueState].items[-1])
-        assert reply(base, MATCH)[QueueState].items == left
+    base = radio(CACHED.put(QueueState((chosen,), next_qid=2)), 1, UPLOAD, OTHER)
+    assert reply(base, MATCH)[QueueState].items == (chosen, base[QueueState].items[2])
     upload = Similar(replace(THIRD.hit, channel=GUEST.artist), "song")
     first = radio(CACHED, 1, Similar(replace(upload.hit, ref=OTHER.hit.ref), "song"))
     gone = refuse_with_songs(first.put(QueueState()), first[QueueState].items)

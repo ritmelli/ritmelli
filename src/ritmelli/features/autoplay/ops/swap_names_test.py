@@ -4,7 +4,7 @@ import pytest
 
 from ritmelli.features.autoplay.on_album_track_found_test import VIDEO
 from ritmelli.features.autoplay.ops.swap import swap
-from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
+from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.renamed import renamed
@@ -77,8 +77,7 @@ def test_a_clip_with_a_seed_gives_way_to_the_whole_text_of_an_album_track() -> N
     back = replace(clip, kind=None, video="clip0000001")
     assert swap(own.put(QueueState(items=(back,))), clip.ref, track) == after
     link = Track("youtube:https://youtu.be/album000001", "Song", video="album000001")
-    known = AutoplayState(looked_up=(VideoAlbumTrack(clip.ref, TRACK),))
-    playing = start.put(PlaybackState(link, "playing")).put(known)
-    assert not swap(playing, clip.ref, TRACK)[QueueState].items
+    playing = start.put(PlaybackState(link, "playing"))
+    assert swap(playing, clip.ref, TRACK) == playing
     refused = start.put(AutoplayState(refused=(track.ref,)))
     assert swap(refused, clip.ref, track) == refused

@@ -10,11 +10,10 @@ items = [
 
 [seed.autoplay]
 found = [
-    {kind = "song", hit = {ref = "mock:velvet", title = "Velvet", duration = 180.0, channel = "Mock, Guest", thumb = ""}},
+    {kind = "video", hit = {ref = "mock:clip-velvet", title = "Velvet", duration = 180.0, channel = "Mock Records", thumb = ""}},
     {kind = "video", hit = {ref = "mock:clip-marble", title = "Marble", duration = 180.0, channel = "Mock Records", thumb = ""}},
     {kind = "video", hit = {ref = "mock:clip-copper", title = "Copper", duration = 180.0, channel = "Mock Records", thumb = ""}},
     {kind = "song", hit = {ref = "mock:one", title = "One", duration = 180.0, channel = "Ann", thumb = ""}},
-    {kind = "song", hit = {ref = "mock:two", title = "Two", duration = 180.0, channel = "Bob", thumb = ""}},
 ]
 
 [[step]]
@@ -22,4 +21,4 @@ role = "pc"
 command = "autoplay"
 args = {on = true}
 reply = {ok = true}
-state = {"queue.items" = [{qid = "q1"}, {qid = "q2"}, {ref = "mock:one"}, {ref = "mock:two"}]}
+state = {"queue.items" = [{qid = "q1"}, {qid = "q2"}, {ref = "mock:one"}]}

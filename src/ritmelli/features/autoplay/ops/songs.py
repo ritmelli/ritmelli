@@ -3,6 +3,7 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import replace
 
+from ritmelli.features.autoplay.ops.artists import without_topic
 from ritmelli.features.autoplay.ops.with_album_tracks import lookups, matches
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.ops.video_left import video_left
@@ -26,10 +27,14 @@ def _bare(text: str, /) -> str:
     return "".join(each for each in folded if not unicodedata.combining(each))
 
 
-def song(title: str, /) -> str:
+def _parts(title: str, /) -> list[str]:
     text = re.sub(r"[(\[\u3010][^)\]\u3011]*[)\]\u3011]", " ", _bare(title))
+    return re.split(r"\s[-\u2012\u2013\u2014]\s|\|", text)
+
+
+def song(title: str, /) -> str:
     words = set[str]()
-    for part in re.split(r"\s[-\u2012\u2013\u2014]\s|\|", text):
+    for part in _parts(title):
         for word in re.findall(r"\w+", part):
             if word in CREDITS_FROM:
                 break
@@ -38,21 +43,37 @@ def song(title: str, /) -> str:
     return " ".join(sorted(words)) if len(words) >= 2 else ""
 
 
-def songs(item: Entry | Track, /) -> tuple[str, ...]:
-    channel = (item.channel or "").removesuffix(" - Topic")
+def _titles(item: Entry | Track, /) -> tuple[str, ...]:
+    channel = without_topic(item.channel or "")
     artists = dict.fromkeys((channel, *channel.split(", ")))
-    titles = (item.title, *(f"{each} - {item.title}" for each in artists if each))
-    return tuple(key for key in map(song, titles) if key)
+    return tuple(f"{each} - {item.title}" for each in artists if each)
+
+
+def songs(item: Entry | Track, /) -> tuple[str, ...]:
+    return tuple(key for key in map(song, (item.title, *_titles(item))) if key)
+
+
+def _tracks(albums: Iterable[AlbumTrack], /) -> list[Track]:
+    return [Track(each.ref, each.title, channel=each.artist) for each in albums]
 
 
 def song_keys(albums: Iterable[AlbumTrack], *items: Entry | Track) -> tuple[str, ...]:
-    tracks = (Track(a.ref, a.title, channel=a.artist) for a in albums)
-    return tuple(key for track in (*items, *tracks) for key in songs(track))
+    return tuple(key for track in (*items, *_tracks(albums)) for key in songs(track))
+
+
+def by_artist(albums: Iterable[AlbumTrack], *items: Entry | Track) -> set[str]:
+    named = [title for each in (*items, *_tracks(albums)) for title in _titles(each)]
+    named += [each.title for each in items if len(_parts(each.title)) > 1]
+    return {key for key in map(song, named) if key}
 
 
 def held_items(state: State, /) -> tuple[Entry | Track, ...]:
     track = state[PlaybackState].track
     return (*state[QueueState].items, *((track,) if track else ()))
+
+
+def held_video(state: State, item: Entry | Track, /) -> str:
+    return video_of(state, video_left(state, item.ref), item.video)
 
 
 def held_songs(state: State, /) -> set[str]:
@@ -63,8 +84,7 @@ def held_songs(state: State, /) -> set[str]:
 def leave_out_songs(state: State, items: Iterable[Entry | Track], /) -> State:
     known, heard = lookups(state), list[str]()
     for each in items:
-        video = video_of(state, video_left(state, each.ref), each.video)
-        heard += song_keys(matches(known, video).values(), each)
+        heard += song_keys(matches(known, held_video(state, each)).values(), each)
     return remember_songs(state, heard)
 
 
