@@ -7,6 +7,7 @@ import { refract } from "../refraction.js";
 import { seen } from "../seen.js";
 import "../sheen.js";
 import { askRecordMenu } from "../shelf/menu.js";
+import { guardTaps } from "../taps.js";
 
 /** @import { LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -175,6 +176,7 @@ export function mount(root, { send, mirror, t }) {
     });
   }
 
+  guardTaps(root, "data-id", true);
   root.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button") : null;
     const id = button?.closest(".sound")?.getAttribute("data-id");
