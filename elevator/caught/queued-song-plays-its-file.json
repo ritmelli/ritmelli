@@ -1,0 +1,15 @@
+{
+  "caught": [
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T17:40:30+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/audio/a_to_b_drop_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:44:33+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/conformance_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:44:33+00:00", "tool": "pytest"},
+    {"file": "zz_plants.py", "rule": "E401", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
+    {"file": "zz_plants.py", "rule": "I001", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
+    {"file": "zz_plants.py", "rule": "E702", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
+    {"file": "zz_plants.py", "rule": "E741", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
+    {"file": "zz_plants.py", "rule": "uv run ruff format --check", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/queue/skip_test.py", "rule": "uv run python tools/check_layout.py", "time": "2026-12-30T14:28:31+00:00", "tool": "python tools/check_layout.py"},
+    {"file": "src/ritmelli/features/queue/ops/keep_trying_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T16:28:29+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "ec9c8776002dce32664337f48a304896af274ddc1f606e52ee6e0c02dbcdd612"
+}

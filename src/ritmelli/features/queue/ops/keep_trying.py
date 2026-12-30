@@ -3,6 +3,7 @@ from dataclasses import replace
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.ops.as_record import as_record
 from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.play_failed import play_failed
@@ -25,7 +26,7 @@ def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
             waiting = queue.waiting or Waiting(track, at)
         case _:
             return None
-    if track.ref != waiting.track.ref:
+    if as_record(state, track).ref != as_record(state, waiting.track).ref:
         back = _put_back(state, waiting)
         waiting = replace(waiting, entry=None)
         done = _saved(back, waiting) or _wait(back, waiting, reason)
