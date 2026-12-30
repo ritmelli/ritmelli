@@ -24,6 +24,8 @@ from ritmelli.kernel.keeper_test import started
 from ritmelli.transports import mock_link
 from ritmelli.transports.http_local_test import Client
 
+NINE = "pause resume skip previous volume play_queued remove move request".split()
+
 SONG: dict[str, Json] = {
     "ref": "mock:one",
     "title": "One",
@@ -125,7 +127,7 @@ def test_each_page_hears_each_state(linked: Linked, monkeypatch: MonkeyPatch) ->
         for page in pages:
             assert page.compress == 15
             assert await heard(page, 3) == [
-                {"type": "caps", "role": "remote", "commands": []},
+                {"type": "caps", "role": "remote", "commands": NINE},
                 {"type": "status", "is": "on"},
                 said,
             ]
@@ -206,6 +208,7 @@ def test_a_silent_page_falls_behind(linked: Linked, monkeypatch: MonkeyPatch) ->
         await silent.send_str(hello(await a_pass(http)))
         assert await closed(silent) == 4401
         hop(monkeypatch, 60)
+        assert await heard(late, 3) == [{"type": "beat"}] * 3
         writer.pause_writing()
         reader = await opened(http, hello(await a_pass(http)))
         await heard(reader, 3)

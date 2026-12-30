@@ -11,6 +11,7 @@ import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "
 import { seen } from "../seen.js";
 import "../sheen.js";
 import { switchButton } from "../switch.js";
+import { guardTaps } from "../taps.js";
 import { tempoOf } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
@@ -24,7 +25,7 @@ const DOUBLE_TAP_MS = 500;
 const SKELETON = `<div class="scroll"><header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
 <ol><li class="section" role="none"><h3></h3><button type="button" class="shuffle">${icon("shuffle")}</button><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
 <p class="off"></p><p class="empty"></p><div class="first"><p></p><button type="button">${icon("search")}<span></span></button></div></div>
-<dialog class="glass-floating compact" aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button class="glass-key" value="no"></button><button class="glass-key" value="yes"></button></form></dialog>`;
+<dialog class="glass-floating compact" aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button class="cancel glass-key" value="no"></button><button class="glass-key" value="yes"></button></form></dialog>`;
 const WORDS = [
   [".clear", "queue.clear"],
   [".off", "queue.similar_off"],
@@ -278,6 +279,7 @@ export function mount(root, { send, mirror, t }) {
     if (!(await told(send("move", { qid: String(li.dataset.qid), to })))) redraw();
   };
 
+  guardTaps(root, "data-qid");
   list.addEventListener("click", (event) => {
     const at = event.target instanceof Element ? event.target : null;
     const pressed = at?.closest("button");

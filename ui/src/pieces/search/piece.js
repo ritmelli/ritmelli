@@ -15,6 +15,7 @@ import { downloadOf, paintSave, pressSave, saveButton, saveLook, videoOf } from 
 import { seen } from "../seen.js";
 import "../sheen.js";
 import { askRecordMenu, HAS_MENU } from "../shelf/menu.js";
+import { guardTaps } from "../taps.js";
 import { tempoText } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
@@ -29,7 +30,6 @@ import { splitTitle } from "../title.js";
  *   dry: number, more: boolean, stuck: boolean, end: boolean}} Looked
  */
 
-const MOST_TAPS = 10;
 const PAUSE_MS = 600;
 const FEWEST = 3;
 const PAGE = 20;
@@ -109,50 +109,6 @@ export function playsLine(target) {
  */
 export function cancels(target) {
   return target instanceof Element && Boolean(target.closest(".cancel"));
-}
-
-/**
- * A tap can click a different result or button if the list moves before release. Match by ref and action so a
- * redraw of the same result keeps its tap. WebKit reports a tap as a mouse click, so remember which pointer lifted.
- * A real mouse needs no check and can click before pointerup while another mouse button is down.
- * @param {HTMLElement} roll
- */
-function guardTaps(roll) {
-  /** @param {EventTarget | null} target */
-  const named = (target) => {
-    const at = target instanceof Element ? target : null;
-    return { ref: at?.closest("li[data-ref]")?.getAttribute("data-ref"), button: at?.closest("button")?.classList[0] };
-  };
-  /** @type {Map<number, {event: PointerEvent, on: ReturnType<typeof named>}>} */
-  const taps = new Map();
-  /** @type {number | undefined} */
-  let lifted;
-  document.addEventListener("pointerdown", (event) => {
-    lifted = undefined;
-    if (event.pointerType === "mouse") return;
-    taps.set(event.pointerId, { event, on: named(event.target) });
-    // Clicks can lag behind later taps, and some gestures never click.
-    if (taps.size > MOST_TAPS) taps.delete([...taps.keys()][0]);
-  }, true);
-  document.addEventListener("pointerup", (event) => {
-    lifted = event.pointerId;
-  }, true);
-  document.addEventListener("pointercancel", (event) => taps.delete(event.pointerId), true);
-  document.addEventListener("click", (event) => {
-    const id = event.buttons || ["touch", "pen"].includes(event.pointerType) ? event.pointerId : lifted;
-    if (id === undefined || !event.detail) return;
-    const tap = taps.get(id);
-    if (!tap) return;
-    taps.delete(id);
-    const { target, clientX, clientY } = tap.event;
-    if (target === document.documentElement || !roll.contains(/** @type {Node} */ (event.target))) return;
-    const { ref, button } = tap.on;
-    const clicked = named(ref || button ? event.target : document.elementFromPoint(clientX, clientY));
-    const beside = ref && !(button && clicked.button);
-    if (clicked.ref === ref && (clicked.button === button || beside)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  }, true);
 }
 
 /**
@@ -704,7 +660,7 @@ export function mount(root, { send, mirror, t }) {
     if (event.pointerType !== "touch" || document.activeElement !== input) return;
     if (!form.contains(/** @type {Node} */ (event.target))) input.blur();
   }, true);
-  guardTaps(roll);
+  guardTaps(roll, "data-ref");
   retry.addEventListener("click", next);
   pill.addEventListener("click", open);
   esc.addEventListener("click", shut);
