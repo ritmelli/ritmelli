@@ -64,7 +64,9 @@ def arrived() -> list[str]:
 
 
 def put(folder: Path, name: str, code: str | None, **more: Json) -> None:
-    assert Spool(folder).put(REPORT | {"id": name, "installation": code} | more)
+    """More than one try, since the sender sweeps the file of a try from the disk."""
+    report = REPORT | {"id": name, "installation": code} | more
+    assert any(Spool(folder).put(report) for _ in range(5))
 
 
 def test_nothing_starts_from_the_source_or_before_a_text_that_says_the_reports_go_out(
@@ -120,6 +122,11 @@ def test_a_yes_sends_what_has_its_code_and_a_no_takes_it_back_though_a_yes_follo
     assert until(lambda: app.code.id not in (None, code))
     app.close()
     assert (names(Spool(tmp_path)), len(arrived())) == ([], 2)
+    put(tmp_path, "own", app.code.id)
+    app = App(tmp_path, app.keeper.snapshot().state[TelemetryState], "5")
+    assert until(lambda: names(Spool(tmp_path)) == [])
+    app.close()
+    assert len(arrived()) == 2
 
 
 def test_what_cannot_be_read_at_the_start_stops_the_sending_and_not_the_taking_back(
@@ -144,6 +151,7 @@ def test_what_cannot_be_read_at_the_start_stops_the_sending_and_not_the_taking_b
 
 def test_the_sender_has_the_saved_choice_before_it_follows_the_state() -> None:
     beside = MagicMock()
-    start.start(beside.keeper, beside.sender)
+    stop = start.start(beside.keeper, beside.sender)
+    assert stop is beside.sender.stop
     calls = [name for name, *_ in beside.mock_calls]
     assert calls.index("sender.start") < calls.index("keeper.subscribe")

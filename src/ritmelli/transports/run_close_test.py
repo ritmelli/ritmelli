@@ -53,9 +53,11 @@ def test_the_reports_are_ready_before_the_sound_start_before_the_page_and_stop_i
 ) -> None:
     happened, real_stop = list[object](), Keeper.stop
     before = set(threading.enumerate())
+    reports_folder = tmp_path / "Ritmelli" / "reports"
+    (kept := Installation(reports_folder)).draw(lambda: True)
 
-    def ready(_keeper: Keeper, _code: Installation, *given: object) -> str:
-        happened.append(given)
+    def ready(_keeper: Keeper, code: Installation, *given: object) -> str:
+        happened.append((code.id, *given))
         return "the sender"
 
     def start(_keeper: Keeper, sender: object) -> Callable[[], None]:
@@ -75,7 +77,7 @@ def test_the_reports_are_ready_before_the_sound_start_before_the_page_and_stop_i
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, happened)
     run.served(0).close()
-    given = (consent.text(run.ui_folder()), tmp_path / "Ritmelli" / "reports")
+    given = (kept.id, consent.text(run.ui_folder()), reports_folder)
     opened = [given, "sound started", "the sender started, page served: False"]
     stopped = ["keeper stopped", "reports stopped", "sound stopped"]
     assert happened == [*opened, *stopped]
