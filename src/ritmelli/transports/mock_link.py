@@ -10,14 +10,15 @@ The link refuses with link.not_allowed, link.host_away or link.no_session, the k
 the text, {"detail": "no answer"} as params and, while the status is not on, rev -1.
 POST link/api/command/<name>, on any port, plays the other end for every page: away says
 host_away and leave says no_session, with no state until back says on, and drop closes
-each socket with 1001, or 1006 when a state was on its way, and lets a new pass in.
+each socket with 1001, or 1006 once a page that stopped reading filled its buffers, and
+lets a new pass in.
 
 Unlike the hosted service, the mock keeps all tracks and their original references.
 It never says link.slow_down, cuts nothing from data or from an error of the app, and
 sends a state at each change of the app. There, a state with the rev of a reply may
-never come, and wrong args get link.not_allowed, not the error of the app. There, a
-playing song that waits for its stream, loading at the same anchor, does not start its
-age again, and the age can be null again after host_away or no_session.
+never come, and wrong args get link.not_allowed, not the error of the app. There, the
+age goes on only while the song plays, does not start again when a playing song waits
+for its stream, and can be null again after host_away or no_session.
 """
 
 import asyncio
