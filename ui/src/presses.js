@@ -25,7 +25,7 @@ const begun = new Map();
  */
 const landed = new Map();
 /**
- * The press that confirmed each dialog, until it says that it closed.
+ * The press that last confirmed each dialog.
  * @type {WeakMap<EventTarget, number>}
  */
 const confirmed = new WeakMap();
@@ -126,9 +126,7 @@ hear("submit", ({ target }) => {
   if (dialog) confirmed.set(dialog, press);
 });
 hear("close", ({ target }) => {
-  const dialog = /** @type {HTMLDialogElement} */ (target);
-  press = confirmed.get(dialog) ?? press;
-  confirmed.delete(dialog);
+  press = confirmed.get(/** @type {HTMLDialogElement} */ (target)) ?? press;
 });
 
 export function ofNow() {

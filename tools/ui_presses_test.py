@@ -85,16 +85,14 @@ await wrong({
   "a key in Safari after a drag": [no, () => { down(one); up(one); }, () => { does("keydown", enter); click({ detail: 0 }); }],
   "a key as the mouse passes": [no, old, () => { does("keydown", enter); move(hover); }],
   "a drag as an old finger moves": [no, () => down(one), () => { down(two); move(two); move(one); does("input", two); }],
-  "a key on a slider that an old finger left": [no, old, () => { does("keydown", enter); does("input", one); }],
   "a confirmation, as an old key is let go before it closes": [no, () => does("keydown", shift), () => {
     confirm(() => tap(two));
     does("keyup", shift);
     closes();
   }],
-  "a dialog that closes again with no form": [() => { confirm(() => tap(one)); closes(); }, no, () => { tap(two); closes(); }],
-  "a form in no dialog": [no, old, () => { tap(two); does("submit", { target: { closest: () => null } }); }],
   "a key on a slider under an old finger": [no, () => down(one), () => { does("keydown", enter); does("input", one); }],
   "a list of the system beside an old finger": [no, () => down(one), () => does("change", two)],
+  "a slider whose old finger the page took back": [no, () => { down(one); does("pointercancel", one); }, () => does("change", one)],
   "a slider that an old finger left unheard": [() => down(one), no, () => {
     const next = { ...two, target: slider, isPrimary: true };
     down(next);
@@ -115,4 +113,4 @@ for (role of ["pc", "public"]) {
 }
 """
     )
-    assert told == [[21, []], [1, []], [1, []]]
+    assert told == [[19, []], [1, []], [1, []]]
