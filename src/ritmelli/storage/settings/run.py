@@ -1,7 +1,6 @@
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
-from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
 
@@ -133,12 +132,6 @@ def _taken(fields: Fields, values: Mapping[str, Json], /) -> dict[str, object]:
     return taken
 
 
-def _merged(now: Opened, /) -> bytes:
-    values = {**_read(now.saves.path)[0], **now.values}
-    data: Json = {"version": VERSION, "values": values, **now.unknown}
-    return disk.encoded(data)
-
-
 @runs(SaveSettings, rail="storage")
 def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     """A setting that another program added to the file since the app opened it stays
@@ -161,8 +154,16 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    found, _, unread = _read(now.saves.path)
-    if unread is None:
-        now.saves.kept = now.first | _taken(now.fields, found)
-    gets = now.saves.kept | _taken(now.fields, now.values)
-    now.saves.write(partial(_merged, now), gets, emit)
+    chosen = _taken(now.fields, now.values)
+    written: dict[str, Json] = {}
+
+    def merged() -> bytes:
+        nonlocal written
+        found, _, unread = _read(now.saves.path)
+        if unread is None:
+            now.saves.kept = now.first | _taken(now.fields, found)
+        written = {**found, **now.values}
+        return disk.encoded({"version": VERSION, "values": written, **now.unknown})
+
+    now.saves.write(merged, lambda: now.saves.kept | chosen, emit)
+    now.saves.kept = now.first | _taken(now.fields, written)

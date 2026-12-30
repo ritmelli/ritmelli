@@ -223,21 +223,21 @@ def test_a_file_that_keeps_changing_is_left_alone_and_the_next_save_takes_both(
     def changed(descriptor: int) -> None:
         fsync(descriptor)
         writes.append(descriptor)
-        whole = {"version": 1, "values": {"mix.new": len(writes)}}
-        file.write_text(json.dumps(whole), encoding="utf-8")
+        if len(writes) < 4:
+            whole = {"version": 1, "values": {"mix.new": len(writes)}}
+            file.write_text(json.dumps(whole), encoding="utf-8")
 
     def each_write_takes_the_whole_wait() -> float:
         return len(writes) * disk.TRIES * disk.STEP
 
     monkeypatch.setattr(os, "fsync", changed)
-    monkeypatch.setattr(disk.time, "monotonic", each_write_takes_the_whole_wait)
+    monkeypatch.setattr(disk.time, "perf_counter", each_write_takes_the_whole_wait)
     with pytest.raises(TimeoutError, match=r"settings\.json keeps changing"):
         save("mix.volume", 0.5, turned)
-    monkeypatch.setattr(os, "fsync", fsync)
     alone = disk.read(file)
     save("mix.auto_level", False, turned)
 
-    assert alone == {"version": 1, "values": {"mix.new": 3}}
+    assert alone == {"version": 1, "values": {"mix.new": 2}}
     both: Json = {"mix.new": 3, "mix.volume": 0.5, "mix.auto_level": False}
     assert disk.read(file) == {"version": 1, "values": both}
     assert turned == [SaveTurned(SETTINGS, True), SaveTurned(SETTINGS, False)]
