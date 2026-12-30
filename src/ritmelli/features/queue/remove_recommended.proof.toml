@@ -1,6 +1,5 @@
 [seed.playback]
-track = {ref = "mock:one", title = "One", duration = 200.0}
-status = "playing"
+track = {ref = "mock:one", title = "One"}
 
 [seed.queue]
 items = [

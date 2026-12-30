@@ -6,6 +6,7 @@ import ritmelli.features
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE
+from ritmelli.features.transition.on_deck_marked_test import WAITING
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.ops.quiet import quiet
 from ritmelli.features.transition.state import NextChanged, TransitionState
@@ -20,7 +21,6 @@ SIMILAR = tuple(
     for at in range(42)
 )
 DUE = TransitionState(stage="due")
-WAITING = TransitionState(stage="waiting")
 PLAYING = State().put(PlaybackState(ONE, "playing")).put(QueueState(items=ITEMS))
 FOUND = discover(ritmelli.features)
 

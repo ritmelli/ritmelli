@@ -3,11 +3,14 @@ from dataclasses import replace
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE
-from ritmelli.features.transition.on_deck_marked_test import WAITING
+from ritmelli.features.transition.on_deck_marked import deck_marked
+from ritmelli.features.transition.on_deck_marked_test import MARKED, WAITING
+from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_resolve_failed_again_test import (
     AFTER,
     CHOSEN,
     LOOKUP,
+    REFUSED,
 )
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.on_waited_test import ENDED, QUEUED
@@ -42,6 +45,13 @@ def test_the_wait_ends_with_no_lookup_when_none_is_missing() -> None:
         state = QUEUED.put(before)
         left = replace(before, burst=None)
         assert waited(state, QUIET) == Outcome(state.put(left))
+    for burst in ("asked", "changed"):
+        marked = deck_marked(QUEUED.put(replace(WAITING, burst=burst)), MARKED)
+        finding = QUEUED.put(replace(FINDING, burst="asked"))
+        assert marked == Outcome(finding, effects=(LOOKUP,))
+        refused = resolve_failed(marked.state, REFUSED).state
+        due = QUEUED.put(TransitionState(stage="due"))
+        assert waited(refused, QUIET) == Outcome(due)
 
 
 def test_a_connection_retry_looks_up_unless_a_change_already_waits_to() -> None:
