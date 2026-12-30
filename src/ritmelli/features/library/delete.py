@@ -3,8 +3,8 @@ keeps playing it, or the next deck holds it for a transition, and the file goes 
 the sound lets go of it, unless the record is saved again first or the library of
 v0.7.0 lists the file. The file of a record under analysis waits for the end of the
 analysis first. The record and the entries of its video leave the queue and the
-history; the record stays out of both when it leaves the deck, unless it plays from the
-stream of its video, which then goes to the history. A record off the shelf refuses, and
+history; the record stays out of both when it leaves the deck, unless it plays from
+the stream of its video, which goes to the history. A record off the shelf refuses, and
 so does a delete while the shelf file did not open. As the DELETE /api/library/{iid}
 in `server.py:2090-2099` of `v0.7.0`."""
 

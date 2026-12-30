@@ -40,9 +40,7 @@ def test_a_missing_file_with_a_video_is_measured_by_the_stream_of_the_video() ->
     assert resolved(start, answer) == Outcome(start, effects=(analyze,))
 
 
-def test_a_missing_file_with_a_link_is_measured_by_the_stream_of_the_same_song() -> (
-    None
-):
+def test_a_missing_file_with_a_link_is_measured_by_the_stream_of_that_song() -> None:
     linked = replace(ONE, link="https://example.com/one")
     start = State().put(LibraryState((linked,), analyzing="r1"))
     resolve = Resolve("youtube:https://example.com/one", lane="library.analyze")

@@ -14,13 +14,16 @@ def audio_missing(state: State, event: AudioMissing, /) -> Outcome[Result]:
     gone, transition = f"shelf:{event.of.record}", state[TransitionState]
     match state[QueueState].items:
         case (Entry(transition.qid, ref) as head, *_) if (
-            ref == gone and transition.stage == "finding"
+            ref == gone
+            and transition.stage == "finding"
+            and (streamed := as_stream(state, head))
         ):
-            if streamed := as_stream(state, head):
-                return find_as(state, streamed)
-            if link := link_of(state, ref):
-                asked = Resolve(link, lane="transition.next")
-                return Outcome(state, effects=(asked,))
+            return find_as(state, streamed)
+        case (Entry(transition.qid, ref), *_) if (
+            ref == gone
+            and transition.stage == "finding"
+            and (link := link_of(state, gone))
+        ):
+            return Outcome(state, effects=(Resolve(link, lane="transition.next"),))
         case _:
-            pass
-    return given_up(state, "finding")
+            return given_up(state, "finding")

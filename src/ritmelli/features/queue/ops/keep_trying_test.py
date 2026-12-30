@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_failed_test import MOVED
 from ritmelli.features.queue.on_similar_ordered_after_end_test import entry
@@ -28,6 +29,9 @@ PAUSED = replace(LOADING, status="paused")
 PLACED = Waiting(Track(MINE.ref, "Mine"), 0.0, entry=MINE)
 SOUGHT = PlaybackState(PLACED.track, "loading", anchor=Anchor(0, 30.0), starting=True)
 NEW = {"title": "New"}
+LINKED = Record("r1", "Saved", 200.0, "r1", None, None, "", link="https://a.example/1")
+SHELF = State().put(LibraryState(shelf=(LINKED, replace(LINKED, id="r2"))))
+SECOND = Entry("q6", "shelf:r2", "Second")
 
 
 def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:

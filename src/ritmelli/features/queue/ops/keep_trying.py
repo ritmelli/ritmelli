@@ -3,6 +3,7 @@ from dataclasses import replace
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.ops.link_of import link_of
 from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.play_failed import play_failed
@@ -15,6 +16,9 @@ from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.offline import offline
+from ritmelli.storage.effects import FindAudio
+
+LOOKUP = "queue.saved"
 
 
 def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
@@ -44,6 +48,21 @@ def make_way(state: State, ref: str, /) -> State:
     return left.put(replace(left[PlaybackState], status="ended"))
 
 
+def look_for_file(state: State, gone: str = "", /) -> tuple[FindAudio, ...]:
+    """The song that waits keeps the deck until a saved one with its file is found."""
+    refs = dict.fromkeys(each.ref for each in state[QueueState].items)
+    saved = [ref for ref in refs if ref.startswith("shelf:")]
+    left = saved[saved.index(gone) + 1 :] if gone in saved else saved
+    return tuple(FindAudio(ref[len("shelf:") :], lane=LOOKUP) for ref in left[:1])
+
+
+def play_found(state: State, ref: str, /) -> Outcome[Result]:
+    way, items = make_way(state, ref), state[QueueState].items
+    qid = next((each.qid for each in items if each.ref == ref), "")
+    went = None if way == state else went_on(way, qid)
+    return went or Outcome(state)
+
+
 def _in_queue(state: State, entry: Entry | None, /) -> State:
     if entry is None:
         return state
@@ -53,20 +72,18 @@ def _in_queue(state: State, entry: Entry | None, /) -> State:
 
 
 def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
-    """One whose file is gone needs the internet too: it goes back to the top of the
-    queue, and the next look passes over it."""
-    entry, items = waiting.entry, state[QueueState].items
-    saved = [each.qid for each in items if each.ref.startswith("shelf:")]
-    gone = entry is not None and entry.ref.startswith("shelf:")
-    tried = waiting.tries if gone else 0
-    if len(saved) <= tried or state[PlaybackState].status == "paused":
+    saved = [e for e in state[QueueState].items if e.ref.startswith("shelf:")]
+    if not saved or state[PlaybackState].status == "paused":
         return None
-    return went_on(_in_queue(state, entry), saved[tried], tried + gone)
+    if link_of(state, saved[0].ref):
+        return None
+    return went_on(_in_queue(state, waiting.entry), saved[0].qid)
 
 
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     deck, items = state[PlaybackState], state[QueueState].items
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
+    stays = stays or look_for_file(state)
     if stays or not (items and items[0].similar and (tried := went_on(state))):
         return None
     left = replace(tried.state[QueueState], waiting=replace(waiting, entry=items[0]))
@@ -94,4 +111,5 @@ def _wait(state: State, waiting: Waiting, reason: str, /) -> Outcome[Result]:
     queue = replace(state[QueueState], retrying=None, retries=0, waiting=held)
     kept = state.put(queue).put(replace(deck, error=None, load_sent=False))
     again = Wait(min(FIRST_WAIT * 2**tries, LONGEST_WAIT), lane="deck.load")
-    return Outcome(kept, effects=() if deck.status == "paused" else (again,))
+    asked = (again, *look_for_file(state))
+    return Outcome(kept, effects=() if deck.status == "paused" else asked)

@@ -11,9 +11,9 @@ from ritmelli.sources.offline import offline
 @on(ResolveFailed)
 def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
     items = state[QueueState].items
-    if not items or items[0].qid != state[TransitionState].qid:
-        return given_up(state, "finding")
-    if event.of.ref not in (items[0].ref, link_of(state, items[0].ref)):
+    qid = state[TransitionState].qid
+    asked = [link_of(state, each.ref) or each.ref for each in items[:1]]
+    if asked != [event.of.ref] or items[0].qid != qid:
         return given_up(state, "finding")
     dropped = offline(event.reason)
     return stream_again(state, event) or given_up(state, "finding", again=dropped)

@@ -23,15 +23,13 @@ def test_the_resolved_stream_loads_the_deck_in_the_same_lane() -> None:
     )
 
 
-def test_the_link_of_a_record_plays_it_from_its_second_and_under_its_ref() -> None:
-    done = resolved(State().put(SAVED), Resolved(ASKED, "https://a", "R2"))
-    assert done.state == State().put(replace(SAVED, load_sent=True))
-    assert isinstance(done.reply_on, LoadDeck) and done.reply_on.start == 9.0
-
-
-def test_a_link_that_gives_another_song_leaves_the_record_with_no_audio() -> None:
+def test_the_link_of_a_record_plays_it_under_its_ref_and_never_another_song() -> None:
     state = State().put(SAVED).put(QueueState(retrying="shelf:R2", retries=1))
+    done = resolved(state, Resolved(ASKED, "https://a", "R2"))
+    assert done.state == state.put(replace(SAVED, load_sent=True))
+    assert isinstance(done.reply_on, LoadDeck) and done.reply_on.start == 9.0
     done = resolved(state, Resolved(ASKED, "https://b", "other"))
     assert done.rejected == Rejected("queue.audio_missing", title="Mine")
     assert done.state[PlaybackState].track is None and done.reply_on is None
     assert done.state[QueueState] == QueueState()
+    assert resolved(done.state, Resolved(ASKED, "https://a")).state == done.state

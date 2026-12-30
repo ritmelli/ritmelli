@@ -5,13 +5,8 @@ LINK = "youtube:https://example.com/two"
 
 
 def test_only_the_link_of_a_record_can_give_another_song_than_its_own() -> None:
-    cases = (
-        ("shelf:two", LINK, "other", True),
-        ("shelf:two", LINK, "two", False),
-        ("shelf:two", LINK, None, False),
-        ("shelf:two", "youtube:abcdefghijk", "abcdefghijk", False),
-        (LINK, LINK, "two", False),
-    )
-    for ref, asked, given, another in cases:
-        found = Resolved(Resolve(asked), "https://a", given)
-        assert another_song(ref, found) is another
+    ids = ("other", "two", None)
+    other, *same = [Resolved(Resolve(LINK), "https://a", each) for each in ids]
+    video = Resolved(Resolve("youtube:abcdefghijk"), "https://a", "abcdefghijk")
+    assert another_song("shelf:two", other) and not another_song(LINK, other)
+    assert not any(another_song("shelf:two", each) for each in (*same, video))

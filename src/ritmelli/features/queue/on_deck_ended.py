@@ -1,4 +1,4 @@
-from ritmelli.audio.effects import DeckEnded
+from ritmelli.audio.effects import DeckEnded, LoadDeck
 from ritmelli.features.playback.ops.ended import ended
 from ritmelli.features.playback.ops.rewound import rewound
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -11,7 +11,10 @@ from ritmelli.kernel import Outcome, Result, State, on
 
 @on(DeckEnded)
 def deck_ended(state: State, event: DeckEnded, /) -> Outcome[Result]:
-    if retried := retry(state, event.seconds):
+    load, track = event.of, state[PlaybackState].track
+    file = isinstance(load, LoadDeck) and not load.streaming
+    saved = track is not None and track.ref.startswith("shelf:")
+    if not (file and saved) and (retried := retry(state, event.seconds)):
         return retried
     over = ended(state, event.frame, event.seconds)
     match state[PlaybackState]:
