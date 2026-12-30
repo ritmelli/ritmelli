@@ -34,6 +34,8 @@ BUDS = replace(OPENED, of=replace(w.DEFAULTS, headphones="Buds"), headphones="Bu
 USB = Message(
     "devices.missing_both.used.none", {"name": "Usb"}, '"Usb" and no headphones'
 )
+CAM = {"name": "Cam", "given": "Usb"}
+NO_BUDS = {"name": "Buds"}
 BOTH = ("devices.missing_both", {"name": "Cam", "given": "Buds", "used": USB})
 
 
@@ -87,4 +89,11 @@ def test_an_open_with_a_newer_one_on_its_way_brings_no_message_to_the_deck() -> 
     stays = devices_opened(_moved_twice(missing), OPENED).state
     assert w.said(missing) == w.said(stays) == BOTH
     back = devices_opened(_moved_twice(missing, "Buds", BUDS.of), BUDS).state
-    assert w.said(back) == ("devices.missing_mic", {"name": "Cam", "given": "Usb"})
+    settled = devices_opened(back, BUDS).state
+    again = devices_opened(_moved_twice(settled), OPENED).state
+    assert w.said(back) == w.said(again) == ("devices.missing_mic", CAM)
+    gone = devices_opened(w.LISTED.put(MISSING), replace(RETRIED, mic="Cam")).state
+    away = devices_opened(_moved_twice(gone), OPENED).state
+    assert w.said(gone) == w.said(away) == ("devices.missing_headphones_none", NO_BUDS)
+    here = devices_opened(_moved_twice(gone, "Buds", BUDS.of), BUDS).state
+    assert w.said(here) is None

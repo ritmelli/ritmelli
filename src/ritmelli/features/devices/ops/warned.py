@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.wanted import DEFAULT
 from ritmelli.features.devices.state import DevicesState
@@ -9,16 +11,18 @@ from ritmelli.kernel import Message, State, message
 def warned(
     state: State, mic: str, headphones: str | None, /, *, earlier: bool = False
 ) -> State:
-    """An `earlier` open, with a newer one on its way, puts no new message on the deck.
-    It takes `devices.unopened` off, and brings up to date a device that the deck
-    already says is missing."""
-    said = _missing(state[DevicesState], mic, headphones)
-    error = state[PlaybackState].error
+    """An `earlier` open, with a newer one on its way, adds no device to the ones that
+    the deck says are missing. It brings those up to date or takes them off, and takes
+    `devices.unopened` off."""
+    error, devices = state[PlaybackState].error, state[DevicesState]
     key = "" if error is None else error.key
-    missing = key.startswith("devices.missing_")
-    if earlier and not missing:
-        said = None
-    ours = missing or key.startswith("devices.unopened")
+    if earlier and key != "devices.missing_both":
+        if key != "devices.missing_mic":
+            devices = replace(devices, chosen_mic=DEFAULT)
+        if not key.startswith("devices.missing_headphones"):
+            devices = replace(devices, chosen_headphones=DEFAULT)
+    said = _missing(devices, mic, headphones)
+    ours = key.startswith(("devices.missing_", "devices.unopened"))
     return errored(state, said) if said is not None or ours else state
 
 
