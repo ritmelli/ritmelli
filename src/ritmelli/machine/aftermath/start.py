@@ -44,7 +44,8 @@ class Reading:
     line that a power cut damaged loses only that one. While the file cannot be read, no
     reader runs: with no bookmark it would tell twice or never. What breaks leaves
     one fault until it goes well again. A reader that ends once the app closes leaves no
-    bookmark: the journal can be closed too, and it is better told twice than lost."""
+    bookmark: the journal can be closed too, and it is better told twice than lost. Only
+    one that told nothing leaves one, in a Retry."""
 
     def __init__(self, file: Path, opening: Opening, /) -> None:
         self._file, self._opening = file, opening
@@ -87,6 +88,7 @@ class Reading:
         kept = readers[name](self._opening, self._bookmarks.get(name))
         if isinstance(kept, Retry):
             self._bookmarks[name] = kept.bookmark
+            self._apart("bookmarks", self._save)
             raise kept.error
         self._bookmarks[name] = kept
 
@@ -108,9 +110,9 @@ def _turns(stopped: Event, turn: Callable[[], None], /) -> None:
 
 def start(data_folder: Path, /) -> Callable[[], None]:
     """Gives what stops it."""
-    stopped = Event()
-    opening = Opening(Path(sys.executable).parent, stopped)
-    reading = Reading(data_folder / "logs" / FILE, opening)
+    stopped, logs = Event(), data_folder / "logs"
+    opening = Opening(Path(sys.executable).parent, logs, stopped)
+    reading = Reading(logs / FILE, opening)
     thread = Thread(
         target=_turns, args=(stopped, reading.turn), name="aftermath", daemon=True
     )

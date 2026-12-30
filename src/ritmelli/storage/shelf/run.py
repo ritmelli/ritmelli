@@ -31,7 +31,7 @@ OPTIONAL = dict.fromkeys(("duration", "youtube_id", "thumb", "channel"))
 @dataclass
 class Opened:
     here: Path
-    saves: Saves
+    saves: Saves[object]
     shelf: Shelf
     files: dict[str, str]
     cited: set[str]
@@ -148,7 +148,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     shelf = _shelf(here, _split(f"{LIBRARY}/{OLD}", [*old], notes)[0], notes, unread)
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
-    saves = Saves(here / NAME, None)
+    saves = Saves[object](here / NAME, None)
     undeletable = shelf.blocked or note
     memory[:] = [Opened(here, saves, shelf, files, cited, undeletable, {}, {})]
     saves.kept = tuple(records), {**files}, left(file.STARTS)
@@ -229,7 +229,8 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     now.shelf, data = file.written(now.shelf, rows, now.files, asked, effect.ended)
     now.files |= _files(now.shelf.records)
     gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
-    now.saves.write(data, gets, emit)
+    whole = disk.encoded(data)
+    now.saves.write(lambda: whole, gets, emit)
     for each in copies:
         _try_delete(now, now.here / each.name, None)
 

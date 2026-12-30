@@ -12,14 +12,17 @@ const STAYS = ["Enter", "Shift", "Control", "Alt"];
  * empty by a stream that failed (`queue.play_failed`) or by Next with an empty queue (`stopped_empty`), since autoplay
  * can be waiting to play the next track. A stop clears any error, and with nothing to stop Esc leaves the error on the
  * screen. Space presses instead the button that a Tab gave the focus, as long as the person has done nothing since but
- * press Space or a key of STAYS. `:focus-visible` cannot tell that button from one that a click left with the focus,
- * since any key turns it on. A held Space belongs to `taker`, the element of its first keydown, until that element
- * loses the focus or the mouse or a finger presses anywhere. Until then its repeats and its release ask again, by
- * `takes`: they go on while `browserKeeps` holds, or while nothing else came since that Tab, so not on the button of
- * the queue once Esc has closed it. Space keeps the page from scrolling, also held or while the search is open, but not
- * with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser. For a role that may not send
- * toggle neither key acts on the deck, so a Space meant for something else never pauses the music of everyone. The page
- * still keeps that Space, so it does not press a button that a click left with the focus either.
+ * press Space or a key of STAYS, and no Enter pressed since is still down. `:focus-visible` cannot tell that button
+ * from one that a click left with the focus, since any key turns it on. The first keydown of a Space says whose it is:
+ * of `presser`, the button that a Tab reached, or of `taker`, the element that `browserKeeps` left to the browser. Both
+ * let go of it once that element loses the focus, an Enter goes to a button, or the mouse or a finger presses anywhere,
+ * and `presser` also at the wheel or at another key out of STAYS. `browserKeeps` is asked again for `taker` at each
+ * repeat and at the release, so they do not press the button of the queue once Esc has closed it. A Space of neither,
+ * such as one that plays or pauses, presses no button, also as it is let go. Space keeps the page from scrolling, also
+ * held or while the search is open, but not with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to
+ * the browser. For a role that may not send toggle neither key acts on the deck, so a Space meant for something else
+ * never pauses the music of everyone. The page still keeps that Space, so it does not press a button that a click left
+ * with the focus either.
  * @param {Tools} tools
  * @param {() => void} toggle
  */
@@ -28,22 +31,29 @@ export function pageKeys({ send, mirror }, toggle) {
   /** @type {EventTarget | null} */
   let tabbed = null;
   /** @type {EventTarget | null} */
+  let presser = null;
+  /** @type {EventTarget | null} */
   let taker = null;
+  let entering = false;
   const forget = () => {
-    tabbing = false;
-    tabbed = null;
+    tabbing = entering = false;
+    tabbed = presser = null;
+  };
+  const release = () => {
+    presser = taker = null;
   };
   addEventListener("pointerdown", forget, true);
   addEventListener("wheel", forget, { capture: true, passive: true });
   // On the window, since the Esc that closes the search or a pane of the phone stops at the document.
   addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      entering = true;
+      if (event.target instanceof HTMLButtonElement) release();
+    }
     if (event.code === "Space" || STAYS.includes(event.key)) return;
     forget();
     tabbing = event.key === "Tab";
   }, true);
-  const release = () => {
-    taker = null;
-  };
   addEventListener("pointerdown", release, true);
   document.addEventListener("focusout", release);
   document.addEventListener("focusin", (event) => {
@@ -51,12 +61,15 @@ export function pageKeys({ send, mirror }, toggle) {
     tabbing = false;
   });
   /** @param {EventTarget | null} target */
-  const takes = (target) => target === taker && (target === tabbed || browserKeeps(target));
+  const takes = (target) => target === presser || (target === taker && browserKeeps(target));
   document.addEventListener("keydown", (event) => {
     const space = event.code === "Space";
     const held = event.ctrlKey || event.metaKey || event.altKey;
-    const presses = space && !held && event.target === tabbed;
-    if (space && !event.repeat) taker = presses || browserKeeps(event.target) ? event.target : null;
+    const presses = space && !held && !entering && event.target === tabbed;
+    if (space && !event.repeat) {
+      presser = presses ? event.target : null;
+      taker = browserKeeps(event.target) ? event.target : null;
+    }
     if (space && !held && !takes(event.target)) event.preventDefault();
     if (presses || !mirror.caps.includes("toggle") || !pageKeyActs(event)) return;
     const { playback: deck, queue } = mirror.state;
@@ -71,6 +84,7 @@ export function pageKeys({ send, mirror }, toggle) {
   });
   document.addEventListener("keyup", (event) => {
     if (event.key === "Tab") tabbing = false;
+    if (event.key === "Enter") entering = false;
     if (event.code === "Space" && !takes(event.target)) event.preventDefault();
   });
 }

@@ -25,6 +25,7 @@ from ritmelli.features.queue.on_deck_ended import deck_ended
 from ritmelli.features.queue.on_deck_started import deck_started
 from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_resolved import resolved
+from ritmelli.features.queue.ops.keep_trying_test import SAVED_AND_GONE
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.skip import Skip, Stopped
@@ -284,7 +285,7 @@ def test_a_skip_forgets_a_dropped_stream_and_a_second_one_keeps_what_loads() -> 
     assert _keeps(_next_to(ANOTHER))
     assert _keeps(_next_to(SHELF))
     went = went_on(State().put(QueueState((MINE,))))
-    assert went and _keeps(went.state)
+    assert went and all(map(_keeps, (went.state, *SAVED_AND_GONE)))
     more = first.state.put(replace(left, items=(Entry("q2", "mock:two", "Two"),)))
     assert run(more, Skip()).reply_on == Resolve("mock:two", lane="deck.load")
     alone = replace(queue, items=())
