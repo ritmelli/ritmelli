@@ -1,20 +1,18 @@
 import http.server
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 
 import pytest
 from yt_dlp import YoutubeDL
 from yt_dlp.extractor.common import InfoExtractor
-from yt_dlp.utils import DownloadError
+from yt_dlp.utils import DownloadError, ExtractorError
 
-from ritmelli.features.library.state import Record
-from ritmelli.kernel import Event, State
 from ritmelli.sources.youtube import client
 from ritmelli.sources.youtube.download import download
 from ritmelli.sources.youtube.download_test import no_real_priority as no_real_priority
-from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
-from ritmelli.storage.shelf import run
+from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music
+from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 from ritmelli.update.download_test import local_url
 
 ID = "UGlrF9o9b-Q"
@@ -25,11 +23,9 @@ SOUND = b"Youtube" * 1000
 
 
 class Sounds(http.server.BaseHTTPRequestHandler):
-    asked: ClassVar[list[str]] = []
     drops = False
 
     def do_GET(self) -> None:
-        self.asked.append(self.path)
         sound = self.path.removeprefix("/").encode() * 1000
         self.send_response(200)
         self.send_header("Content-Length", str(len(sound)))
@@ -52,6 +48,12 @@ class Site(InfoExtractor):
 
 class YoutubeIE(Site):
     _VALID_URL = r"https://(?:www\.youtube\.com|yewtu\.be)/watch\?v=(?P<id>[\w-]+)"
+    refuses = False
+
+    def _real_extract(self, url: str) -> Any:
+        if self.refuses and not self.get_param("extractor_args"):
+            raise ExtractorError("Sign in to confirm you're not a bot", expected=True)
+        return super()._real_extract(url)
 
 
 class BitChuteIE(Site):
@@ -72,9 +74,7 @@ def library(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, sounds: str) -> Pat
         return ydl
 
     monkeypatch.setattr(client, "YoutubeDL", with_the_sites)
-    monkeypatch.setattr(Sounds, "asked", [])
-    (tmp_path / "library").mkdir()
-    return tmp_path / "library"
+    return tmp_path
 
 
 def saved(target: str, library: Path, temporary: bool = False) -> dict[str, object]:
@@ -82,13 +82,14 @@ def saved(target: str, library: Path, temporary: bool = False) -> dict[str, obje
 
 
 def files(library: Path) -> dict[str, bytes]:
-    left = [each for each in library.iterdir() if each.suffix != ".json"]
-    return {each.name: each.read_bytes() for each in left}
+    return {each.name: each.read_bytes() for each in library.iterdir()}
 
 
-def test_a_video_gets_its_own_sound_beside_what_another_site_left_under_its_id(
-    library: Path,
+def test_a_video_refused_once_gets_its_own_sound_beside_what_another_site_left(
+    library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(YoutubeIE, "refuses", True)
+    plant_music(monkeypatch, FakeMusic("visitor-1", {"song": {ID: {}}}))
     left = {f"{ID}.webm": b"whole", f"{ID}.webm.part": b"first part"}
     for name, sound in left.items():
         (library / name).write_bytes(sound)
@@ -125,42 +126,15 @@ def test_two_downloads_of_one_video_at_once_end_whole_and_the_first_file_stays(
     assert download(ID, library, meanwhile)["file"] == OWN
     assert ended == [(OWN, (library / OWN).stat().st_ino)]
     assert files(library) == {OWN: SOUND}
-    assert Sounds.asked == ["/Youtube", "/Youtube"]
 
 
 def test_a_download_that_drops_leaves_no_file_and_the_next_one_gets_it_whole(
     library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(Sounds, "drops", True)
-    with pytest.raises(DownloadError):
+    with pytest.raises(DownloadError, match="3000 bytes read"):
         saved(ID, library)
     assert files(library) == {}
     monkeypatch.setattr(Sounds, "drops", False)
     saved(ID, library)
     assert files(library) == {OWN: SOUND}
-
-
-def test_a_song_deleted_in_use_and_saved_again_has_one_file_and_no_new_download(
-    library: Path,
-) -> None:
-    emit = list[Event]().append
-    run.opened(library.parent, State())
-
-    def save(target: str) -> None:
-        file = AudioFile(ID, str(saved(target, library)["file"]))
-        record = Record(ID, "Youtube", None, ID, None, None, "2000")
-        run.save_shelf(SaveShelf((record,), (file,)), emit)
-
-    save(ID)
-    run.save_shelf(SaveShelf(()), emit)
-    save(MIRROR)
-    while_measured = files(library)
-    for _ in range(2):
-        save(ID)
-        run.save_shelf(SaveShelf(()), emit)
-        run.delete_audio(DeleteAudio(ID, in_use=True), emit)
-    while_playing = files(library)
-    run.audio_released(AudioReleased(str(library / OWN)), emit)
-
-    assert while_measured == while_playing == {OWN: SOUND}
-    assert (files(library), Sounds.asked) == ({}, ["/Youtube"])

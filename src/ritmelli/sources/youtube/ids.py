@@ -40,6 +40,6 @@ def id_of(name: str, extractor: str | None, link: str) -> str:
     A video id has no ~, so the whole id never has the form of one."""
     if extractor in NAMED_BY_A_LINK:
         return f"{name}~{hashlib.sha256(link.encode()).hexdigest()[:8]}"
-    if extractor not in (None, YOUTUBE) and VIDEO_ID.match(name):
+    if extractor != YOUTUBE and VIDEO_ID.match(name):
         return f"{name}~{extractor}"
     return name
