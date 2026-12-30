@@ -15,6 +15,7 @@ from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_transition_ended import transition_ended
 from ritmelli.features.transition.on_transition_ended_test import ENDED, MARK
 from ritmelli.features.transition.ops.quiet import quiet
+from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import PrepareAudio
@@ -40,6 +41,7 @@ def test_the_end_of_an_overlap_prepares_the_following_recommendation() -> None:
     queued = PLAYING.put(QueueState(items=(two, SIMILAR))).put(armed)
     state = deck_handed_over(queued, HANDED).state
     assert not next_changed(state, NextChanged()).effects
+    assert not upcoming(state)
     done = transition_ended(state, ENDED)
     assert done.effects == (MARK, PrepareAudio(SIMILAR.ref, TWO.ref))
 
