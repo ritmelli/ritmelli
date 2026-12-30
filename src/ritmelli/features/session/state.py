@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from ritmelli.kernel import Message, Role, shown, slice_
+from ritmelli.kernel import Message, Role, shown, slice_, unseen
 
 Status = Literal["connecting", "on", "lost"]
 
@@ -12,6 +12,7 @@ class Offer:
     place: str | None = None
     by: str | None = None
     error: Message | None = None
+    lookup_id: int = 0
 
 
 @dataclass(frozen=True)
@@ -30,3 +31,4 @@ class SessionState:
     offer: Offer | None = None
     current: Current | None = shown(None, to={Role.PHONE})
     ended: Message | None = None
+    next_lookup_id: int = unseen(1)

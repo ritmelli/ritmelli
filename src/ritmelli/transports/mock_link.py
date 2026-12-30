@@ -1,35 +1,18 @@
-"""The page link of --mock: what a hosted page and the app say to each other. On any
-port, POST link/pass gives {"pass": "mock-1"}, which opens one link/live, a WebSocket
-with one JSON object in each message. The page says {"type": "hello", "protocol": 1,
-"pass": "mock-1"} within HELLO. It hears CAPS, {"type": "status", "is": "on"} and the
-state, and one more state at each change of the app, also when nothing it sees changed.
-The track holds only TRACK, and an item of the queue only ENTRY. Unlike the server of a
-hosted page, it hides no track that may not be from YouTube and no address in a ref.
-The age is how many seconds ago the song, the status or the anchor last changed, or null
-before the first change. A {"type": "beat"} comes every BEAT.
+"""In --mock, POST link/pass gives a single use of link/live on any port.
+A page sends {"type": "hello", "protocol": 1, "pass": "mock-1"} and then its commands,
+as {"type": "command", "id": "7", "name": "skip", "args": {}}. Only it hears the reply.
+It hears caps, status and each state in order. A full outbox disconnects that page.
+A beat comes every BEAT. The age is the seconds since the song, the status or the anchor
+last changed, also across away and back, or null before the first change.
 
-The page asks with {"type": "command", "id": "7", "name": "skip", "args": {}}, and only
-it hears {"type": "reply", "id": "7", "ok": true, "rev": 4, "data": {...}}, or ok false
-and the error of the app, with key, params and text. The link itself refuses a name that
-is not in COMMANDS with the key link.not_allowed, and any other while the status is not
-on, with link.host_away or link.no_session. The text is then the key too, and params is
-{"detail": "no answer"}. While the status is not on, the rev of a refusal is -1.
+The link refuses with link.not_allowed, link.host_away or link.no_session, the key as
+the text and {"detail": "no answer"} as params. Any other error is as the app gave it.
+POST link/api/command/<name>, on any port, plays the other end for every page: away,
+leave, back, or drop, which closes each socket with 1001 and lets a new pass in.
 
-POST link/api/command/<name>, on any port, plays the other end for all of them. After
-away the status is host_away, after leave it is no_session, and no state comes until
-back. drop closes every socket, and a new pass opens the link again.
-
-The server of a hosted page sends a state only when what the page sees changed, so a
-page cannot wait for one with the rev of its reply. Its age can be null again after
-host_away or no_session. It also refuses a command that comes too fast, with
-link.slow_down, and args it does not take, with link.not_allowed. Of data it sends only
-outcome, title and position, and of an error of the app only the key and the title, with
-the text and the detail of a refusal.
-
-The socket closes with 4400 on a hello that is not valid, a message over MAX_BYTES or
-one after the hello that is no command, with 4401 on a wrong or used pass or no hello in
-time, with 4426 on another protocol, and with 1001 on drop or when the app stops, or
-1006 when a state was on its way.
+Unlike the hosted service, the mock keeps all tracks and their original references.
+It never says link.slow_down, cuts nothing from data, and sends a state at each change
+of the app: a page cannot wait for a state with the rev of its reply.
 """
 
 import asyncio
@@ -49,7 +32,9 @@ from ritmelli.kernel import Constant, Message, Role
 from ritmelli.kernel.codec import Json, encode
 from ritmelli.kernel.keeper import Keeper, Reply, Snapshot
 
-HELLO = Constant(5, "s", why="A page says hello as soon as its socket opens.")
+HELLO = Constant(5, "s", why="A page says hello, or answers a close, in far less.")
+STOP = Constant(0.5, "s", why="A page that reads takes the close in far less.")
+BACKLOG = Constant(64, "messages", why="Allow a second of volume changes at 60 Hz.")
 BEAT = Constant(20, "s", why="A page gives up on a socket after 45 s of silence.")
 MAX_BYTES = 4096
 INVALID = 4400
@@ -102,14 +87,29 @@ def _read(message: WSMessage, /) -> Json:
     return said
 
 
+async def _sent(socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
+    due = asyncio.get_running_loop().time() + BEAT
+    with suppress(ConnectionError):
+        while True:
+            try:
+                async with asyncio.timeout_at(due):
+                    text = await outbox.get()
+            except TimeoutError:
+                due += BEAT
+                text = encode({"type": "beat"})
+            if not text:
+                break
+            await socket.send_str(text)
+
+
 class PageLink:
     def __init__(self, keeper: Keeper, /) -> None:
         self._keeper = keeper
         self._loop = asyncio.get_running_loop()
         self._numbers = count(1)
         self._passes: set[str] = set()
-        self._sockets: weakref.WeakSet[web.WebSocketResponse] = weakref.WeakSet()
-        self._senders: dict[Outbox, asyncio.Task[None]] = {}
+        self._pages = weakref.WeakKeyDictionary[web.WebSocketResponse, web.Request]()
+        self._outboxes: dict[Outbox, web.Request] = {}
         self._status = "on"
         self._since: float | None = None
         self._listening = ExitStack()
@@ -131,20 +131,24 @@ class PageLink:
         if _deck(now) != _deck(self._now):
             self._since = self._loop.time()
         self._now = now
-        self._show(self._senders)
+        self._show(self._outboxes)
 
     def _show(self, outboxes: Collection[Outbox], /) -> None:
         if outboxes and self._status == "on":
             age = None if self._since is None else self._loop.time() - self._since
-            text = _state(self._now, age)
-            for outbox in outboxes:
-                outbox.put_nowait(text)
+            self._tell(outboxes, _state(self._now, age))
 
     def _say(self, outboxes: Collection[Outbox], /) -> None:
-        text = encode({"type": "status", "is": self._status})
-        for outbox in outboxes:
-            outbox.put_nowait(text)
+        self._tell(outboxes, encode({"type": "status", "is": self._status}))
         self._show(outboxes)
+
+    def _tell(self, outboxes: Collection[Outbox], text: str, /) -> None:
+        for outbox in outboxes:
+            if page := self._outboxes.get(outbox):
+                if outbox.qsize() < BACKLOG:
+                    outbox.put_nowait(text)
+                elif transport := page.transport:
+                    transport.abort()
 
     async def _give(self, _: web.Request, /) -> web.Response:
         given = f"mock-{next(self._numbers)}"
@@ -152,9 +156,10 @@ class PageLink:
         return web.json_response({"pass": given})
 
     async def _live(self, request: web.Request, /) -> web.WebSocketResponse:
-        socket = web.WebSocketResponse(max_msg_size=0)
+        limit = STOP if self._stopped else HELLO
+        socket = web.WebSocketResponse(timeout=limit, max_msg_size=0)
         await socket.prepare(request)
-        self._sockets.add(socket)
+        self._pages[socket] = request
         await socket.close(code=self._stopped or await self._greeted(socket))
         return socket
 
@@ -180,8 +185,9 @@ class PageLink:
     async def _served(self, socket: web.WebSocketResponse, /) -> int:
         outbox = asyncio.Queue[str]()
         outbox.put_nowait(encode(CAPS))
+        self._outboxes[outbox] = self._pages[socket]
         self._say([outbox])
-        self._senders[outbox] = sender = asyncio.create_task(self._sent(socket, outbox))
+        sender = asyncio.create_task(_sent(socket, outbox))
         try:
             while True:
                 match _read(await socket.receive()):
@@ -195,24 +201,10 @@ class PageLink:
                     case _:
                         break
         finally:
+            del self._outboxes[outbox]
             outbox.put_nowait("")
         await asyncio.wait([sender])
         return INVALID
-
-    async def _sent(self, socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
-        due = self._loop.time() + BEAT
-        with suppress(ConnectionError):
-            while True:
-                try:
-                    async with asyncio.timeout_at(due):
-                        text = await outbox.get()
-                except TimeoutError:
-                    due += BEAT
-                    text = encode({"type": "beat"})
-                if not text:
-                    break
-                await socket.send_str(text)
-        del self._senders[outbox]
 
     def _ask(
         self, outbox: Outbox, id_: str, name: str, args: dict[str, Json], /
@@ -220,13 +212,13 @@ class PageLink:
         if name in COMMANDS and self._status == "on":
             reply = self._keeper.submit(name, args, Role.REMOTE, uuid.uuid4().hex)
             asyncio.wrap_future(reply).add_done_callback(
-                lambda done: outbox.put_nowait(_reply(id_, done.result()))
+                lambda done: self._tell([outbox], _reply(id_, done.result()))
             )
         else:
             rev = self._now.rev if self._status == "on" else -1
             key = f"link.{self._status if name in COMMANDS else 'not_allowed'}"
             error = Message(key, {"detail": "no answer"}, key)
-            outbox.put_nowait(_reply(id_, Reply(rev, None, error)))
+            self._tell([outbox], _reply(id_, Reply(rev, None, error)))
 
     async def _play(self, request: web.Request, /) -> web.Response:
         name = request.match_info["name"]
@@ -234,14 +226,19 @@ class PageLink:
             await self._drop()
         elif STATUS[name] != self._status:
             self._status = STATUS[name]
-            self._say(self._senders)
+            self._say(self._outboxes)
         return web.Response()
-
-    async def _drop(self) -> None:
-        for socket in [*self._sockets]:
-            await socket.close(code=WSCloseCode.GOING_AWAY)
 
     async def _end(self, _: web.Application, /) -> None:
         self._stopped = WSCloseCode.GOING_AWAY
         self._listening.close()
         await self._drop()
+
+    async def _drop(self) -> None:
+        pages = dict(self._pages)
+        gone = WSCloseCode.GOING_AWAY
+        with suppress(TimeoutError):
+            async with asyncio.timeout(STOP):
+                await asyncio.gather(*(s.close(code=gone) for s in pages))
+        for transport in [r.transport for r in pages.values() if r.transport]:
+            transport.abort()

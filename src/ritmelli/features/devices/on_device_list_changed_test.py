@@ -3,6 +3,7 @@ from dataclasses import astuple, replace
 import pytest
 
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
+from ritmelli.features.devices.ops.track_open import OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.sound_device.effects import DeviceListChanged, OpenDevices
@@ -20,7 +21,8 @@ def _listed(chosen: tuple[str, str], listed: DeviceListChanged, tries: int) -> S
     read = listed != NONE_YET
     fields = astuple(listed)
     devices = DevicesState(*chosen, None, None, None, *fields, list_read=read)
-    return State().put(replace(devices, list_reopens=tries))
+    counted = replace(devices, list_reopens=tries, mics_waiting=(OPENING,) * tries)
+    return State().put(counted)
 
 
 @pytest.mark.parametrize(

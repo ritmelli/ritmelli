@@ -21,6 +21,7 @@ from ritmelli.audio.ring import Chain, Lap, Ring
 
 class Fake(Ring):
     def __init__(self, *owners: int) -> None:
+        self.now_ms = lambda: 0
         self.owners = owners
         self.waiting = 0
         self.lost = False
@@ -76,12 +77,18 @@ class Fake(Ring):
         self.after("write")
         return len(block)
 
-    def heartbeat(self, mute: bool) -> None:
+    def heartbeat(self, mute: bool, at: int | None = None) -> None:
         self.calls.append(("heartbeat", mute))
         self.beat.set()
 
     def target(self, value: int) -> None:
         self.calls.append(("target", value))
+
+    def voice_permission(self) -> int:
+        return 0
+
+    def session_voice(self, permission: int) -> None:
+        pass
 
     def shut(self) -> None:
         self.calls.append(("closed", None))
@@ -157,14 +164,14 @@ def test_a_lap_tops_an_empty_ring_up_to_3_blocks_and_stops_past_2_queued() -> No
 def test_a_dry_out_counts_only_for_the_readers_served_the_lap_before() -> None:
     ring = Fake(5)
     bench = Bench(Opener(ring))
-    for now, owners, waiting, level in [
-        (0.0, (5,), 0, 0.1),
-        (0.25, (5,), 0, 0.1),
-        (0.5, (5, 6), 0, 0.1),
-        (0.75, (), 0, 0.1),
-        (1.0, (5, 6), 0, 0.1),
+    for now, owners in [
+        (0.0, (5,)),
+        (0.25, (5,)),
+        (0.5, (5, 6)),
+        (0.75, ()),
+        (1.0, (5, 6)),
     ]:
-        ring.owners, ring.waiting, bench.levels.now["out"] = owners, waiting, level
+        ring.owners, ring.waiting, bench.levels.now["out"] = owners, 0, 0.1
         bench.lap.run(now)
     assert list(bench.events) == [
         ReadersChanged(count=1),

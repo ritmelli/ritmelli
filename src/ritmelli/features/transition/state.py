@@ -12,6 +12,12 @@ class Armed:
     plan: Plan
 
 
+@dataclass(frozen=True)
+class PassedOver:
+    song: str
+    count: int
+
+
 @slice_
 @dataclass(frozen=True)
 class TransitionState:
@@ -23,6 +29,7 @@ class TransitionState:
     qid: str | None = shown(None, to={Role.PHONE})
     armed: Armed | None = None
     burst: Literal["asked", "changed"] | None = None
+    passed: PassedOver | None = None
 
 
 @dataclass(frozen=True)
@@ -31,5 +38,4 @@ class DeckChanged(Event, feature="transition"):
 
 
 @dataclass(frozen=True)
-class NextChanged(Event, feature="transition"):
-    swapped: bool = False
+class NextChanged(Event, feature="transition"): ...
