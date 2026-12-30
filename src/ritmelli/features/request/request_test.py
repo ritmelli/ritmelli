@@ -8,6 +8,7 @@ SHORT = "https://youtu.be/abcdefghijk"
 WATCH = "https://www.youtube.com/watch?v=abcdefghijk"
 MOBILE = "http://m.youtube.com/watch?v=abcdefghijk"
 MUSIC = "https://music.youtube.com/watch?v=abcdefghijk"
+GOOGLE = "https://youtube.googleapis.com/v/abcdefghijk"
 PLAYLIST = "https://www.youtube.com/playlist?list=x"
 LOOKALIKE = "https://youtube.com.example.com/?v=abcdefghijk"
 
@@ -40,8 +41,7 @@ def test_another_searches_eight_over_exact_title_five_and_a_link_only_one() -> N
     only_exact = Request("one", "queue", exact_title=True)
     exact = FindSongs("one", 5, tag="queue exact")
     assert run(State(), only_exact) == waits(exact)
-    other = SearchTracks(WATCH, 1, 0, tag="now")
-    assert run(State(), Request(WATCH, another=True)) == waits(other)
-    titled = SearchTracks(MOBILE, 1, 0, tag="now")
-    assert run(State(), Request(MOBILE, exact_title=True)) == waits(titled)
-    assert run(State(), Request(MUSIC)) == waits(SearchTracks(MUSIC, 1, 0, tag="now"))
+    video = waits(SearchTracks(SHORT, 1, 0, tag="now"))
+    assert run(State(), Request(WATCH, another=True)) == video
+    assert run(State(), Request(MOBILE, exact_title=True)) == video
+    assert run(State(), Request(MUSIC)) == run(State(), Request(GOOGLE)) == video

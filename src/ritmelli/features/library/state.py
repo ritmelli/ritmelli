@@ -88,6 +88,7 @@ class DownloadAsked(Event, feature="library"):
 @dataclass(frozen=True)
 class DownloadsLeft(Event, feature="library"):
     downloads: tuple[DownloadAsked, ...]
+    counted: bool
 
 
 @dataclass(frozen=True)

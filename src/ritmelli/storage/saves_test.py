@@ -101,6 +101,7 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     held: Json = {"version": 1, "records": [row], "imported": [], "downloads": [last]}
     disk.write(tmp_path / SHELF, held)
     load((*FILES,), tmp_path)
+    shelf.count_start((ONE,))
     monkeypatch.setattr(disk, "write_bytes", full)
     turned: list[Event] = []
     for name, value, told in (

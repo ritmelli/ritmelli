@@ -149,7 +149,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     files, cited = _files(shelf.records), _names(old)
     saves = Saves(here / NAME, None)
     memory[:] = [Opened(here, saves, shelf, files, cited, shelf.blocked or note, {})]
-    saves.kept = tuple(records), {**files}, left(file.STARTS)
+    saves.kept = tuple(records), {**files}, left()
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
 
@@ -165,6 +165,17 @@ def left(but: float | None = None, /) -> tuple[DownloadAsked, ...]:
     there are none, since no record could be saved."""
     rows = [row for row in _opened().shelf.downloads if row["starts"] != but]
     return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
+
+
+def count_start(shown: tuple[Record, ...], /) -> None:
+    """Counts this start in each download left, and shown is the shelf as it opened.
+    When the write fails the rows stay as they were, so a later save does not count a
+    start that asked for nothing."""
+    now = _opened()
+    shelf, data = file.counted(now.shelf)
+    disk.write(now.here / NAME, data)
+    now.shelf = shelf
+    now.saves.kept = shown, _files(shelf.records), left(file.STARTS)
 
 
 def _delete(now: Opened, path: Path, /) -> None:

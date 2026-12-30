@@ -3,6 +3,7 @@ import pytest
 from ritmelli.features.queue.ops.video_id import video_id
 
 ID = "dQw4w9_gX-Q"
+PLAYLIST = "videoseries?list=x&v=abcdefghijk"
 
 
 @pytest.mark.parametrize(
@@ -15,6 +16,11 @@ ID = "dQw4w9_gX-Q"
             f"https://m.youtube.com/shorts/{ID}",
             f"https://www.youtube-nocookie.com/embed/{ID}",
             f"https://www.youtubekids.com/watch?v={ID}",
+            f"https://www.youtube.com/watch?rv=abcdefghijk&v={ID}",
+            f"https://www.youtube.com/v/{ID}&hl=en",
+            f"https://www.youtube.com/e/{ID}/",
+            f"https://www.youtube.com/live/{ID}?si=x",
+            f"https://youtube.googleapis.com/v/{ID}?v=abcdefghijk",
         ),
         (
             f"youtube.com?v={ID}",
@@ -27,6 +33,7 @@ ID = "dQw4w9_gX-Q"
             f"見てyoutu.be/{ID}",
             f'<iframe src="https://www.youtube.com/embed/{ID}"></iframe>',
             f"https://www.youtube.com/@channel https://youtu.be/{ID}",
+            f"https://www.youtube.com/embed/{PLAYLIST} https://youtu.be/{ID}",
         ),
     ],
 )
@@ -53,9 +60,15 @@ def test_an_id_and_a_link_of_youtube_give_the_id(given: tuple[str, ...]) -> None
             f"https://example.com#www.youtube.com/embed/{ID}",
         ),
         (
-            f"https://www.youtube.com/live/{ID}",
+            "https://www.youtube.com/@channel/live",
+            f"https://www.youtube.com/redirect?q=https://example.com/v/{ID}",
             f"https://www.youtube.com/@channel https://example.com/?v={ID}",
             "thunderstruck",
+            *(
+                f"https://www.youtube.com/{path}/{player}"
+                for path in ("embed", "v", "e", "live", "shorts")
+                for player in (PLAYLIST, f"live_stream?channel=x&v={ID}")
+            ),
         ),
     ],
 )

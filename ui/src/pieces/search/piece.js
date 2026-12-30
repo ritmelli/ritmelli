@@ -5,7 +5,7 @@ import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
-import { LINK } from "../link.js";
+import { videoIn } from "../link.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
@@ -90,7 +90,7 @@ function told(reply) {
  * @returns {Hit}
  */
 function pasted(link) {
-  const video = LINK.exec(link)?.[1];
+  const video = videoIn(link);
   const thumb = video ? `https://i.ytimg.com/vi/${video}/mqdefault.jpg` : null;
   return { ref: `youtube:${video ?? link}`, title: link, duration: null, channel: null, thumb };
 }
@@ -252,7 +252,7 @@ export function mount(root, { send, mirror, t }) {
 
   /** @param {string} text */
   async function look(text) {
-    const link = PASTED.test(text) ? text : null;
+    const link = PASTED.test(text) || videoIn(text) ? text : null;
     const hits = link ? [pasted(link)] : looked && !looked.link ? looked.hits : [];
     /** @type {Looked} */
     const now = {
@@ -685,7 +685,7 @@ export function mount(root, { send, mirror, t }) {
     clearTimeout(timer);
     showCancel();
     const text = input.value.trim();
-    if (PASTED.test(text)) look(text);
+    if (PASTED.test(text) || videoIn(text)) look(text);
     else if (text.length >= FEWEST) {
       timer = setTimeout(ofPress(() => {
         if (fresh(text)) look(text);

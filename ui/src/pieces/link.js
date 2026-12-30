@@ -1,3 +1,9 @@
-/** Finds the id of the video in a YouTube link, as its first group. The link of another site gives none. */
-export const LINK =
-  /(?:^|\s)(?:[^\s/]*\/\/)?(?=(?:[^\s/?#]*[^\w/?#-])?(?:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#])\S*?(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/i;
+/** One word that is the link of a YouTube video, with the id as its first group: the same as LINK of video_id.py. */
+const LINK =
+  /^(?:[^/]*\/\/)?(?:[^/?#]*[^\w/?#-])?(?=(?:youtube(?:kids|-nocookie|\.googleapis)?\.com|youtu\.be)(?::\d+)?[/?#])(?!.*\/(?:videoseries|live_stream))(?:[^/]+\/(?:v|e|live)\/|.*?(?:\bv=|youtu\.be\/|shorts\/|embed\/))([\w-]{11})/i;
+
+/**
+ * The id of the first YouTube video that a text links to. The link of another site gives none.
+ * @param {string} text
+ */
+export const videoIn = (text) => text.split(/\s+/).map((word) => LINK.exec(word)?.[1]).find(Boolean);
