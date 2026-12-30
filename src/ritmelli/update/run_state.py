@@ -3,9 +3,8 @@
 The next round, the screen and the reopen script of v0.7.0 read it. So the keys and the
 values on disk stay in Portuguese, as v0.7.0 writes them, and a key this code does not
 know stays as it is. The one key v0.7.0 does not write is fault: the error as data, as
-ritmelli.diagnostics describes it. While it is open, the app reads for its journal the
-error, the offer, the setups that started, failed or went in, the time of the last round
-and log.
+ritmelli.diagnostics describes it. The app reads the state for its journal while it is
+open.
 """
 
 import contextlib

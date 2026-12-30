@@ -164,6 +164,9 @@ def test_a_setup_that_ended_without_its_version_is_told_once_and_the_days_go_on(
     assert pc.sees(*pc.round(16, waits)) == []
     assert pc.sees(pc.round(17)[-1]) == []
     assert pc.sees(*pc.refused(18)) == [(5, 3), CHECK, (5, 3)]
+    publish("0.900.12")
+    assert pc.sees(*pc.round(19, waits)) == []
+    assert pc.sees(*pc.refused(20)) == [CHECK, (0, 3)]
 
 
 def test_a_failure_about_a_version_is_past_once_the_app_has_it(

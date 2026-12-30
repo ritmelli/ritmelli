@@ -49,10 +49,10 @@ def newer(version: str, than: str, /) -> bool:
     return [*map(int, first)] > [*map(int, second)]
 
 
-def target(state: Any, /) -> Any:
-    """The version of the last offer, or with none of the last setup that started."""
-    offer = state.get("nova")
-    return offer["versao"] if offer else state.get("versao")
+def wanted(state: Any, /) -> Any:
+    """The new version of the state, or with none the one of the last setup started."""
+    new = state.get("nova")
+    return new["versao"] if new else state.get("versao")
 
 
 def functions(state: Any, /) -> list[str]:
@@ -64,10 +64,10 @@ def functions(state: Any, /) -> list[str]:
 def about_installed(state: Any, version: str, /) -> bool:
     """Whether the version that the error is about is already in the app, as after the
     person ran by hand a setup that Windows refused to start. A download and the start
-    of a setup are about the target, and so is an error with only a text. Any other
-    error, such as one of the check or of the write that puts a new offer in the state,
-    is about no version."""
-    path, about = functions(state), target(state)
+    of a setup are about the wanted version, and so is an error with only a text. Any
+    other error, such as one of the check or of the write that puts a new version in the
+    state, is about no version."""
+    path, about = functions(state), wanted(state)
     downloads = "_download" in path and "write" not in path
     if path and not (downloads or "_install" in path):
         return False
