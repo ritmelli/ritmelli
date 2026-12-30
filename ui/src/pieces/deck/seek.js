@@ -1,4 +1,5 @@
 import { notice } from "../../notice.js";
+import { seen } from "../seen.js";
 import { clock, deckStatus, position } from "./air.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -13,11 +14,11 @@ const KEY_ROOM_S = 0.5;
 /**
  * The bar of the time of the deck and the clock of its elapsed time. The bar follows the second of the deck. A drag
  * moves the clock at once and seeks on release, a key moves it and seeks at once, and both hold the bar until the
- * track, its deckStatus, its starting flag or its anchor changes, or SETTLE_MS after the seek. With no track, or one of
- * unknown length, a change seeks nothing: Chrome gives one to a bar that turns off or hides during a drag, with its
- * value already at 0. A touch takes the thumb only within FINGER_PX of its middle, and the input of a touch elsewhere
- * ends a hold and puts the bar and the clock back on the second of the deck. Call it before the caller subscribes its
- * own draw, and call tick from that draw once the bar has its max.
+ * track, its deckStatus, its starting flag or its anchor changes, or SETTLE_MS after the seek. A change after the hold
+ * ended, or on a bar out of sight, seeks nothing: Chrome gives one to a bar that turns off or hides during a drag. A
+ * touch takes the thumb only within FINGER_PX of its middle, and the input of a touch elsewhere ends a hold and puts
+ * the bar and the clock back on the second of the deck. Call it before the caller subscribes its own draw, and call
+ * tick from that draw once the bar has its max.
  * @param {HTMLInputElement} bar
  * @param {HTMLElement} elapsed
  * @param {Tools} tools
@@ -27,7 +28,7 @@ export function seekBar(bar, elapsed, { send, mirror, t }) {
     const deck = mirror.state.playback;
     return JSON.stringify([deck?.track?.ref, deckStatus(mirror), deck?.starting, deck?.anchor]);
   };
-  let seen = held();
+  let known = held();
   let settle = 0;
   let grabbed = true;
   let dragging = false;
@@ -60,7 +61,7 @@ export function seekBar(bar, elapsed, { send, mirror, t }) {
 
   mirror.subscribe(() => {
     const key = held();
-    if (key !== seen) [seen, dragging] = [key, false];
+    if (key !== known) [known, dragging] = [key, false];
   });
   bar.addEventListener("pointerdown", (event) => {
     grabbed = event.pointerType !== "touch" || near(event.clientX);
@@ -84,8 +85,8 @@ export function seekBar(bar, elapsed, { send, mirror, t }) {
     } else tick();
   });
   bar.addEventListener("change", () => {
-    if (!grabbed) return;
-    if (mirror.state.playback?.track?.duration) send("seek", { seconds: bar.valueAsNumber }).then((reply) => {
+    if (!dragging) return;
+    if (seen(bar)) send("seek", { seconds: bar.valueAsNumber }).then((reply) => {
       if (!reply.ok) notice(reply.error);
     });
     settle = setTimeout(() => {
