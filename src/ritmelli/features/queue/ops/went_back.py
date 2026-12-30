@@ -24,8 +24,8 @@ def went_back(state: State, restart: bool, /) -> Outcome[WentBack]:
         return Outcome(state, rejected=CLOSING)
     last = None if restart else back(state)
     if last is None:
-        state, seek = rewound(state)
-        return Outcome(state, effects=(seek,), result=WentBack("start"))
+        start = rewound(state)
+        return Outcome(start.state, start.effects, result=WentBack("start"))
     state, track = last
     leaving = state[PlaybackState].track
     if leaving is not None and not deleted(state, leaving.ref):
