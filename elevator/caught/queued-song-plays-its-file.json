@@ -11,5 +11,5 @@
     {"file": "src/ritmelli/features/queue/skip_test.py", "rule": "uv run python tools/check_layout.py", "time": "2026-12-30T14:28:31+00:00", "tool": "python tools/check_layout.py"},
     {"file": "src/ritmelli/features/queue/ops/keep_trying_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T16:28:29+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "1d5970d8da0aa100555ff89569ceda919fabda271942a01e572409de8189d527"
+  "fingerprint": "ec9c8776002dce32664337f48a304896af274ddc1f606e52ee6e0c02dbcdd612"
 }
