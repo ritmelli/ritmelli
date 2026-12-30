@@ -114,8 +114,7 @@ def test_a_search_that_outlives_the_close_starts_no_read(now: list[float]) -> No
     assert lookup.thread.is_alive()
     lookup.answered.set()
     lookup.thread.join(5)
-    assert not lookup.thread.is_alive()
-    read.assert_not_called()
+    assert (lookup.thread.is_alive(), mute.shut(7)) == (False, "windows_mute")
 
     def fails(_target: int) -> None:
         mute.closed.set()
@@ -128,6 +127,12 @@ def test_a_search_that_outlives_the_close_starts_no_read(now: list[float]) -> No
     held = mute.read_once(held)
     mute.shut(7)
     assert (mute.read_once(held), mute.shut(7)) == (None, None)
+    mute = WindowsMute(lambda _target: read)
+    mute.shut(7)
+    ends = mock.Mock(side_effect=lambda: mute.closed.set() or 0)
+    with mock.patch.object(windows_mute, "perf_counter_ns", ends):
+        assert mute.read_once((7, read)) is None
+    read.assert_not_called()
 
 
 def test_a_switch_during_lookup_reaches_the_new_reader() -> None:

@@ -19,6 +19,7 @@ def test_a_read_that_comes_later_is_found_as_the_wait_ends_and_then_kept(
     assert mute.shut(9) == "unknown_mic"
     due = now[0] + MUTE_SEARCH_S
     now[0] += 0.99 * MUTE_SEARCH_S
+    assert (mute.shut(7), mute.shut(9)) == ("windows_mute", "unknown_mic")
     held = mute.read_once(held)
     assert (held, mute_of.call_count) == (None, 1)
     now[0] = due

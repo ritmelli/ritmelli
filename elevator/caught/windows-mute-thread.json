@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/raw_mic/windows_mute_search_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T15:08:20+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "e93928a2cc74d252ebfd0c3d33dfe65150fa1e81ea070ac33f9fa103dbafe30b"
+  "fingerprint": "2f835ba4629062b246873a8b7c14dd8a34cc68c310b831a6f32ecc668852eaed"
 }

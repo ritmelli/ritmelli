@@ -57,8 +57,8 @@ class WindowsMute:
         return last.shut
 
     def listen(self) -> Callable[[], None]:
-        """Start one worker and return its close. Wait up to MUTE_HANG_S for a
-        lookup or read already in progress, so the worker can release its reader."""
+        """Start one worker and return its close, which waits up to MUTE_HANG_S for a
+        lookup or a read in progress, so the worker can release its reader."""
         hears = Thread(target=self.keep, daemon=True)
         hears.start()
 
@@ -77,8 +77,9 @@ class WindowsMute:
         return self.closed.is_set() or self._target != target
 
     def read_once(self, held: TargetRead | None) -> TargetRead | None:
-        """Reuse the reader for the same microphone. Discard a lookup if its target
-        is no longer selected when the read is due."""
+        """Reuse the reader for the same microphone. After a turn that gave none, look
+        it up again only MUTE_SEARCH_S later. Discard a lookup if its target is no
+        longer selected, or the worker was closed, when the read is due."""
         target, last = self._target, self._last
         same = last.target == target
         if target == 0 or (

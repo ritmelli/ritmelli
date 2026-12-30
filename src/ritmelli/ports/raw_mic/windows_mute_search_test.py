@@ -20,7 +20,7 @@ def ran(
 
     def wait(span: float) -> bool:
         now[0] += span
-        looks.append(mute.shut(uses[len(looks)]))
+        looks.append(mute.shut(int(str(uses[len(looks)]))))
         return len(looks) == len(uses)
 
     mute = WindowsMute(search)
@@ -40,18 +40,19 @@ def test_the_wait_before_a_new_search_starts_when_the_failed_attempt_ends(
         (slow, "unknown_mic"),
         (mock.Mock(side_effect=OSError("no answer")), "windows_mute"),
         (mock.Mock(return_value=mock.Mock(return_value=None)), "windows_mute"),
+        (mock.Mock(return_value=mock.Mock(side_effect=LookupError)), "windows_mute"),
     ):
-        searches, looks = ran(now, mute_of, [9] * 51)
-        assert searches == [(turn, 9) for turn in (1, 14, 27, 40)]
+        searches, looks = ran(now, mute_of, [263] * 51)
+        assert searches == [(turn, 263) for turn in (1, 14, 27, 40)]
         assert looks == ["windows_mute", *[reason] * 50]
 
 
 def test_a_change_of_microphone_does_not_wait_and_starts_a_wait_of_its_own(
     now: list[float],
 ) -> None:
-    uses = [*[9] * 5, *[7] * 20, *[9] * 4, 0, 0, *[9] * 20]
+    uses = [*[263] * 5, *[7] * 20, *[263] * 4, 0, 0, *[263] * 20]
     searches, looks = ran(now, lambda _target: None, uses)
-    assert searches == [(1, 9), (6, 7), (19, 7), (26, 9), (39, 9)]
+    assert searches == [(1, 263), (6, 7), (19, 7), (26, 263), (39, 263)]
     reasons = ["unknown_mic" if use else None for use in uses]
     reasons[0] = reasons[5] = reasons[25] = "windows_mute"
     assert looks == reasons
