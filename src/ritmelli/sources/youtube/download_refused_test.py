@@ -74,6 +74,11 @@ def test_a_second_failure_ends_the_download_and_not_a_bot_drops_its_visitor(
     def by_request(options: dict[str, Any]) -> object:
         return second if "extractor_args" in options else NOT_A_BOT
 
+    plant_music(monkeypatch, FakeMusic("visitor-1", {}))
+    plant_youtube_dl(monkeypatch, {WATCH: by_request})
+    with pytest.raises(RuntimeError):
+        download(ID, tmp_path, lambda _: None)
+    assert attested.refused() == (left is None)
     plant("attested-1", attested.clock())
     made = plant_youtube_dl(monkeypatch, {WATCH: by_request})
     with pytest.raises(RuntimeError) as failed:

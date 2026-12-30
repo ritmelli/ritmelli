@@ -6,8 +6,9 @@ file, since a child lives at most an hour. A thread attests, since a child answe
 request after the other; one a killed child left running starts again past TIMEOUT.
 Each one that ends tells how, and a child that can start none, with no Edge or no use
 of the file, tells that once. A "not a bot" to the fast stream holds in every child
-until Edge attests a new visitor, or for HOLD. Each refused visitor is an empty file of
-its own, dated by the refusal, so no child writes over what another one saved."""
+until Edge attests a new visitor, or for HOLD. A refusal is an empty file, dated by it:
+each visitor that Edge attested has its own, and those of YouTube Music share one, so no
+child writes over the refusal of another visitor."""
 
 import contextlib
 import hashlib
@@ -80,24 +81,17 @@ def edge() -> Path | None:
     return next((program for program in programs if program.is_file()), None)
 
 
-def _mark(asked: str | None) -> Path:
-    """Each child gets another visitor of YouTube Music: they share the mark of None."""
+def _refusal(asked: str | None) -> Path:
+    """Each child gets another visitor of YouTube Music: they share the file of None."""
     name = "music" if asked is None else hashlib.sha256(asked.encode()).hexdigest()
     return place.with_name(REFUSED) / name
 
 
 def _refusals() -> set[Path]:
     with contextlib.suppress(OSError):
-        marks = list(place.with_name(REFUSED).iterdir())
-        return {mark for mark in marks if abs(clock() - mark.stat().st_mtime) < HOLD}
+        saved = list(place.with_name(REFUSED).iterdir())
+        return {each for each in saved if abs(clock() - each.stat().st_mtime) < HOLD}
     return set()
-
-
-def _drop_refusals(attested: str) -> None:
-    with contextlib.suppress(OSError):
-        for mark in place.with_name(REFUSED).iterdir():
-            if mark != _mark(attested):
-                mark.unlink()
 
 
 def visitor() -> str | None:
@@ -105,7 +99,7 @@ def visitor() -> str | None:
     if isinstance(kept, disk.Unreadable):
         return None
     found, at, _ = kept
-    usable = clock() - at < TRUST and _mark(found) not in _refusals()
+    usable = clock() - at < TRUST and _refusal(found) not in _refusals()
     return found if usable else None
 
 
@@ -114,12 +108,14 @@ def refused() -> bool:
 
 
 def refuse(asked: str | None, trusted: bool) -> bool:
-    """Whether the refusal was saved, for every child to see."""
-    mark, now = _mark(asked if trusted else None), clock()
+    """Whether the refusal was saved, for every child to see. One that is gone before it
+    is dated was saved: only a new visitor drops it."""
+    refusal, now = _refusal(asked if trusted else None), clock()
     try:
-        mark.parent.mkdir(exist_ok=True)
-        mark.touch()
-        os.utime(mark, (now, now))
+        refusal.parent.mkdir(exist_ok=True)
+        with contextlib.suppress(FileNotFoundError):
+            refusal.touch()
+            os.utime(refusal, (now, now))
     except OSError:
         return False
     return True
@@ -174,7 +170,7 @@ def attest(program: Path) -> None:
             found, code = None, "youtube.attest_not_run"
         if found is not None:
             if _write(found, clock(), running=False):
-                _drop_refusals(found)
+                shutil.rmtree(place.with_name(REFUSED), ignore_errors=True)
             else:
                 code = "youtube.attest_file_held"
         elif visitor() is None:
@@ -196,7 +192,7 @@ def refresh() -> None:
     kept = _read()
     if not isinstance(kept, disk.Unreadable):
         found, at, running = kept
-        lasting = found is not None and _mark(found) not in _refusals()
+        lasting = found is not None and _refusal(found) not in _refusals()
         wait = TIMEOUT if running else TRUST if lasting else RETRY
         if clock() - at < wait:
             return

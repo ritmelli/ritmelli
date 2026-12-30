@@ -92,10 +92,6 @@ type Failure = tuple[StreamPath, Exception]
 USUAL = StreamPath(fast=False, attested=False)
 
 
-def fast_first() -> bool:
-    return breaker < TRIP and not attested.refused()
-
-
 def _asks_fast(last: bool, failed: list[Failure]) -> bool:
     """A song asks a refused fast stream once. With `last`, the refusal came before the
     song, and that one request waits for the usual stream to fail."""
@@ -105,8 +101,13 @@ def _asks_fast(last: bool, failed: list[Failure]) -> bool:
 
 
 def _attempt(
-    target: str, audio: str, last: bool, failed: list[Failure]
+    target: str,
+    audio: str,
+    last: bool,
+    failed: list[Failure],
+    gone: Exception | None,
 ) -> tuple[StreamPath, dict[str, str | float | None]]:
+    """`gone` is the video error of the usual stream, which is not asked again."""
     global breaker
     before = breaker
     fast = ""
@@ -127,6 +128,8 @@ def _attempt(
             breaker = 0
             return StreamPath(fast=True, attested=trusted), found
     try:
+        if gone is not None:
+            raise gone
         return USUAL, _stream(target, stream_options(False) | {"format": audio})
     except Exception as error:
         if errors.video_error(fast) and errors.video_error(str(error)):
@@ -154,20 +157,25 @@ def resolve(text: str) -> dict[str, str | float | None]:
     refuses the audio later, to ffmpeg, only that record says how its address came."""
     target = ids.target(text)
     attested.refresh()
-    first = fast_first()
-    last = breaker < TRIP and not first
+    fast_off = breaker >= TRIP
+    last = not fast_off and attested.refused()
     failed: list[Failure] = []
+    gone: Exception | None = None
     for audio in ATTEMPTS:
         if failed:
             sleep(PAUSE)
         try:
-            path, found = _attempt(target, audio, last, failed)
+            path, found = _attempt(target, audio, last, failed, gone)
         except Exception as error:
+            if gone is not None:
+                break
+            fast_left = last and not failed
             failed.append((USUAL, error))
             failures.unexplained(error, "resolve")
-            fast_left = last and len(failed) == 1
-            if errors.video_error(str(error)) and not fast_left:
-                break
+            if errors.video_error(str(error)):
+                if not fast_left:
+                    break
+                gone = error
             client.forget()
         else:
             _tell(failed, recovered=True)
@@ -176,9 +184,9 @@ def resolve(text: str) -> dict[str, str | float | None]:
                 fast=path.fast,
                 attested=path.attested,
                 tries=len(failed) + 1,
-                fast_off=not first,
+                fast_off=fast_off,
                 yt_dlp=failures.VERSION,
             )
             return found
     _tell(failed, recovered=False)
-    raise failed[-1][1]
+    raise gone or failed[-1][1]

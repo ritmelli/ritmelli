@@ -114,7 +114,7 @@ def test_a_refusal_holds_in_every_child_until_edge_attests_a_new_visitor(
     assert address.resolve(VIDEO)["stream"] == FAST["url"]
     third = new_child(monkeypatch, answer, "visitor-3")
     address.resolve(VIDEO)
-    now[0] += 2400
+    now[0] += attested.TRUST
     address.resolve(VIDEO)
     assert (first, second) == (["visitor-1", "usual"], ["usual", "attested-1"])
     assert third == ["attested-1", "visitor-3"]
@@ -208,8 +208,6 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
         assert len(begun) == started + 1
         monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
         begun[-1]()
-    assert attested.visitor() == "attested-1"
-    attested.refuse("attested-0", True)
     assert attested.visitor() == "attested-1"
     now[0] += 2400.0
     assert attested.visitor() is None

@@ -82,7 +82,7 @@ def test_not_a_bot_on_the_fast_stream_is_told_though_the_usual_one_answers(
     assert reasons(recorded) == [
         ("youtube.stream_bot", FAST | {"times": 1, "recovered": True}),
         (GIVEN, USUAL | {"tries": 2, "fast_off": False}),
-        (GIVEN, USUAL | {"tries": 1, "fast_off": True}),
+        (GIVEN, USUAL | {"tries": 1, "fast_off": False}),
     ]
     assert faults(recorded) == []
 
@@ -140,6 +140,13 @@ def test_a_private_video_is_told_on_both_streams_with_no_fault(
         ("youtube.stream_video", FAST | refused),
         ("youtube.stream_video", USUAL | refused),
     ]
+    recorded.clear()
+    attested.refuse("visitor-1", False)
+    plant_music(monkeypatch, FakeMusic("visitor-2", {}))
+    with pytest.raises(RuntimeError):
+        address.resolve(VIDEO)
+    told = [numbers for _, numbers in reasons(recorded)]
+    assert told == [USUAL | refused, FAST | refused]
     assert faults(recorded) == []
 
 

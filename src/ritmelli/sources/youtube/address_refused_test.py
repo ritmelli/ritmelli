@@ -1,4 +1,6 @@
+import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,6 +16,7 @@ from ritmelli.sources.youtube.attested_test import (
     USUAL,
     VIDEO,
     Begun,
+    disk_failed,
     edge_run,
     new_child,
     plant,
@@ -26,16 +29,28 @@ START = 2_000_000_000.0
 def test_a_song_asks_a_refused_fast_stream_once_after_the_usual_one_fails(
     monkeypatch: pytest.MonkeyPatch, slept: list[float]
 ) -> None:
-    answers = iter([NOT_A_BOT, USUAL, FORBIDDEN, FAST, UNAVAILABLE, FAST])
-    visitors = [f"visitor-{n}" for n in range(1, 5)]
-    asked = new_child(monkeypatch, lambda _: next(answers, UNAVAILABLE), *visitors)
-    streams = [address.resolve(VIDEO)["stream"] for _ in range(3)]
+    given = [
+        [("visitor-1", NOT_A_BOT), ("usual", USUAL)],
+        [("usual", FORBIDDEN), ("visitor-2", FAST)],
+        [("usual", UNAVAILABLE), ("visitor-3", FAST)],
+    ]
+    gone = [
+        [("usual", UNAVAILABLE), ("visitor-4", UNAVAILABLE)],
+        [("usual", UNAVAILABLE), ("visitor-5", UNAVAILABLE)],
+        [("usual", UNAVAILABLE), ("visitor-6", NOT_A_BOT)],
+        [("usual", FORBIDDEN), ("visitor-7", FORBIDDEN), ("usual", UNAVAILABLE)],
+    ]
+    requests = [request for song in given + gone for request in song]
+    answers = iter([answer for _, answer in requests])
+    visitors = [f"visitor-{n}" for n in range(1, 8)]
+    asked = new_child(monkeypatch, lambda _: next(answers), *visitors)
+    streams = [address.resolve(VIDEO)["stream"] for _ in given]
     assert streams == [USUAL["url"], FAST["url"], FAST["url"]]
-    with pytest.raises(RuntimeError, match="Video unavailable"):
-        address.resolve(VIDEO)
-    played = ["visitor-1", "usual", "usual", "visitor-2", "usual", "visitor-3"]
-    assert asked == [*played, "usual", "visitor-4", "usual"]
-    assert slept == [1.0, 1.0, 1.0]
+    for _ in gone:
+        with pytest.raises(RuntimeError, match="Video unavailable"):
+            address.resolve(VIDEO)
+    assert asked == [way for way, _ in requests]
+    assert slept == [1.0] * 6
 
 
 def test_a_visitor_attested_during_a_song_that_was_refused_waits_for_the_next_song(
@@ -61,10 +76,10 @@ def test_a_visitor_attested_during_a_song_that_was_refused_waits_for_the_next_so
     assert second == ["usual", "visitor-3", "usual", "usual", "attested-2"]
 
 
-def test_while_youtube_refuses_each_visitor_edge_runs_once_in_ten_minutes(
+def test_while_youtube_refuses_each_visitor_edge_waits_between_two_runs(
     monkeypatch: pytest.MonkeyPatch, attested_apart: Begun
 ) -> None:
-    now, runs = [START], list[int]()
+    now, runs = [START], list[float]()
     monkeypatch.setattr(attested, "clock", lambda: now[0])
     monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
 
@@ -73,7 +88,9 @@ def test_while_youtube_refuses_each_visitor_edge_runs_once_in_ten_minutes(
         return USUAL if asked == "usual" else NOT_A_BOT
 
     asked = new_child(monkeypatch, answer, "visitor-1")
-    for song in (0, 10, 3608, 3620, 3650, 4213, 4214):
+    second = attested.HOLD + 8
+    third = second + 6 + attested.RETRY
+    for song in (0, 10, second, second + 12, second + 42, third - 1, third):
         now[0] = START + song
         assert address.resolve(VIDEO)["stream"] == USUAL["url"]
         for attestation in attested_apart:
@@ -83,12 +100,12 @@ def test_while_youtube_refuses_each_visitor_edge_runs_once_in_ten_minutes(
             monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
             attestation()
         attested_apart.clear()
-    assert runs == [0, 3608, 4214]
+    assert runs == [0, second, third]
     fast = ["visitor-1", "usual", "attested-1", "usual", "usual", "attested-2"]
     assert asked == [*fast, "usual", "usual", "usual", "usual"]
 
 
-def test_no_refusal_undoes_another_one_or_a_new_visitor(
+def test_no_refusal_undoes_another_or_a_new_visitor_and_an_unsaved_one_undoes_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plant("attested-1", attested.clock())
@@ -101,13 +118,26 @@ def test_no_refusal_undoes_another_one_or_a_new_visitor(
     asked = new_child(monkeypatch, streams.__getitem__, "visitor-3")
     assert address.resolve(VIDEO)["stream"] == FAST["url"]
     assert asked == ["usual", "visitor-3"]
-    monkeypatch.setattr(attested, "run", edge_run([], PAGE, PLAYED))
-    attested.attest(PROGRAM)
-    assert (attested.refused(), attested.visitor()) == (True, None)
+    page = PAGE.replace("attested-1", "attested-2")
+    monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
+    with monkeypatch.context() as held:
+        held.setattr(attested.disk, "TRIES", 1)
+        held.setattr(attested.os, "replace", disk_failed)
+        attested.attest(PROGRAM)
+    assert attested.refused()
+    dated = os.utime
+
+    def once_edge_attested(*refusal: Any) -> None:
+        attested.attest(PROGRAM)
+        dated(*refusal)
+
+    monkeypatch.setattr(attested.os, "utime", once_edge_attested)
+    assert attested.refuse("visitor-3", False)
+    assert (attested.refused(), attested.visitor()) == (False, "attested-2")
 
 
 def test_a_refusal_keeps_the_count_of_the_other_failures(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, slept: list[float]
 ) -> None:
     fast = iter([FORBIDDEN, NOT_A_BOT, FORBIDDEN])
     usual = iter([USUAL] * 4)
@@ -121,13 +151,15 @@ def test_a_refusal_keeps_the_count_of_the_other_failures(
     plant("attested-1", attested.clock())
     for _ in range(2):
         address.resolve(VIDEO)
+    plant(None, 0.0)
     with pytest.raises(RuntimeError, match="Video unavailable"):
         address.resolve(VIDEO)
     refused = ["visitor-1", "usual", "visitor-1", "usual"]
     assert asked == [*refused, "attested-1", "usual", "usual", "usual"]
+    assert (attested.refused(), slept) == (True, [])
 
 
-def test_with_no_edge_a_refusal_holds_an_hour_and_an_unsaved_one_in_its_child(
+def test_with_no_edge_a_refusal_ends_with_time_and_an_unsaved_one_stays_in_its_child(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, slept: list[float]
 ) -> None:
     now = [START]
