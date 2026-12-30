@@ -23,9 +23,10 @@ type Stuck = tuple[asyncio.Task[After], Voice, asyncio.Transport]
 
 
 async def halted(voice: Voice, left: int) -> None:
-    while len(voice.left) > left:
-        await asyncio.sleep(0)
-    await asyncio.sleep(0.02)
+    async with asyncio.timeout(5):
+        while len(voice.left) > left:
+            await asyncio.sleep(0)
+        await asyncio.sleep(0.02)
     assert len(voice.left) == left
 
 
@@ -79,12 +80,12 @@ def test_a_stalled_link_ends_when_the_relay_stays_silent_or_on_a_cancel() -> Non
 
 
 def test_a_cancel_around_the_answer_to_a_ping_asks_for_no_more_sound() -> None:
-    async def seen(ws: Writer, data: bytes, opcode: int, compress: int = 0) -> None:
+    async def noted(ws: Writer, data: bytes, opcode: int, compress: int = 0) -> None:
         if ws.use_mask and data == b"heard":
             pinged.append(ws)
         await send(ws, data, opcode, compress)
 
-    @patch.object(Writer, "send_frame", seen)
+    @patch.object(Writer, "send_frame", noted)
     async def said(link: AudioLink, relay: Slow) -> None:
         for answer, passes, cancels in product((b"", HEARD), range(6), (1, 9)):
             relay.reads.clear()
