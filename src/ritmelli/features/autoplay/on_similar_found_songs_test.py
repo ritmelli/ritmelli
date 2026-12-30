@@ -41,7 +41,9 @@ LYRICS = _video("lyricaa0001", "Aa - Bb (Lyrics)", "Words")
 def test_the_radio_leaves_out_the_song_on_the_deck_by_its_artist_and_title() -> None:
     deck = Track("youtube:seed0000000", "Aa Bb - Cc (Official Video)", 200.0, "Aa Bb")
     start = State().put(PlaybackState(deck, "playing"))
-    radio = (_video("songcc00001", "Cc", "Aa Bb"), OTHER)
+    channels = ("Aa Bb", "Dd, Aa Bb", "Aa Bb - Topic")
+    copies = (_video(f"songcc0000{n}", "Cc", c) for n, c in enumerate(channels))
+    radio = (*copies, OTHER)
     done = similar_found(start, SimilarFound(ASKED, radio))
     assert _queued(done.state) == [OTHER.hit.ref]
 

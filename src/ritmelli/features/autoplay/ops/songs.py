@@ -39,11 +39,9 @@ def song(title: str, /) -> str:
 
 
 def songs(item: Entry | Track, /) -> tuple[str, ...]:
-    titles = (
-        (item.title, f"{item.channel} - {item.title}")
-        if item.channel
-        else (item.title,)
-    )
+    channel = (item.channel or "").removesuffix(" - Topic")
+    artists = dict.fromkeys((channel, *channel.split(", ")))
+    titles = (item.title, *(f"{each} - {item.title}" for each in artists if each))
     return tuple(key for key in map(song, titles) if key)
 
 

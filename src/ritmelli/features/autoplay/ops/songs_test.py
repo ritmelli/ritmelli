@@ -14,9 +14,10 @@ KEYS = (
     (f"{BRACKETS} {WORDS}", None, ("aa bb dd gg jj ll",)),
     (PARTS, "Ii", ("aa bb cc dd ee ff gg hh jj", "aa bb cc dd ee ff gg hh ii jj")),
     ("Bb", "Éa", ("bb ea",)),
+    ("Cc Dd", "Aa, Bb - Topic", ("cc dd", "aa bb cc dd", "aa cc dd", "bb cc dd")),
 )
 
 
-def test_the_song_keys_of_a_title_and_of_its_channel_as_v070_made_them() -> None:
+def test_the_song_keys_of_a_title_and_of_each_artist_of_its_channel() -> None:
     for title, channel, keys in KEYS:
         assert songs(Entry("q1", "mock:one", title, channel=channel)) == keys, title
