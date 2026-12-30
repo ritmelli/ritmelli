@@ -47,7 +47,7 @@ uv run pyright --warnings
 uv run lint-imports
 uv run python tools/check_layout.py
 uv run python tools/lint/run.py
-uv run pytest
+uv run pytest -n4
 uv run python tools/ui.py
 uv run python tools/proof/prove.py
 ```

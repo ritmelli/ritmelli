@@ -3,6 +3,7 @@ import threading
 import time
 from collections.abc import Iterator
 from typing import Any
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -97,3 +98,31 @@ def test_close_waits_for_a_child_that_is_being_opened_and_ends_it_too(
     children.close()
     warming.join()
     assert [each.wait(1.0) is None for each in opened] == [False]
+
+
+@pytest.mark.timeout(10)
+def test_a_moving_limit_expires(monkeypatch: pytest.MonkeyPatch) -> None:
+    plant_child(monkeypatch)
+    opened, told = list[tuple[float | None, Child, Mock]](), list[object]()
+
+    def start(*asked: Any) -> Child:
+        child = open_child(*asked)
+        monkeypatch.setattr(child, "wait", wait := Mock(wraps=child.wait))
+        opened.append((asked[-1], child, wait))
+        return child
+
+    hung, ended = iter([0.1, 0.2, 0.0, 60.0]), iter([60.0, 0.0])
+    broken = Mock(return_value=Child(Mock(poll=Mock(return_value=70))))
+    for op, left in (("hang", hung), ("late", ended), ("broken", iter([0.0]))):
+        monkeypatch.setattr(children, "open_child", broken if op == "broken" else start)
+        before = set(threading.enumerate())
+        children.once("fake", {"op": op}, left.__next__, told.append, told.append)
+        started = set(threading.enumerate()) - before
+        assert all(thread.daemon for thread in started)
+        for thread in started:
+            thread.join(5.0)
+    broken.call_args.args[1](None)
+    assert list(map(type, told)) == [children.SourceLate, *[children.SourceGone] * 2]
+    assert (list(hung), list(ended)) == ([60.0], [0.0])
+    ends = [(limit, child.cause, wait.mock_calls) for limit, child, wait in opened]
+    assert ends == [(None, "late", [call(0.1), call(0.2)]), (None, None, [call(60.0)])]

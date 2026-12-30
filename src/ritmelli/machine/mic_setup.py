@@ -12,7 +12,8 @@ from ritmelli import diagnostics
 from ritmelli.diagnostics.calls import Record
 from ritmelli.machine import filter_dll, mic_check, mic_slots, protected_folder, tasks
 from ritmelli.machine.build import build
-from ritmelli.machine.installed import MIC_ACTIONS, MIC_MODE, MIC_TASK
+from ritmelli.machine.installed import FILTER_DLL, MIC_ACTIONS, MIC_MODE, MIC_TASK
+from ritmelli.storage import disk
 
 RESULT = "result.json"
 
@@ -39,7 +40,7 @@ def devices_of(names: Sequence[str]) -> list[str]:
 
 
 def _folder() -> Path:
-    return Path(sys.executable).with_name("microfone")
+    return (Path(sys.executable).parent / FILTER_DLL).parent
 
 
 def _put_on_all(
@@ -47,7 +48,7 @@ def _put_on_all(
 ) -> mic_check.Report | None:
     """The error of each microphone that refuses the filter goes in refused, and a check
     that ended goes in done. The caller still has both when this raises."""
-    dll = Path(sys.executable).parent / "_internal" / "microfone" / "micfx.dll"
+    dll = Path(sys.executable).parent / "_internal" / FILTER_DLL
     replaced = filter_dll.place(str(dll), str(_folder()))
     changed = False
     failures: list[str] = []
@@ -74,8 +75,8 @@ def _save_result(result: Record) -> None:
     folder first. A result that cannot be saved does not stop the mic setup."""
     with contextlib.suppress(Exception):
         if built := build():
-            _folder().mkdir(exist_ok=True)
-            _write(str(_folder() / RESULT), {"version": built.version, **result})
+            data = json.dumps({"version": built.version, **result}).encode()
+            disk.write_bytes(_folder() / RESULT, data)
 
 
 def _outcome(
