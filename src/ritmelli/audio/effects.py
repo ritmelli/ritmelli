@@ -135,9 +135,9 @@ class PositionRead(Event):
 
 @dataclass(frozen=True)
 class RepeatDeck(Effect):
-    """On, the track on the deck plays again from 0 at each end that comes, with no
-    gap, as the sound thread decides. Turned on at the end, it plays nothing: send
-    SeekDeck(0.0) too."""
+    """On, the track on the deck plays again from 0 at each end that comes, but a cut
+    before `retry_before`, with no gap, as the sound thread decides. Turned on at the
+    end, it plays nothing: send SeekDeck(0.0) too."""
 
     on: bool
 
@@ -168,10 +168,10 @@ class SwapStream(Effect):
 
 @dataclass(frozen=True)
 class DeckEnded(Event, feature="queue"):
-    """The track that the LoadDeck in `of` put on the deck ended, repeat off, at
-    `frame` of the sound and second `seconds`. `of` stays that LoadDeck after a
-    SeekDeck: two DeckEnded with one `of` are two ends, as a SeekDeck at the end
-    plays it again. After an AdoptDeck, `of` is the AdoptDeck."""
+    """The track that the LoadDeck in `of` put on the deck ended, with repeat off or
+    cut before `retry_before`, at `frame` of the sound and second `seconds`. `of` stays
+    that LoadDeck after a SeekDeck: two DeckEnded with one `of` are two ends, as a
+    SeekDeck at the end plays it again. After an AdoptDeck, `of` is the AdoptDeck."""
 
     of: LoadDeck | AdoptDeck
     frame: int

@@ -8,6 +8,7 @@ from ritmelli.audio.a_to_b_test import Polls, Told, next_track, rigged
 from ritmelli.audio.feeder import Feed
 from ritmelli.audio.feeder_test import Tape, music
 from ritmelli.audio.growing import Growing
+from ritmelli.audio.loudness.meter_test import tone
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound_reason_test import named
 from ritmelli.audio.transition.planner import Planned
@@ -76,7 +77,7 @@ def test_a_whole_file_that_ends_early_mixes_and_a_next_track_cut_as_it_waits_doe
 ) -> None:
     advance, told = a_to_b_test.manual_playback(monkeypatch), Told()
     polls, a = Polls(monkeypatch, told), Tape(music(*[0.25] * 60), None)
-    b, c = Tape(music(*[0.25] * 150), error), Tape(music(*[0.25] * 100), None)
+    b, c = Tape(tone(1.5, 0.5), error), Tape(music(*[0.25] * 100), None)
     tapes = {"a.webm": Tape(music(0.25), None), whole: a, cut: b, "c": c}
     with rigged(text, told, named(tapes), advance=advance) as (sound, _):
         sound.feed(0, Feed(3, whole, 60, False, False, retry_before=165))
@@ -94,3 +95,4 @@ def test_a_whole_file_that_ends_early_mixes_and_a_next_track_cut_as_it_waits_doe
         assert told.wait(messages.Ended)[0].seconds == 1.5
         sound.drop()
     assert told.of(Planned) == [planned]
+    assert [m.whole for m in told.of(messages.Measured)] == [False] * (error is None)

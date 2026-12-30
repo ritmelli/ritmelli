@@ -434,7 +434,7 @@ class Feeder:
         if self._wants(feed):
             if whole and reading.feed.keep_waveform and frames and not live:
                 self._waves.finish(key)
-            reading.measuring.stop(whole)
+            reading.measuring.stop(whole and not reading.dropped)
         reading.ended = True
         self._until(feed, partial(self._drained, reading))
         return frames, reason

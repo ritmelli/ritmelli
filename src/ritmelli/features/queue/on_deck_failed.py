@@ -1,10 +1,14 @@
 from dataclasses import replace
 
 from ritmelli.audio.effects import DeckFailed
+from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.stream_failed import stream_failed
+from ritmelli.features.queue.state import QueueState
+from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import Resolve
+from ritmelli.sources.offline import offline
 
 
 @on(DeckFailed)
@@ -17,4 +21,18 @@ def deck_failed(state: State, event: DeckFailed, /) -> Outcome[Result]:
                 track.ref, similar=True, stream_error=event.reason, lane="deck.load"
             )
             return Outcome(state.put(replace(deck, load_sent=False)), reply_on=backup)
-    return stream_failed(state, event.reason, None)
+    over = _started_over(state, event.reason)
+    return over or stream_failed(state, event.reason, None)
+
+
+def _started_over(state: State, reason: str, /) -> Outcome[Result] | None:
+    deck, queue = state[PlaybackState], state[QueueState]
+    track, at = deck.track, deck.anchor
+    past_the_sound = at and at.seconds and queue.retrying and not offline(reason)
+    if track is None or not (deck.repeat and past_the_sound):
+        return None
+    loaded, resolve = load(state, track, 0.0, True)
+    over = replace(loaded[PlaybackState], status=deck.status, error=deck.error)
+    kept = replace(loaded[QueueState], retrying=queue.retrying, retries=queue.retries)
+    changed = (DeckChanged(moved=True),)
+    return Outcome(loaded.put(over).put(kept), effects=(resolve,), events=changed)

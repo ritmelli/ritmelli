@@ -79,8 +79,7 @@ def test_a_next_live_link_goes_on_air_with_the_video_of_its_stream() -> None:
 
 def test_a_next_pasted_link_takes_the_title_channel_and_length_of_its_stream() -> None:
     pasted, after = Entry("q2", LINK, URL), Entry("q3", "youtube:abcdefghijk", "Four")
-    queue = QueueState(items=(pasted, after), retrying=LINK, retries=2)
-    state = State().put(queue).put(FINDING)
+    state = State().put(QueueState(items=(pasted, after), retries=2)).put(FINDING)
     found = Resolved(FOUND.of, "memory:three", None, 213.0, "Three", "Artist")
     told = Entry("q2", LINK, "Three", 213.0, "Artist")
     prepared = resolved(state, found)
