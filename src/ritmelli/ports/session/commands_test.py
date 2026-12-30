@@ -192,7 +192,7 @@ class Session:
     async def closes(self) -> None:
         closing = asyncio.create_task(self.commands.close())
         await asyncio.sleep(0)
-        for each in (BROKEN[0], SKIP):
+        for each in (BROKEN[0], SKIP, *(SKIP | {"id": id_} for id_ in self.replied)):
             self.commands.take(each)
         await closing
         assert len(asyncio.all_tasks()) == 1, f"{self.steps[0]}: {self.steps[-5:]}"
