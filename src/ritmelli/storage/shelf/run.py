@@ -170,7 +170,10 @@ def left(but: float | None = None, /) -> tuple[DownloadAsked, ...]:
     """The downloads that the last runs did not end. While the shelf file does not open
     there are none, since no record could be saved."""
     rows = [row for row in _opened().shelf.downloads if row["starts"] != but]
-    return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
+    return tuple(
+        DownloadAsked(str(row["ref"]), str(row["label"]), row.get("save") is True)
+        for row in rows
+    )
 
 
 def count_start(shown: tuple[Record, ...], /) -> None:
