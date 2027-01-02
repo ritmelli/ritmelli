@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import name_a_report_leaves_out as rule
-import pytest
 from name_a_report_leaves_out_test import hits
 
 CONSTANTS = """\
@@ -28,6 +27,10 @@ class Planted:
 
 MODES = {"planted": "planted"}
 """
+TYPED = """\
+PLACES: list[Literal["typed"]] = ["planted"]
+PLACES_OF_ANOTHER = ["other"]
+"""
 ERRORS = """\
 class Planted(Exception): ...
 class Setup(NamedTuple): ...
@@ -52,16 +55,10 @@ def test_a_thread_with_none_for_a_name_takes_the_one_of_its_method() -> None:
     assert hits("src/ritmelli/app.py", source) == found
 
 
-@pytest.mark.parametrize("where", rule.LISTS)
-def test_a_list_with_a_type_gives_the_names_of_its_value_alone(
-    where: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    name, file = where.split(" of ")
-    path = tmp_path / "src/ritmelli" / file
-    path.parent.mkdir(parents=True)
-    path.write_text(f"{name}: list[Literal['typed']] = ['planted']\n", "utf-8")
-    monkeypatch.setattr(rule, "ROOT", tmp_path)
-    assert rule.listed(where) == {"", "planted"}
+def test_a_list_with_a_type_gives_the_names_of_its_value_alone(tmp_path: Path) -> None:
+    path = tmp_path / "lists.py"
+    path.write_text(TYPED, "utf-8")
+    assert rule.listed(f"PLACES of {path}") == {"", "planted"}
 
 
 def test_an_error_counts_only_in_a_module_that_runs_in_a_child() -> None:
