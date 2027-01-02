@@ -26,6 +26,7 @@ from ritmelli.features.library.state import CoversDue, DownloadsLeft, LibrarySta
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.session.state import SessionState
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
@@ -39,11 +40,14 @@ from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.aftermath import start as aftermath
+from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.machine.single_instance import INSTANCE
 from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
+from ritmelli.ports.invite.run import RELAY
 from ritmelli.ports.network.run import HomeAdapter, home_adapters
+from ritmelli.ports.session import run as session
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.voice_changer import run as voice_changer
@@ -184,6 +188,16 @@ def remote_token(data_folder: Path, /) -> str:
     return token
 
 
+def app_version() -> str:
+    """The version a session says this app has. A file of the build that cannot be read
+    does not stop the start: the journal already has that fault."""
+    try:
+        built = build()
+    except (OSError, ValueError):
+        return "unknown"
+    return built.version if built else "source"
+
+
 def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
     """Starts the sources, and gives the keeper with the state the app opens with and
     the setup of the sound."""
@@ -263,6 +277,10 @@ def served(port: int, invite: str | None = None, /) -> Served:
         flush=True,
     )
     post_downloads_left(keeper)
+    session.prepare(
+        session.Setup(RELAY, app_version(), given, token, str(setup.layout.parent)),
+        lambda: keeper.snapshot().state[SessionState].ready,
+    )
     keeper.start()
     gc.freeze()
     stop_aftermath = aftermath.start(data_folder)
@@ -274,6 +292,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     stop_stall_watch = stall_watch.start(loop)
 
     def close() -> None:
+        session.stop()
         if not keeper.snapshot().state[WindowState].closing:
             keeper.submit("shutdown", {}, Role.PC, "").result()
         loop.call_soon_threadsafe(closing.set_result, None)
