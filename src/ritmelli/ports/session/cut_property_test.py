@@ -80,7 +80,8 @@ def draws(draw: random.Random, letters: int) -> Draws:
 
 
 def song[Song: (Track, Entry)](kind: type[Song], by_type: Draws) -> Song:
-    return kind(**{each.name: by_type[each.type]() for each in fields(kind)})
+    known = [each for each in fields(kind) if each.type in by_type]
+    return kind(**{each.name: by_type[each.type]() for each in known})
 
 
 def beside_the_songs(draw: random.Random) -> Snapshot:
