@@ -12,9 +12,9 @@ from aiohttp.http import WebSocketWriter as Writer
 
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.session import relay_test
-from ritmelli.ports.session.audio_link_test import frozen, later
+from ritmelli.ports.session.audio_link_test import frozen, later, write
 from ritmelli.ports.session.cut import TEXT_MESSAGE_BYTES
-from ritmelli.ports.session.from_server import Welcome
+from ritmelli.ports.session.from_server import CLOSED_AS, Welcome
 from ritmelli.ports.session.from_server_test import LATER, LATER_END, WELCOME
 from ritmelli.ports.session.link import HEARTBEAT_S, Link
 from ritmelli.ports.session.outbound import Outbound
@@ -22,7 +22,6 @@ from ritmelli.ports.session.outbound_test import TLS
 from ritmelli.ports.session.relay_test import CAPS, FROM_PC, HELLO, LIMITS, Held, Relay
 
 type Dial = Callable[[], Link]
-STOP = FROM_PC["the person pressed stop"]
 
 
 @pytest.fixture(autouse=True)
@@ -70,6 +69,12 @@ async def greeted(relay: ByHand) -> Held:
     return held
 
 
+async def cut_off(ws: Writer, *sent: Any, **how: Any) -> None:
+    while not ws.transport.is_closing():
+        await asyncio.sleep(0)
+    await write(ws, *sent, **how)
+
+
 async def lasts(task: asyncio.Task[Any], *waits: float) -> None:
     for seconds in (0, *waits):
         assert not task.done()
@@ -96,7 +101,7 @@ def test_a_session_talks_and_comes_back(caplog: pytest.LogCaptureFixture) -> Non
         with pytest.raises(ConnectionError, match="dropped"):
             await anext(messages)
         second = await (link := dial()).open(invite=None, resume=first.resume)
-        longest = text(int(TEXT_MESSAGE_BYTES))
+        longest = json.loads(text(int(TEXT_MESSAGE_BYTES)))
         talk = [m for m in FROM_PC.values() if m["type"] not in ("hello", "end")]
         for each in (*talk, longest):
             await link.say(each)
@@ -112,7 +117,7 @@ def test_a_session_talks_and_comes_back(caplog: pytest.LogCaptureFixture) -> Non
         assert [await anext(messages) for _ in "12"] == [json.loads(full)] * 2
         await link.end("host_ended")
         again = relay_test.AGAIN | {"resume": first.resume}
-        talk = [HELLO, CAPS, again, *talk, json.loads(longest), STOP]
+        talk = [HELLO, CAPS, again, *talk, longest, FROM_PC["the person pressed stop"]]
         assert (relay.messages, socket.close_code, socket.compress) == (talk, 1000, 15)
         assert [each.path_qs for each in relay.requests] == [relay_test.LINK] * 2
         secrets = HELLO["invite"], first.resume, second.resume
@@ -125,13 +130,12 @@ def test_a_session_talks_and_comes_back(caplog: pytest.LogCaptureFixture) -> Non
 
 def test_a_slow_relay_is_waited_for_and_a_silent_one_is_given_up() -> None:
     async def said(relay: ByHand, dial: Dial) -> None:
-        opening = opened(link := dial())
+        first = opened(link := dial())
         await asyncio.sleep(0)
         await later(9.5)
         socket, _ = await greeted(relay)
         await later(9.5)
-        await asyncio.gather(*map(socket.send_json, (LATER["message"], WELCOME)))
-        await opening
+        await asyncio.gather(first, *map(socket.send_json, (LATER["message"], WELCOME)))
         reading = asyncio.create_task(anext(link.messages()))
         await lasts(reading, 9, 2, 4.5, 0.6)
         unwelcomed = opened(dial())
@@ -175,8 +179,7 @@ def test_a_close_says_no_end_and_neither_does_a_stop_before_the_caps() -> None:
 
 def test_a_cancel_takes_along_neither_the_end_nor_what_others_say() -> None:
     async def said(relay: ByHand, dial: Dial) -> None:
-        was = Writer.send_frame
-        with patch.object(Writer, "send_frame", autospec=True, side_effect=was) as sent:
+        with patch.object(Writer, "send_frame", autospec=True, wraps=write) as sent:
             opening = opened(link := dial())
             socket, _ = await greeted(relay)
         await socket.send_json(WELCOME)
@@ -194,10 +197,9 @@ def test_a_cancel_takes_along_neither_the_end_nor_what_others_say() -> None:
             gone.cancel()
             ending.cancel()
             await socket.send_json(LATER["message"])
-            await asyncio.wait((gone, reading))
-            assert isinstance(reading.exception(), ConnectionError)
-            with pytest.raises(ConnectionError):
-                await link.say(CAPS)
+            await asyncio.wait((gone,))
+            over = await asyncio.gather(reading, link.say(CAPS), return_exceptions=True)
+            assert [*map(type, over)] == [ConnectionError] * 2
             heard = [(await socket.receive()).data for _ in "12"]
             assert heard == [long, json.dumps(FROM_PC["the app closed"])]
             await lasts(ending, 0.6, 0.6, 0.6)
@@ -212,13 +214,15 @@ def test_the_relay_ends_the_session_or_only_drops_the_link() -> None:
     async def said(relay: ByHand, dial: Dial) -> None:
         for mode, (last, why, code) in product(("dial", "open", "read", "say"), ways):
             relay.first = framed(9, b"") + last if mode == "dial" else b""
-            waiting: asyncio.Task[object] = opened(link := dial())
-            socket, transport = await greeted(relay)
+            waiting: Awaitable[object] = opened(link := dial())
+            with patch.object(Writer, "send_frame", cut_off if relay.first else write):
+                socket, transport = await greeted(relay)
             if mode in ("read", "say"):
                 await socket.send_json(WELCOME)
                 await waiting
-            if mode == "read":
-                waiting = asyncio.create_task(anext(link.messages()))
+                waiting = anext(link.messages())
+            if up := mode in ("open", "read"):
+                waiting = asyncio.ensure_future(waiting)
             if mode != "dial":
                 transport.write(framed(9, b"") + last)
             if mode == "say":
@@ -227,20 +231,16 @@ def test_the_relay_ends_the_session_or_only_drops_the_link() -> None:
                 while True:
                     await asyncio.sleep(0)
                     await link.say(CAPS)
-            assert waiting.done() or mode == "dial"
-            if mode == "say":
-                waiting = asyncio.create_task(anext(link.messages()))
+            assert not up or (asyncio.isfuture(waiting) and waiting.done())
             [error] = await asyncio.gather(waiting, return_exceptions=True)
             assert getattr(error, "reason", type(error)) == (why or ConnectionError)
             ending = asyncio.create_task(link.end("host_ended"))
-            up = mode in ("open", "read")
             while up and (heard := (await socket.receive()).data) != code:
                 assert heard == json.dumps(CAPS)
             await ending
 
     ends = [m for m in relay_test.FROM_SERVER.values() if m["type"] == "end"]
-    closes = dict.fromkeys((1002, 1007, 1009, 4400), "refused")
-    closes |= {4401: "expired", 4426: "outdated", 1000: None, 1001: None, 4429: None}
+    closes = CLOSED_AS | dict.fromkeys((1000, 1001, 4429))
     ways: list[tuple[bytes, str | None, int]] = [
         *((framed(1, json.dumps(m).encode()), m["reason"], 1000) for m in ends),
         (framed(1, json.dumps(LATER_END["message"]).encode()), LATER_END["then"], 1000),
