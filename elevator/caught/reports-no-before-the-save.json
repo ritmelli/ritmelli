@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/reports/sender_at_once_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T08:26:52+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/reports/installation.py", "rule": "W505", "time": "2027-01-02T09:45:47+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "baf5edbe0db8504d5cc9247079c750dc4c6983548f603c81fa11b301c1a5905d"
+  "fingerprint": "d5f1e44108b7235ddb4e77169e6670147d5713466d5b0e03cf2b8c8ad965ebb0"
 }

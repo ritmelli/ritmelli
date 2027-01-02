@@ -103,11 +103,12 @@ class Sender:
         finds the code of the next yes, which stays."""
         with self._drawing:
             if self._drawn_for.ended < self._choice.ended:
-                for _ in range(int(disk.TRIES)):
-                    if self._installation.forget():
+                end = monotonic() + disk.TRIES * disk.STEP
+                while not self._installation.forget():
+                    if monotonic() + disk.STEP >= end:
+                        self._spool.clear()
                         return
                     sleep(disk.STEP)
-                self._spool.clear()
 
     def wake(self) -> None:
         """For a new report or another choice of the person. A wait after a failure
