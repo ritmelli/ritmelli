@@ -226,8 +226,7 @@ class Reading:
         complete = isinstance(feed.stream, Growing) and frames
         ends_there = complete or feed.stream == started_over
         early = feed.seconds + read / RATE < feed.retry_before
-        if early and streaming(feed.stream) and not ends_there:
-            self.dropped, self.kept = True, None
+        self.dropped = early and streaming(feed.stream) and not ends_there
 
     def second(self) -> float:
         bent, block = self.bent, self.count - len(self.waiting)
@@ -288,7 +287,7 @@ class Feeder:
         if reading is None or reading.feed.generation != self._keeping:
             return None
         ended, kept = reading.ended, reading.kept
-        if kept is None:
+        if kept is None or self._cut(reading):
             return None
         first, blocks = kept
         feed, lufs = reading.feed, reading.measuring.lufs
@@ -516,14 +515,17 @@ class Feeder:
             self._deck.end(reading.feed.generation, reading.sent)
         return self._deck.clear_end() and self._deck.failed is None
 
+    def _cut(self, reading: Reading) -> bool:
+        saved = self._saved == reading.feed.generation
+        return reading.dropped and reading.prepared is None and not saved
+
     def _serve(self, reading: Reading) -> None:
         reading.measuring.aim()
-        generation = reading.feed.generation
-        cut = reading.dropped and reading.prepared is None and self._saved != generation
+        generation, cut = reading.feed.generation, self._cut(reading)
         self._deck.cut_generation = generation if cut else None
-        if self._keeping != generation:
+        if cut or self._keeping != generation:
             reading.kept = None
-        elif reading.kept is None and not cut:
+        elif reading.kept is None:
             blocks = [*self._deck.pending(generation), *reading.waiting]
             reading.kept = (reading.count - len(blocks), blocks)
 

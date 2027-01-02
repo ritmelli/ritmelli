@@ -1,7 +1,8 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import NO_AUDIO, DeckFailed
+from ritmelli.audio.effects import NO_AUDIO, PREPARED, DeckFailed
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.keep_trying import back_to_wait
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
 from ritmelli.features.queue.ops.stream_failed import saving, stream_failed
 from ritmelli.features.queue.ops.stream_instead import stream_instead
@@ -37,9 +38,11 @@ def _backup(state: State, event: DeckFailed, /) -> Resolve | None:
 
 @on(DeckFailed)
 def deck_failed(state: State, event: DeckFailed, /) -> Outcome[Result]:
+    deck, queue = state[PlaybackState], state[QueueState]
+    if event.of.stream == PREPARED and (cut := queue.waiting):
+        return back_to_wait(state, cut, event.reason)
     if instead := stream_instead(state):
         return instead
-    deck, queue = state[PlaybackState], state[QueueState]
     silent = event.reason == NO_AUDIO and queue.retries
     gives_way = silent and queue.items and not deck.repeat
     if gives_way and deck.status == "paused" and (went := went_on(state)):

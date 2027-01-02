@@ -7,7 +7,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.as_record import as_record
 from ritmelli.features.queue.ops.near_end import cutoff
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.state import DeckChanged
+from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.kernel import Constant, Outcome, Result, State
 
 STREAM_RETRIES = Constant(
@@ -30,6 +30,7 @@ def retry(state: State, seconds: float, /) -> Outcome[Result] | None:
     state = heard_as(state, track.ref, saved.ref)
     state, resolve = load(state, saved, seconds, deck.repeat)
     again = replace(state[QueueState], retrying=track.ref, retries=queue.retries + 1)
-    changed = (DeckChanged(moved=True),)
+    held = state[TransitionState].stage == "planning"
+    changed = () if held else (DeckChanged(moved=True),)
     retried = errored(state.put(again), deck.error)
     return Outcome(retried, effects=(resolve,), events=changed)
