@@ -18,13 +18,14 @@ import { answers, open } from "./transport.js";
  * - mirror.outage: why the page is not live, null while it is. "link" says that online is false. Only the page link
  *   brings the others: "host_away", the computer that plays the music does not answer; "no_session"; and "not_known",
  *   the link no longer knows who opened the page. The last two also empty the state.
- * - mirror.subscribe(fn): fn runs after each change of any of these. It does not run as the view changes the next two,
- *   so read them at the moment of the act, as send does.
+ * - mirror.subscribe(fn): fn runs after each change of any of these, and as mirror.away turns true. It does not run as
+ *   the page comes back into view, so what acts reads the next ones at the moment of the act, as send does.
  * - mirror.current: false on a page back in view until its first new state, as the one it shows is of before. It stays
  *   true on the page of the pc, which keeps its connection out of view, and on a page with no state yet.
  * - mirror.returns: how many times that first new state came, so what began at another count is of before.
  * - mirror.away: true while a page that has a state is out of view: it lets its connection go, so nothing tells it what
- *   is on the deck. It stays false on the page of the pc, and on a page with no state yet.
+ *   is on the deck. It stays false on the page of the pc, and on a page with no state yet. The state is old while away
+ *   is true or current is false, and fn runs at both ends, so a piece can keep what may be wrong by now out of sight.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
  *   the frame its track came on air at, the frame of the anchor of a start or a handover: past the frame of the anchor
@@ -247,7 +248,10 @@ document.addEventListener("visibilitychange", () => {
   clearTimeout(offlineTimer);
   if (outage === "not_known") return;
   listen();
-  if (mirror.away) letGo();
+  if (mirror.away) {
+    letGo();
+    tell();
+  }
   if (document.hidden) return;
   current = keeps();
   connect();
