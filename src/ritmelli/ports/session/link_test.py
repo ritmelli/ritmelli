@@ -33,8 +33,7 @@ def nothing_told(
     caplog.set_level("DEBUG")
     yield
     names = {each.name.split(".")[0] for each in caplog.get_records("call")}
-    told = *capfd.readouterr(), names - {"asyncio", "aiohttp"}, recorded
-    assert told == ("", "", set(), [])
+    assert not any((*capfd.readouterr(), names - {"asyncio", "aiohttp"}, recorded))
 
 
 class ByHand(Relay):
@@ -94,8 +93,7 @@ def test_a_session_talks_and_comes_back(caplog: pytest.LogCaptureFixture) -> Non
         first = await (link := dial()).open(invite=HELLO["invite"], resume=None)
         assert first == (WELCOME["session"], WELCOME["place"], [*relay.live][-1][1])
         await link.say(CAPS)
-        messages = link.messages()
-        muted = await anext(messages)
+        muted = await anext(messages := link.messages())
         relay.open[0][1].abort()
         with pytest.raises(ConnectionError, match="dropped"):
             await anext(messages)
@@ -134,7 +132,7 @@ def test_a_slow_relay_is_waited_for_and_a_silent_one_is_given_up() -> None:
         await later(9.5)
         socket, _ = await greeted(relay)
         await later(9.5)
-        await socket.send_json(WELCOME)
+        await asyncio.gather(*map(socket.send_json, ({"type": "later"}, WELCOME)))
         await opening
         reading = asyncio.create_task(anext(link.messages()))
         await lasts(reading, 9, 2, 4.5, 0.6)
@@ -150,7 +148,7 @@ def test_a_slow_relay_is_waited_for_and_a_silent_one_is_given_up() -> None:
     played(ByHand, said)
 
 
-def test_a_stop_before_the_caps_only_closes_the_link() -> None:
+def test_a_close_says_no_end_and_neither_does_a_stop_before_the_caps() -> None:
     async def said(relay: Relay, dial: Dial) -> None:
         with pytest.raises(ConnectionError, match="is over"):
             await dial().say(CAPS)
@@ -168,6 +166,11 @@ def test_a_stop_before_the_caps_only_closes_the_link() -> None:
         await later(0)
         assert (relay.open, len(relay.requests)) == ([], turns)
         assert relay.messages in ([HELLO] * links for links in range(1, turns))
+        await opened(link := dial())
+        await link.say(CAPS)
+        [(socket, _)] = relay.open
+        await link.close(4400)
+        assert (relay.messages[-1], socket.close_code) == (CAPS, 4400)
 
     played(Relay, said)
 
@@ -199,8 +202,7 @@ def test_a_cancel_takes_along_neither_the_end_nor_what_others_say() -> None:
         assert [(await socket.receive()).data for _ in "12"] == [long, json.dumps(LEFT)]
         await lasts(ending, 0.6, 0.6, 0.6)
         assert (await socket.receive()).data == 1000
-        await closing
-        await asyncio.wait((stays,))
+        await asyncio.gather(closing, asyncio.wait((stays,)))
         assert [m.cancelled() for m in (gone, ending, stays)] == [True, True, False]
 
     played(ByHand, said)
@@ -242,8 +244,7 @@ def test_the_relay_ends_the_session_or_only_drops_the_link() -> None:
     ways: list[tuple[bytes, str | None, int]] = [
         *((framed(1, json.dumps(m).encode()), m["reason"], 1000) for m in ends),
         (framed(1, b'{"type": "end", "reason": "later"}'), "failed", 1000),
-        *((framed(1, each), "refused", 4400) for each in (b"{", b"[]")),
-        (framed(2, b"{}"), "refused", 4400),
+        *((framed(*m), "refused", 4400) for m in ((1, b"{"), (1, b"[]"), (2, b"{}"))),
         (framed(0x41, zlib.compress(text(8193).encode(), wbits=-15)), "refused", 1009),
         (framed(1, bytes(8193))[:4], "refused", 1009),
         (framed(1, b"\xff"), "refused", 1007),
@@ -255,9 +256,8 @@ def test_the_relay_ends_the_session_or_only_drops_the_link() -> None:
 
 def test_a_link_no_relay_takes_is_a_drop_over_the_tls_it_was_given() -> None:
     async def said(relay: ByHand, _: Dial) -> None:
-        loop, there = asyncio.get_running_loop(), relay.make_url("/").origin()
-        relay.redirect = str(there)
-        real = loop.create_connection
+        relay.redirect = str(there := relay.make_url("/").origin())
+        real = (loop := asyncio.get_running_loop()).create_connection
         with patch.object(loop, "create_connection", wraps=real) as made:
             async with Outbound(TLS).opened() as session:
                 for address in (there, there / "other", there.with_scheme("https")):
