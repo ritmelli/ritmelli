@@ -11,7 +11,7 @@ from ritmelli.ports.session.run import open_session
 INVITE = "saturday-0123456789abcdef"
 
 
-def test_the_run_mode_ends_each_session_as_off_and_links_none() -> None:
+def test_with_no_setup_a_session_ends_once_as_off() -> None:
     asked = OpenSession(INVITE, voice=True)
     events: list[Event] = []
     open_session(asked, events.append)
