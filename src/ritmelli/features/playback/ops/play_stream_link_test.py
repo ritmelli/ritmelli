@@ -73,13 +73,16 @@ def test_a_live_link_drops_the_similar_entries_once_its_stream_gives_its_id() ->
     assert [each.state[QueueState].items for each in kept] == [tail, tail]
 
 
-def test_a_resolved_title_updates_only_a_matching_chosen_seed_title() -> None:
+def test_a_resolved_title_names_the_chosen_seed_and_drops_its_other_video() -> None:
     ref, raw = "youtube:abcdefghijk", Track("youtube:abcdefghijk", "abcdefghijk")
-    found = Resolved(Resolve(ref), "https://e.com/3", None, 213.0, "Three")
+    found = Resolved(Resolve(ref), "https://e.com/3", None, 213.0, "Three", "Vale")
+    clip = Entry("q1", "youtube:similar0001", "Vale - Three (Clip)", similar=True)
+    start = State().put(QueueState(items=(clip,)))
     seed = AutoplayState(found_of=ref, seed_title="Old")
     other = replace(seed, found_of="youtube:other000001")
     same, sim = Track(ref, "Three"), replace(raw, similar=True)
     cases = ((seed, raw), (seed, same), (seed, sim), (other, raw))
-    states = [State().put(a).put(PlaybackState(t, "loading")) for a, t in cases]
-    got = [play_stream(s, found).state[AutoplayState].seed_title for s in states]
-    assert got == ["Three", "Old", "Old", "Old"]
+    states = [start.put(a).put(PlaybackState(t, "loading")) for a, t in cases]
+    told = [play_stream(each, found).state for each in states]
+    got = [(s[AutoplayState].seed_title, s[QueueState].items) for s in told]
+    assert got == [*[("Three", ())] * 2, *[("Old", (clip,))] * 2]

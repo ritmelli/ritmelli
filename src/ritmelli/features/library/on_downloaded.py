@@ -1,11 +1,13 @@
 from dataclasses import replace
 
+from ritmelli.features.autoplay.ops.songs import leave_out_songs
 from ritmelli.features.autoplay.ops.take_tempos import take_tempos
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, Track
+from ritmelli.features.queue.ops.drop_similar import drop_same_song
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
@@ -56,7 +58,8 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
     if deck is not None and deck.ref == event.of.ref and not deck.similar:
         if autoplay.found_of == hit.ref:
-            state = state.put(replace(autoplay, seed_title=record.title))
+            named = state.put(replace(autoplay, seed_title=record.title))
+            state = drop_same_song(leave_out_songs(named, (track,)), track)
         elif not VIDEO_KEY.fullmatch(video_of(state, deck.ref, deck.video)):
             state = follow(state, track)
     changed = next_changed(before, state)

@@ -3,8 +3,8 @@ from dataclasses import replace
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
-from ritmelli.features.queue.ops.as_record import as_record
 from ritmelli.features.queue.ops.link_of import link_of
+from ritmelli.features.queue.ops.loads_another import loads_another
 from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.play_failed import play_failed
@@ -30,7 +30,7 @@ def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
             waiting = queue.waiting or Waiting(track, at)
         case _:
             return None
-    if as_record(state, track).ref != as_record(state, waiting.track).ref:
+    if loads_another(state, track, waiting):
         back = _put_back(state, waiting)
         waiting = replace(waiting, entry=None)
         done = _saved(back, waiting) or _wait(back, waiting, reason)
@@ -82,12 +82,17 @@ def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
 
 
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
-    deck, items = state[PlaybackState], state[QueueState].items
+    deck, queue = state[PlaybackState], state[QueueState]
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
     stays = stays or look_for_file(state)
-    if stays or not (items and items[0].similar and (tried := went_on(state))):
+    first = queue.items[0] if queue.items else None
+    if stays or first is None or not first.similar:
         return None
-    left = replace(tried.state[QueueState], waiting=replace(waiting, entry=items[0]))
+    if (tried := went_on(state.put(replace(queue, history=(), played=())))) is None:
+        return None
+    after, held = tried.state[QueueState], replace(waiting, entry=first)
+    history, played = (*queue.history, *after.history), (*queue.played, *after.played)
+    left = replace(after, history=history, played=played, waiting=held)
     return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
 
 

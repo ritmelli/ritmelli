@@ -145,3 +145,37 @@
   #player .sub { margin-bottom: calc(6px + var(--player-gap)); }
   #player .time { margin-bottom: var(--player-gap); }
 }
+/* A layout names the column of the player small-player too when its title and its transport must stay in view with no
+   scroll. The cover may give up all its room, and hides once it is a dot, the title ends after as many lines as fit,
+   from one to eleven, and the artist after one. The box of the title cuts what goes past it, so it takes 4px over its
+   first line, for the marks of a capital such as Ế, and its margin gives them back. Room under the last line would show
+   the marks of the line it hides. With nothing on the deck the hint leaves, since such a column has no field to ask in.
+   Under 200px the artist and the time leave. The keys come closer where the column is narrow: the three and the margins
+   at their sides take 176px of its width. Of its height, the margins of the cover take 18px, the artist 34, the time 39,
+   the transport 52 and a line of the title 26.55. Each step of the title below is that sum with one line more, rounded
+   up: two lines fit from 124px with no artist and no time, and three from 223px with them. */
+@container small-player (height > 0px) {
+  #player .art { min-height: 0; }
+  #player > .title {
+    display: -webkit-box; flex-shrink: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    margin-top: -4px; padding-top: 4px;
+  }
+  #player .sub > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #player:has(> .art > .cover:empty) .sub > :first-child { display: none; }
+  #player .bar { min-width: 0; }
+  #player .buttons { gap: min((100cqw - 176px) / 2, 37px); }
+}
+@container small-player (height < 200px) { #player :is(.sub, .time) { display: none; } }
+@container small-player (height < 124px) { #player > .title { -webkit-line-clamp: 1; } }
+@container small-player (150px <= height < 200px) { #player > .title { -webkit-line-clamp: 3; } }
+@container small-player (177px <= height < 200px) { #player > .title { -webkit-line-clamp: 4; } }
+@container small-player (height >= 223px) { #player > .title { -webkit-line-clamp: 3; } }
+@container small-player (height >= 250px) { #player > .title { -webkit-line-clamp: 4; } }
+@container small-player (height >= 276px) { #player > .title { -webkit-line-clamp: 5; } }
+@container small-player (height >= 303px) { #player > .title { -webkit-line-clamp: 6; } }
+@container small-player (height >= 329px) { #player > .title { -webkit-line-clamp: 7; } }
+@container small-player (height >= 356px) { #player > .title { -webkit-line-clamp: 8; } }
+@container small-player (height >= 382px) { #player > .title { -webkit-line-clamp: 9; } }
+@container small-player (height >= 409px) { #player > .title { -webkit-line-clamp: 10; } }
+@container small-player (height >= 436px) { #player > .title { -webkit-line-clamp: 11; } }
+@container (height < 24px) { #player .cover { visibility: hidden; } }

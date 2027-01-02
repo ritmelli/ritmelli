@@ -1,0 +1,35 @@
+[seed.playback]
+status = "playing"
+track = {ref = "mock:deck", title = "Deck"}
+
+[seed.library]
+shelf = [{id = "r1", title = "Shelf One", duration = 180.0, youtube_id = "dQw4w9WgXcQ", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00"}]
+
+[seed.queue]
+items = [
+    {qid = "q1", ref = "youtube:aaaaaaaaaaa", title = "Song", duration = 180.0, similar = true, pinned = true},
+    {qid = "q2", ref = "mock:one", title = "One"},
+    {qid = "q3", ref = "youtube:bbbbbbbbbbb", title = "Clip", duration = 180.0, channel = "Artist", similar = true},
+    {qid = "q4", ref = "youtube:dQw4w9WgXcQ", title = "One (video)", duration = 180.0, similar = true},
+]
+
+[[step]]
+role = "pc"
+command = "enqueue"
+args = {youtube_id = "aaaaaaaaaaa", title = "Song", duration = 180.0}
+reply = {ok = true, data = {qid = "q1", position = 1, playing = false}}
+state = {"queue.items" = [{qid = "q1", ref = "youtube:aaaaaaaaaaa", similar = false}, {qid = "q2"}, {qid = "q3"}, {qid = "q4"}]}
+
+[[step]]
+role = "phone"
+command = "enqueue"
+args = {url = "https://youtu.be/bbbbbbbbbbb"}
+reply = {ok = true, data = {qid = "q3", position = 3, playing = false}}
+state = {"queue.items" = [{qid = "q1"}, {qid = "q2"}, {qid = "q3", ref = "youtube:bbbbbbbbbbb", title = "Clip", duration = 180.0, channel = "Artist", similar = false}, {qid = "q4"}]}
+
+[[step]]
+role = "pc"
+command = "enqueue"
+args = {id = "r1", next = true}
+reply = {ok = true, data = {qid = "q4", position = 1, playing = false}}
+state = {"queue.items" = [{qid = "q4", ref = "shelf:r1", similar = false}, {qid = "q1"}, {qid = "q2"}, {qid = "q3"}]}
