@@ -181,7 +181,7 @@ def test_a_failure_about_a_version_is_past_once_the_app_has_it(
     def gives_up(task: Pc) -> bytes:
         return [task.round(0) for _ in range(3)][-1][-1]
 
-    def gives_up_an_offer_that_came_back(task: Pc) -> bytes:
+    def gives_up_a_version_that_came_back(task: Pc) -> bytes:
         gives_up(task)
         publish(VERSION)
         task.round(0)
@@ -193,7 +193,7 @@ def test_a_failure_about_a_version_is_past_once_the_app_has_it(
         lambda task: task.round(0, acting(launch=OSError))[-1]: [ROUND, (0, 0)],
         lambda task: task.round(0, acting(app_open=task.swaps))[-1]: [(0, 0)],
         gives_up: [(0, 2)],
-        gives_up_an_offer_that_came_back: [(0, 2)],
+        gives_up_a_version_that_came_back: [(0, 2)],
     }
     for number, (fails, seen) in enumerate(cases.items()):
         for saw_it in (True, False):
@@ -208,7 +208,7 @@ def test_a_failure_about_a_version_is_past_once_the_app_has_it(
             assert each.sees(*each.refused(4)) == [CHECK, (1, 0)]
 
 
-def test_a_round_that_breaks_after_an_update_is_told_though_the_offer_is_installed(
+def test_a_round_that_breaks_after_an_update_is_told_with_the_wanted_version_installed(
     pc: Pc,
 ) -> None:
     publish()
@@ -223,7 +223,7 @@ def test_a_round_that_breaks_after_an_update_is_told_though_the_offer_is_install
     assert pc.sees(*left) == [DOWNLOAD, (1, 0)]
 
 
-def test_a_newer_version_given_up_tells_its_setups_though_the_offer_is_installed(
+def test_a_newer_version_given_up_tells_its_setups_with_the_wanted_version_installed(
     pc: Pc,
 ) -> None:
     publish(TENTH)
