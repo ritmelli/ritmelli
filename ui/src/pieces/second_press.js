@@ -1,5 +1,20 @@
+import { NOTICE } from "./overlay.js";
 import { seen } from "./seen.js";
 
+const RUN_MS = 500;
+const NEAR_PX = 4;
+const NEAR_FINGER_PX = 20;
+
+/** @type {PointerEvent | null} */
+let last = null;
+/** Whether a dialog opened or closed in the run of quick presses on one spot that the last press goes on. */
+let stray = false;
+/** Whether the last press does nothing. */
+let lost = false;
+/** How many times a dialog opened or closed: by now, by the last press, and by when the last key went down. */
+let turns = 0;
+let atPress = 0;
+let atKey = 0;
 /** @type {PointerEvent | null} */
 let mouse = null;
 let stopped = false;
@@ -9,16 +24,29 @@ let pressed = [];
 let clicked = [];
 /** @type {EventTarget[]} */
 let before = [];
+/**
+ * The dialogs that the notice lies over: the ones open as it came up, each until it opens again.
+ * @type {EventTarget[]}
+ */
+let under = [];
+/**
+ * The control under a lost press, and its value as the press came.
+ * @type {{control: HTMLInputElement, value: string} | null}
+ */
+let kept = null;
 
 /**
  * Stops the second press of a double click when the first one took away what it pressed, such as a result that closes
  * the search, the veil or a key of a dialog, or a line of a menu: it would act on what lay under it. The browser counts
  * the presses of a mouse, by the time and the distance set in the system. A key drawn again has not left while its
- * place shows. A finger and a pen, which Windows gives as touch, always act: their count comes only after they have
- * moved a slider. The click does what its mousedown found, since the page can change and a finger can land in between.
+ * place shows. A finger and a pen, which Windows gives as touch, act unless their press is lost: their count comes only
+ * after they have moved a slider. The click does what its mousedown found, since the page can change and a finger can
+ * land in between.
  * @param {MouseEvent & {pointerType?: string, sourceCapabilities?: {firesTouchEvents: boolean} | null}} event
  */
 function check(event) {
+  // The click of a key has a count of 0.
+  if (lost && event.detail) return stop(event);
   if (event.type === "mousedown") {
     if (event.sourceCapabilities?.firesTouchEvents) return;
     // With another button down, a press may have no pointerdown of its own: the guard forgets, and the next press acts.
@@ -32,12 +60,67 @@ function check(event) {
     if (mouse && stopped) event.target?.dispatchEvent(new PointerEvent("pointercancel", mouse));
   } else if (event.pointerType !== "mouse") return;
   else clicked = stopped ? before : pressed;
-  if (!stopped) return;
+  if (stopped) stop(event);
+}
+
+/** @param {Event} event */
+function stop(event) {
   event.preventDefault();
   event.stopImmediatePropagation();
 }
 
+/**
+ * Whether a press comes in time and on the spot to go on the run of the last one.
+ * @param {PointerEvent} event
+ */
+function goesOn({ timeStamp, clientX, clientY, pointerType }) {
+  if (!last || timeStamp - last.timeStamp >= RUN_MS) return false;
+  return Math.hypot(clientX - last.clientX, clientY - last.clientY) <= (pointerType === "mouse" ? NEAR_PX : NEAR_FINGER_PX);
+}
+
+/**
+ * A finger moves a slider with no mousedown, from a touch that nothing here can cancel: under a lost press the slider
+ * goes back at once and tells nothing.
+ * @param {Event} event
+ */
+function putBack(event) {
+  if (!kept || event.target !== kept.control) return;
+  if (event.type === "input") kept.control.value = kept.value;
+  event.stopImmediatePropagation();
+}
+
+/**
+ * Whether a press lands on a notice over a dialog, which leaves it inert: the press would go through to a key that the
+ * notice hides. A dialog that opened after the notice covers it, and so does each one on the phone, where it is no
+ * popover.
+ * @param {PointerEvent} event
+ */
+function onNotice({ clientX: x, clientY: y }) {
+  const box = document.querySelector(NOTICE)?.getBoundingClientRect();
+  const inside = box && box.left < x && x < box.right && box.top < y && y < box.bottom;
+  const open = [...document.querySelectorAll("dialog[open]")];
+  return Boolean(inside && open.length && open.every((each) => under.includes(each)));
+}
+
+addEventListener("beforetoggle", ({ target, newState }) => {
+  if (newState !== "open" || !(target instanceof Element)) return;
+  under = target.matches(NOTICE) ? [...document.querySelectorAll("dialog[open]")] : under.filter((each) => each !== target);
+}, true);
+
+new MutationObserver((changes) => {
+  if (changes.some(({ target }) => target instanceof HTMLDialogElement)) turns += 1;
+}).observe(document, { subtree: true, attributeFilter: ["open"] });
+/**
+ * A press is lost when it goes on a run of quick presses on one spot, of any pointer, in which a dialog opened or
+ * closed: the person aimed it at what the spot showed before. The browser counts no presses of a finger in time, so the
+ * run goes by the time and the distance here.
+ */
 addEventListener("pointerdown", (event) => {
+  stray = goesOn(event) && (stray || atPress !== turns);
+  lost = stray || onNotice(event);
+  [last, atPress] = [event, turns];
+  kept = lost && event.target instanceof HTMLInputElement ? { control: event.target, value: event.target.value } : null;
+  if (lost) return event.stopImmediatePropagation();
   // A press with no click, as on a disabled button or on a row drawn again before the release, leaves nothing.
   before = clicked;
   clicked = pressed = [];
@@ -53,5 +136,18 @@ addEventListener("pointerdown", (event) => {
 addEventListener("pointermove", (event) => {
   if (event.button === 0 && event.buttons & 1) stopped = false;
 }, true);
+for (const name of ["input", "change"]) addEventListener(name, putBack, true);
+// The change of a slider comes right after the pointerup.
+for (const name of ["pointerup", "pointercancel"]) addEventListener(name, () => {
+  const done = kept;
+  setTimeout(() => {
+    if (kept === done) kept = null;
+  });
+}, true);
 addEventListener("mousedown", check, true);
 addEventListener("click", check, true);
+// The repeats of a held key act on what had the focus as it went down, not on what a dialog that opens or closes gives it.
+addEventListener("keydown", (event) => {
+  if (!event.repeat) atKey = turns;
+  else if (atKey !== turns) stop(event);
+}, true);

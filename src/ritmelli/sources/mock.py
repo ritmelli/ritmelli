@@ -9,6 +9,7 @@ from ritmelli.sources.effects import (
     Downloaded,
     DownloadFailed,
     DownloadProgressed,
+    DownloadSkipped,
     FindAlbumTrack,
     FindChannel,
     FindSimilar,
@@ -115,6 +116,9 @@ def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
         emit(DownloadFailed(effect, "mock downloads only mock refs"))
     elif name == "refuse":
         emit(DownloadFailed(effect, "mock refused"))
+    elif name == "live-stream":
+        if not effect.endless:
+            emit(DownloadSkipped(effect))
     else:
         emit(DownloadProgressed(effect.job, 0.5))
         emit(Downloaded(effect, f"{name}.mock", track(name), "2000-01-01T00:00:00"))
