@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/ports/sound_device/effects.py", "rule": "W505", "time": "2027-01-02T09:37:07+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "30330f0ed7e361887fceb5b53d982fd60ffca6922afc593032e9ff9b6d14c523"
+  "fingerprint": "edd5daa69c22ec681545534145d2fd2f896118b83c769d820e732b20735b2df1"
 }
