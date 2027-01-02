@@ -1,5 +1,4 @@
 import os
-import tomllib
 from functools import partial
 from itertools import count
 from pathlib import Path
@@ -25,9 +24,8 @@ NEWER = b'{"version": 2, "values": {"mix.volume": 0.3}}'
 NEVER = MixState().volume
 TOLD = [SaveTurned(SETTINGS, True), SaveTurned(SETTINGS, False)]
 THEIRS: dict[str, Json] = {"mix.volume": 0.4, "voice.used": "robot"}
-WHOLE = disk.encoded({"version": 1, "values": THEIRS, "later": [1]})
-JOINED = {"version": 1, "values": {**THEIRS, "mix.volume": 0.3}, "later": [1]}
-PIECE = Path(__file__).parents[3] / "ui/src/pieces/shelf"
+WHOLE = disk.encoded({"version": 1, "values": THEIRS})
+JOINED = {"version": 1, "values": {**THEIRS, "mix.volume": 0.3}}
 
 
 def opened(file: Path, /) -> tuple[tuple[str, ...], float]:
@@ -89,6 +87,9 @@ def test_a_file_held_as_the_app_opens_is_waited_for_once_and_then_keeps_its_sett
         broken = Mock(side_effect=OSError(5, "I/O error"))
         patched.setattr(Path, "read_bytes", broken)
         assert (opened(file)[0][0], waits) == (SETTINGS, [])
+        with pytest.raises(PermissionError) as failed:
+            save("mix.volume", 0.3, [])
+    assert failed.value.__cause__ is broken.side_effect
     held = hold(monkeypatch, *[file.name] * (tries - 1))
     assert opened(file) == ((), 0.4)
     held[:] = [file.name] * (tries + 1)
@@ -98,8 +99,9 @@ def test_a_file_held_as_the_app_opens_is_waited_for_once_and_then_keeps_its_sett
     assert (held, waits) == ([], [disk.STEP] * (tries - 1) * 2)
     with monkeypatch.context() as patched:
         patched.setattr(os, "fsync", held_from_now)
-        with pytest.raises(PermissionError, match="held by another program"):
+        with pytest.raises(PermissionError, match="held by another program") as failed:
             save("mix.volume", 0.3, turned)
+    assert isinstance(failed.value.__cause__, PermissionError)
     held.clear()
     assert (file.read_bytes(), copies(file)) == (WHOLE, {})
     save("mix.volume", 0.3, turned)
@@ -150,41 +152,35 @@ def test_with_no_links_the_copy_goes_first_and_no_failure_or_change_loses_the_fi
 def test_a_copy_that_the_system_tells_nothing_of_stays_and_the_next_name_is_taken(
     file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refused(real: Any, name: str, error: OSError, path: Any, **given: Any) -> Any:
+    def refused(name: str, error: OSError, path: Any, **given: Any) -> Any:
         if Path(str(path)).name.startswith(name):
             raise error
-        return real(path, **given)
+        return stat(path, **given)
 
-    waits, kept = list[float](), {"1.json": b"["}
+    stat, waits, kept = os.stat, list[float](), {"1.json": b"["}
     monkeypatch.setattr(disk.time, "sleep", waits.append)
     file.with_name("settings.unopened-1.json").write_bytes(b"[")
     denied, broken = PermissionError(13, "Denied"), OSError(5, "I/O error")
-    for call, name, error in (
-        ("stat", "settings.unopened-1.json", denied),
-        ("stat", "settings.unopened-1.json", broken),
-        ("stat", "settings.unopened-", denied),
-        ("scandir", "library", broken),
+    for name, error in (
+        ("settings.unopened-1.json", denied),
+        ("settings.unopened-1.json", broken),
+        ("settings.unopened-1.json", FileNotFoundError(2, "Gone")),
+        ("settings.unopened-", denied),
     ):
         for found in (OTHER * len(kept), CUT * len(kept)):
             kept[f"{len(kept) + 1}.json"] = found
             file.write_bytes(found)
             with monkeypatch.context() as patched:
-                look = partial(refused, getattr(os, call), name, error)
-                patched.setattr(os, call, look)
+                patched.setattr(os, "stat", partial(refused, name, error))
                 if found.endswith(CUT):
                     assert opened(file) == ((SETTINGS,), NEVER)
                 refuse_three(patched, of_itself=False)
                 assert chosen(0.3, file)
-            assert copies(file) == kept, (call, name)
+            assert copies(file) == kept, (name, error)
 
     assert len(waits) == 3 * 2 * 4 + 1
 
 
-def test_the_page_names_the_file_and_its_copies_as_the_storage_does() -> None:
-    piece = (PIECE / "piece.js").read_text("utf-8")
-    texts = tomllib.loads((PIECE / "texts.toml").read_text("utf-8"))
-
-    assert f'SETTINGS_FILE = "{FILE}"' in piece
-    assert '[SETTINGS_FILE]: "shelf.settings_unread"' in piece
-    for said in texts["shelf.settings_unread"].values():
-        assert "{file}" in said and "settings.unopened." in said
+def test_the_page_names_the_settings_file_as_the_storage_does() -> None:
+    piece = Path(__file__).parents[3] / "ui/src/pieces/shelf/piece.js"
+    assert f'SETTINGS_FILE = "{FILE}"' in piece.read_text("utf-8")

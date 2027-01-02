@@ -84,8 +84,7 @@ class Copies:
     until a save goes well in a run that opened none of the settings."""
 
     def __init__(self, path: Path, known: disk.Content, /) -> None:
-        self.path, self.added = path, list[Path]()
-        self.safe, self.left = [known], list[bytes]()
+        self.path, self.safe, self.left = path, [known], list[bytes]()
         self.unopened = isinstance(known, disk.Unreadable)
         self.read_once = cache(disk.contents)
 
@@ -97,13 +96,13 @@ class Copies:
         writes it before, and the next try swaps, once it read the file again."""
         self.left.clear()
         if self.unopened and isinstance(content, disk.Unreadable):
-            raise PermissionError(content.reason)
+            raise PermissionError(content.reason) from content.error
         if content in self.safe:
             return
         read = [content] if isinstance(content, bytes) else []
         with suppress(FileNotFoundError):
             os.replace(self.path, self.path)
-            copies = [*self.path.parent.glob("settings.unopened-*.json"), *self.added]
+            copies = [*self.path.parent.glob("settings.unopened-*.json")]
             for copy in copies:
                 with suppress(OSError):
                     if copy.samefile(self.path):
@@ -131,7 +130,6 @@ class Copies:
                     os.link(self.path, beside)
                 else:
                     disk.create(beside, content)
-                self.added.append(beside)
                 return
 
 
@@ -229,13 +227,12 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
         content = disk.contents(now.saves.path)
         refused = isinstance(content, disk.Unreadable)
         if refused and not now.saves.kept:
-            raise PermissionError(content.reason)
-        found, more, _ = _read(content)
+            raise PermissionError(content.reason) from content.error
+        found, _, _ = _read(content)
         if not refused and (text := repr(found)) != seen:
             seen, now.saves.kept = text, now.first | _taken(now.fields, found)
         written = {**found, **now.values}
-        rest = {**more, **now.unknown}
-        data = disk.encoded({"version": VERSION, "values": written, **rest})
+        data = disk.encoded({"version": VERSION, "values": written, **now.unknown})
         made[:] = [(content, written, data)]
         return data
 

@@ -23,6 +23,7 @@ STEP = Constant(0.01, "s", why="Between two tries of a swap that Windows refuses
 @dataclass(frozen=True)
 class Unreadable:
     reason: str
+    error: OSError | None = None
 
 
 type Content = bytes | Unreadable | None
@@ -38,7 +39,7 @@ def contents(path: Path, tries: float = 1, /) -> Content:
         if tries > 1 and isinstance(error, PermissionError):
             time.sleep(STEP)
             return contents(path, tries - 1)
-        return Unreadable(str(error))
+        return Unreadable(str(error), error)
 
 
 def parsed(content: Content, /) -> Json | Unreadable | None:
@@ -93,10 +94,11 @@ def _fill(file: int | str, data: bytes, /) -> None:
 
 
 def create(path: Path, data: bytes, /) -> None:
-    """Fails with FileExistsError, and writes nothing, where there is a file already."""
-    path.touch(exist_ok=False)
+    """Fails with FileExistsError, and writes nothing, where there is a file already.
+    The new file stays open until its bytes are in, so no program can hold it first."""
+    handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     try:
-        _fill(str(path), data)
+        _fill(handle, data)
     except BaseException:
         path.unlink()
         raise

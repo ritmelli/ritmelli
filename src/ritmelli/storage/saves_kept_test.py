@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -166,6 +167,11 @@ def test_with_no_links_the_choice_goes_first_and_then_a_copy_of_what_was_read_la
         if isinstance(disk.read(file), dict):
             raise OSError(28, "No space left on device")
 
+    def held_once_closed(name: int | str, mode: str) -> Any:
+        if str(name).endswith("1.json") and Path(str(name)).exists():
+            refuse()
+        return open(name, mode)
+
     monkeypatch.setattr(os, "link", no_links)
     monkeypatch.setattr(os, "replace", changed_once)
     file.write_bytes(CUT)
@@ -181,5 +187,6 @@ def test_with_no_links_the_choice_goes_first_and_then_a_copy_of_what_was_read_la
 
     later.append(OTHER)
     file.write_bytes(CUT)
+    monkeypatch.setattr(disk, "open", held_once_closed, raising=False)
     assert chosen(0.1, file)
     assert copies(file) == {"1.json": OTHER}
