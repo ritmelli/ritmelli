@@ -32,12 +32,16 @@ OPEN = '"## Review" has no "No open findings." line: write it once no finding is
 NO_REVIEW = 'the PR body has no "## Review" section: the review rounds go under it\n'
 
 
+def left_before(_base: str, _head: str) -> bool:
+    return False
+
+
 def planted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str, rounds: int
 ) -> tuple[str, str, str]:
     review = tmp_path / "review.toml"
     review.write_text(f"rounds = {rounds}\n", "utf-8")
-    monkeypatch.setattr(pr_body, "left_with_the_limits", lambda *_: False)
+    monkeypatch.setattr(pr_body, "left_with_the_limits", left_before)
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(body.encode())))
     return str(review), "HEAD^", "HEAD"
 

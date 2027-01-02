@@ -10,7 +10,8 @@ from pr_body_path_test import GUIDE, REVIEW
 
 TEMPLATE = GUIDE.parents[1] / ".github" / "pull_request_template.md"
 SEE = ', see "Its body" in docs/CONTRIBUTING.md'
-LINES, CHARACTERS = pr_body.LINES, pr_body.CHARACTERS
+LINES = pr_body.LINES
+CHARACTERS = pr_body.CHARACTERS
 LONGEST = "x" * CHARACTERS
 LONG = f"{CHARACTERS + 1} characters in {{}}, the limit is {CHARACTERS}{SEE}"
 MANY = f"{{}} has {LINES + 1} lines, the limit is {LINES}{SEE}"
