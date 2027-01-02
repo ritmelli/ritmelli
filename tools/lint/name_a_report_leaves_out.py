@@ -14,8 +14,9 @@ MESSAGE = "{} is not in {}, so a report leaves it out or says other. Add it ther
 def listed(where: str) -> set[str]:
     name, file = where.split(" of ")
     body = ast.parse((ROOT / "src/ritmelli" / file).read_bytes()).body
-    [found] = [node for node in body if ast.unparse(node).startswith(f"{name} = ")]
-    parts = [node.value for node in ast.walk(found) if isinstance(node, ast.Constant)]
+    [found] = [n for n in body if re.match(rf"{name}(:.+)? = ", ast.unparse(n))]
+    *_, value = ast.iter_child_nodes(found)
+    parts = [node.value for node in ast.walk(value) if isinstance(node, ast.Constant)]
     return {"", *(word for part in parts for word in str(part).split())}
 
 
@@ -28,7 +29,7 @@ def text(node: ast.expr | None, known: dict[str, ast.expr | None]) -> str:
 
 
 def place(call: ast.Call, known: dict[str, ast.expr | None]) -> str:
-    given = {each.arg: each.value for each in call.keywords}
+    given = {k.arg: k.value for k in call.keywords if ast.unparse(k.value) != "None"}
     match ast.unparse(call.func).split(".")[-1], call.args, given:
         case ("fault", [_, where], _) | ("Thread", _, {"name": where}):
             return text(where, known)
@@ -46,15 +47,14 @@ def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
     nodes = list(ast.walk(tree))
     constants = [n for n in tree.body if isinstance(n, ast.Assign | ast.AnnAssign)]
     known = {re.split(r"\W", ast.unparse(n))[0]: n.value for n in constants}
-    known |= {n.name: None for n in nodes if isinstance(n, ast.FunctionDef)}
-    calls = [n for n in nodes if isinstance(n, ast.Call)]
-    hits = [(n.lineno, place(n, known), PLACES) for n in calls]
+    owned = {m for n in nodes if isinstance(n, ast.ClassDef) for m in n.body}
+    known |= {n.name: None for n in {*nodes} - owned if isinstance(n, ast.FunctionDef)}
+    hits = [(n, place(n, known), PLACES) for n in nodes if isinstance(n, ast.Call)]
     tables = [n for n in nodes if isinstance(n, ast.Dict)]
     pairs = [(n.keys[i], value) for n in tables for i, value in enumerate(n.values)]
     modes = [value for key, value in pairs if text(key, known).startswith("--")]
-    hits += [(n.lineno, text(n, known), PROCESSES) for n in modes]
-    child = any(map(path.match, IN_A_CHILD))
+    hits += [(n, text(n, known), PROCESSES) for n in modes]
     raised = [(n, b) for n in nodes if isinstance(n, ast.ClassDef) for b in n.bases]
     errors = [n for n, b in raised if ast.unparse(b).endswith(("Error", "Exception"))]
-    hits += [(n.lineno, n.name, TYPES) for n in errors if child]
-    return [(n, MESSAGE.format(s, w)) for n, s, w in hits if s not in LISTS[w]]
+    hits += [(n, n.name, TYPES) for n in errors if any(map(path.match, IN_A_CHILD))]
+    return [(n.lineno, MESSAGE.format(s, w)) for n, s, w in hits if s not in LISTS[w]]
