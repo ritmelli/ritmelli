@@ -5,7 +5,8 @@ import pytest
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_audio_missing import audio_missing
-from ritmelli.features.queue.on_deck_failed_test import STOPPED
+from ritmelli.features.queue.on_deck_failed import deck_failed
+from ritmelli.features.queue.on_deck_failed_test import FORBIDDEN, STOPPED
 from ritmelli.features.queue.ops.advance_test import Q1
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
@@ -46,18 +47,20 @@ def test_a_record_with_no_audio_file_leaves_the_deck_and_says_what_to_do(
 
 
 @pytest.mark.parametrize("similar", [False, True])
-def test_a_record_of_a_video_whose_file_is_gone_plays_from_its_stream(
+def test_a_record_whose_file_is_gone_or_does_not_play_goes_on_from_its_stream(
     similar: bool,
 ) -> None:
     track = Track("shelf:R2", "Mine", 181.0, "Channel", similar=similar)
-    deck = PlaybackState(track, "loading", anchor=Anchor(0, 42.0), starting=True)
+    deck = PlaybackState(track, "paused", None, True, Anchor(0, 42.0), starting=True)
     library = LibraryState(shelf=(TWO,), listen_ref="shelf:R2")
-    start, ref = State().put(library), "youtube:AbcdefghijK"
+    start, ref = State().put(library).put(QueueState(retries=1)), "youtube:AbcdefghijK"
     streamed = replace(deck, track=replace(track, ref=ref))
     heard = start.put(replace(library, listen_ref=ref))
-    assert audio_missing(start.put(deck), MISSING) == Outcome(
-        heard.put(streamed), reply_on=Resolve(ref, lane="deck.load", similar=similar)
-    )
+    asked = Resolve(ref, lane="deck.load", similar=similar)
+    gone = audio_missing(start.put(deck), MISSING)
+    broken = deck_failed(start.put(replace(deck, load_sent=True)), FORBIDDEN)
+    for done in (gone, broken):
+        assert done == Outcome(heard.put(streamed), reply_on=asked)
 
 
 def test_a_record_asks_for_its_link_and_one_deleted_as_it_waits_gives_way() -> None:

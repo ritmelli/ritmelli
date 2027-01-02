@@ -4,7 +4,7 @@ import sys
 import threading
 from collections.abc import Callable
 from queue import SimpleQueue
-from typing import NamedTuple
+from typing import NamedTuple, override
 
 from ritmelli.kernel import Constant, Emit, runs
 from ritmelli.ports.process.child import app_argv, open_child
@@ -33,6 +33,11 @@ class Setup(NamedTuple):
     port: int
     remote: str
     abi: str
+
+    @override
+    def __repr__(self) -> str:
+        """Without the token, for a log or an error that shows a setup."""
+        return f"Setup(port={self.port})"
 
 
 def log_unknown(_line: str) -> None:
