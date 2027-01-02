@@ -33,10 +33,7 @@ NO_ANSWER = (
     "the youtube source quit without an answer",
     "[Errno 12] Cannot allocate memory",
     "[WinError 5] Access is denied",
-    "EOF occurred in violation of protocol (_ssl.c:2406) (caused by SSLError('EOF",
-    "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed",
-    "SSLV3_ALERT_HANDSHAKE_FAILURE: The server may not support the current cipher list",
-    "Error reading response: 0 bytes read (caused by <IncompleteRead: 0 bytes read>)",
+    "TLS/SSL connection has been closed (EOF) (_ssl.c:1000) (caused by SSLError('TLS",
     "Failed to extract any player response",
 )
 ON_AIR = State().put(PlaybackState(ONE, "playing"))
