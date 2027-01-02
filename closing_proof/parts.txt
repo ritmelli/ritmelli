@@ -1,2 +1,3 @@
-head readers.py FFMPEG 50 top analysis
-head readers.py FFMPEG 20 job analysis measure deck+analysis
+head card.py
+main card.py
+head readers.py FFMPEG 30 deck analysis
