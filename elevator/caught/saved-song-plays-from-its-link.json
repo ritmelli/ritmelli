@@ -5,5 +5,5 @@
     {"file": "", "rule": "uv run lint-imports", "time": "2027-01-02T07:40:39+00:00", "tool": "lint-imports"},
     {"file": "src/ritmelli/features/queue/ops/no_audio.py", "rule": "W505", "time": "2027-01-02T09:05:47+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "8242b6c4bf60599b3aeb0fc407ea377c1415214e59907099b2888aba3c438eac"
+  "fingerprint": "2985a8b3ef74e528f05d78cbecd330b2e10c92217209bb8e780a5377e88af28d"
 }
