@@ -3,8 +3,8 @@ from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import State
 
 
-def _first(state: State, /) -> str | None:
-    return next((entry.qid for entry in state[QueueState].items), None)
+def _first(state: State, /) -> tuple[tuple[str, bool], ...]:
+    return tuple((entry.qid, entry.similar) for entry in state[QueueState].items[:1])
 
 
 def next_changed(before: State, after: State, /) -> tuple[NextChanged, ...]:

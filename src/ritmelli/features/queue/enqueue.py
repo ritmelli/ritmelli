@@ -1,9 +1,11 @@
 """Enqueue: the entry goes after the last one a person chose, and after the moved ones
-that sit right behind it; with shuffle on and no next, at a random place up to there. A
-video on the shelf goes as its record; one off it starts to download now, unless the
-shelf file did not open. The remote queues by request, in mode queue. An idle deck, or
-one whose track ended, plays the entry now, unless the app is closing.
-One that waits for the internet does so for a shelf record.
+that sit right behind it; with shuffle on and no next, at a random place up to there. It
+replaces a similar entry of the same video and keeps its qid, the title, channel and
+duration the command does not give, and with no next its place too when that one is
+ahead of there. A video on the shelf goes as its record; one off it starts to download
+now, unless the shelf file did not open. The remote queues by request, in mode queue. An
+idle deck, or one whose track ended, plays the entry now, unless the app is closing. One
+that waits for the internet does so for a shelf record.
 See `server.py:452-481` of `v0.7.0`, `server.py:1267-1350` of `v0.7.0` and
 `comandos.py:162-192` of `v0.7.0`.
 """
@@ -20,13 +22,13 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.ops.keep_trying import make_way
 from ritmelli.features.queue.ops.next_changed import next_changed
-from ritmelli.features.queue.ops.numbered import numbered
-from ritmelli.features.queue.ops.place import place
+from ritmelli.features.queue.ops.place_chosen import place_chosen
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.thumb import thumb
 from ritmelli.features.queue.ops.too_long import too_long
 from ritmelli.features.queue.ops.video_id import video_id
-from ritmelli.features.queue.state import Entry
+from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.ops.forget_swapped import forget_swapped
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
 
@@ -73,8 +75,8 @@ class Enqueue(Command):
             return Outcome(state, rejected=found)
         before, tempo = state, tempo_of(state, found.ref)
         state = make_way(state, found.ref)
-        state, entry = numbered(state, replace(found, tempo=tempo))
-        state, at = place(state, entry, self.next)
+        state, at = place_chosen(state, replace(found, tempo=tempo), self.next)
+        entry = state[QueueState].items[at]
         asked = (DownloadAsked(entry.ref, entry.title),) if entry.job else ()
         idle = state[PlaybackState].status in ("idle", "ended")
         played = advance(state, qid=entry.qid) if idle else None
@@ -83,7 +85,8 @@ class Enqueue(Command):
         if played is None:
             queued = Queued(entry.qid, at + 1, playing=False)
             events = (*asked, *next_changed(before, state), TempoAsked())
-            return Outcome(state, events=events, result=queued)
+            left = forget_swapped(before, state)
+            return Outcome(left.state, left.effects, events, queued)
         queued = Queued(entry.qid, at + 1, playing=True)
         events = (*asked, DeckChanged(moved=True))
         return Outcome(state, (played[2],), events, result=queued)
