@@ -57,8 +57,8 @@ def _named(artist: list[str], title: list[list[str]], /) -> str:
     if (words := _words(artist, *title)) and {*_own(*title)} - {*_own(artist)}:
         return words
     names = (" ".join(_own(each) or each) for each in (artist, *title))
-    first, *rest = dict.fromkeys(names)
-    return f"{first} - {[*rest, first][0]}"
+    name, start, *rest = names
+    return f"{name} - {rest[0] if rest and start == name else start}"
 
 
 def _by_artist(item: Entry | Track, /) -> tuple[list[str], list[str]]:
@@ -67,7 +67,7 @@ def _by_artist(item: Entry | Track, /) -> tuple[list[str], list[str]]:
     first, *rest = title
     split = (rest and _words(*title)) or (_own(first) and _own(*rest))
     by_channel = [_named([*chain(*_parts(each))], title) for each in artists]
-    return by_channel, [_named(first, rest)] if split else []
+    return by_channel, [_named(first, title)] if split else []
 
 
 def songs(item: Entry | Track, /) -> tuple[str, ...]:

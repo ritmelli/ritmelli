@@ -22,7 +22,8 @@ KEYS = (
     ("Aa - Video", "Cc", ("aa cc",)),
     ("Video - Aa", "Cc", ("aa cc",)),
     ("Aa Bb - Video | HD", "Cc", ("aa bb", "aa bb cc", "aa bb - video")),
-    ("Aa - Aa Video | (Bb)", "AaVEVO", ("aa aavevo", "aa - aa")),
+    ("Aa - Aa Video | HD (Bb)", "AaVEVO", ("aa aavevo", "aa - aa")),
+    ("X | HD", "Aa", ("aa - x",)),
 )
 
 
