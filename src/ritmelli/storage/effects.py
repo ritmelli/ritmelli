@@ -69,8 +69,8 @@ class DeleteAudio(Effect):
     In the same run, that save keeps the file only until the disk has the record on the
     shelf again with another file, which is there. Then the next DeleteAudio of the
     record takes each file from before too, and only those while it is on the shelf.
-    Once the disk has the shelf, a file that no FindAudio gave does not wait for the
-    sound when another one of the record was given."""
+    Once the disk has the shelf, the last file of the record does not wait for the sound
+    when no FindAudio gave it and one gave another file of the record."""
 
     record: str
     in_use: bool

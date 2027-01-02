@@ -216,15 +216,33 @@ def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:
             now.left_by[audio] = record
 
 
+def _outgrown(now: Opened, /) -> dict[Path, str]:
+    """The files that a record had before its last one, each with its record, once the
+    disk has the shelf and the last one is there. Until then, and when the disk refuses
+    the look, one of them may be the only copy. Without the date of its delete, nothing
+    tells one from a file put over it."""
+    older: dict[Path, str] = {}
+    if now.undeletable or now.saves.unsaved:
+        return older
+    for audio, record in now.left_by.items():
+        last = now.here / now.files[record]
+        if audio != last and now.dates[audio] is not None:
+            with suppress(OSError):
+                if last.is_file():
+                    older[audio] = record
+    return older
+
+
 def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
     """The download takes the file of its song that is there. A ref that is a link does
-    not say which file that is, so each one stays. A folder that cannot be listed shows
-    none: then only a file that this run knew, or the one of the song in a usual format,
-    stays."""
+    not say which file that is, so each one stays, but not one that its song outgrew. A
+    folder that cannot be listed shows none: then only a file that this run knew, or the
+    one of the song in a usual format, stays."""
+    older = _outgrown(now)
     for each in asked:
         song = each.ref.removeprefix("youtube:")
         usual = {_audio(now.here, f"{song}.{end}") for end in ("webm", "m4a")}
-        for audio in {*usual, *now.dates, *deletions.named(now.here)}:
+        for audio in {*usual, *now.dates, *deletions.named(now.here)} - older.keys():
             if audio and ("://" in each.ref or audio.stem == song):
                 deletions.cancel(audio)
 
@@ -234,22 +252,10 @@ def _found(now: Opened, record: str, /) -> Path | None:
     return path if path and path.is_file() else None
 
 
-def _outgrown(now: Opened, record: str, /) -> list[Path]:
-    """The files that the record had before its last one, once the disk has the shelf
-    and the last one is there. Until then one of them may be the only copy. Without the
-    date of its delete, nothing tells one from a file put over it."""
-    last = _audio(now.here, now.files.get(record))
-    if now.undeletable or now.saves.unsaved or not (last and last.is_file()):
-        return []
-    older = [each for each, by in now.left_by.items() if by == record and each != last]
-    return [each for each in older if now.dates[each] is not None]
-
-
 def _resume_deletions(now: Opened, /) -> None:
-    for record in {*now.left_by.values()}:
+    for audio in _outgrown(now):
         with suppress(OSError):
-            for audio in _outgrown(now, record):
-                deletions.resume(audio, now.dates[audio])
+            deletions.resume(audio, now.dates[audio])
 
 
 @runs(SaveShelf, rail="storage")
@@ -296,7 +302,8 @@ def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
     on_shelf = effect.record in _files(now.shelf.records)
     if now.undeletable and not on_shelf:
         raise RuntimeError(f"no audio file is deleted in this run: {now.undeletable}")
-    for audio in _outgrown(now, effect.record):
+    older = [each for each, by in _outgrown(now).items() if by == effect.record]
+    for audio in older:
         if effect.in_use:
             now.pending[ntpath.normcase(audio)] = audio
         else:

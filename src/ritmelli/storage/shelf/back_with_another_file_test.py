@@ -7,9 +7,10 @@ from ritmelli.features.library.state import Record
 from ritmelli.kernel import Event, State
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import run
-from ritmelli.storage.shelf.deletions_in_doubt_test import AGAIN
+from ritmelli.storage.shelf.deletions_in_doubt_test import AGAIN, hold
 from ritmelli.storage.shelf.deletions_test import LINK, SAVED_AT, refuse_write
 from ritmelli.storage.shelf.deletions_test import NAME as OLD
+from ritmelli.storage.shelf.deletions_unlisted_test import refuse_a_look
 from ritmelli.storage.shelf.downloaded_again_test import (
     SONG,
     download,
@@ -23,8 +24,8 @@ NEW = f"{SONG.id}.m4a"
 MARK = f"{OLD}.deleted"
 
 
-def delete_audio(in_use: bool) -> None:
-    run.delete_audio(DeleteAudio(SONG.id, in_use), list[Event]().append)
+def delete_audio(in_use: bool, record: str = SONG.id) -> None:
+    run.delete_audio(DeleteAudio(record, in_use), list[Event]().append)
 
 
 def release(folder: Path, name: str) -> None:
@@ -87,6 +88,14 @@ def test_a_song_deleted_twice_while_its_first_file_plays_leaves_none(
     assert files(tmp_path) == {NEW, f"{NEW}.deleted"}
 
     back_while_its_first_file_plays(tmp_path)
+    save()
+    with monkeypatch.context() as patch:
+        refuse_a_look(patch, "stat", tmp_path / "library" / NEW)
+        delete_audio(in_use=True)
+    release(tmp_path, OLD)
+    assert files(tmp_path) == set()
+
+    back_while_its_first_file_plays(tmp_path)
     refuse_write(monkeypatch, "shelf.json")
     with pytest.raises(PermissionError):
         save()
@@ -110,6 +119,8 @@ def test_a_song_back_before_its_analysis_ends_loses_the_file_that_nothing_reads_
 
         asked_again(tmp_path)
         download(tmp_path, NEW)
+        delete_audio(in_use=False, record="fixture0002")
+        assert files(tmp_path) == {OLD, MARK, NEW}
         delete_audio(in_use=on_deck)
         assert files(tmp_path) == ({OLD, MARK, NEW} if on_deck else {NEW})
         release(tmp_path, OLD)
@@ -124,7 +135,7 @@ def test_a_song_back_before_its_analysis_ends_loses_the_file_that_nothing_reads_
 
 
 def test_the_first_file_goes_at_the_next_start_when_the_app_closes_before_it_can(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     other = Record("fixture0002", "Other", None, None, None, None, "2000")
     of_other = (AudioFile(other.id, "other.webm"),)
@@ -135,6 +146,10 @@ def test_the_first_file_goes_at_the_next_start_when_the_app_closes_before_it_can
     save()
     save(LINK)
     download(tmp_path, NEW)
+    with monkeypatch.context() as patch:
+        hold(patch, "unlink")
+        asked = SaveShelf((SONG,), asked=(LINK,))
+        run.save_shelf(asked, list[Event]().append)
     run.opened(tmp_path, State())
     assert (plays(), files(tmp_path)) == (NEW, {NEW, "other.webm"})
 
