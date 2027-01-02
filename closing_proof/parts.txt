@@ -1,1 +1,1 @@
-head readers.py FFMPEG 20 analysis measure
+head readers.py FFMPEG 20 wait analysis measure
