@@ -58,6 +58,7 @@ RESOLVE = [
     "",
     '@runs(Resolve, rail="sources")',
     "def resolve(effect: Resolve, emit: Emit, /) -> None:",
+    "    ...",
 ]
 FLAGS = [
     "        subprocess.DETACHED_PROCESS",
@@ -67,12 +68,14 @@ FLAGS = [
 UNION = [
     "origin, args = get_origin(kind), get_args(kind)",
     "if origin in (Union, UnionType):",
+    "    ...",
 ]
 FIELDS = [
     "    level: float | None = None",
     '    step: Literal["up", "down"] | None = None',
     "",
     "    def apply(self, state: State, /) -> Outcome[VolumeSet]:",
+    "        ...",
 ]
 STATED = {
     f"{QUEUE}/on_deck_failed.py": (1, IMPORTS),
@@ -117,8 +120,10 @@ OPENED = [
 ]
 FAKES = {
     "#2270": {
+        f"{AUDIO}/run.py": (154, [*PREPARE, "    ..."]),
         f"{AUDIO}/run_deck_cases_test.py": (74, [*PREPARE, "    done(PLANNED)"]),
-        f"{AUDIO}/sound.py": (300, [*PREPARE, "    self._planning.notify()"]),
+        f"{AUDIO}/run_test.py": (81, [*PREPARE, "    self.asked.append(feed)"]),
+        f"{AUDIO}/sound.py": (318, [*PREPARE, "    self._planning.notify()"]),
     },
     "#2794": {
         f"{ONNX}/session.py": (28, [*OPEN, *OPENED]),
@@ -148,13 +153,10 @@ def test_a_copy_of_80_characters_fails(tmp_path: Path) -> None:
     assert plant(tmp_path, files) == [rule.MESSAGE.format(*places)]
 
 
-def test_a_fake_repeats_a_signature_of_the_app_and_not_its_body(tmp_path: Path) -> None:
+def test_any_file_may_repeat_a_signature_and_not_its_body(tmp_path: Path) -> None:
     for pr, files in FAKES.items():
         assert plant(tmp_path / pr, files) == []
     body = {f"{ONNX}/session_test.py": (64, [*OPEN, *OPENED])}
-    places = (f"{ONNX}/session.py:31-32", f"{ONNX}/session_test.py:67-68")
+    places = (f"{ONNX}/session.py:29-32", f"{ONNX}/session_test.py:65-68")
     found = plant(tmp_path / "body", FAKES["#2794"] | body)
     assert found == [rule.MESSAGE.format(*places)]
-    app = {f"{AUDIO}/{name}.py": (300, PREPARE) for name in ("run", "sound")}
-    places = (f"{AUDIO}/run.py:303-305", f"{AUDIO}/sound.py:303-305")
-    assert plant(tmp_path / "app", app) == [rule.MESSAGE.format(*places)]
