@@ -1,6 +1,7 @@
 import pytest
 
 from ritmelli.features.devices import on_device_list_waiting_test as waiting
+from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_mic_checked import mic_checked
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.state import DevicesState
@@ -69,3 +70,9 @@ def test_a_setup_stays_pending_when_another_mic_takes_its_place() -> None:
     again = mic_checked(ended.state, MicChecked(USB.upper(), False))
     assert not again.effects
     assert waiting.said(again.state) == ("devices.mic_not_ready", {"name": USB.upper()})
+    opened = waiting.sound.DevicesOpened(waiting.DEFAULTS, USB, None)
+    told = mic_checked(
+        devices_opened(ended.state, opened).state, MicChecked(USB, False)
+    )
+    other = mic_setup_ended(told.state, MicSetupEnded(RunMicSetup(HEADSET), "busy"))
+    assert waiting.said(other.state) == ("devices.mic_not_ready", {"name": USB})

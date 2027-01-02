@@ -12,6 +12,7 @@ from ritmelli.features.devices.on_waited_test import ENDED
 from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import LIST_TRIES
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.ports.sound_device.effects import (
@@ -92,6 +93,12 @@ def test_an_open_with_a_newer_one_on_its_way_brings_no_message_to_the_deck() -> 
     settled = devices_opened(back, BUDS).state
     again = devices_opened(_moved_twice(settled), OPENED).state
     assert w.said(back) == w.said(again) == ("devices.missing_mic", CAM)
+    in_use = _moved_twice(settled)
+    assert w.said(in_use) == ("devices.missing_mic", CAM)
+    assert w.said(devices_failed(in_use, BUSY).state) is None
+    other = in_use.put(w.PREPARING[PlaybackState])
+    kept = devices_failed(other, BUSY).state
+    assert kept[PlaybackState] == other[PlaybackState]
     gone = devices_opened(w.LISTED.put(MISSING), replace(RETRIED, mic="Cam")).state
     away = devices_opened(_moved_twice(gone), OPENED).state
     assert w.said(gone) == w.said(away) == ("devices.missing_headphones_none", NO_BUDS)
