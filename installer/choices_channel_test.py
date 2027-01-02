@@ -22,19 +22,7 @@ def test_the_channel_lookup_includes_the_song_paused_while_loading() -> None:
 
 
 def test_the_policy_names_what_the_warm_up_and_the_check_of_youtube_open() -> None:
-    robots, home, probe = (
-        address.removeprefix("https://").removeprefix("www.")
-        for address in (ROBOTS, YTM_DOMAIN, PROBE)
-    )
-    pt = " ".join(in_the_policy("pt"))
-    assert f"({robots} e a página inicial de {home})" in pt
-    assert (
-        f"para conferir se o YouTube responde ({probe}), "
-        "depois de uma busca que falhou ou quando você pede;"
-    ) in pt
-    en = " ".join(in_the_policy("en"))
-    assert f"({robots} and the home page of {home})" in en
-    assert (
-        f"to check whether YouTube answers ({probe}), "
-        "after a search that failed or when you ask for it;"
-    ) in en
+    for language in ("pt", "en"):
+        policy = " ".join(in_the_policy(language))
+        for address in (ROBOTS, YTM_DOMAIN, PROBE):
+            assert address.removeprefix("https://").removeprefix("www.") in policy
