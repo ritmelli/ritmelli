@@ -1,0 +1,27 @@
+["link.host_away"]
+en = "The computer that plays the music didn't answer. Try again in a moment."
+pt = "O computador que toca a música não respondeu. Tente de novo daqui a pouco."
+
+["link.no_session"]
+en = "There is no session here now."
+pt = "Não há sessão aqui agora."
+
+["link.slow_down"]
+en = "Too fast. Try again in a moment."
+pt = "Rápido demais. Tente de novo daqui a pouco."
+
+["link.not_allowed"]
+en = "This page can't do that."
+pt = "Esta página não pode fazer isso."
+
+["session.too_many"]
+en = "Too many requests at once. Try again in a moment."
+pt = "Muitos pedidos de uma vez. Tente de novo daqui a pouco."
+
+["session.app_away"]
+en = "Ritmelli isn't responding on the computer that plays the music. Try again in a moment."
+pt = "O Ritmelli não está respondendo no computador que toca a música. Tente de novo daqui a pouco."
+
+["session.not_offered"]
+en = "The Ritmelli on the computer that plays the music can't do that."
+pt = "O Ritmelli do computador que toca a música não pode fazer isso."

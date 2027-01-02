@@ -1,8 +1,8 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.answer_waiting import answer_waiting
-from ritmelli.features.devices.ops.default_mic import default_mic
 from ritmelli.features.devices.ops.headphones_unopened import headphones_due
+from ritmelli.features.devices.ops.no_mic import no_mic
 from ritmelli.features.devices.ops.superseded import superseded
 from ritmelli.features.devices.ops.track_open import track_open
 from ritmelli.features.devices.ops.unopened import unopened
@@ -20,8 +20,7 @@ def _said(event: DevicesFailed, /) -> Message:
 
 
 def _mic_opens_alone(closed: State, refused: OpenDevices, /) -> bool:
-    devices = closed[DevicesState]
-    if devices.choosing is not None or default_mic(devices) is None:
+    if closed[DevicesState].choosing is not None or no_mic(closed):
         return False
     return refused.headphones == DEFAULT and headphones_due(closed)
 

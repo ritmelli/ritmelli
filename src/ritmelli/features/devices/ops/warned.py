@@ -12,7 +12,7 @@ from ritmelli.kernel import Message, State, message
 
 def warned(
     state: State,
-    mic: str,
+    mic: str | None,
     headphones: str | None,
     /,
     *,
@@ -21,10 +21,14 @@ def warned(
 ) -> State:
     """An `earlier` open, with a newer one on its way, adds no device to the ones that
     the deck says are missing. It brings those up to date or takes them off, and takes
-    `devices.unopened` off. The default headphones that `refused` are said until some
-    open, and the setup of `mic` is said until it ends."""
+    `devices.unopened` off. With no microphone it changes nothing. The default
+    headphones that `refused` are said until some open, and the setup of `mic` is said
+    until it ends."""
     error, devices = state[PlaybackState].error, state[DevicesState]
     key = "" if error is None else error.key
+    if mic is None:
+        alone = message(__name__, "devices.missing_mic_none")
+        return state if earlier else errored(state, alone)
     preparing = message(__name__, "devices.mic_setup_running", name=mic)
     if error == preparing and pending_setup(mic)[0] in devices.mic_setup_for:
         return state

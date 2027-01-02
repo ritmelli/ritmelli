@@ -1,11 +1,13 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.on_devices_failed import devices_failed
 from ritmelli.features.devices.ops.headphones_unopened import (
     headphones_due,
     headphones_unopened,
 )
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
+from ritmelli.features.devices.ops.no_mic import no_mic, opened_alone
 from ritmelli.features.devices.ops.superseded import superseded
 from ritmelli.features.devices.ops.track_open import track_open
 from ritmelli.features.devices.ops.unopened import unopened
@@ -13,8 +15,13 @@ from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.ops.warned import warned
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import LIST_TRIES
-from ritmelli.kernel import Effect, Outcome, Result, State, on
-from ritmelli.ports.sound_device.effects import DevicesOpened, OpenDevices
+from ritmelli.kernel import Outcome, Result, State, on
+from ritmelli.ports.sound_device.effects import (
+    NO_MICROPHONE,
+    DevicesFailed,
+    DevicesOpened,
+    OpenDevices,
+)
 from ritmelli.storage.effects import SaveSettings
 
 
@@ -56,17 +63,24 @@ def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
     return () if stays and not moved and not opens_again else (kept,)
 
 
-def _headphones_again(state: State, /) -> tuple[Effect, ...]:
-    tries_left = state[DevicesState].list_reopens < LIST_TRIES
-    return unopened(state).effects if tries_left and headphones_due(state) else ()
+def _tried_again(state: State, /) -> Outcome[Result]:
+    devices = state[DevicesState]
+    if devices.active_mic is None:
+        return opened_alone(state)
+    due = devices.list_reopens < LIST_TRIES and headphones_due(state)
+    return Outcome(state, effects=unopened(state).effects if due else ())
 
 
 @on(DevicesOpened)
 def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     devices, asked = state[DevicesState], event.of
+    chose_mic = asked.lane in ("devices.choose", "devices.choose_mic")
+    if event.mic is None and chose_mic and not no_mic(state):
+        return devices_failed(state, DevicesFailed(asked, NO_MICROPHONE))
     opened = replace(devices, active_mic=event.mic, active_headphones=event.headphones)
     refused = asked.headphones is None and headphones_unopened(state)
-    if not refused and asked.lane not in ("devices.reader_reopen", "devices.retry"):
+    counts_on = ("devices.reader_reopen", "devices.retry")
+    if event.mic is not None and not refused and asked.lane not in counts_on:
         opened = replace(opened, reader_lost=False, reader_reopens=0)
     mic, headphones = asked.mic, asked.headphones or ""
     if asked.lane == "devices.choose_mic":
@@ -84,7 +98,9 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
             refused=refused,
         )
         reader_turn = asked.lane == "devices.reader_reopen"
-        return Outcome(told, () if reader_turn else _headphones_again(told))
+        if reader_turn and event.mic is not None:
+            return Outcome(told)
+        return _tried_again(told)
     chosen = replace(opened, chosen_mic=mic, chosen_headphones=headphones)
     saved = (
         SaveSettings("devices.chosen_mic", mic),
@@ -97,4 +113,5 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
             chosen = track_open(chosen)
         chosen = replace(chosen, choosing=None, list_reopens=len(again))
     told = warned(state.put(chosen), event.mic, event.headphones)
-    return Outcome(told, effects=saved + (again or _headphones_again(told)))
+    done = _tried_again(told)
+    return replace(done, effects=(*saved, *(again or done.effects)))

@@ -33,8 +33,8 @@ def test_the_app_stops_only_when_its_last_change_is_told(
             Keeper.stop(keeper)
 
         def read() -> None:
-            hosted = json.loads(capsys.readouterr().out)["hosted"]
-            with asked(hosted.removeprefix("http://"), "GET", "/api/events"):
+            public = json.loads(capsys.readouterr().out)["public"]
+            with asked(public.removeprefix("http://"), "GET", "/api/events"):
                 keeper.submit("volume", {"step": "down"}, Role.PC, "")
                 telling.wait()
 
