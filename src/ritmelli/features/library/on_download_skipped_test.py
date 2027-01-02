@@ -7,6 +7,7 @@ from ritmelli.features.library.on_download_skipped import download_skipped
 from ritmelli.features.library.on_downloads_left_test import HERE
 from ritmelli.features.library.ops.download import download
 from ritmelli.features.library.state import Download, DownloadAsked, LibraryState
+from ritmelli.features.playback.ops.load import using_save
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Event, Outcome, State
@@ -40,16 +41,22 @@ def test_a_live_stream_that_only_plays_leaves_no_record_and_a_deck_left_to_it_as
     )
 
 
-@pytest.mark.parametrize("saves", ((False, True), (True, False)))
+@pytest.mark.parametrize(
+    ("saves", "left"), (((False, True), False), ((True, False), True))
+)
 def test_a_live_stream_that_a_person_asked_to_save_records_also_when_it_plays(
-    saves: tuple[bool, ...],
+    saves: tuple[bool, ...], left: bool
 ) -> None:
     state = State().put(LibraryState(downloads=(THREE,))).put(OPENING)
     for save in saves:
         state, _ = download(state, TWO, "Two", save)
-    after = state.put(LibraryState(downloads=(THREE, RECORDING)))
+    state = using_save(state, LIVE, left)
+    recording = replace(RECORDING, play=left)
+    after = state.put(LibraryState(downloads=(THREE, recording)))
     assert download_skipped(state, DownloadSkipped(SENT)) == Outcome(
-        after, effects=(replace(SENT, endless=True),)
+        after,
+        effects=(replace(SENT, endless=True),),
+        events=(DeckAsked(LIVE, 9.0, True),) if left else (),
     )
     for save in saves:
         assert download(after, TWO, "Again", save) == (after, (SAVED,))
