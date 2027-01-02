@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/library/stop_download.py", "rule": "W505", "time": "2027-01-02T12:50:17+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "15fcd2e579185166422f797ddb4e6f3f2b899c9523962e288118fabfb2235f22"
+}
