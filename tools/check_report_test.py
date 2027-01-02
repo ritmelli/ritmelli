@@ -53,7 +53,7 @@ def test_a_catch_leaves_the_file_only_when_the_same_files_pass_after_it(
         ("fixed\n", "broken\n", 1, failed("i")),
         ("fixed\n", "fixed\n", 0, b""),
         ("fixed\n", "fixed\n", 1, failed("j", "k")),
-        ("fixed\n", "saved while the step ran\n", 0, b""),
+        ("other\n", "other\n", 0, b""),
     ]
     steps = iter(runs)
 
@@ -72,3 +72,22 @@ def test_a_catch_leaves_the_file_only_when_the_same_files_pass_after_it(
     assert rows == [
         {"file": f, "rule": "uv run pytest", "tool": "pytest"} for f in tests
     ]
+
+
+@pytest.mark.timeout(5)
+def test_a_file_saved_while_a_step_runs_fails_a_green_run_that_then_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    forked(tmp_path, "- run: uv run pytest\n")
+    saved = [f"{n}.py" for n in "abcdef"]
+
+    def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
+        planted(root, dict.fromkeys(saved, "saved while the step ran\n"))
+        return CompletedProcess(command, 0, b"")
+
+    monkeypatch.setattr(check, "echoed", echoed)
+    ended = (check.main(tmp_path), capsys.readouterr().out)
+    told = check.CHANGED.format(", ".join(saved))
+    assert ended == (1, f"$ uv run pytest\n{check.LEFT}\n{told}\n")
+    written = (tmp_path / ".git" / check.RECORD, tmp_path / check.kept("feature/x"))
+    assert [path.exists() for path in written] == [False, False]

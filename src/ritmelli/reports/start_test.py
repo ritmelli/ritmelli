@@ -41,9 +41,10 @@ class App:
         state = State().put(telemetry)
         self.keeper = Keeper(registry_with_contract()[0], MOCKS, state)
         self.code, self.shown = Installation(folder), shown
-        self.sender = start.ready(self.keeper, self.code, shown, folder)
+        self.beside = start.ready(self.keeper, self.code, shown, folder)
+        self.sender = self.beside and self.beside.sender
         self.keeper.start()
-        self.stop = start.start(self.keeper, self.sender)
+        self.stop = start.start(self.keeper, self.beside)
 
     def choose(self, *answers: bool) -> None:
         for on in answers:
@@ -201,7 +202,9 @@ def test_a_no_where_nothing_may_leave_takes_back_what_a_later_yes_would_send(
 
 def test_the_sender_has_the_saved_choice_before_it_follows_the_state() -> None:
     beside = MagicMock()
-    stop = start.start(beside.keeper, beside.sender)
+    stop = start.start(beside.keeper, start.Beside(beside.sender, None))
     assert stop is beside.sender.stop
+    start.start(beside.keeper, start.Beside(beside.sender, beside.listener))()
     calls = [name for name, *_ in beside.mock_calls]
     assert calls.index("sender.start") < calls.index("keeper.subscribe")
+    assert calls[-2:] == ["sender.stop", "listener.limits.close"]
