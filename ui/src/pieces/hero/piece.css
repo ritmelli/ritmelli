@@ -1,12 +1,12 @@
 /* The hero, as the approved prototype of the glass desk draws it: the cover, and beside it the song on two lines, the
    artist over its tempo and the save, the bars of its waveform, then the time with its bar; with nothing on the deck,
-   Nothing playing with the record to continue at its right. The error of the deck is a line under the title, under
-   the heading of the live transition, or under Nothing playing. Beside the title of a track it keeps to one line, and
-   the artist moves beside its tempo, as the prototype makes room for an alert:
-   while the tempo or the save shows, the hero is then no taller than without the error. Below 1000 px wide, all of it
-   is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over its track of 6 px, and
-   paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide as --thumb-width,
-   which the touch guard of seek.js reads, and which it does not draw. */
+   Nothing playing with the record to continue at its right. Beside the title of a track, the error of the deck takes
+   up to three lines, as the step to do comes last in it, or one where the layout marks the hero with data-short, and
+   the artist moves beside its tempo, as the prototype makes room for an alert: the hero is then no taller than without
+   the error while the text fits beside the cover. Below 1000 px wide, all of it is smaller, and the two lines of the
+   song share one where they fit. The bar is 24 px tall over its track of 6 px, and paints the share of the time that
+   seek.js writes in --f up to the middle of its thumb, as wide as --thumb-width, which the touch guard of seek.js
+   reads, and which it does not draw. */
 #hero { color: var(--text); }
 /* The top of the cover, the left of the text and the room the text keeps above it while an alert lies over the hero,
    which the desk layout reads to lay the alert there and to keep it inside that room. */
@@ -56,7 +56,11 @@
 }
 #hero .save svg { width: 22px; height: 22px; }
 #hero .error { margin: -4px 0 14px; font-size: 15px; color: var(--ruby); }
-#hero .hero-info .error, #hero[data-short] .hero-live .error { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#hero:not([data-short]) .hero-info .error {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#hero[data-short] :is(.hero-info, .hero-live) .error { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #hero:is([data-alert], [data-room], :has(.hero-text > .error:not([hidden]))) .hero-artist-row {
   flex-direction: row; align-items: center; gap: 13px;
 }
@@ -120,9 +124,8 @@
    --live-short, and both covers give up that much of their side: the cover coming in, with its song and its artist,
    is the taller of the two and sets the height of their row, so the hero is that much shorter. Where it lacks more
    than the side of the cover going out, with the error of the deck whole, the layout marks the hero with data-short,
-   and the error under the heading keeps to one line, as under the title, with its whole text in its tooltip, until it
-   takes a new text: the hero then takes the mark off, and a text of more lines makes it grow, so the layout measures
-   it again. */
+   and the error under the heading keeps to one line, with its whole text in its tooltip, until it takes a new text:
+   the hero then takes the mark off, and a text of more lines makes it grow, so the layout measures it again. */
 #hero .hero-live { padding: 12px 2px 16px; }
 #hero[data-departing] { display: grid; grid-template-columns: minmax(0, 1fr); }
 #hero[data-departing] :is(.hero-normal, .hero-live) { grid-area: 1 / 1; }

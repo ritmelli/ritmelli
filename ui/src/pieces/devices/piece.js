@@ -45,8 +45,11 @@ const MARKUP = `
 </div>
 <p class="said" role="status"></p></form></dialog>`;
 
-/** @param {string} name */
-function real(name) {
+/**
+ * Whether a device is a real one, and not a virtual cable.
+ * @param {string} name
+ */
+export function real(name) {
   return !CABLE.test(name);
 }
 

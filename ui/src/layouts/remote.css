@@ -13,7 +13,7 @@
   padding: var(--top) var(--right) var(--bottom) var(--left); scrollbar-color: rgb(255 255 255 / 14%) transparent;
 }
 /* A notice lies over the cover, so it covers no key of a page that is not scrolled, unless the window has no room for
-   both. Over a key it keeps the press, as layouts/remote.js has it take the click: no mouse or finger presses a key that
+   both. Over a key it keeps the press, as ui/src/notice.js has it take the click: no mouse or finger presses a key that
    nobody sees. */
 #notice { inset: var(--top) 50% auto var(--left); }
 /* A control that the keyboard reaches stops below a notice, and not behind it. The room is four lines of its text, which

@@ -8,6 +8,7 @@ import { mount as mute } from "../pieces/mute/piece.js";
 import { mount as offer } from "../pieces/offer/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { mount as pairing } from "../pieces/pairing/piece.js";
+import { partOf } from "../pieces/part.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { mount as queue } from "../pieces/queue/piece.js";
 import { mount as quick } from "../pieces/quick/piece.js";
@@ -180,19 +181,23 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * and the effects, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one
  * column, with no glass at its side, and the pieces of the side panel move to the tabs, keeping their focus and an open
  * dialog. The heights of the dock and of the open queue go to --dock-height and --queue-height, the last also as the
- * queue opens: the notice rises above the dock and the open queue. The height of a notice of one line, its key within
- * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
- * the top. The alert of a session sits above the one of YouTube down. In a wide window while the text of the hero
- * shows, the one of YouTube down lies over it, where it is measured here, and the hero makes room for it. In a compact
- * window or while that text is hidden, it sits above the hero. So it does in a window up to 780 px high under a second
- * warning or the alert of a session: over the hero, the open queue would cover its keys.
+ * queue opens: the notice rises above the dock and the open queue. The browser shuts the queue for a press outside it,
+ * but not on a key that targets it, so the key of the notice targets it while it is open, to show what already shows.
+ * The height of a notice of one line, its key within its edges as the sheet of the notice sets them, goes to
+ * --notice-height, for the room the open queue leaves it under the top. The alert of a session sits above the one of
+ * YouTube down. In a wide window while the text of the hero shows, the one of YouTube down lies over it, where it is
+ * measured here, and the hero makes room for it. In a compact window or while that text is hidden, it sits above the
+ * hero. So it does in a window up to 780 px high under a second warning or the alert of a session: over the hero, the
+ * open queue would cover its keys.
  * The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
  * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
- * height, with the error of the deck whole, passes the side of the cover going out, all the covers can give up, the
- * hero is marked with data-short, which keeps the error under the live heading to one line, and measured again. The
- * hero takes the mark off when the error takes a new text, and a text of more lines makes it grow. In the compact
- * window the strip of the tabs, right under the hero, can reach the dock, which lies over it.
+ * height, with the error of the deck in the lines its place gives it, passes the side of the cover going out, all the
+ * covers can give up, or passes the dock at all while no tracks cross, the hero is marked with data-short, which keeps
+ * the error beside the title or under the live heading to one line, and measured again. The hero takes the mark off
+ * when the error takes a new text. The text beside the cover is watched too, since the cover can keep the hero as tall
+ * while a shorter song makes room for the error, and so is the place of the dock, which the alert of changes not saved
+ * lifts. In the compact window the strip of the tabs, right under the hero, can reach the dock, which lies over it.
  * The top holds the name Ritmelli, the search pill, and the capsule of the
  * devices and the phone, a glass fixed to the window whose two keys show their icon with the sheen and keep their name
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
@@ -282,11 +287,15 @@ export function mount(root, tools) {
   const raise = () => [false, !noticeBox.hidden].forEach((on) => noticeBox.togglePopover(on));
   new MutationObserver(raise).observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
   const edge = getComputedStyle(noticeBox);
-  const key = getComputedStyle(/** @type {HTMLElement} */ (noticeBox.querySelector("button")));
+  const noticeKey = /** @type {HTMLButtonElement} */ (noticeBox.querySelector("button"));
+  noticeKey.popoverTargetAction = "show";
+  const key = getComputedStyle(noticeKey);
   const sizes = [key.minHeight, edge.borderTopWidth, edge.borderBottomWidth].map(parseFloat);
   document.body.style.setProperty("--notice-height", `${sizes.reduce((sum, size) => sum + size, 0)}px`);
   places.queue.addEventListener("toggle", () => {
-    opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
+    const open = places.queue.matches(":popover-open");
+    opener.setAttribute("aria-expanded", String(open));
+    noticeKey.popoverTargetElement = open ? places.queue : null;
     measure("queue", places.queue);
   });
   const { pill } = search(places.search, tools);
@@ -338,12 +347,12 @@ export function mount(root, tools) {
     places.hero.removeAttribute("data-short");
     const room = bottom.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
     const short = () => Math.max(0, places.hero.getBoundingClientRect().height - room);
-    places.hero.toggleAttribute("data-short", short() > outgoingCover.offsetWidth);
+    places.hero.toggleAttribute("data-short", short() > (places.hero.hasAttribute("data-live") ? outgoingCover.offsetWidth : 0));
     places.hero.style.setProperty("--live-short", `${short()}px`);
     lay();
   };
   const placed = new ResizeObserver(layAlert);
-  for (const each of [places.session, alert, places.hero, column]) placed.observe(each);
+  for (const each of [places.session, alert, places.hero, partOf(text, ".hero-text"), column, bottom]) placed.observe(each);
   const shown = new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && layAlert());
   for (const each of [places.session, places.hero, alert]) shown.observe(each, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
   pressUnderFinger(root, PRESSABLE);

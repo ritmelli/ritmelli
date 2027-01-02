@@ -69,10 +69,10 @@ function levelsOf(wave, span, count) {
  * the badge and the visor. Once the first track falls silent the next cover takes its place and the visor
  * finishes in the room of the bars. The error of the deck shows under the title of the
  * track, under the heading of the live transition while the tracks cross, or under Nothing playing. A new text of the
- * error takes off data-short, the mark the layout set for the text before, so the error shows whole and the layout,
- * which watches the height of the hero, marks it again only where the hero still lacks the room. Hidden while the
- * shelf is empty and the deck has neither a track nor an error, as on the first open, when the focus it held goes to
- * the pill of the search, which it does not open. It listens to no key.
+ * error takes off data-short, the mark the layout set for the text before, so the error takes its lines and the layout,
+ * which watches the height of the hero and of its text, marks it again only where the hero still lacks the room. Hidden
+ * while the shelf is empty and the deck has neither a track nor an error, as on the first open, when the focus it held
+ * goes to the pill of the search, which it does not open. It listens to no key.
  * The waveform is the one the visor asks for, kept by visor/waves.js: the hero sends no request of its own. With none
  * kept yet, the hero shows the bar alone, under the empty room of the bars, and while the page is hidden it leaves the
  * bars as they are. It draws up to MOST_BARS bars, as many as fit in their row at their gap.

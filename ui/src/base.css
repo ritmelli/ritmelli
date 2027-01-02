@@ -34,8 +34,9 @@ button { cursor: pointer; }
 button:disabled { cursor: default; }
 /* Controls over the drag region take their own clicks. The desk clips both scrolling columns below it, but WebView2
    still subtracts the whole box of a no-drag control, even a record scrolled out of sight. Dialogs and popovers
-   that escape the columns have their own no-drag rule in glass.css. */
-:is(
+   that escape the columns have their own no-drag rule in glass.css. Under the card of the app out of reach no control
+   answers, so none of them cuts the region there. */
+:root:not(:has(#offline dialog:modal)) :is(
   button, a[href], input, select, textarea, summary, [role="button"], [role="slider"], [tabindex]:not([tabindex="-1"])
 ):not(.desk > :is(.column, .side-panel) *) {
   app-region: no-drag;
@@ -47,9 +48,11 @@ svg { display: block; flex: none; }
 h1, h2, h3, p { margin: 0; }
 kbd { font: inherit; }
 
+/* The corners of a notice hold at the radius that rounds the ends of two lines: in a taller one, ends that kept growing
+   would cut the first letter of its first line and of its last. */
 #notice {
   position: fixed; left: 0; right: 0; bottom: 22px; z-index: 40; width: fit-content; margin-inline: auto;
-  max-width: calc(100vw - 32px); font-size: .9375rem;
+  max-width: calc(100vw - 32px); border-radius: 28px; font-size: .9375rem;
   display: flex; gap: 10px; align-items: center;
 }
 #notice:has(> button:not([hidden])) { padding-block: 0; }
