@@ -222,7 +222,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
         if (shortTitle !== (each.short_title ?? "")) args.short_title = shortTitle;
         if (Object.keys(args).length > 1) ask("edit", args, t(args.title ? "shelf.renamed" : "shelf.saved"));
       };
-      renaming.returnValue = "";
       openModal(renaming, more);
       // The browser keeps where a form was scrolled when its dialog closes.
       renaming.querySelector("form")?.scrollTo(0, 0);
@@ -233,7 +232,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       deleting.onclose = () => {
         if (deleting.returnValue === "delete") ask("delete", { id: each.id }, t("shelf.deleted"));
       };
-      deleting.returnValue = "";
       openModal(deleting, more);
     };
   }
