@@ -32,7 +32,8 @@ RETRYING = QueueState(retrying=VIDEO, retries=1)
 WAITS = Waiting(DROPPED, 200.0, 1)
 PAUSED = replace(LOADING, status="paused")
 PLACED = Waiting(Track(MINE.ref, "Mine"), 0.0, entry=MINE)
-SOUGHT = PlaybackState(PLACED.track, "loading", anchor=Anchor(0, 30.0), starting=True)
+FILLED = replace(PLACED.track, video="queued00001")
+SOUGHT = PlaybackState(FILLED, "loading", anchor=Anchor(0, 30.0), starting=True)
 NEW = {"title": "New"}
 
 
