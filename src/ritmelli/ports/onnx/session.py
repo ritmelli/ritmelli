@@ -26,10 +26,10 @@ class Session:
 
 
 def _open(
-    path: Path, chosen: onnxruntime.SessionOptions, *providers: str
+    path: Path, chosen: onnxruntime.SessionOptions, providers: list[str]
 ) -> onnxruntime.InferenceSession:
     onnxruntime.disable_telemetry_events()
-    return onnxruntime.InferenceSession(path, chosen, providers=[*providers])
+    return onnxruntime.InferenceSession(path, chosen, providers=providers)
 
 
 def options(path: Path, fixed: bool) -> onnxruntime.SessionOptions:
@@ -41,7 +41,7 @@ def options(path: Path, fixed: bool) -> onnxruntime.SessionOptions:
         plain.graph_optimization_level = (
             onnxruntime.GraphOptimizationLevel.ORT_DISABLE_ALL
         )
-        model = _open(path, plain, CPU_PROVIDER)
+        model = _open(path, plain, [CPU_PROVIDER])
         sizes = {size for each in model.get_inputs() for size in each.shape}
         for free in sizes:
             if isinstance(free, str):
@@ -50,7 +50,7 @@ def options(path: Path, fixed: bool) -> onnxruntime.SessionOptions:
 
 
 def on_card(path: Path, fixed: bool) -> Session:
-    opened = _open(path, options(path, fixed), CARD_PROVIDER, CPU_PROVIDER)
+    opened = _open(path, options(path, fixed), [CARD_PROVIDER, CPU_PROVIDER])
     if (provider := opened.get_providers()[0]) != CARD_PROVIDER:
         raise NotOnTheCard(f"{path.name} opened on {provider}")
     opened.disable_fallback()
@@ -65,4 +65,4 @@ def on_cpu(path: Path, threads: int) -> Session | None:
     chosen.intra_op_num_threads = threads
     chosen.inter_op_num_threads = 1
     chosen.add_session_config_entry("session.intra_op.allow_spinning", "0")
-    return Session(_open(path, chosen, CPU_PROVIDER))
+    return Session(_open(path, chosen, [CPU_PROVIDER]))

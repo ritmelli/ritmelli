@@ -1,46 +1,13 @@
-"""A process that died in native code, with no error of Python: in which module, a DLL
-or an exe, and where in it. A module can belong to another program of the person, so
-the caller names only one it knows. Here only the form of its texts is checked: one out
-of form is `other`, with none of the numbers that would tell which it was."""
+"""A process that died in native code, with no error of Python. The module it died in
+can belong to another program of the person, so here it is always `other`, and no number
+goes with it that would tell which it was."""
 
-import re
-from typing import LiteralString, NamedTuple
+from typing import LiteralString
 
-from ritmelli.diagnostics.calls import DEBUG_ID, tell
-
-FORMS = {
-    "module": re.compile(r"[A-Za-z0-9_.-]+\.[A-Za-z]{3}"),
-    "version": re.compile(r"[0-9]+(\.[0-9]+)*"),
-    "debug_id": DEBUG_ID,
-}
-TELLS_THE_MODULE = frozenset(("offset", "size", "stamp"))
+from ritmelli.diagnostics.calls import tell
 
 
-class Module(NamedTuple):
-    name: str
-    version: str
-    debug_id: str | None
-
-
-def _named(module: Module, /) -> dict[str, str]:
-    texts = {"module": module.name, "version": module.version}
-    if module.debug_id is not None:
-        texts["debug_id"] = module.debug_id
-    fit = all(FORMS[name].fullmatch(text) for name, text in texts.items())
-    return texts if fit else {}
-
-
-def crash(
-    process: LiteralString,
-    module: Module | None,
-    /,
-    *,
-    opens: bool,
-    **numbers: float,
-) -> None:
-    named = _named(module) if module else {}
-    if not named:
-        named = {"module": "other"}
-        numbers = {n: v for n, v in numbers.items() if n not in TELLS_THE_MODULE}
+def crash(process: LiteralString, /, *, opens: bool, exception: int, pid: int) -> None:
+    numbers = {"exception": exception, "pid": pid}
     record = {"kind": "crash", "opens": opens, "process": process, "numbers": numbers}
-    tell(record | named)
+    tell(record | {"module": "other"})
