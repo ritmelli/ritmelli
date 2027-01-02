@@ -192,8 +192,8 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
         nonlocal content, data, seen, written
         content = disk.contents(path)
         found, _, unread = _read(content)
-        if unread is None and repr(found) != seen:
-            seen, now.saves.kept = repr(found), now.first | _taken(now.fields, found)
+        if unread is None and (text := repr(found)) != seen:
+            seen, now.saves.kept = text, now.first | _taken(now.fields, found)
         written = {**found, **now.values}
         data = disk.encoded({"version": VERSION, "values": written, **now.unknown})
         return data
