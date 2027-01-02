@@ -1,9 +1,19 @@
 const MOST_TAPS = 10;
 
 /**
- * Stops the click of a tap that began on a different item or button of `root`, as a list can move before release. Match
- * by the item, which `attribute` names, and by action, the first class of the button, so a redraw of the same item keeps
- * its tap. WebKit reports a tap as a mouse click, so remember which pointer lifted; a mouse can click before pointerup
+ * The control that a press on `target` is for: a label, as a press on its words turns the switch in it too, or a button.
+ * @param {EventTarget | null} target
+ */
+export function control(target) {
+  const at = target instanceof Element ? target : null;
+  return at?.closest("label") ?? at?.closest("button") ?? null;
+}
+
+/**
+ * Stops the click of a tap that began on a different item or control of `root`, as a list can move before release. Match
+ * by the item, which `attribute` names, and by action, the first class of the control, so a redraw of the same item keeps
+ * its tap. A dialog draws only its items again, and two of its other keys can share that class, so each of those goes by
+ * itself. WebKit reports a tap as a mouse click, so remember which pointer lifted; a mouse can click before pointerup
  * while another of its buttons is down.
  * A real mouse needs no check where each item has buttons of its own, as its click needs the same one at both ends. With
  * `mouse` its press is checked too, for buttons that stay in place and take another item.
@@ -14,8 +24,9 @@ const MOST_TAPS = 10;
 export function guardTaps(root, attribute, mouse = false) {
   /** @param {EventTarget | null} target */
   const named = (target) => {
-    const at = target instanceof Element ? target : null;
-    return { item: at?.closest(`[${attribute}]`)?.getAttribute(attribute), button: at?.closest("button")?.classList[0] };
+    const [at, button] = [target instanceof Element ? target : null, control(target)];
+    const item = at?.closest(`[${attribute}]`)?.getAttribute(attribute);
+    return { item, button: item || !(root instanceof HTMLDialogElement) ? button?.classList[0] : button };
   };
   /** @type {Map<number, {event: PointerEvent, on: ReturnType<typeof named>}>} */
   const taps = new Map();

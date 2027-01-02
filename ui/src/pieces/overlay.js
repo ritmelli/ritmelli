@@ -1,5 +1,6 @@
 import { popBack, pushBack } from "./back.js";
 import "./second_press.js";
+import { guardTaps } from "./taps.js";
 
 const STEPS = /** @type {const} */ (["flight", "search", "slide", "pane"]);
 /** The notice, as the sheets write it too. Its box throws as it is made when it does not match. */
@@ -32,9 +33,9 @@ let watched = 0;
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog or a popover
  * covers the page, only a record in flight goes back. The dialog of openModal on top closes here, since the browser
  * closes at once all that opened by themselves. With none open, the key goes on to the browser, which closes an auto
- * popover such as the record menu, and leaves open a dialog that takes no close request, such as the closing card.
- * The off card keeps the key from the browser, which then closes nothing. When the key went to the search field, the
- * field cancels it to keep its text, and the browser closes nothing.
+ * popover such as the record menu. A dialog that takes no close request, such as the closing card and the off card, keeps
+ * the key from the browser, which would close the one under it. When the key went to the search field, the field cancels
+ * it to keep its text, and the browser closes nothing.
  * @param {(typeof STEPS)[number]} step
  * @param {() => boolean} open
  * @param {() => void} close
@@ -88,6 +89,7 @@ function typed(target) {
  * The browser hides each open popover that does not hold the dialog. It closes here first, with the dialog open in it,
  * such as the one that asks before the queue is cleared, which would stay modal out of sight, and its opener takes the
  * focus.
+ * A finger that lands on one control of the dialog and lifts on another clicks neither, as a mouse does by itself.
  * @param {HTMLDialogElement} dialog
  * @param {Opener} opener
  */
@@ -158,6 +160,7 @@ function watch(dialog) {
     const control = typeof from === "function" ? from() : from;
     if (at === document.body || dialog.contains(at)) control?.focus();
   });
+  guardTaps(dialog, "data-id");
   /** @param {Opener} opener */
   const open = (opener) => {
     from = opener;
@@ -181,10 +184,10 @@ document.addEventListener("keydown", (event) => {
   const native = document.querySelector(COVERS);
   const walked = STEPS.filter((name) => !native || name === "flight");
   const step = walked.map((name) => steps.get(name)).find((each) => each?.open());
-  const under = document.querySelector("dialog[closedby=none][open]");
-  const top = step ?? (under ? undefined : [...modals.keys()].filter((each) => each.open).at(-1));
-  if (!top) return;
+  const card = document.querySelector("dialog[closedby=none][open]");
+  const top = step ?? (card ? undefined : [...modals.keys()].filter((each) => each.open).at(-1));
+  if (!top && !card) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  top.close();
+  top?.close();
 }, true);

@@ -25,7 +25,7 @@ const DOUBLE_TAP_MS = 500;
 const SKELETON = `<div class="scroll"><header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
 <ol><li class="section" role="none"><h3></h3><button type="button" class="shuffle">${icon("shuffle")}</button><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
 <p class="off"></p><p class="empty"></p><div class="first"><p></p><button type="button">${icon("search")}<span></span></button></div></div>
-<dialog class="glass-floating compact" aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button class="cancel glass-key" value="no"></button><button class="glass-key" value="yes"></button></form></dialog>`;
+<dialog class="glass-floating compact" aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button class="glass-key" value="no"></button><button class="glass-key" value="yes"></button></form></dialog>`;
 const WORDS = [
   [".clear", "queue.clear"],
   [".off", "queue.similar_off"],
@@ -200,11 +200,30 @@ export function mount(root, { send, mirror, t }) {
   const entries = () => [...list.querySelectorAll("li[data-qid]")];
   let last = "";
   let dragging = false;
+  /**
+   * The entry that the person moved, which the next draw follows to its place. Any draw follows the row with the focus
+   * while the person is on the keyboard and the row is in view, so that the next key acts on a row that shows. No other
+   * draw scrolls the list.
+   */
+  let carried = "";
+  /**
+   * Whether the person is on the keyboard: from a Tab, an arrow on a handle, or Enter or Space on a button, until a
+   * click or a tap. `:focus-visible` cannot tell, since any key turns it on for a button that a click left with the
+   * focus.
+   */
+  let onKeys = false;
   let rows = /** @type {ReturnType<typeof row>[]} */ ([]);
   let press = new PointerEvent("pointerdown");
   let before = press;
   window.addEventListener("pointerdown", (event) => {
     [before, press] = [press, event];
+  }, true);
+  window.addEventListener("keydown", ({ key }) => {
+    onKeys ||= key === "Tab";
+  }, true);
+  // The click of a key has a count of 0.
+  window.addEventListener("click", ({ detail }) => {
+    onKeys = !detail;
   }, true);
 
   const showSimilarHead = () => {
@@ -247,17 +266,27 @@ export function mount(root, { send, mirror, t }) {
     const held = focused && list.contains(focused) && focused.closest("li[data-qid]");
     const control = held ? `.${focused.classList[0]}:not([hidden])` : "";
     const at = held ? entries().indexOf(held) : -1;
+    const box = scrollBox(list);
+    const { scrollTop } = box;
+    const { top, bottom } = box.getBoundingClientRect();
+    const reached = held && onKeys ? focused.getBoundingClientRect() : null;
+    const follows = reached !== null && reached.bottom > top && reached.top < bottom;
     for (const each of entries()) each.remove();
     upHead.after(...rows.slice(0, chosen).map(({ li }) => li));
     similarHead.after(...rows.slice(chosen).map(({ li }) => li));
     showSimilarHead();
+    // With the focus in the list, the browser scrolls it as its rows leave.
+    box.scrollTop = scrollTop;
+    const followed = carried;
+    carried = "";
     if (!held) return;
     const now = entries();
     const back = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`) ?? now[Math.min(at, now.length - 1)];
-    back?.querySelector("button")?.focus();
+    const how = { preventScroll: !follows && back?.getAttribute("data-qid") !== followed };
+    back?.querySelector("button")?.focus(how);
     const again = back?.querySelector(control) ?? back?.querySelector("button")
       ?? (autoplayLabel.hidden ? Object.assign(heading, { tabIndex: -1 }) : autoplay);
-    if (again instanceof HTMLElement) again.focus();
+    if (again instanceof HTMLElement) again.focus(how);
   };
   const redraw = () => {
     last = "";
@@ -276,7 +305,8 @@ export function mount(root, { send, mirror, t }) {
     return at.pointerType !== "touch" || (near(at.clientX - left - width / 2) && near(at.clientY - top - height / 2));
   };
   const move = async (/** @type {HTMLElement} */ li, /** @type {number} */ to) => {
-    if (!(await told(send("move", { qid: String(li.dataset.qid), to })))) redraw();
+    carried = String(li.dataset.qid);
+    if (!(await told(send("move", { qid: carried, to })))) redraw();
   };
 
   guardTaps(root, "data-qid");
@@ -295,6 +325,7 @@ export function mount(root, { send, mirror, t }) {
     const li = event.target instanceof Element && event.target.matches(".handle") ? event.target.closest("li") : null;
     if (!step || !li) return;
     event.preventDefault();
+    onKeys = true;
     const to = entries().indexOf(li) + step;
     if (to >= 0 && to < entries().length) move(li, to);
   });

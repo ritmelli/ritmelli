@@ -48,7 +48,8 @@ await new Promise((done) => {
  * and the search, which the magnifier at the top of the player opens in a pane of its own, with no mini header and no
  * button row. The mini header on top of a pane, Esc and the back button of Android bring the player back too. The panes
  * share one entry of history, so going from one pane to another and then back shows the player, and the next back
- * leaves the page. Each pane comes back scrolled where it was left. A tap on the row, the mini header or the next line,
+ * leaves the page. Each pane comes back scrolled where it was left, and the Shelf at its top once the results of the
+ * search that it showed have left. A tap on the row, the mini header or the next line,
  * or Esc, changes the pane in the hero morph: the cover of the player and the one of the mini header pass into each
  * other while the rest of the page crosses over, unless the person asked for reduced motion. The back button changes it
  * at once, as a browser may already move the page on its own back, as Safari does on a swipe, and so do the magnifier,
@@ -120,7 +121,7 @@ export function mount(root, tools) {
   const { crossing } = player(places.player, tools);
   queue(places.queue, tools);
   quick(places.quick, tools);
-  const { field } = search(places.search, tools);
+  const { field, found } = search(places.search, tools);
   session(places.session, tools);
   shelf(places.shelf, tools);
   unsaved(places.unsaved, tools);
@@ -152,6 +153,8 @@ export function mount(root, tools) {
     if (from === "player") pushBack("pane", () => show("player"));
     shown = name;
     const home = name === "search" ? panes.search : panes.shelf;
+    // The magnifier takes the results left on the Shelf, and the place kept there was among them.
+    if (name === "search" && !found.hidden) scrolled.shelf = 0;
     if (places.search.parentElement !== home) home.prepend(places.search);
     hint.textContent = "";
     for (const [each, pane] of Object.entries(panes)) pane.hidden = each !== name;

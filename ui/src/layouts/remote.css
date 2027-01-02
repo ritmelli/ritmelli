@@ -17,9 +17,7 @@
    nobody sees. */
 #notice { inset: var(--top) 50% auto var(--left); }
 /* A control that the keyboard reaches stops below a notice, and not behind it. The room is four lines of its text, which
-   a title of 100 characters takes on a page 320px wide, its paddings and its borders. A press does not get this room:
-   with it, the browser would scroll the page more often as a song leaves the queue, and the next press at that place
-   would take out the song before. */
+   a title of 100 characters takes on a page 320px wide, its paddings and its borders. */
 #app:has(:focus-visible):has(~ #notice:not([hidden])) {
   --notice-room: calc(4 * 1.45 * .9375rem + 2 * 10px + 2 * 1px);
   scroll-padding-top: calc(var(--top) + var(--notice-room));

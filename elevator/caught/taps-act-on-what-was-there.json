@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "", "rule": "uv run python tools/ui.py", "time": "2027-01-02T09:33:41+00:00", "tool": "python tools/ui.py"}
+  ],
+  "fingerprint": "b3dd7e646a4340c78f5d010ed63297aa77798c3c96595f8dd960c5594cfd161b"
+}
