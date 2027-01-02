@@ -4,9 +4,9 @@ import pytest
 
 from ritmelli.features.autoplay.on_album_track_found_test import OTHER, TEMPO, VIDEO
 from ritmelli.features.autoplay.ops.swap import swap, swapped
-from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
+from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack, VideoTempo
 from ritmelli.features.library.state import LibraryState, Record, Tempo
-from ritmelli.features.playback.state import Track
+from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.renamed import renamed
 from ritmelli.features.queue.ops.renamed_test import EDITED
 from ritmelli.features.queue.state import Entry, QueueState
@@ -78,3 +78,12 @@ def test_the_fifth_similar_song_after_twenty_chosen_becomes_its_album_track() ->
     placed = replace(album, similar=True, seed_title="Seed", kind="song")
     start, after = (State().put(QueueState(items=(*before, e))) for e in (clip, placed))
     assert swap(start, clip.ref, TRACK) == after
+
+
+def test_a_clip_leaves_when_its_album_track_is_the_song_the_deck_still_loads() -> None:
+    song = replace(TRACK, title="Song Title")
+    looked_up = AutoplayState(looked_up=(VideoAlbumTrack(FOUND.ref, song),))
+    deck = PlaybackState(Track("mock:deck", "Song Title"), "loading")
+    start = State().put(looked_up).put(deck)
+    queue = start.put(QueueState(items=(FOUND, OTHER)))
+    assert swap(queue, FOUND.ref, song) == start.put(QueueState(items=(OTHER,)))

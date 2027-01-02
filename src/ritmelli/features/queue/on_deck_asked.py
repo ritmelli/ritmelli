@@ -3,6 +3,7 @@ from dataclasses import replace
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.drop_similar import drop_same_song
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.video_of import video_of
@@ -22,7 +23,8 @@ def deck_asked(state: State, event: DeckAsked, /) -> Outcome[Result]:
     same = {asked, video_of(state, asked), fetched.get(asked)}
     kept = leaving is not None and leaving.ref in same
     retired, read = retire(state)
-    left = state if kept else follow(retired, event.track)
+    song = event.track
+    left = drop_same_song(state, song) if kept else follow(retired, song)
     state, resolve = load(left, event.track, event.start, event.repeat)
     if event.paused:
         state = state.put(replace(state[PlaybackState], status="paused"))
