@@ -25,8 +25,12 @@ from ritmelli.transports.hosted import files
 
 pytestmark = pytest.mark.timeout(10)
 OPTIONS = ("--version", "1.2.3", "--link", "link/")
-PAIRS = ("https://b.example/C1/=D=e2/", "https://a.example/=/")
-PICTURES = ("--pictures", PAIRS[0], "--pictures", PAIRS[1])
+PAIRS = (
+    "https://b.example/C1/=D=e2/",
+    "https://a.example/=/",
+    "https://c.example/=/pictures/a:b//",
+)
+PICTURES = [word for pair in PAIRS for word in ("--pictures", pair)]
 OTHERS = ("--version", "12.34.56", "--link", "A b/", *PICTURES)
 TOP = ["1.2.3", "LICENSE", "SOURCE.txt", "index.html"]
 STOPS = (OSError, ValueError, KeyboardInterrupt)
@@ -38,6 +42,9 @@ UNPAIRED = (
     "https://a.example/\t/=pictures/",
     "https://a.example/=my pictures/",
     "https://a.example/=pictures/video",
+    "https://a.example/=//pictures/",
+    "https://a.example/=/\\pictures/",
+    "https://a.example/=https://b.example/",
 )
 ODD = ("v1.2.3", "1-2.3", "1.2-3", "1.2", "1.2.3.4", "1.2.3-b")
 REFUSED = (
