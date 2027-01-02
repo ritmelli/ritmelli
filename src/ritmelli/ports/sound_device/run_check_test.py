@@ -53,7 +53,7 @@ def checked(apart: Apart, effect: CheckDevices) -> list[Event]:
     (thread,) = set(threading.enumerate()) - before
     assert thread.daemon and told == []
     apart.release.set()
-    thread.join(5)
+    thread.join()
     return told
 
 

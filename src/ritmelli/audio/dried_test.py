@@ -190,7 +190,7 @@ def test_a_dry_out_queued_after_the_pump_ended_is_in_the_last_line(
         assert heard.wait(DryOut, 1)
         for thread in threading.enumerate():
             if thread.name == "ritmelli-pump":
-                thread.join(1)
+                thread.join()
         mixers[0].outbox.extend([MicRate(48000), dry(9.0, 50.0)])
 
     monkeypatch.setattr("ritmelli.audio.sound.Metered", metered)
