@@ -4,6 +4,8 @@ from name_a_report_leaves_out_test import hits
 CONSTANTS = """\
 NAME = "planted-watch"
 ROUND: Final = "planted-round"
+MODE = "--planted"
+MODES = {MODE: NAME}
 Thread(target=watch, name=NAME, daemon=True).start()
 fault(error, ROUND, expected=True)
 """
@@ -25,10 +27,11 @@ class Setup(NamedTuple): ...
 """
 
 
-def test_a_place_that_a_constant_of_the_module_holds_is_read() -> None:
+def test_a_name_that_a_constant_of_the_module_holds_is_read() -> None:
     assert hits("src/ritmelli/health/watch.py", CONSTANTS) == [
-        (3, rule.MESSAGE.format("planted-watch", rule.PLACES)),
-        (4, rule.MESSAGE.format("planted-round", rule.PLACES)),
+        (4, rule.MESSAGE.format("planted-watch", rule.PROCESSES)),
+        (5, rule.MESSAGE.format("planted-watch", rule.PLACES)),
+        (6, rule.MESSAGE.format("planted-round", rule.PLACES)),
     ]
 
 
