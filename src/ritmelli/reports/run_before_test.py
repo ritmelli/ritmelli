@@ -62,8 +62,9 @@ def agreed(root: Path, when: str = "") -> None:
     disk.write(root / "installation.json", {"id": "0" * 32, "since": since})
 
 
-def late(pid: int) -> None:
-    """What a look finds, after a check of the devices that broke just now."""
+def late(pid: int, ran_by: str) -> None:
+    """What a look finds, after a check of the devices that broke just now. Only the
+    crash of the app is noted as of another run."""
     diagnostics.child("mic_check", opens=True, seconds=1.0, exit=3)
     wrong()
     for process, name in LEFT.items():
@@ -74,6 +75,8 @@ def late(pid: int) -> None:
     for process in ("app", "source"):
         diagnostics.crash(process, None, opens=True, pid=pid)
         wrong()
+    noted = [by.version for _, by in gathered().noted]
+    assert noted == [*[BUILT.version] * 3, ran_by, BUILT.version]
     assert "reports.failed" not in diagnostics.counted()
 
 
@@ -137,10 +140,7 @@ def test_what_was_told_late_needs_a_yes_from_before_it_can_have_happened(
         ran(root, build, *codes, up=up)
         agreed(root, *codes)
         with app(root):
-            late(crashed)
-            noted = [by.version for _, by in gathered().noted]
-        by = OLDER.version if build and crashed == pid else ""
-        assert noted == [*[BUILT.version] * 3, by, BUILT.version]
+            late(crashed, OLDER.version if build and crashed == pid else "")
         told = [each for each in waiting(root) if "code" not in each["opened"]]
         assert [each["opened"]["process"] for each in told] == ["mic_check", *opens]
         for each in told:
@@ -153,16 +153,16 @@ def test_what_was_told_late_needs_a_yes_from_before_it_can_have_happened(
 def test_a_yes_of_now_opens_nothing_of_what_was_told_late_then_or_at_the_next_opening(
     tmp_path: Path,
 ) -> None:
-    for ended in ("never ran", "at once"):
-        root = tmp_path / ended
-        if ended == "at once":
+    for ran_by in ("", OLDER.version):
+        root = tmp_path / f"by {ran_by}"
+        if ran_by:
             ran(root, OLDER)
             file = root / "logs" / journal.FILE
             file.write_bytes(file.read_bytes().partition(b"\n")[0] + b"\n")
         with app(root, TelemetryState()) as now:
             now.choose(True)
             assert until(lambda at=now.code: at.id is not None)
-            late(os.getpid())
+            late(os.getpid(), ran_by)
         with app(root):
             pass
         told = [each["opened"] for each in waiting(root)]
