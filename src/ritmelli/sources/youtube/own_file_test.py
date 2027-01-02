@@ -49,11 +49,12 @@ class Site(InfoExtractor):
 class YoutubeIE(Site):
     _VALID_URL = r"https://(?:www\.youtube\.com|yewtu\.be)/watch\?v=(?P<id>[\w-]+)"
     refuses = False
+    live = False
 
     def _real_extract(self, url: str) -> Any:
         if self.refuses and not self.get_param("extractor_args"):
             raise ExtractorError("Sign in to confirm you're not a bot", expected=True)
-        return super()._real_extract(url)
+        return super()._real_extract(url) | {"is_live": self.live}
 
 
 class BitChuteIE(Site):
@@ -137,4 +138,14 @@ def test_a_download_that_drops_leaves_no_file_and_the_next_one_gets_it_whole(
     assert files(library) == {}
     monkeypatch.setattr(Sounds, "drops", False)
     saved(ID, library)
+    assert files(library) == {OWN: SOUND}
+
+
+def test_a_live_stream_leaves_nothing_until_a_save_records_it_in_its_own_file(
+    library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(YoutubeIE, "live", True)
+    assert saved(ID, library) == {"endless": True}
+    assert files(library) == {}
+    assert download(ID, library, lambda _: None, endless=True)["file"] == OWN
     assert files(library) == {OWN: SOUND}
