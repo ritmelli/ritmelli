@@ -1,18 +1,23 @@
+import threading
 import weakref
+from collections import OrderedDict
 from concurrent.futures import Future
+from pathlib import Path
 from queue import SimpleQueue
+from typing import Any
 
 import pytest
 
 import ritmelli.features
 from ritmelli.audio import run
-from ritmelli.audio.effects import DrawWaveform
+from ritmelli.audio.effects import DrawWaveform, WaveformDrawn
 from ritmelli.audio.feeder import Decoder
 from ritmelli.audio.feeder_test import Frozen, Tape, music, opener
 from ritmelli.audio.run_test import detached as detached
 from ritmelli.audio.run_waveform_test import attached
+from ritmelli.audio.sound_test import drawer
 from ritmelli.features.playback.waveform import Waveform
-from ritmelli.kernel import Emit, Role, State
+from ritmelli.kernel import Emit, Event, Role, State
 from ritmelli.kernel.command import discover
 from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper, Reply
@@ -77,9 +82,9 @@ def app(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> App:
     return App(request, monkeypatch)
 
 
-@pytest.mark.parametrize("second", ["other", "mix"])
+@pytest.mark.parametrize(("second", "answer"), [("other", NO_WAVEFORM), ("mix", None)])
 def test_an_ask_past_its_wait_opens_no_file_when_its_search_ended_late(
-    app: App, second: str
+    app: App, second: str, answer: str | None
 ) -> None:
     app.ask("mix", 0.0)
     app.find(0.0)
@@ -91,7 +96,7 @@ def test_an_ask_past_its_wait_opens_no_file_when_its_search_ended_late(
     app.now = 2 * WAIT + 0.4
     app.first.close()
     assert (song.result(1).error, app.opened) == (None, ["mix", "song"])
-    assert refusal(late) == NO_WAVEFORM
+    assert refusal(late) == answer
 
 
 def test_a_file_is_drawn_for_all_while_one_of_its_callers_still_waits(app: App) -> None:
@@ -105,6 +110,61 @@ def test_a_file_is_drawn_for_all_while_one_of_its_callers_still_waits(app: App) 
     app.first.close()
     assert [page.result(1).error for page in pages] == [None, None]
     assert app.opened == ["mix", "other"]
+
+
+def test_an_ask_after_the_first_gave_up_shares_its_drawing_also_as_that_ends(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ending, at_the_lock = threading.Event(), threading.Event()
+
+    class Watched(threading.Condition):
+        def __enter__(self) -> bool:
+            if ending.is_set():
+                at_the_lock.set()
+            return super().__enter__()
+
+    class Asked(OrderedDict[Any, Any]):
+        def setdefault(self, key: Any, default: Any = None) -> Any:
+            if key in self:
+                ending.set()
+                rig.first.close()
+                assert at_the_lock.wait(1)
+            return super().setdefault(key, default)
+
+    monkeypatch.setattr("ritmelli.audio.sound.Condition", Watched)
+    monkeypatch.setattr("ritmelli.audio.sound.OrderedDict", Asked)
+    rig = App(request, monkeypatch)
+    pages = list[Future[Reply]]()
+    for at in (0.0, WAIT):
+        pages.append(rig.ask("mix", at))
+        rig.find(at)
+        assert rig.first.reading.wait(1)
+    assert [page.result(1).error for page in pages] == [None, None]
+    assert rig.opened == ["mix"]
+
+
+def test_an_ask_that_comes_as_the_drawing_of_its_file_ends_opens_it_no_second_time(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    first, answers, events = Frozen(), list[Event](), SimpleQueue[Event]()
+
+    class Ending(threading.Condition):
+        def __enter__(self) -> bool:
+            ours = threading.current_thread() is threading.main_thread()
+            if ours and first.reading.is_set() and not first.closed.is_set():
+                first.close()
+                answers.append(events.get(timeout=1))
+            return super().__enter__()
+
+    monkeypatch.setattr("ritmelli.audio.sound.Condition", Ending)
+    ask = DrawWaveform(str(tmp_path / "mix.webm"))
+    Path(ask.stream).touch()
+    attached(request, opener(), drawer(first), list[Event]().append).start()
+    run.draw_waveform(ask, events.put)
+    assert first.reading.wait(1)
+    run.draw_waveform(ask, events.put)
+    answers.append(events.get(timeout=1))
+    assert answers == [WaveformDrawn(ask, "")] * 2
 
 
 def test_a_wait_is_forgotten_once_it_ends_and_not_before(app: App) -> None:
