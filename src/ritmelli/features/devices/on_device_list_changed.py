@@ -2,7 +2,7 @@ from dataclasses import asdict, replace
 
 from ritmelli.features.devices.ops.answer_waiting import answer_waiting
 from ritmelli.features.devices.ops.default_mic import default_mic
-from ritmelli.features.devices.ops.follow_output import mic_left, output_moved
+from ritmelli.features.devices.ops.follow_output import output_moved, without_mic
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
 from ritmelli.features.devices.ops.no_mic import no_mic
@@ -35,13 +35,13 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
         mic_moved = default_mic(listed) not in (None, default_mic(before))
         mic, headphones = before.active_mic, before.active_headphones
         mic_came = mic is None and no_mic(state) and OPENING not in before.mics_waiting
-        mic_went = is_listed(mic, before.inputs) and mic not in event.inputs
+        mic_left = is_listed(mic, before.inputs) and mic not in event.inputs
         headphones_left = (
             is_listed(headphones, before.outputs) and headphones not in event.outputs
         )
         moved = (
             chosen_mic_came
-            or (default_mic(listed) is not None and (mic_went or headphones_left))
+            or (default_mic(listed) is not None and (mic_left or headphones_left))
             or (default_mic(listed) is not None and mic_came)
             or (asked.mic == DEFAULT and mic_moved)
             or (
@@ -52,7 +52,7 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
     else:
         moved = moved_since_start(after, asked)
     if alone and not moved:
-        return answer_waiting(mic_left(after))
+        return answer_waiting(without_mic(after))
     stays = not event.inputs or (asked == wanted(state) and not moved)
     if stays and not alone:
         return answer_waiting(after)

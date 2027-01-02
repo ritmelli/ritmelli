@@ -34,8 +34,9 @@ def output_moved(before: State, after: State, /) -> bool:
     return output != playing
 
 
-def mic_left(state: State, /) -> State:
-    """The music goes on with no microphone in the list, and the deck says who hears."""
+def without_mic(state: State, /) -> State:
+    """The music goes on once the only microphone left, and the deck says that none is
+    there."""
     devices = state[DevicesState]
     listed = is_listed(devices.active_mic, devices.inputs)
     plays = devices.active_headphones in devices.outputs

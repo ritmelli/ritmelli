@@ -6,6 +6,7 @@ from ritmelli.features.devices.on_devices_failed import devices_failed
 from ritmelli.features.devices.on_filter_reader_lost_test import LOST
 from ritmelli.features.devices.on_waited import waited
 from ritmelli.features.devices.on_waited_test import ENDED
+from ritmelli.features.devices.ops.track_open import CHECKING
 from ritmelli.kernel import State
 from ritmelli.ports.sound_device.effects import (
     NO_MICROPHONE,
@@ -15,6 +16,7 @@ from ritmelli.ports.sound_device.effects import (
 
 CABLE = alone.CABLE
 DESK = replace(alone.ALONE, active_mic="Mic", inputs=("Mic",), default_input="Mic")
+CLOSED = replace(alone.ALONE, active_headphones=None, outputs=())
 PHONES = DeviceListChanged((), ("Phones", "Speakers"), None, "Phones")
 SPEAKERS = DeviceListChanged((), ("Speakers",), None, "Speakers")
 NOTHING = DeviceListChanged((), (), None, None)
@@ -42,16 +44,25 @@ def test_with_no_microphone_a_list_opens_only_where_the_music_should_play() -> N
         assert _after(named, speakers) == [OPENS]
         assert _after(alone.ALONE, phones, in_a_cable, speakers) == [(), (), OPENS]
         assert _after(DESK, speakers, phones) == [OPENS, OPENS]
-    closed = replace(alone.ALONE, active_headphones=None, outputs=())
-    assert _after(closed, SPEAKERS) == [OPENS]
-    assert _after(replace(closed, list_read=False), SPEAKERS) == [()]
+    assert _after(CLOSED, SPEAKERS) == [OPENS]
+    started = replace(CLOSED, list_read=False)
+    assert _after(started, SPEAKERS) == [()]
+    assert _after(replace(started, active_mic="Mic"), SPEAKERS) == [OPENS]
+    for waiting in ((), ("Usb",), (CHECKING,)):
+        late = replace(alone.ALONE, default_output="Speakers", mics_waiting=waiting)
+        assert _after(late, one_more) == [OPENS]
+    cable_back = replace(alone.ALONE, chosen_mic=CABLE)
+    asked = replace(w.DEFAULTS, mic=CABLE)
+    assert _after(cable_back, replace(PHONES, inputs=(CABLE,))) == [(asked,)]
     capitals = replace(PHONES, outputs=("PHONES",), default_output="PHONES")
     chosen = replace(alone.ALONE, chosen_headphones="phones")
     again = replace(w.DEFAULTS, headphones="phones")
     assert _after(chosen, PHONES, capitals) == [(), (again,)]
 
 
-def test_the_microphone_that_leaves_cuts_no_music_and_the_deck_says_who_hears() -> None:
+def test_the_microphone_that_leaves_cuts_no_music_and_the_deck_says_it() -> None:
+    silent_deck = w.device_list_changed(State().put(alone.ALONE), PHONES).state
+    assert w.said(silent_deck) is None
     left = w.device_list_changed(State().put(DESK), PHONES)
     assert (left.effects, w.said(left.state)) == ((), alone.NO_MIC)
     assert left.state[w.DevicesState].active_mic is None
@@ -77,18 +88,32 @@ def test_the_output_that_leaves_too_is_opened_once_to_say_what_the_pc_lacks() ->
         assert isinstance(asked, w.sound.OpenDevices)
         refused = devices_failed(gone.state, DevicesFailed(asked, "no such device"))
         assert w.said(refused.state) == ("devices.unopened", {"detail": NO_MICROPHONE})
-        assert waited(gone.state, ENDED).effects == ()
-        unread = replace(gone.state[w.DevicesState], list_read=False)
-        unread = replace(unread, active_headphones=None)
-        assert len(waited(State().put(unread), ENDED).effects) == 1
+        now = gone.state[w.DevicesState]
+        for left in replace(now, inputs=("Usb",)), replace(now, outputs=("Phones",)):
+            busy = devices_failed(State().put(left), DevicesFailed(asked, "busy"))
+            assert w.said(busy.state) == ("devices.unopened", {"detail": "busy"})
     assert _after(DESK, NOTHING) == [()]
+
+
+def test_a_try_waits_for_an_open_on_its_way_once_a_list_was_read() -> None:
+    opening = w.device_list_changed(State().put(CLOSED), SPEAKERS).state
+    unread = State().put(replace(opening[w.DevicesState], list_read=False))
+    states = State().put(CLOSED), opening, unread
+    assert [len(waited(each, ENDED).effects) for each in states] == [1, 0, 1]
 
 
 def test_an_output_that_moved_during_a_choice_opens_after_its_answer() -> None:
     lane = "devices.choose_headphones"
     asked = replace(w.DEFAULTS, lane=lane)
-    for outputs, moved in ((SPEAKERS, OPENS), (PHONES, ())):
-        choosing = State().put(replace(alone.ALONE, choosing=lane, list_reopens=1))
-        listed = w.device_list_changed(choosing, outputs)
+    mic = replace(PHONES, inputs=("Mic",))
+    lists = {SPEAKERS: OPENS, PHONES: (), NOTHING: (), mic: OPENS}
+    for now, moved in lists.items():
+        before = replace(alone.ALONE, choosing=lane, list_reopens=1, inputs=now.inputs)
+        listed = w.device_list_changed(State().put(before), now)
         answer = w.sound.DevicesOpened(asked, None, "Phones")
         assert w.devices_opened(listed.state, answer).effects[2:] == moved
+    by_a_part = replace(asked, headphones="phone")
+    same_list = replace(alone.ALONE, default_output="Speakers", list_reopens=1)
+    answer = w.sound.DevicesOpened(by_a_part, None, "Phones")
+    choosing = State().put(replace(same_list, choosing=lane))
+    assert w.devices_opened(choosing, answer).effects[2:] == ()
