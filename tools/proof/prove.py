@@ -8,12 +8,15 @@ import threading
 import time
 import tomllib
 import uuid
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, suppress
+from functools import partial
 from http.client import HTTPConnection
 from pathlib import Path
 from typing import IO, Any, cast
+
+from forked import Forked, import_once
 
 START_TIMEOUT = 10.0
 READ_TIMEOUT = 10.0
@@ -26,6 +29,10 @@ STEP_KEYS = {"role", "command", "args", "reply", "state"}
 AT_ONCE = 8
 STDERR = 2
 TRACEBACK = b"Traceback (most recent call last)"
+MOCK = [sys.executable, "-m", "ritmelli.app", "--mock"]
+
+type App = subprocess.Popen[bytes] | Forked
+type Start = Callable[[list[str]], App]
 
 
 def _shown(line: str) -> str:
@@ -38,7 +45,7 @@ def _connection(url: str) -> HTTPConnection:
     return HTTPConnection(url.removeprefix("http://"), timeout=READ_TIMEOUT)
 
 
-def _ports(app: subprocess.Popen[bytes]) -> dict[str, str]:
+def _ports(app: App) -> dict[str, str]:
     lines: queue.Queue[bytes] = queue.Queue()
     out = cast(IO[bytes], app.stdout)
     threading.Thread(target=lambda: lines.put(out.readline())).start()
@@ -51,7 +58,7 @@ def _ports(app: subprocess.Popen[bytes]) -> dict[str, str]:
     return json.loads(line)
 
 
-def _stopped(app: subprocess.Popen[bytes]) -> str:
+def _stopped(app: App) -> str:
     cast(IO[bytes], app.stdin).close()
     try:
         code = app.wait(STOP_TIMEOUT)
@@ -70,12 +77,16 @@ def _relayed(errors: IO[bytes]) -> int:
     return tracebacks
 
 
+def _opened(command: list[str], args: list[str]) -> App:
+    pipe = subprocess.PIPE
+    return subprocess.Popen([*command, *args], stdin=pipe, stdout=pipe, stderr=pipe)
+
+
 @contextmanager
 def _running(
-    command: list[str], lines: list[str], where: str
-) -> Generator[tuple[subprocess.Popen[bytes], dict[str, str]]]:
-    pipe = subprocess.PIPE
-    app = subprocess.Popen(command, stdin=pipe, stdout=pipe, stderr=pipe)
+    start: Start, args: list[str], lines: list[str], where: str
+) -> Generator[tuple[App, dict[str, str]]]:
+    app = start(args)
     with ThreadPoolExecutor() as relay:
         told = relay.submit(_relayed, cast(IO[bytes], app.stderr))
         try:
@@ -162,10 +173,10 @@ def _command(ports: dict[str, str], name: str, about: dict[str, Any]) -> Iterato
     yield from (asked(role, example, (403,), "refused") for role in outside[:1])
 
 
-def _every_command(app: list[str]) -> list[str]:
+def _every_command(start: Start) -> list[str]:
     lines: list[str] = []
     try:
-        with _running(app, lines, "every command") as (_, ports):
+        with _running(start, [], lines, "every command") as (_, ports):
             door = _connection(ports["pc"])
             door.request("GET", "/api/contract")
             commands = json.loads(door.getresponse().read())["commands"]
@@ -197,7 +208,7 @@ def _restarts(step: dict[str, Any]) -> bool:
     return step.keys() == {"restart"} and step["restart"] is True
 
 
-def _script(app: list[str], script: Path) -> list[str]:
+def _script(start: Start, script: Path) -> list[str]:
     lines: list[str] = []
     where = script.name
     try:
@@ -207,13 +218,13 @@ def _script(app: list[str], script: Path) -> list[str]:
             seed.write_text(json.dumps(played.get("seed", {})), "utf-8")
             restarting = any(map(_restarts, played.get("step", [])))
             data = ["--data", str(Path(folder, "data"))] if restarting else []
-            first = [*app, "--seed", str(seed), *data]
-            child, ports = apps.enter_context(_running(first, lines, script.name))
+            first = _running(start, ["--seed", str(seed), *data], lines, script.name)
+            child, ports = apps.enter_context(first)
             for number, step in enumerate(played["step"], 1):
                 where = f"{script.name} step {number}"
                 if _restarts(step):
                     wrong = _stopped(child)
-                    again = _running([*app, *data], lines, script.name)
+                    again = _running(start, data, lines, script.name)
                     child, ports = apps.enter_context(again)
                 elif "restart" in step:
                     wrong = "restart is a step of its own: restart = true"
@@ -231,12 +242,16 @@ def main(argv: list[str]) -> int:
     folder = SCRIPTS
     if argv[:1] == ["--scripts"]:
         folder, argv = argv[1], argv[2:]
-    app = argv or [sys.executable, "-m", "ritmelli.app", "--mock"]
+    by_command = partial(_opened, argv or MOCK)
+    start: Start = by_command
+    if not argv and sys.platform == "linux":
+        import_once()
+        start = Forked
     scripts = sorted(Path(folder).glob("*/*.proof.toml"))
     missing = [] if Path(folder).is_dir() else [_shown(f"FAIL {folder}: not a folder")]
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        checks = [pool.submit(_every_command, app)]
-        checks += [pool.submit(_script, app, script) for script in scripts]
+        checks = [pool.submit(_every_command, by_command)]
+        checks += [pool.submit(_script, start, script) for script in scripts]
         lines = missing + [line for check in checks for line in check.result()]
     return 1 if any(line.startswith("FAIL") for line in lines) else 0
 
