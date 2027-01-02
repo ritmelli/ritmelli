@@ -1,11 +1,13 @@
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
 from functools import cache
+from itertools import count
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
 
+from ritmelli.features.library.state import LibraryState
 from ritmelli.kernel import Emit, Rejected, State, message, runs
 from ritmelli.kernel.codec import Json, decode
 from ritmelli.storage import disk
@@ -15,6 +17,7 @@ from ritmelli.storage.legacy.folder import LIBRARY
 from ritmelli.storage.saves import Saves
 
 NAME = "settings.json"
+FILE = f"{LIBRARY}/{NAME}"
 VERSION = 1
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
@@ -28,7 +31,6 @@ class Opened(NamedTuple):
     values: dict[str, Json]
     unknown: dict[str, Json]
     known: disk.Content
-    blocked: str | None
 
 
 memory: list[Opened] = []
@@ -77,24 +79,60 @@ def _read(
             return {}, {}, None
 
 
-def _link(
-    path: Path, content: disk.Content, contents: Callable[[Path], disk.Content], /
-) -> list[tuple[Path, bytes]]:
-    """Gives the file at path one more name, unless a copy is that file already or has
-    its content. A link needs neither a read nor room on the disk. On a disk with no
-    links, this gives the copy that is left to write."""
-    n = 1
-    while (beside := path.with_name(f"{path.stem}.unopened-{n}{path.suffix}")).exists():
-        if beside.samefile(path):
-            return []
-        if isinstance(content, bytes) and contents(beside) == content:
-            return []
-        n += 1
-    try:
-        os.link(path, beside)
-    except OSError:
-        return [(beside, content)] if isinstance(content, bytes) else []
-    return []
+class Copies:
+    """What one save puts beside the file at path. known needs no copy. It is Unreadable
+    until a save goes well in a run that opened none of the settings."""
+
+    def __init__(self, path: Path, known: disk.Content, /) -> None:
+        self.path, self.added = path, list[Path]()
+        self.safe, self.left = [known], list[bytes]()
+        self.unopened = isinstance(known, disk.Unreadable)
+        self.read_once = cache(disk.contents)
+
+    def keep(self, content: disk.Content, /) -> None:
+        """Runs right before each swap, with what its try read. A program that holds the
+        file refuses its swap with itself, so a save that waits makes no copy. A copy
+        that the system tells nothing of is another file. On a disk with no links, left
+        has the copy to write after the swap. A run that opened none of the settings
+        writes it before, and the next try swaps, once it read the file again."""
+        self.left.clear()
+        if self.unopened and isinstance(content, disk.Unreadable):
+            raise PermissionError(content.reason)
+        if content in self.safe:
+            return
+        read = [content] if isinstance(content, bytes) else []
+        with suppress(FileNotFoundError):
+            os.replace(self.path, self.path)
+            copies = [*self.path.parent.glob("settings.unopened-*.json"), *self.added]
+            for copy in copies:
+                with suppress(OSError):
+                    if copy.samefile(self.path):
+                        return
+            if not any(self.read_once(copy) in read for copy in copies):
+                try:
+                    self.add()
+                    return
+                except OSError:
+                    self.left.extend(read)
+            if self.unopened:
+                for each in self.left:
+                    self.add(each)
+                self.safe.extend(read)
+                raise PermissionError(f"the save ended as {FILE} got its copy")
+
+    def add(self, content: bytes | None = None, /) -> None:
+        """Writes content to a new file. With none, gives the file at path one more
+        name, which needs neither a read nor room on the disk. Both fail on a name that
+        is taken, whatever has it, and then the next number comes."""
+        for n in count(1):
+            beside = self.path.with_name(f"settings.unopened-{n}.json")
+            with suppress(FileExistsError):
+                if content is None:
+                    os.link(self.path, beside)
+                else:
+                    disk.create(beside, content)
+                self.added.append(beside)
+                return
 
 
 def opened(
@@ -122,13 +160,15 @@ def opened(
         )
         old_pedal = {}
     path = folder / LIBRARY / NAME
-    known = disk.contents(path)
-    values, unknown, blocked = _read(known)
-    if blocked is not None:
+    known = content = disk.contents(path, disk.TRIES)
+    values, unknown, unread = _read(content)
+    if unread is not None:
+        known = disk.Unreadable(unread)
         notes.append(
-            f"{LIBRARY}/{NAME} is blocked ({blocked}):"
-            " none of its settings come in this run, and none is saved"
+            f"{FILE} does not open ({unread}):"
+            " none of its settings come in this run, and the first save keeps it beside"
         )
+        state = state.put(replace(state[LibraryState], unread=(FILE,)))
     old = {**old_pedal, **choices}
     for name, value in {**old, **values}.items():
         if name not in fields:
@@ -141,7 +181,9 @@ def opened(
     first = {name: getattr(State()[kind], at) for name, (kind, at) in fields.items()}
     first |= _taken(fields, old)
     saves = Saves(path, first | _taken(fields, values), disk.TRIES * disk.STEP)
-    memory[:] = [Opened(saves, fields, first, values, unknown, known, blocked)]
+    if isinstance(content, disk.Unreadable):
+        saves.kept = {}
+    memory[:] = [Opened(saves, fields, first, values, unknown, known)]
     return state, tuple(notes)
 
 
@@ -175,41 +217,35 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " Name it <feature>.<field>, as in catalog/."
         )
     _set(State(), now.fields, effect.name, effect.value)
-    if now.blocked is not None:
-        raise RuntimeError(
-            f"{LIBRARY}/{NAME} is blocked in this run ({now.blocked}):"
-            " no setting is saved"
-        )
     now.values[effect.name] = effect.value
     chosen = _taken(now.fields, now.values)
-    written: dict[str, Json] = {}
+    copies = Copies(now.saves.path, now.known)
+    made: list[tuple[disk.Content, dict[str, Json], bytes]] = []
     seen = ""
-    path, content, data = now.saves.path, now.known, b""
-    left: list[tuple[Path, bytes]] = []
-    read_once = cache(disk.contents)
 
     def merged() -> bytes:
-        nonlocal content, data, seen, written
-        content = disk.contents(path)
-        found, _, unread = _read(content)
-        if unread is None and (text := repr(found)) != seen:
+        """Until a reading tells what a start gets, a refused one ends the save."""
+        nonlocal seen
+        content = disk.contents(now.saves.path)
+        refused = isinstance(content, disk.Unreadable)
+        if refused and not now.saves.kept:
+            raise PermissionError(content.reason)
+        found, more, _ = _read(content)
+        if not refused and (text := repr(found)) != seen:
             seen, now.saves.kept = text, now.first | _taken(now.fields, found)
         written = {**found, **now.values}
-        data = disk.encoded({"version": VERSION, "values": written, **now.unknown})
+        rest = {**more, **now.unknown}
+        data = disk.encoded({"version": VERSION, "values": written, **rest})
+        made[:] = [(content, written, data)]
         return data
 
     def keep() -> None:
-        """While another program holds the file, its swap with itself is refused, so a
-        save that waits for it makes no copy."""
-        left.clear()
-        if content != now.known:
-            with suppress(FileNotFoundError):
-                os.replace(path, path)
-                left.extend(_link(path, content, read_once))
+        copies.keep(made[0][0])
 
     now.saves.write(merged, lambda: now.saves.kept | chosen, emit, keep)
+    [(_, written, data)] = made
     now.saves.kept = now.first | _taken(now.fields, written)
     memory[0] = now._replace(known=data)
-    for copy in left:
+    for each in copies.left:
         with suppress(OSError):
-            disk.write_bytes(*copy)
+            copies.add(each)

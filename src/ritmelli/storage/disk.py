@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import re
 import tempfile
 import time
 from collections.abc import Callable, Mapping
@@ -27,12 +28,16 @@ class Unreadable:
 type Content = bytes | Unreadable | None
 
 
-def contents(path: Path, /) -> Content:
+def contents(path: Path, tries: float = 1, /) -> Content:
+    """The tries after the first wait for a program that holds the file to let go."""
     try:
         return path.read_bytes()
     except FileNotFoundError:
         return None
     except OSError as error:
+        if tries > 1 and isinstance(error, PermissionError):
+            time.sleep(STEP)
+            return contents(path, tries - 1)
         return Unreadable(str(error))
 
 
@@ -40,7 +45,7 @@ def parsed(content: Content, /) -> Json | Unreadable | None:
     if not isinstance(content, bytes):
         return content
     try:
-        data: Json = json.loads(content.decode().replace("\r\n", "\n"))
+        data: Json = json.loads(re.sub("\r\n?", "\n", content.decode()))
     except ValueError as error:
         return Unreadable(str(error))
     return Unreadable("its JSON is null") if data is None else data
@@ -85,6 +90,16 @@ def _fill(file: int | str, data: bytes, /) -> None:
         opened.write(data)
         opened.flush()
         os.fsync(opened.fileno())
+
+
+def create(path: Path, data: bytes, /) -> None:
+    """Fails with FileExistsError, and writes nothing, where there is a file already."""
+    path.touch(exist_ok=False)
+    try:
+        _fill(str(path), data)
+    except BaseException:
+        path.unlink()
+        raise
 
 
 def rewrite(

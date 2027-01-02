@@ -99,7 +99,7 @@
 /* The alert of YouTube down scrolls with the hero in the left column, under the search. In a wide window it lies over
    the text of the hero when that text shows, at the position and width measured by the layout. In the compact window
    or with that text hidden, the alert sits centered above the hero, as in the approved prototype, and so it does in a
-   window up to 780 px high under a second warning, of changes not saved or of a file of the shelf. */
+   window up to 780 px high under a second warning, of changes not saved or of a data file that did not open. */
 .desk > .column { position: relative; }
 .desk #youtube_down:not([data-over]) { justify-self: center; width: min(100%, 498px); }
 .desk #youtube_down[data-over] { position: absolute; top: var(--alert-top); left: var(--alert-left); width: var(--alert-width); }

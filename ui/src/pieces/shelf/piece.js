@@ -24,6 +24,9 @@ const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 export const SHELF_FILE = "library/shelf.json";
+const SETTINGS_FILE = "library/settings.json";
+/** @type {Record<string, string>} */
+const WARNINGS = { [SHELF_FILE]: "shelf.read_only", [SETTINGS_FILE]: "shelf.settings_unread" };
 /** @type {readonly ("" | IconName)[]} */
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 const ORDERS = ["most_played", "recent", "all"];
@@ -298,7 +301,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
 
   /** @param {string} file */
   function warning(file) {
-    return made("p", "", t(file === SHELF_FILE ? "shelf.read_only" : "shelf.unread", { file }));
+    return made("p", "", t(WARNINGS[file] ?? "shelf.unread", { file }));
   }
 
   /**
@@ -391,7 +394,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       const recordId = mirror.state.library?.downloads.find((each) => each.id === held)?.record_id ?? "";
       (card?.querySelector("button") ?? card ?? again(recordId, -1, ".play"))?.focus({ preventScroll: true });
     }
-    empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || !unread.hidden;
+    empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || files.some((file) => file !== SETTINGS_FILE);
     titleRow.hidden = !empty.hidden;
     for (const li of records.querySelectorAll("li")) {
       li.toggleAttribute("data-on-deck", onDeck(li.dataset.id));
