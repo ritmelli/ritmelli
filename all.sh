@@ -22,5 +22,5 @@ echo "head $(git rev-parse --short HEAD), base ${base:0:9}"
 } | PARTS=$work/parts xargs -P "$(nproc)" -L 1 bash -c 'name=$0; code=$1; shift; PYTHONPATH=$code uv run --no-sync "$@" > "$PARTS/$name" 2>&1; echo "exit $?" >> "$PARTS/$name"'
 for part in "$work"/parts/*; do
   echo "== ${part##*/}"
-  grep -E '^(DIFF|WRONG|FAILED|ERROR|Traceback|exit|[0-9]+ (cases|orders|wrong|passed|failed))' "$part"
+  grep -E '^(DIFF|WRONG|FAILED|ERROR|Traceback|exit|     held, real|[0-9]+ (cases|orders|wrong|passed|failed))' "$part"
 done

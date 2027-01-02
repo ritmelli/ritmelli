@@ -12,8 +12,11 @@ from pathlib import Path
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.mix.state import MixState
 from ritmelli.kernel import State
-from ritmelli.storage.effects import SaveSettings, SaveTurned
+from ritmelli.features.library.state import Record
+from ritmelli.storage import disk
+from ritmelli.storage.effects import SaveSettings, SaveShelf, SaveTurned
 from ritmelli.storage.settings import run
+from ritmelli.storage.shelf import run as shelf
 
 SLICES = (AutoplayState, MixState)
 AUTO, LEVEL, VOLUME = "autoplay.on", "mix.auto_level", "mix.volume"
@@ -33,7 +36,8 @@ class World:
         self.file = self.folder / "library" / "settings.json"
         self.file.parent.mkdir()
         self.now = 0.0
-        self.read_s = self.fsync_s = 0.0
+        self.read_s = self.fsync_s = self.swap_s = self.oversleep_s = 0.0
+        self.refused: tuple[str, ...] = ("settings.json",)
         self.denied: set[str] = set()
         self.on_sleep = self.on_swap = self.on_fsync = self.on_unlink = None
         self.on_mkstemp = self.on_read = None
@@ -46,7 +50,8 @@ class World:
 
         def swap(source, target):
             world.swaps.append(world.now)
-            if world.on_swap and str(target).endswith("settings.json"):
+            world.now += world.swap_s
+            if world.on_swap and str(target).endswith(world.refused):
                 world.on_swap()
             return real["replace"](source, target)
 
@@ -77,7 +82,7 @@ class World:
             return real["mkstemp"](*rest, **named)
 
         def sleep(seconds):
-            world.now += seconds
+            world.now += seconds + world.oversleep_s
             if world.on_sleep:
                 world.on_sleep()
 
@@ -440,7 +445,97 @@ def sessions() -> None:
             case(f"3006 B wrote {on} during the write, reads refused", (0.2, on), w.start()[:2])
 
 
-for group in (costs, issue_1, issue_2, issue_3, issue_4, waits, replays, notices, sessions):
+def clock_3171() -> None:
+    for label, count, oversleep in (("70th", 70, 0.0), ("each from the 40th", 40, 0.0), ("70th, sleeps of 12 ms", 70, 0.002)):
+        with World() as w:
+            w.put({VOLUME: 0.4})
+            a = w.session()
+            w.now, w.swap_s, w.oversleep_s = 0.0, 0.005, oversleep
+
+            def swap():
+                if len(w.swaps) == count or label.startswith("each") and len(w.swaps) > count:
+                    w.put({VOLUME: 0.4, LEVEL: False, "mix.new": len(w.swaps)})
+                refuse()
+
+            w.on_swap = swap
+            said = w.save(a, VOLUME, 0.35)
+            late = [round(each, 4) for each in w.fsyncs[1:] if each > w.fsyncs[0] + 1.0]
+            ends = 0.99 <= round(w.now, 6) <= 1.0 + 2 * 0.005 + oversleep
+            case(f"3171-1 swaps of 5 ms, changed at the {label}", ("PermissionError", True, []), (said, ends, late))
+            print(f"     {w.now:.3f} s, {len(w.swaps)} swaps, {len(w.fsyncs)} writes")
+    for held in (0.9, 0.995):
+        with World() as w:
+            w.put({VOLUME: 0.4})
+            a = w.session()
+            w.now, w.read_s, w.fsync_s, w.swap_s = 0.0, 0.00012, 0.009, 0.005
+            w.on_swap = lambda: refuse() if w.now - w.swap_s < held else None
+            said = w.save(a, VOLUME, 0.35)
+            case(f"3171-1 swaps of 5 ms, held until {held} s", ("saved", 0.35), (said, w.start()[0]))
+            print(f"     {w.now:.4f} s, {len(w.swaps)} swaps")
+    with World() as w:
+        w.put({VOLUME: 0.4})
+        a = w.session()
+        w.now = 0.0
+
+        def slow(_):
+            if len(w.fsyncs) == 1:
+                w.put({VOLUME: 0.4, "mix.new": 1})
+            else:
+                w.now += 1.5
+
+        w.on_fsync = slow
+        said = w.save(a, VOLUME, 0.35)
+        case("3171-1 a rewrite of 1.5 s still gets its swap", ("saved", 0.35), (said, w.start()[0]))
+    for name in ("shelf.json", "tempos.json"):
+        with World() as w:
+            shelf.opened(w.folder, State())
+            w.refused, w.swap_s, w.on_swap, w.swaps[:] = (name,), 0.005, refuse, []
+            try:
+                if name == "shelf.json":
+                    shelf.save_shelf(SaveShelf((Record("r1", "One", None, None, None, None, "2000"),)), lambda _: None)
+                else:
+                    disk.write(w.file.parent / name, {})
+            except PermissionError:
+                pass
+            case(f"3171-1 {name} keeps its 100 tries with swaps of 5 ms", 100, len(w.swaps))
+
+
+def equals_3171() -> None:
+    for name, at, mine, other in ((LEVEL, 2, False, 0), (VOLUME, 0, 1, True), (VOLUME, 0, 0, False), (AUTO, 1, False, 0.0)):
+        for first, last in ((mine, other), (other, mine)):
+            with World() as w:
+                w.put({name: first})
+                a = w.session()
+                w.on_swap = lambda: (w.put({name: last}), refuse())
+                w.save(a, name, mine)
+                behind = w.start()[at] != mine
+                case(f"3171-2 {name} {first!r} then {last!r}", behind, bool(w.told and w.told[-1]))
+
+
+def real_clock() -> None:
+    """A save held the whole time, with the clock and the waits of the machine."""
+    for swap_s in (0.0, 0.005):
+        folder, swap, tries = Path(tempfile.mkdtemp(prefix="holds-")), os.replace, []
+
+        def held(*_):
+            tries.append(time.perf_counter() - began)
+            time.sleep(swap_s)
+            refuse()
+
+        run.opened(folder, SLICES, State())
+        os.replace, began = held, time.perf_counter()
+        try:
+            run.save_settings(SaveSettings(VOLUME, 0.3), lambda _: None)
+        except PermissionError:
+            pass
+        finally:
+            os.replace = swap
+        took = time.perf_counter() - began
+        print(f"     held, real clock, swaps of {swap_s * 1000:.0f} ms: {took:.3f} s, last try at {tries[-1]:.3f} s, {len(tries)} tries")
+        shutil.rmtree(folder)
+
+
+for group in (costs, real_clock, clock_3171, equals_3171, issue_1, issue_2, issue_3, issue_4, waits, replays, notices, sessions):
     group()
 bad = [name for name, ok in results if not ok]
 print(f"{len(results)} cases, {len(bad)} differ: {bad}")

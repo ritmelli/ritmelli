@@ -9,7 +9,7 @@ from ritmelli.storage.settings import run
 
 AUTO, LEVEL, VOLUME = "autoplay.on", "mix.auto_level", "mix.volume"
 SLICES = (AutoplayState, MixState)
-swap, sync, read, temporary = os.replace, os.fsync, Path.read_text, tempfile.mkstemp
+swap, sync, read, temporary = os.replace, os.fsync, Path.read_bytes, tempfile.mkstemp
 wrong = []
 
 
@@ -45,23 +45,24 @@ class Disk:
         tempfile.mkstemp = lambda **given: (self.making(), temporary(**given))[1]
         time.perf_counter = time.monotonic = lambda: self.now
         time.sleep = self.sleep
-        Path.read_text = lambda path, encoding=None: self.read(path, encoding)
+        Path.read_bytes = lambda path: self.reads(path)
+        Path.read_text = lambda path, encoding=None: self.reads(path).decode()
 
     def sleep(self, seconds):
         self.now += seconds
         self.sleeping()
 
-    def read(self, path, encoding):
+    def reads(self, path):
         self.now += self.reading
         if path.name in self.unread:
             refuse()
-        return read(path, encoding)
+        return read(path)
 
     def put(self, values):
         self.file.write_text(json.dumps({"version": 1, "values": values}), "utf-8")
 
     def edit(self, name, value=None):
-        values = json.loads(self.file.read_bytes())["values"]
+        values = json.loads(read(self.file))["values"]
         self.put({k: v for k, v in (values | {name: value}).items() if v is not None})
 
     def session(self):

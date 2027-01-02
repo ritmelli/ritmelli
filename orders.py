@@ -9,11 +9,11 @@ exec(compile(source, "holds", "exec"))
 
 NAMES = {VOLUME: [0.1, 0.4, 0.7], LEVEL: [False, True], AUTO: [False, True]}
 AT = {VOLUME: lambda s: s[0], AUTO: lambda s: s[1], LEVEL: lambda s: s[2]}
-counts = dict.fromkeys(("saves", "failed", "notice", "lost", "late", "torn", "left"), 0)
+counts = dict.fromkeys(("saves", "failed", "notice", "lost", "late", "after", "torn", "left"), 0)
 
 
 def order(seed):
-    draw = random.Random(seed)
+    draw, slow = random.Random(seed), random.Random(-seed)
     with World() as w:
         def theirs():
             w.put({n: draw.choice(v) for n, v in NAMES.items() if draw.random() < 0.6} | {"mix.new": draw.randint(0, 9)})
@@ -26,6 +26,8 @@ def order(seed):
                 theirs()
             w.denied = set()
             w.read_s, w.fsync_s = draw.choice([0, 0.0002, 0.005]), draw.choice([0, 0.001, 0.009])
+            w.swap_s, w.oversleep_s = slow.choice([0, 0.0005, 0.005]), slow.choice([0, 0.0005, 0.005])
+            late = slow.choice([None, slow.randint(50, 99)])
             changes = {draw.randint(1, 12): draw.choice(["swap", "fsync", "sleep"]) for _ in range(draw.randint(0, 3))}
             refused = draw.choice([0, 0, 1, 5, 200])
             torn = draw.random() < 0.15
@@ -36,7 +38,7 @@ def order(seed):
 
             def step(kind):
                 seen[kind] += 1
-                if changes.get(seen[kind]) == kind:
+                if changes.get(seen[kind]) == kind or kind == "swap" and seen[kind] == late:
                     theirs()
                     after["changed"] = True
 
@@ -75,9 +77,10 @@ def order(seed):
             counts["saves"] += 1
             counts["failed"] += said != "saved"
             took = w.now - before
-            ends = 1.0 + 3 * w.read_s + 3 * w.fsync_s + 0.0101
+            ends = 1.0 + 3 * w.read_s + 3 * w.fsync_s + 2 * w.swap_s + w.oversleep_s + 0.0101
+            counts["after"] += any(each > w.fsyncs[0] + w.fsync_s + 1.0 for each in w.fsyncs[1:])
             counts["late"] += took > ends
-            w.read_s = 0
+            w.read_s = w.swap_s = w.oversleep_s = 0
             text = w.file.read_text("utf-8")
             try:
                 got = json.loads(text)["values"]
