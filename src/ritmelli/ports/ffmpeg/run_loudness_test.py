@@ -4,7 +4,7 @@ import threading
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -12,6 +12,7 @@ from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.ffmpeg import run
 from ritmelli.ports.ffmpeg.run_test import FFMPEG, exited, of_ffmpeg, told
+from ritmelli.ports.ffmpeg.tuning import EXIT_S
 from ritmelli.ports.process import child as process
 from ritmelli.reports.allowlist_test import SECRETS
 
@@ -78,17 +79,20 @@ def test_with_no_ffmpeg_there_is_no_loudness(tmp_path: Path) -> None:
 
 
 @pytest.mark.timeout(5)
-def test_stop_waits_for_a_measure_that_opens_then_kills_it_and_opens_no_other(
+def test_stop_waits_for_a_measure_that_opens_kills_it_until_it_ends_and_opens_no_other(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     opened = fake_ffmpeg(monkeypatch, "input()")
     spawn = run.spawn_below_normal_with_stderr
-    opening, go = threading.Event(), threading.Event()
+    opening, go, waits = threading.Event(), threading.Event(), Mock()
 
     def held(argv: Sequence[str], timeout: float) -> process.Child:
         opening.set()
         go.wait(2)
-        return spawn(argv, timeout)
+        child = spawn(argv, timeout)
+        waits.side_effect = child.wait
+        monkeypatch.setattr(child, "wait", waits)
+        return child
 
     monkeypatch.setattr(run, "spawn_below_normal_with_stderr", held)
     loudness, done = run.FileLoudness(FFMPEG), queue.SimpleQueue[float | None]()
@@ -102,6 +106,8 @@ def test_stop_waits_for_a_measure_that_opens_then_kills_it_and_opens_no_other(
     waited = stopping.is_alive()
     go.set()
     assert (daemons, waited, done.get(timeout=2)) == ([True], True, None)
+    stopping.join()
+    assert waits.mock_calls.count(call(EXIT_S)) == 2
     loudness.measure("b.wav", done.put)
     assert (done.get(timeout=2), len(opened), recorded) == (None, 1, [])
 

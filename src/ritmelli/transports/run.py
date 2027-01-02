@@ -44,6 +44,7 @@ from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.machine.single_instance import INSTANCE
 from ritmelli.machine.watch import start as stall_watch
+from ritmelli.ports.analysis import run as analysis
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.invite.run import RELAY
 from ritmelli.ports.network.run import HomeAdapter, home_adapters
@@ -279,7 +280,9 @@ def post_downloads_left(keeper: Keeper, /) -> None:
 
 
 def close_readers(stop_sound: Callable[[], None], /) -> None:
-    """The deletions end once nothing of the app reads the files of the library."""
+    """The deletions end once nothing of the app reads the files of the library. On
+    Windows the ffmpeg of an analysis still has its file open for some milliseconds
+    after the kill, so the closing of the app begins with it."""
     stop_sound()
     children.close()
     shelf.end_deletions()
@@ -318,6 +321,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     stop_stall_watch = stall_watch.start(loop)
 
     def close() -> None:
+        analysis.close()
         session.stop()
         if not keeper.snapshot().state[WindowState].closing:
             keeper.submit("shutdown", {}, Role.PC, "").result()

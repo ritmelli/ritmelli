@@ -243,6 +243,7 @@ class FileLoudness:
             self._stopped = True
             for child in self._children.values():
                 child.kill()
+                child.wait(EXIT_S)
 
     def _cancel(self, cancelled: threading.Event) -> None:
         with self._lock:

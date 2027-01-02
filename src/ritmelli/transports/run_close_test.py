@@ -12,6 +12,7 @@ from ritmelli.kernel import Effect, Emit
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor
 from ritmelli.kernel.keeper import Keeper, Snapshot
+from ritmelli.ports.analysis import run as analysis
 from ritmelli.reports import consent
 from ritmelli.reports import start as reports
 from ritmelli.reports.installation import Installation
@@ -147,6 +148,7 @@ def test_a_song_deleted_as_it_plays_leaves_no_file_once_the_app_closed_its_reade
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     happened, unlink = list[object](), Path.unlink
+    readers = ["sound started", "analysis ended"]
     audio = tmp_path / "Ritmelli" / "library" / NAME
     records: list[Json] = [ROW | {"file": NAME}]
     shelf: Json = {"version": 1, "records": records, "imported": []}
@@ -154,11 +156,12 @@ def test_a_song_deleted_as_it_plays_leaves_no_file_once_the_app_closed_its_reade
     audio.touch()
 
     def held(path: Path, missing_ok: bool = False) -> None:
-        if path == audio and happened[1:] != ["sound stopped", "children closed"]:
+        if path == audio and happened != [*readers, "sound stopped", "children closed"]:
             refuse()
         unlink(path, missing_ok)
 
     monkeypatch.setattr(Path, "unlink", held)
+    monkeypatch.setattr(analysis, "close", partial(happened.append, "analysis ended"))
     monkeypatch.setattr(children, "close", partial(happened.append, "children closed"))
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
