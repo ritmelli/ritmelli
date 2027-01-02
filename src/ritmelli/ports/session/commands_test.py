@@ -16,7 +16,7 @@ import pytest
 from ritmelli.kernel import message
 from ritmelli.kernel.codec import bad_argument, encode
 from ritmelli.ports.session import commands
-from ritmelli.ports.session.commands import Broken, Commands
+from ritmelli.ports.session.commands import Broken, Clogged, Commands
 from ritmelli.ports.session.relay_test import FROM_SERVER, SHARED
 
 type Raw = dict[str, Any]
@@ -73,9 +73,9 @@ class Session:
     clock that only the test moves. What reached each one is kept as text, next to what
     is due there by the rules alone."""
 
-    def __init__(self, name: str, requests: int, others: int, kept: int) -> None:
+    def __init__(self, name: str, *most: int) -> None:
         self.steps = [name]
-        self.most = requests, others, kept
+        self.most = most
         self.at: int = 1000
         self.rev: int = 24
         self.passes = True
@@ -87,10 +87,10 @@ class Session:
         self.answers: dict[str, Future[Answer]] = {}
         self.running: dict[str, str] = {}
         self.replied: dict[str, tuple[int, str]] = {}
-        self.taken = 0
+        self.holds = False
+        self.held: list[Future[bool]] = []
+        self.waits = 0
         self.tasks = WeakSet[Any]()
-        self.open = asyncio.Event()
-        self.open.set()
         self.commands = Commands(self.post, self.say, lambda: self.rev, self.allows)
         loop = asyncio.get_running_loop()
         loop.set_exception_handler(lambda _, lost: self.app.append(str(lost)))
@@ -116,8 +116,11 @@ class Session:
     async def say(self, said: Mapping[str, object]) -> None:
         self.tasks.add(asyncio.current_task())
         self.link.append(json.dumps(said, sort_keys=True))
-        await self.open.wait()
-        if len(self.link) % 2:
+        lost = len(self.link) % 2 == 1
+        if self.holds:
+            self.held.append(Future())
+            lost = await self.held[-1]
+        if lost:
             raise ConnectionResetError
 
     def allows(self, name: str) -> bool:
@@ -125,12 +128,13 @@ class Session:
         return self.passes
 
     def rule(self, id_: str, name: str) -> str:
-        asks, (requests, others, kept) = name == "request", self.most
+        asks, (requests, others, kept, waiting) = name == "request", self.most
         alike = [each for each in self.running.values() if (each == "request") == asks]
         rules = {
             "still running": id_ in self.running,
+            "clogged": self.waits >= waiting,
             "sent again": id_ in self.replied,
-            "far too many": len(self.replied) >= kept,
+            "far too many": len(self.replied) + len(self.running) >= kept,
             "session.not_offered": name not in self.offered,
             "session.too_many": len(alike) >= (requests if asks else others),
             "past the pace": not self.passes,
@@ -141,7 +145,8 @@ class Session:
     def comes(self, id_: str, name: str, args: Raw, /) -> str:
         rule, asked = self.rule(id_, name), json.dumps([name, args, id_])
         self.steps.append(f"{name} {id_[:9]}: {rule}")
-        with pytest.raises(Broken) if rule == "far too many" else nullcontext():
+        raised = {"clogged": Clogged, "far too many": Broken}.get(rule)
+        with pytest.raises(raised) if raised else nullcontext():
             self.commands.take(SKIP | {"id": id_, "name": name, "args": args})
         if rule in ("past the pace", "runs"):
             self.due[2].append(name)
@@ -149,8 +154,8 @@ class Session:
             self.running[id_] = name
             self.due[0].append(asked)
         elif rule == "sent again":
-            self.due[1].append(self.replied[id_][1])
-        elif rule not in ("still running", "far too many"):
+            self.goes_out(self.replied[id_][1])
+        elif rule != "still running" and not raised:
             key = "session.too_many" if rule == "past the pace" else rule
             self.replies(id_, error(key))
         return rule
@@ -158,7 +163,21 @@ class Session:
     def replies(self, id_: str, said: Raw, /) -> None:
         whole = {"type": "reply", "id": id_, "rev": self.rev, **said}
         self.replied[id_] = self.at, json.dumps(whole, sort_keys=True)
-        self.due[1].append(self.replied[id_][1])
+        self.goes_out(self.replied[id_][1])
+
+    def goes_out(self, said: str, /) -> None:
+        self.due[1].append(said)
+        self.waits += self.holds
+
+    async def lets_go(self, *ends: str) -> None:
+        self.steps.append(f"the link lets {len(ends)} go, holds: {self.holds}")
+        self.waits -= len(ends)
+        for end in ends:
+            if end == "cancelled":
+                self.held.pop().cancel()
+            else:
+                self.held.pop().set_result(end == "lost")
+        await self.checked()
 
     async def ends(self, id_: str, answer: Answer, said: Raw, /) -> None:
         self.steps.append(f"the app ends {id_[:9]}")
@@ -179,11 +198,11 @@ class Session:
         now = draw.random()
         if now < 0.6 and self.running:
             await self.ends(draw.choice([*self.running]), *draw.choice(ANSWERS))
-        elif now < 0.7 and self.open.is_set():
-            self.open.clear()
-            self.taken = len(self.link)
-        elif now < 0.7:
-            self.open.set()
+        elif now < 0.75:
+            one = self.holds and draw.random() < 0.5
+            left = 1 if one and self.held else len(self.held)
+            self.holds = one or not self.holds
+            await self.lets_go(*draw.choices(("taken", "lost", "cancelled"), k=left))
         elif now < 0.9:
             await self.moves(draw.choice((1, 60, 179, 180)))
             self.passes = draw.random() < 0.8
@@ -197,7 +216,7 @@ class Session:
         await closing
         assert len(asyncio.all_tasks()) == 1, f"{self.steps[0]}: {self.steps[-5:]}"
         self.running.clear()
-        self.open.set()
+        self.waits = 0
         await self.checked()
 
     async def checked(self) -> None:
@@ -207,8 +226,7 @@ class Session:
         app, link, pace = self.due
         same = self.app == app, self.link == link, self.pace == pace
         assert same == (True, True, True), said
-        held = 0 if self.open.is_set() else len(self.link) - self.taken
-        alive = len(self.running) + held
+        alive = len(self.running) + self.waits
         assert len(asyncio.all_tasks()) - 1 == len(self.tasks) == alive, said
 
 
@@ -218,10 +236,11 @@ def test_in_any_order_what_runs_and_what_goes_out_is_what_the_rules_say(
     monkeypatch.setattr(commands, "REQUESTS_AT_ONCE", 2)
     monkeypatch.setattr(commands, "OTHERS_AT_ONCE", 3)
     monkeypatch.setattr(commands, "MOST_KEPT", 20)
+    monkeypatch.setattr(commands, "REPLIES_WAITING", 3)
     draw, decided = Random(SEED), Counter[str]()
 
     async def drawn(n: int) -> None:
-        session, ids = Session(f"seed {SEED}, session {n}", 2, 3, 20), ["early"]
+        session, ids = Session(f"seed {SEED}, session {n}", 2, 3, 20, 3), ["early"]
         session.comes("early", "skip", {})
         session.offers(*OFFERED)
         for _ in range(60):
@@ -240,7 +259,7 @@ def test_in_any_order_what_runs_and_what_goes_out_is_what_the_rules_say(
 
     for n in range(200):
         asyncio.run(drawn(n))
-    assert len(decided) == 8
+    assert len(decided) == 9
     assert min(decided.values()) > 50, decided
     told = {(each["fault"]["type"], each["opens"]) for each in recorded}
     opened = {(each, True) for each in ("TimeoutError", "RuntimeError", "KeyError")}
@@ -250,7 +269,7 @@ def test_in_any_order_what_runs_and_what_goes_out_is_what_the_rules_say(
 
 def test_minutes_later_a_command_sent_again_gets_its_first_reply() -> None:
     async def said() -> None:
-        session = Session("minutes later", 4, 8, 20_000)
+        session = Session("minutes later", 4, 8, 20_000, 100)
         session.offers(*OFFERED)
         for n, id_ in enumerate("abcdeABCDEFGHI"):
             session.comes(id_, "request" if n < 5 else "volume", {})
@@ -258,8 +277,15 @@ def test_minutes_later_a_command_sent_again_gets_its_first_reply() -> None:
             await session.checked()
             await session.ends(next(iter(session.running)), *ANSWERS[2])
             session.comes(f"ran{n}", "volume", {})
-        for n in range(20_000 - len(session.replied)):
+        await session.checked()
+        while session.running:
+            await session.ends(next(iter(session.running)), *ANSWERS[2])
+        for n in range(19_999 - len(session.replied)):
             session.comes(f"mute{n}", "mute", {})
+        last = [session.comes(id_, "skip", {}) for id_ in ("last", "new")]
+        assert last == ["runs", "far too many"]
+        await session.checked()
+        await session.ends("last", *ANSWERS[2])
         ids = [*session.replied]
         session.comes("new", "skip", {})
         await session.moves(179)
@@ -268,5 +294,32 @@ def test_minutes_later_a_command_sent_again_gets_its_first_reply() -> None:
         await session.moves(1)
         session.comes("a", "request", {})
         await session.checked()
+
+    asyncio.run(said())
+
+
+def test_a_link_that_takes_nothing_drops_and_the_next_one_gets_each_reply() -> None:
+    async def said() -> None:
+        session = Session("a link that holds", 4, 8, 20_000, 100)
+        session.offers(*OFFERED)
+        session.holds = True
+        session.comes("runs", "request", {})
+        for n in range(99):
+            session.comes(f"mute{n}", "mute", {})
+        session.comes("mute0", "mute", {})
+        with pytest.raises(ConnectionError):
+            session.commands.take(SKIP)
+        again = [session.comes(id_, "skip", {}) for id_ in ("new", "mute0", "runs")]
+        assert again == ["clogged", "clogged", "still running"]
+        await session.checked()
+        await session.ends("runs", *ANSWERS[2])
+        await session.lets_go("taken")
+        session.comes("new", "skip", {})
+        await session.lets_go(*["lost"] * 99, "cancelled")
+        session.holds = False
+        for id_ in (*session.replied, *session.replied, "new"):
+            session.comes(id_, "skip", {})
+        await session.checked()
+        assert [*session.running] == ["new"]
 
     asyncio.run(said())
