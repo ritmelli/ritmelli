@@ -239,6 +239,16 @@ def runner_of(
     return web.AppRunner(made, shutdown_timeout=REPLY_WAIT), came_by
 
 
+def post_sound_started(keeper: Keeper, /) -> None:
+    keeper.post(SoundStarted())
+    keeper.post(VoiceSoundStarted())
+    print(
+        "sound started at music level",
+        keeper.snapshot().state[MixState].volume,
+        flush=True,
+    )
+
+
 def post_downloads_left(keeper: Keeper, /) -> None:
     """The downloads that the last runs did not end go on, once the disk has this start
     in their count. An app that does not open asks for none, so this comes after the
@@ -273,13 +283,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         target=loop.run_until_complete, args=(_closed(runner, closing),), daemon=True
     )
     stop_sound = sound.start(keeper.post, setup)
-    keeper.post(SoundStarted())
-    keeper.post(VoiceSoundStarted())
-    print(
-        "sound started at music level",
-        keeper.snapshot().state[MixState].volume,
-        flush=True,
-    )
+    post_sound_started(keeper)
     post_downloads_left(keeper)
     session.prepare(
         session.Setup(RELAY, app_version(), given, token, str(setup.layout.parent)),

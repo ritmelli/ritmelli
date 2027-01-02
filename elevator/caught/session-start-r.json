@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T02:58:20+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T02:58:20+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/transports/run.py", "rule": "PLR0915", "time": "2027-01-02T03:49:52+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "c03e8c0138e66c8d1074129806c86ebf4740ca1d0469a814356856debb14cde6"
+  "fingerprint": "c9a85d9696da956045919cf9f6e54170a165c84d0fdaa8fd0a28ed31c54555db"
 }
