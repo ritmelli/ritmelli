@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/storage/saves_tries_test.py", "rule": "B007", "time": "2027-01-02T02:46:05+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "1fa77c448b4cb869b29ccad1ffd28985265afc587e744077bcede222823bb6d8"
+}
