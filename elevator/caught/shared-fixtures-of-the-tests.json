@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "conftest.py", "rule": "reportUnknownArgumentType", "time": "2027-01-02T06:37:17+00:00", "tool": "pyright"},
+    {"file": "conftest.py", "rule": "reportUnknownLambdaType", "time": "2027-01-02T06:37:17+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "11bf92b3f8fb3cdb7119002a5c99c358639126724065cf5d5d7aeb5f48e65edb"
+}
