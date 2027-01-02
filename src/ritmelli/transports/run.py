@@ -182,7 +182,8 @@ def remote_token(data_folder: Path, /) -> str:
         disk.write_bytes(data_folder / "remote-token", token.encode())
     except OSError as error:
         print(
-            f"remote token not saved, no remote gets in until the next start: {error}",
+            "remote token not saved, no other program gets in as a remote"
+            f" until the next start: {error}",
             file=sys.stderr,
         )
     return token
