@@ -117,7 +117,7 @@ const TASK = PR
   ? `Editing the body and pushing to the branch are two rights. A fix of code goes in one commit and one push; then wait for the checks. When this account cannot push to the branch, because \`gh pr view ${PR} --json isCrossRepository,maintainerCanModify\` gives a fork that maintainers cannot modify, or \`gh api repos/{owner}/{repo} --jq .permissions.push\` gives false, this review round has no push: change only the body, and no file of the clone.`
   : `Then push the branch and open the PR with \`gh pr create --base ${base}\`, with the title and the body the author drafted, brought up to date with the fixes:
 ${JSON.stringify({ title: written.title, body: written.body }, null, 2)}
-The PR makes the body public, so before \`gh pr create\` run \`uv run python tools/pr_body.py review.toml\` with that body on its input. Fix each line it prints, such as a local path of a PC. Only the lines on the rounds still to come and on "No open findings." wait for the last round.
+The PR makes the body public, so before \`gh pr create\` run \`uv run python tools/pr_body.py review.toml origin/${base} HEAD\` with that body on its input. Fix each line it prints, such as a local path of a PC. Only the lines on the rounds still to come and on "No open findings." wait for the last round.
 Then wait for the checks.`
 const opened = await agent(`${BRIEF}
 

@@ -117,7 +117,7 @@ jobs:
           BODY: ${{ github.event.pull_request.body }}
         run: |
           { git show "$BASE:review.toml" 2>/dev/null || cat review.toml; } > "$RUNNER_TEMP/review.toml"
-          python3 tools/pr_body.py "$RUNNER_TEMP/review.toml" <<< "$BODY" | sed 's/^/::error::/'
+          python3 tools/pr_body.py "$RUNNER_TEMP/review.toml" "$BASE" "$HEAD" <<< "$BODY" | sed 's/^/::error::/'
       - name: Citations
         if: ${{ !cancelled() }}
         env:

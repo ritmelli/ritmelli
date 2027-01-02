@@ -1,6 +1,10 @@
 import re
 import sys
 import tomllib
+from collections import Counter
+from pathlib import Path
+
+from check import git
 
 REQUEST = re.compile(r"Type [1-4]: \S")
 COMMENT = re.compile(r"<!--.*-->")
@@ -19,6 +23,18 @@ OPEN = '"## Review" has no "No open findings." line: write it once no finding is
 ON_A_PC = (
     'line {}: a local path of a PC, see "Never in the body" in docs/CONTRIBUTING.md'
 )
+SUMMARY = "the summary"
+KNOWN_LIMITS = "## Known limits"
+SECTIONS = ("## What was cut", KNOWN_LIMITS, "## Proof", "## Review")
+LINES = 6
+CHARACTERS = 240
+UNCOUNTED = re.compile(
+    r"<!--.*-->|Type [1-4]: .+|(?:Closes|Refs) #\d+(?:(?:,| and|, and) #\d+)*\.?"
+)
+NO_SECTION = 'line {}: "{}" is no section of the body'
+TOO_LONG = "line {}: {} characters in {}, the limit is {}"
+TOO_MANY = "{} has {} lines, the limit is {}"
+GUIDE = ', see "Its body" in docs/CONTRIBUTING.md'
 
 
 def broken(body: str, rounds: int) -> list[str]:
@@ -43,14 +59,44 @@ def broken(body: str, rounds: int) -> list[str]:
     return found
 
 
-def main(path: str) -> int:
+def past_the_limits(body: str) -> list[str]:
+    found: list[str] = []
+    counted: Counter[str] = Counter()
+    section = SUMMARY
+    for n, line in enumerate(body.split("\n")[1:], 2):
+        text = line.strip()
+        if text.startswith("## "):
+            section = text
+            if text not in SECTIONS:
+                found.append(NO_SECTION.format(n, text))
+        elif section not in (SUMMARY, KNOWN_LIMITS) or UNCOUNTED.fullmatch(text):
+            continue
+        elif text:
+            counted[section] += 1
+            if len(text) > CHARACTERS:
+                found.append(TOO_LONG.format(n, len(text), section, CHARACTERS))
+    for name, lines in counted.items():
+        if lines > LINES:
+            found.append(TOO_MANY.format(name, lines, LINES))
+    return [line + GUIDE for line in found]
+
+
+def left_with_the_limits(base: str, head: str) -> bool:
+    own = git(Path(), "rev-list", "--first-parent", head, f"^{base}").split()
+    return KNOWN_LIMITS in git(Path(), "show", f"{own[-1]}^:tools/pr_body.py")
+
+
+def main(path: str, base: str, head: str) -> int:
     with open(path, "rb") as file:
         rounds = tomllib.load(file)["rounds"]
-    found = broken(sys.stdin.buffer.read().decode().replace("\r", ""), rounds)
+    body = sys.stdin.buffer.read().decode().replace("\r", "")
+    found = broken(body, rounds)
+    if left_with_the_limits(base, head):
+        found += past_the_limits(body)
     for line in found:
         print(line)
     return 1 if found else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(*sys.argv[1:]))
