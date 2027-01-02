@@ -1,0 +1,1 @@
+A file of a throwaway proof: it makes the Build workflow run.
