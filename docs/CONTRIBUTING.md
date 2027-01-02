@@ -149,23 +149,22 @@ after the fix (`the build stops when ...`). No PR number.
 1. `Kind: <name>`, the first line. The Budget check reads it: see "Its kind". For `Kind: core`, the next line is the
    owner's request: see "Core".
 2. The summary: what changes for the person using the app, in up to 6 lines of up to 240 characters each. Then one
-   `Closes #N` line per issue the merge closes, and `Refs #N` for one that stays open. Those and the lines of item 1
-   do not count, but a `Refs` line that says more than the numbers does.
-3. `## What was cut`, only when the PR ports or cuts something: what left, and why. A departure from the spec goes
-   here too.
-4. `## Known limits`, only when there is one: what the person still runs into, and not how it was decided, in up to 6
-   lines of up to 240 characters each.
+   `Closes #N` line per issue the merge closes, and a `Refs #N` line for one that stays open. Those and the lines of
+   item 1 do not count.
+3. `## What was cut`, only when the PR ports or cuts something, or departs from its spec: what left or changed, and why.
+4. `## Known limits`, only when there is one: what the person still runs into, and not how it was decided, within the
+   limits of the summary.
 5. `## Proof`, the proof card: each command, its result and the head. It ends with `Verdict: PASS on <head>`, and the
    Budget check reads that line: see "Its proof".
 6. `## Review`, the review rounds: a `Round <n>` line for each round that `review.toml` sets, each finding and what was
    done with it, then `No open findings.`, or the line that `.claude/rules.md` gives for a finding left open after the
    third push. The Body step of the Budget check reads them.
 
-The body has no other section. In no section: what was tried and dropped, a number that decides nothing, or what the
-code already shows. What the next person to change the code needs goes where they read it: a name, a test, `docs/`, or
-a comment where the repo takes one, which Python does not.
+What was tried and dropped, a number that decides nothing and what the code already shows go in none of them. What the
+next person to change the code needs goes where they read it: a name, a test, `docs/`, or a comment where the repo
+takes one, which Python does not.
 
-The Body step refuses another section, and a summary or known limits past their limits. It does so only for a branch
+The Body step refuses any other section, and a summary or known limits past the limits. It does so only for a branch
 that left `main` with this rule: an older one keeps the rule it left with, also after it merges `main`.
 
 The `Citations` step of the Budget check reads each `path:N` or `path:N-M` in backticks, in every section, as a file at

@@ -7,8 +7,6 @@ import pr_body
 import pytest
 from check_test import committed, git
 
-pytestmark = pytest.mark.timeout(10)
-
 TOOL = Path(__file__).with_name("pr_body.py")
 REQUEST = "Type 4: asked by the owner on 30/11: the review rounds in the body."
 ROUNDS = (
@@ -37,19 +35,23 @@ NO_REVIEW = 'the PR body has no "## Review" section: the review rounds go under 
 def planted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str, rounds: int
 ) -> tuple[str, str, str]:
-    git(tmp_path, "init", "-q")
-    committed(tmp_path, {"tools/pr_body.py": "", "review.toml": f"rounds = {rounds}\n"})
-    committed(tmp_path, {"a.py": "a = 1\n"})
-    monkeypatch.chdir(tmp_path)
+    review = tmp_path / "review.toml"
+    review.write_text(f"rounds = {rounds}\n", "utf-8")
+    monkeypatch.setattr(pr_body, "left_with_the_limits", lambda *_: False)
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(body.encode())))
-    return "review.toml", "HEAD^", "HEAD"
+    return str(review), "HEAD^", "HEAD"
 
 
+@pytest.mark.timeout(10)
 def test_a_full_core_body_with_windows_line_ends_passes_as_a_script(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     body = f"Kind: core\n\n{COMMENT}\n{REQUEST}\n\n{TEXT}\n{PROOF}\n{REVIEW}"
     ends = planted(tmp_path, monkeypatch, body.replace("\n", "\r\n"), 3)
+    git(tmp_path, "init", "-q")
+    committed(tmp_path, {"tools/pr_body.py": ""})
+    committed(tmp_path, {"a.py": "a = 1\n"})
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "argv", [str(TOOL), *ends])
     with pytest.raises(SystemExit) as done:
         runpy.run_path(str(TOOL), run_name="__main__")

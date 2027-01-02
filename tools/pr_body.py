@@ -26,12 +26,11 @@ ON_A_PC = (
 SUMMARY = "the summary"
 KNOWN_LIMITS = "## Known limits"
 SECTIONS = ("## What was cut", KNOWN_LIMITS, "## Proof", "## Review")
+LIMITED = (SUMMARY, KNOWN_LIMITS)
 LINES = 6
 CHARACTERS = 240
-UNCOUNTED = re.compile(
-    r"<!--.*-->|Type [1-4]: .+|(?:Closes|Refs) #\d+(?:(?:,| and|, and) #\d+)*\.?"
-)
-NO_SECTION = 'line {}: "{}" is no section of the body'
+UNCOUNTED = re.compile(rf"{COMMENT.pattern}|{REQUEST.pattern}|(?:Closes|Refs) #")
+NO_SECTION = "line {}: a section that the body does not have"
 TOO_LONG = "line {}: {} characters in {}, the limit is {}"
 TOO_MANY = "{} has {} lines, the limit is {}"
 GUIDE = ', see "Its body" in docs/CONTRIBUTING.md'
@@ -62,16 +61,15 @@ def broken(body: str, rounds: int) -> list[str]:
 def past_the_limits(body: str) -> list[str]:
     found: list[str] = []
     counted: Counter[str] = Counter()
-    section = SUMMARY
+    section, code = SUMMARY, False
     for n, line in enumerate(body.split("\n")[1:], 2):
         text = line.strip()
-        if text.startswith("## "):
+        code ^= text.startswith("```")
+        if text.startswith("## ") and not code:
             section = text
             if text not in SECTIONS:
-                found.append(NO_SECTION.format(n, text))
-        elif section not in (SUMMARY, KNOWN_LIMITS) or UNCOUNTED.fullmatch(text):
-            continue
-        elif text:
+                found.append(NO_SECTION.format(n))
+        elif text and section in LIMITED and not UNCOUNTED.match(text):
             counted[section] += 1
             if len(text) > CHARACTERS:
                 found.append(TOO_LONG.format(n, len(text), section, CHARACTERS))

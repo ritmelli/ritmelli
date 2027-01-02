@@ -4,7 +4,7 @@ Kind:
 
 ## What was cut
 
-<!-- Only when the PR ports or cuts something: what left, and why. Otherwise delete this section. -->
+<!-- Only when the PR ports or cuts something, or departs from its spec: what left or changed, and why. Otherwise delete this section. -->
 
 ## Known limits
 
@@ -16,4 +16,4 @@ Kind:
 
 ## Review
 
-<!-- A Round line for each review round that review.toml sets, from Round 1: each finding, its command and output, and what was done with it. Then "No open findings." The Budget's Body step reads them. -->
+<!-- A Round line for each review round that review.toml sets, from Round 1: each finding, and what was done with it. Then "No open findings." The Budget's Body step reads them. -->
