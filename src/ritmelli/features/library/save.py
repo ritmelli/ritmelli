@@ -1,7 +1,7 @@
 """Save a video to the shelf: it downloads, and the shelf gets its record when the
-download ends. A video given by its id or link that is on the shelf already, or one
-already downloading, does not download again. Any other text saves the first hit of a
-search. While the shelf file did not open, a save refuses. As the POST /api/library
+download ends. One given by its id or its link of YouTube that is on the shelf already,
+or one already downloading, does not download again. Any other text saves the first hit
+of a search. While the shelf file did not open, a save refuses. As the POST /api/library
 without play in `server.py:2055-2073` of `v0.7.0`. A live stream records to its end."""
 
 from dataclasses import dataclass

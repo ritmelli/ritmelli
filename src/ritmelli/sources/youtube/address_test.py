@@ -31,7 +31,8 @@ def test_the_fast_stream_of_a_video_also_of_a_link_with_a_list(
 ) -> None:
     linked = f"{WATCH}&list=PLabcdefghijk"
     listed = "https://www.youtube.com/playlist?list=PLabcdefghijk"
-    video = {"id": VIDEO, "url": STREAM, "duration": 213, "title": "Paper Moons"}
+    named = {"id": VIDEO, "title": "Paper Moons", "extractor_key": "Youtube"}
+    video = named | {"url": STREAM, "duration": 213}
     other = {"id": OTHER, "url": "https://media.example/other"}
     thumb = f"https://i.ytimg.com/vi/{VIDEO}/mqdefault.jpg"
 

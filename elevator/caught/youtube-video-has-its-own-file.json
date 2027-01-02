@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/storage/shelf/deletions_unlisted_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T12:39:39+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "469661a6ce790a1a5e17c0ff3083d0d189165b81965f8291ac2f95a59eabd1af"
+}

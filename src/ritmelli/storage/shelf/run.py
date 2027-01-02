@@ -7,6 +7,7 @@ from pathlib import Path, PureWindowsPath
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.kernel import Emit, State, message, runs
 from ritmelli.kernel.codec import Json, decode
+from ritmelli.sources.effects import YOUTUBE_MARK
 from ritmelli.storage import disk
 from ritmelli.storage.effects import (
     AudioFound,
@@ -234,16 +235,19 @@ def _outgrown(now: Opened, /) -> dict[Path, str]:
 
 
 def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
-    """The download takes the file of its song that is there. A ref that is a link does
-    not say which file that is, so each one stays, but not one that its song outgrew. A
-    folder that cannot be listed shows none: then only a file that this run knew, or the
-    one of the song in a usual format, stays."""
+    """No later start deletes the file of a song asked for: the download takes it, or it
+    is the only copy until another one ends. It still goes when the sound lets go of it.
+    A ref that is a link does not say which file that is, so each one stays, but not one
+    that its song outgrew. A folder that cannot be listed shows none: then only a file
+    that this run knew, or one of the song in a usual format, stays."""
     older = _outgrown(now)
     for each in asked:
         song = each.ref.removeprefix("youtube:")
-        usual = {_audio(now.here, f"{song}.{end}") for end in ("webm", "m4a")}
+        names = (song, f"{song}{YOUTUBE_MARK}")
+        ends = ("webm", "m4a")
+        usual = {_audio(now.here, f"{name}.{end}") for name in names for end in ends}
         for audio in {*usual, *now.dates, *deletions.named(now.here)} - older.keys():
-            if audio and ("://" in each.ref or audio.stem == song):
+            if audio and ("://" in each.ref or audio.stem in names):
                 deletions.cancel(audio)
 
 
