@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/reports/run_before_test.py", "rule": "reportCallIssue", "time": "2027-01-02T11:44:19+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/reports/run_before_test.py", "rule": "uv run pytest -n4", "time": "2027-01-02T11:45:57+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "0aa25f5165cdff0c792952805814131f7822ba27130d9a862e34a85ac5a595b6"
+  "fingerprint": "236f716423dae41e35876429605fee534a0bcb061a4ca6ed75a47e4f3bcbd18c"
 }
