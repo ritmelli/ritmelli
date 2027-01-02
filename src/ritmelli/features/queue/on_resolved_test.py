@@ -3,15 +3,16 @@ from dataclasses import replace
 from ritmelli.audio.effects import LoadDeck
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
-from ritmelli.features.queue.on_audio_missing_test import LINKED, URL
+from ritmelli.features.queue.on_audio_missing_test import LINK, LINKED, URL
 from ritmelli.features.queue.on_position_read_test import ONE
 from ritmelli.features.queue.on_resolved import resolved
 from ritmelli.features.queue.ops.advance_test import Q1
+from ritmelli.features.queue.ops.near_end import STREAM_DROPPED
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Resolve, Resolved
 
-ASKED = Resolve("youtube:https://example.com/two.mp3", lane="deck.load")
+ASKED = Resolve(LINK, lane="deck.load")
 TWO = Track("shelf:R2", "Two", 180.0)
 SAVED = PlaybackState(TWO, "loading", anchor=Anchor(0, 9.0))
 
@@ -33,7 +34,8 @@ def test_the_link_of_a_record_plays_it_under_its_ref_and_never_another_song() ->
     done = resolved(state, Resolved(ASKED, "https://a", "R2"))
     told = state.put(replace(SAVED, load_sent=True))
     load = LoadDeck("https://a", 9.0, False, None, "youtube:R2", lane="deck.load")
-    assert done == Outcome(told, reply_on=replace(load, retry_before=175.0))
+    before = 180.0 - STREAM_DROPPED
+    assert done == Outcome(told, reply_on=replace(load, retry_before=before))
     done = resolved(state, Resolved(ASKED, "https://b", "other"))
     assert done.rejected == Rejected("queue.audio_missing", title="Two")
     assert done.state[PlaybackState].track is None and done.reply_on is None

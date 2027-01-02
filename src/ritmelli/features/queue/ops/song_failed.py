@@ -7,11 +7,11 @@ from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Outcome, Result, State
 
 
-def no_audio(state: State, /) -> Outcome[Result]:
-    """A song that played and was asked for again goes to the history and gives its
-    place to the next one."""
+def song_failed(state: State, key: str, /, **params: str) -> Outcome[Result]:
+    """A song that played and was asked for again goes to the history, unless it was
+    deleted, and gives its place to the next one, unless on pause."""
     left = no_retries(state)
     if not state[QueueState].retrying:
-        return play_failed(left, "queue.audio_missing")
+        return play_failed(left, key, **params)
     went = went_on(left) if state[PlaybackState].status == "loading" else None
-    return went or play_failed(retire(left)[0], "queue.audio_missing")
+    return went or play_failed(retire(left)[0], key, **params)
