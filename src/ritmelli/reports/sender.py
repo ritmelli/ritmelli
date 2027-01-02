@@ -57,7 +57,8 @@ class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
     all that wait, right before the post once more about that one, and again on the open
     connection. A report that may not leave goes from the disk. With no server it only
-    follows the choice, and what waits stays."""
+    follows the choice, and what waits stays. With no shown text either, a yes draws no
+    code, and only a no takes one back."""
 
     def __init__(
         self,
@@ -81,7 +82,9 @@ class Sender:
         self._try_at = 0.0
 
     def start(self, telemetry: TelemetryState, /) -> None:
-        self._choice = LastChoice(telemetry, int(telemetry.choice != "on"))
+        choice = telemetry.choice
+        ended = choice == "off" if self._shown is None else choice != "on"
+        self._choice = LastChoice(telemetry, int(ended))
         self._settled = self._drawn_for = LastChoice(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
 
@@ -111,7 +114,8 @@ class Sender:
 
     def _close(self) -> None:
         with self._drawing:
-            if self._drawn_for != self._choice or self._installation.id is None:
+            undrawn = self._drawn_for != self._choice or self._installation.id is None
+            if undrawn and (self._choice.ended or self._shown is not None):
                 self._take_back()
 
     def _run(self) -> None:

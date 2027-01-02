@@ -1,6 +1,7 @@
 import json
 import ssl
 import threading
+from itertools import product
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, Mock
@@ -15,6 +16,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine.build import Build
 from ritmelli.ports.sound_device.start_test import until
 from ritmelli.reports import post, sender, start
+from ritmelli.reports.consent import started
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.installation_test import YES
 from ritmelli.reports.outline import registry_with_contract
@@ -22,10 +24,12 @@ from ritmelli.reports.post_test import Answering
 from ritmelli.reports.post_test import dsn as dsn
 from ritmelli.reports.report_test import REPORT
 from ritmelli.reports.spool import Spool
-from ritmelli.reports.spool_test import names
+from ritmelli.reports.spool_test import names, refuse
+from ritmelli.storage import disk
 
 BUILT = Build("0.900.1", "c0", "test")
 NOWHERE = "http://0123abcd@127.0.0.1:9/4512"
+MOCKS = executors("mock", EFFECT_PACKAGES)
 
 
 class App:
@@ -35,8 +39,7 @@ class App:
         self, folder: Path, telemetry: TelemetryState, shown: str | None = "3", /
     ) -> None:
         state = State().put(telemetry)
-        mocks = executors("mock", EFFECT_PACKAGES)
-        self.keeper = Keeper(registry_with_contract()[0], mocks, state)
+        self.keeper = Keeper(registry_with_contract()[0], MOCKS, state)
         self.code, self.shown = Installation(folder), shown
         self.sender = start.ready(self.keeper, self.code, shown, folder)
         self.keeper.start()
@@ -44,7 +47,7 @@ class App:
 
     def choose(self, *answers: bool) -> None:
         for on in answers:
-            said: dict[str, Json] = {"on": on, "text": self.shown}
+            said: dict[str, Json] = {"on": on, "text": self.shown or "3"}
             self.keeper.submit("telemetry", said, Role.PC, "").result()
 
     def close(self) -> None:
@@ -72,14 +75,16 @@ def put(folder: Path, name: str, code: str | None, **more: Json) -> None:
 def test_nothing_starts_from_the_source_or_before_a_text_that_says_the_reports_go_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
-    for made, shown in ((None, "3"), (BUILT, "2")):
-        monkeypatch.setattr(start, "build", Mock(return_value=made))
+    for made, shown in ((None, "3"), (BUILT, "2"), (BUILT, None)):
+        monkeypatch.setattr(start, "build", read := Mock(return_value=made))
         before = set(threading.enumerate())
         app = App(tmp_path / "reports", TelemetryState(), shown)
         app.choose(True)
         opened = {each.name for each in set(threading.enumerate()) - before}
         assert opened and sender.NAME not in opened
+        app.choose(False)
         app.close()
+        assert read.called == (shown == "3")
     assert (recorded, [*tmp_path.iterdir()]) == ([], [])
 
 
@@ -147,6 +152,41 @@ def test_what_cannot_be_read_at_the_start_stops_the_sending_and_not_the_taking_b
         assert names(Spool(folder)) == [] and Installation(folder).id != code
     told = [(each["where"], each["fault"]["type"]) for each in recorded]
     assert (told, arrived()) == ([(sender.NAME, "SSLError")], [])
+
+
+def test_a_no_where_nothing_may_leave_takes_back_what_a_later_yes_would_send(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    Answering.reply = b"HTTP/1.1 200 OK\r\n\r\n"
+    unread, none = disk.Unreadable("held"), TelemetryState()
+    no, no_then_yes = (TelemetryState("off", "2"), ()), (YES, (False, True))
+    ways = ((BUILT, None, 0), (None, "3", 0), (BUILT, "2", 0), (BUILT, "2", 1))
+    kept = ((YES, ()), (none, ()), (none, (True,)))
+    answers = (*kept, (YES, (False,)), no_then_yes, no)
+    for n, ((made, shown, refused), given) in enumerate(product(ways, answers)):
+        folder, (saved, said) = tmp_path / str(n), given
+        Installation(folder).draw(lambda: True)
+        put(folder, "own", code := Installation(folder).id)
+        put(folder, "asked", None, by_person=True, opened=None)
+        with monkeypatch.context() as opening:
+            opening.setattr(start, "build", Mock(return_value=made))
+            if refused:
+                refuse(opening, "stat", folder)
+                opening.setattr(disk, "read", Mock(return_value=unread))
+            app = App(folder, saved, shown)
+        app.choose(*said)
+        if refused and given not in kept:
+            assert until(lambda at=folder: Installation(at).id is None)
+        app.close()
+        left = ["own", "asked"] if given in kept else ["asked"]
+        assert (names(Spool(folder)), arrived()) == (left, [])
+        assert Installation(folder).id == (code if given in kept else None)
+        choice = YES if given in kept else app.keeper.snapshot().state[TelemetryState]
+        app = App(folder, started(choice, None, "3", Installation(folder).since))
+        assert until(lambda: "asked" in arrived())
+        app.close()
+        assert arrived() == left
+        Answering.received.clear()
 
 
 def test_the_sender_has_the_saved_choice_before_it_follows_the_state() -> None:
