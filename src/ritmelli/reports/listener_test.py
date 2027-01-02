@@ -22,7 +22,7 @@ from ritmelli.reports.outline import Outline
 from ritmelli.reports.post_test import Answering
 from ritmelli.reports.post_test import dsn as dsn
 from ritmelli.reports.spool import PAUSE
-from ritmelli.reports.start_test import BUILT, App, arrived
+from ritmelli.reports.start_test import BUILT, App, arrived, put
 from ritmelli.reports.start_test import built as built
 
 METER = meter(1, 2.0)
@@ -45,9 +45,11 @@ def app(root: Path, saved: TelemetryState = YES, shown: str = "3") -> Generator[
     with journal(root / "logs", BUILT._asdict()):
         diagnostics.health("a.early", opens=True)
         made = App(root, saved, shown)
-        wrong()
-        yield made
-        made.close()
+        try:
+            wrong()
+            yield made
+        finally:
+            made.close()
 
 
 def wrong(*codes: LiteralString) -> None:
@@ -167,30 +169,31 @@ def test_with_no_certificates_the_reports_of_the_run_wait_for_the_next_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     Installation(tmp_path).draw(lambda: True)
+    put(tmp_path, "older", "0" * 32)
     monkeypatch.setattr(post, "tls", Mock(side_effect=(OSError, None)))
     with app(tmp_path):
-        pass
+        assert until(lambda: "older" not in [each["id"] for each in waiting(tmp_path)])
     assert (opened(tmp_path), arrived()) == (["a.early", "ritmelli-reports"], [])
     Answering.reply = b"HTTP/1.1 200 OK\r\n\r\n"
     with app(tmp_path):
         assert until(lambda: len(arrived()) == 2)
 
 
-def test_a_report_with_a_code_that_a_no_took_back_goes_from_the_disk_and_never_leaves(
+def test_a_report_with_a_code_that_a_no_took_back_is_not_kept_and_gives_its_place_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def answered() -> Meter:
+        monkeypatch.setattr(listener, "meter", lambda: METER)
         now.choose(False, True)
         assert until(lambda: now.code.id not in (None, code))
         return METER
 
-    monkeypatch.setattr(post, "tls", Mock(side_effect=(None, OSError)))
     monkeypatch.setattr(listener, "meter", answered)
-    for root in (tmp_path / "read", tmp_path / "unread"):
-        with app(root, TelemetryState()) as now:
-            now.choose(True)
-            assert until(lambda at=now.code: at.id is not None)
-            code = now.code.id
-            wrong("a.wrong")
-            assert until(lambda at=root: waiting(at) == [])
-        assert (seen(root), arrived()) == ({"a.wrong": 1}, [])
+    with app(tmp_path, TelemetryState()) as now:
+        now.choose(True)
+        assert until(lambda: now.code.id is not None)
+        code = now.code.id
+        wrong("a.wrong", "a.wrong")
+    [report] = waiting(tmp_path)
+    assert (report["installation"], report["seen"]) == (now.code.id, 2)
+    assert arrived() in ([], [report["id"]])

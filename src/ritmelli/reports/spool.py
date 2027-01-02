@@ -2,7 +2,7 @@ import json
 import math
 import os
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import suppress
 from pathlib import Path
 from threading import Lock
@@ -16,6 +16,8 @@ MOST_SENT = Constant(20, "reports", why="As many as can wait, for a person to re
 MOST_BYTES = Constant(64 * 1024, "bytes", why="Both folders stay under 3 MB.")
 LAST_STEPS = Constant(10, "steps", why="The steps right before an error say the most.")
 PAUSE = Constant(0.001, "s", why="The sound runs between two pieces of work.")
+
+type MayWait = Callable[[dict[str, Json]], bool]
 
 
 def fitted(report: dict[str, Json], /) -> bytes | None:
@@ -57,17 +59,26 @@ def in_the_order_they_left(copies: list[Path], /) -> list[tuple[int, str, Path]]
 
 
 class Spool:
-    def __init__(self, folder: Path, /) -> None:
+    def __init__(self, folder: Path, may_wait: MayWait = lambda _: True, /) -> None:
         self._waiting = folder / "waiting"
         self._sent = folder / "sent"
+        self._may_wait = may_wait
         self._left: set[str] = set()
         self._lock = Lock()
 
     def put(self, report: dict[str, Json], /) -> bool:
+        """Asks may_wait before it writes, and again right before the file is there. A
+        no that comes later takes the file: its clear waits for this turn to end."""
         data = fitted(report)
         if data is None:
             return False
         path = self._waiting / f"{report['id']}.json"
+
+        def made() -> bytes:
+            if not self._may_wait(report):
+                raise OSError
+            return data
+
         with self._lock:
             try:
                 kept = [n for n, each in self._kept() if not each.get("by_person")]
@@ -75,7 +86,7 @@ class Spool:
                 timed = oldest_first(files)
                 if not self._makes_room(kept, len(files) + 1 - int(MOST_WAITING)):
                     return False
-                disk.write_bytes(path, data)
+                disk.rewrite(path, made, math.inf)
             except OSError:
                 return False
             after = [math.nextafter(at, math.inf) for at, _ in timed]

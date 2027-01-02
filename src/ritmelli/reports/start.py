@@ -61,7 +61,7 @@ def ready(
         telemetry = keeper.snapshot().state[TelemetryState]
         return installation.may_leave(report, telemetry, shown)
 
-    spool = Spool(folder)
+    spool = Spool(folder, installation.may_wait)
     sender = Sender(spool, server, installation, shown, may)
     if built is None:
         return Beside(sender, None)

@@ -120,6 +120,11 @@ def test_a_report_with_a_code_leaves_only_while_that_code_is_the_one_of_now(
         both = [Report.read(told | {"by_person": each}) for each in (False, True)]
         return [installation.may_leave(each, choice, shown) for each in both if each]
 
+    def wait(code: str | None) -> list[bool]:
+        told: dict[str, Json] = {"installation": code}
+        both = (told | {"by_person": each} for each in (False, True))
+        return [installation.may_wait(each) for each in both]
+
     assert leave(None, YES, "3") == [False, True]
     installation.draw()
     before = installation.id
@@ -131,3 +136,7 @@ def test_a_report_with_a_code_leaves_only_while_that_code_is_the_one_of_now(
     assert leave(installation.id, YES, "4") == [False, True]
     assert leave(None, no, "3") == [False, True]
     assert leave(None, older, "2") == [False, False]
+    asked = [wait(each) for each in (installation.id, before, None)]
+    assert asked == [[True, True], [False, False], [False, True]]
+    installation.forget()
+    assert (wait(before), wait(None)) == ([False, False], [False, True])

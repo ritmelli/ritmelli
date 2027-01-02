@@ -184,7 +184,7 @@ def test_a_disk_that_refuses_raises_nothing_and_put_tells_what_it_holds(
             refuse(disk_of_one, name, waiting / f"{IDS[7]}.json")
             assert spool.waiting() == [*full[:5], *full[6:]]
     with monkeypatch.context() as refusing:
-        refusing.setattr(disk, "write_bytes", failed)
+        refusing.setattr(disk, "rewrite", failed)
         assert (spool.put(report("other")), spool.waiting()) == (False, full)
     with monkeypatch.context() as refusing:
         refusing.setattr(Path, "iterdir", failed)
@@ -245,13 +245,13 @@ def test_each_call_reads_and_changes_the_folder_only_in_its_turn(
     for name in ("iterdir", "stat", "read_bytes", "replace", "unlink"):
         monkeypatch.setattr(Path, name, watched(getattr(Path, name)))
     monkeypatch.setattr(os, "utime", watched(os.utime))
-    monkeypatch.setattr(disk, "write_bytes", watched(disk.write_bytes))
+    monkeypatch.setattr(disk, "rewrite", watched(disk.rewrite))
     monkeypatch.setattr(time, "sleep", watched(time.sleep))
-    spool = Spool(tmp_path)
+    spool = Spool(tmp_path, lambda _: turn.locked())
     put, sent = partial(spool.put, report("one")), partial(spool.sent, "one", START)
     for call in (put, spool.waiting, sent, partial(spool.drop, "one"), spool.clear):
         seen.clear()
         call()
         assert seen and all(seen)
     assert ("read_bytes", "read_bytes") not in pairwise(reads)
-    assert spool.waiting() == []
+    assert (tmp_path / "sent" / "21-one.json").exists() and spool.waiting() == []

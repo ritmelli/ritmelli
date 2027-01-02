@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from ritmelli.features.telemetry.state import TelemetryState
+from ritmelli.kernel.codec import Json
 from ritmelli.reports.consent import agreed, sends
 from ritmelli.reports.report import Report
 from ritmelli.storage import disk
@@ -78,6 +79,13 @@ class Installation:
         """Whether a report may leave with nobody asking for it. shown is the version of
         the usage text the app shows."""
         return self._code is not None and agreed(telemetry, shown)
+
+    def may_wait(self, report: dict[str, Json], /) -> bool:
+        """Whether this report may still go to the queue. One with a code needs it to be
+        the code of now. One with none goes only when a person asked for it: a no came
+        while the app made any other."""
+        code = report["installation"]
+        return code == self.id if code else report["by_person"] is True
 
     def may_leave(
         self, report: Report, telemetry: TelemetryState, shown: str | None, /

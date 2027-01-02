@@ -192,7 +192,7 @@ def test_a_report_that_is_not_kept_gives_its_place_back_and_raises_nothing(
     assert not [*tmp_path.iterdir()]
     asked = [drafted(reports) for _ in range(int(BY_PERSON) + 1)]
     with monkeypatch.context() as full:
-        full.setattr(disk, "write_bytes", Mock(side_effect=OSError(28, "Full")))
+        full.setattr(disk, "rewrite", Mock(side_effect=OSError(28, "Full")))
         assert not reports.open(fault(), CONTEXT)
         assert reports.keep(asked[0], "") == "unsaved"
     assert not recorded
