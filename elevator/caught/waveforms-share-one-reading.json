@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/audio/run_file_waveform_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T11:04:42+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "5795f63094708cf0267df232890772c5a8440dd7bf6ff7d122099959fb5f05fd"
+  "fingerprint": "97172467202db86bc885c6b72d8af1cea963623a62dbf031db5cfa15c4f0c32a"
 }

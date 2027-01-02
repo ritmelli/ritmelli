@@ -429,8 +429,6 @@ class Sound:
             found, reason = None, str(error)
             if self._running() and not isinstance(error, NoWaveform):
                 diagnostics.fault(error, "waveform")
-        if not self._running():
-            found, reason = None, "stopped"
         with self._asking:
             asks = self._asked.pop((stream, kept), [])
             if found is not None:
