@@ -6,15 +6,16 @@ REPO = Path(__file__).parents[2]
 FILES = "ui/src/**/*.*s"
 PAGE = ("ui/index.html", "ui/src/**/*.js")
 QUOTED = r""""(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
-TEMPLATE = r"`(?:\\.|\$\{(?:[^`}]|`[^`]*`)*+\}|[^`\\])*+`"
+HOLE = r"(?:[^`{}]|`[^`]*`)"
+TEMPLATE = rf"`(?:\\.|\$\{{(?:{HOLE}|\{{{HOLE}*+\}})*+\}}|[^`\\])*+`"
 STRING = rf"(?:{QUOTED}|{TEMPLATE})"
-PROSE = re.compile(rf"({STRING})|new Error\({STRING}|(?<!:)//.*|/\*[\s\S]*?\*/")
-FINDERS = "getElementById|querySelector|querySelectorAll|closest|matches"
+PROSE = re.compile(rf"({STRING})|new Error\({STRING}|//.*|/\*[\s\S]*?\*/")
+FINDERS = "getElementById|removeAttribute|querySelector(?:All)?|closest|matches"
 SEARCH = re.compile(rf"(?:{FINDERS})\(\s*{STRING}")
 CLASS = re.compile(rf"class[\w.]*[:=( ]+{STRING}")
 PRELUDE = re.compile(r"(?<![^{};])[^{};]++(?=\{)")
 NAME = re.compile(r"(?:\.|\[(?=data-)|(?=#))(#?[a-z][\w-]*+)(?!\})")
-WORD = r"""(?<![^\s"'`<>=}])-*\w[\w-]*(?![^\s"'`<>=$])"""
+WORD = r"""(?<![^\s"'`}])-*\w[\w-]*(?![^\s"'`>=$])"""
 DATASET = re.compile(r"(?<=dataset\.)\w+|(?<=dataset, \{)[^}]*")
 MESSAGE = (
     "no script of ui/src or index.html makes {}, so this selector matches nothing."
@@ -28,7 +29,7 @@ def without_prose(source: str) -> str:
 
 def words(script: str) -> set[str]:
     found = re.findall(WORD, " ".join(re.findall(STRING, script)))
-    if re.search(r"Object\.(?:entries|keys)\(", script):
+    if "Object.entries(" in script:
         found += re.findall(r"\w+(?=:)", script)
     return {re.sub("^(?=-)|(?<=-)$", r"[\\w-]+", word) for word in found}
 

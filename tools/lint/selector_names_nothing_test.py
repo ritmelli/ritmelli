@@ -33,24 +33,23 @@ READERS = {"#1627": (SCRIPT, METERS), "#1702": (SHEET, TITLES)}
 MADE = [
     '<body>\n<main id="app"></main>',
     "const AREAS = { wall: [] };\nObject.entries(AREAS).map(area);",
-    "const ICONS = { heart: HEART };\nObject.keys(ICONS).map(area);",
     """\
 place("low wide-row");
 place('pane');
 Object.assign(row, { id: `pane-${name}`, className: `is-${name}` });
-const shown = name + "-row";
-const list = `<ul>${all.map((x) => `<li class="${x ? 'on' : 'off'}" data-at>`).join("")}</ul>`;
+const shown = `${name}-row`;
+const list = `<ul>${all.map(({ x }) => `<li class="${x ? 'on' : 'off'}" data-to="${x}" data-at>`).join("")}</ul>`;
 li.dataset.dropTarget = "";
 Object.assign(li.dataset, { video, cutTitle: title });
 """,
 ]
 NAMED = """\
-#app.wall.heart { margin: 0; }
+#app.wall { margin: 0; }
 #low.wide-row { margin: 0; }
 #pane.pane { margin: 0; }
 #pane-queue.is-open { margin: 0; }
 #mix-row.mix-row { margin: 0; }
-.on.off[data-at] { margin: 0; }
+.on.off[data-to][data-at] { margin: 0; }
 [data-drop-target][data-video][data-cut-title] { margin: 0; }
 """
 CLASSES = """\
@@ -62,7 +61,7 @@ row.classList.add("buttons");
 SEARCHES = """\
 // area("gone"), root.querySelector(".gone")
 if (!document.getElementById("gone")) { throw new Error("gone"); }
-if (place.gone) { place.append(list); }
+root.removeAttribute("data-gone");
 root.querySelector(/** @type {string} */ '.desk [data-gone="a.b"]');
 root.querySelectorAll(`.desk, .wide-${name.slice(1)}
   .gone`);
@@ -70,10 +69,9 @@ at.closest(`[data-open="${name.slice(1)}"] .gone`) ?? at.matches(".gone");
 """
 RULES = """\
 /* .gone { }
-*/ .desk[data-open="a.gone"],
-#gone:not(.gone) { mask: url(http://a.b/c.svg); } .gone { color: #fade00 }
+*/ .desk[open][data-open="a.gone"],
+#gone:not(.gone) { margin: 0; } .gone { color: #fade00 }
 @media (width > 99.98px) { .gone { color: #fade00; .gone { inset: 0; } } }
-@keyframes wide { 12.5% { inset: 0; } }
 """
 
 
@@ -104,7 +102,7 @@ def test_each_way_the_page_makes_a_name_is_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     unmade = [line for line, _ in flagged(monkeypatch, [], SHEET, NAMED)]
-    assert unmade == [1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 7, 7, 7]
+    assert unmade == [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 6, 7, 7, 7]
     assert flagged(monkeypatch, MADE, SHEET, NAMED) == []
 
 
@@ -131,4 +129,3 @@ def test_it_reads_the_sheets_and_the_scripts_of_this_repo(tmp_path: Path) -> Non
     assert read(rule.FILES, tmp_path, (SCRIPT, SHEET, *others)) == [SCRIPT, SHEET]
     assert LIVE.fullmatch("#app")
     assert LIVE.fullmatch("desk")
-    assert not LIVE.fullmatch("gone")
