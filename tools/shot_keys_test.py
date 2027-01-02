@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import subprocess
@@ -5,6 +6,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import ANY, Mock, call
 
 import pytest
 import shot
@@ -159,6 +161,8 @@ def test_touches_then_offline_ends_the_mock_and_a_style_that_differs_fails(
     answers = LANDS | {offset: False} | FLAT
     steps = "--touch --drag #probe-pad:-40 --offline --media hover=hover".split()
     style = ["--expect-style", "#probe:outline-offset=3px"]
+    waits = Mock(wraps=asyncio.to_thread)
+    monkeypatch.setattr(asyncio, "to_thread", waits)
     code, _, asked = shoot(
         monkeypatch, answers, options(tmp_path, "1366x768") + steps + style, None
     )
@@ -171,6 +175,7 @@ def test_touches_then_offline_ends_the_mock_and_a_style_that_differs_fails(
         1,
         f"PASS browser\nPASS ready\n{said}{failed}",
     )
+    assert waits.mock_calls == [call(ANY, shot.ANSWER)]
     assert asked[9:-3] == [
         ("Emulation.setTouchEmulationEnabled", {"enabled": True}, "s"),
         evaluated(PAD),

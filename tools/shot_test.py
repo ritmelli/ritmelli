@@ -181,7 +181,7 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
     monkeypatch.setattr(asyncio, "timeout", limits)
     code, made, asked = shoot(monkeypatch, answers | flat, argv, None)
     assert (code, capsys.readouterr().out) == (0, SAID)
-    assert call(shot.ANSWER + 1.5) in limits.mock_calls
+    assert call(10.0 + 1.5) in limits.mock_calls
     assert (tmp_path / "shot.png").read_bytes() == bytes(5 << 20)
     metrics = {"width": 1366, "height": 768, "deviceScaleFactor": 1, "mobile": False}
     assert asked == [
