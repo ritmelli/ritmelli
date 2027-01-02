@@ -42,7 +42,7 @@ analyzed = {type = "tuple[str, ...]", default = "()", unseen = true}
 analyzing = {type = "str | None", default = "None"}
 loudness = {type = "tuple[VideoLoudness, ...]", default = "()", unseen = true}
 youtube_down = {type = "bool", default = "False", shown = ["phone"]}
-channels_asked = {type = "tuple[str, ...]", default = "()"}
+channels_asked = {type = "tuple[str, ...]", default = "()", unseen = true}
 removed = {type = "tuple[Removed, ...]", default = "()", unseen = true}
 
 [type.Download]

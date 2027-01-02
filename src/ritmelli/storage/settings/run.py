@@ -114,7 +114,7 @@ def opened(
             notes.append(f"setting {error} {LEFT_OUT}")
     first = {name: getattr(State()[kind], at) for name, (kind, at) in fields.items()}
     first |= _taken(fields, old)
-    saves = Saves(path, first | _taken(fields, values))
+    saves = Saves(path, first | _taken(fields, values), disk.TRIES * disk.STEP)
     memory[:] = [Opened(saves, fields, first, values, unknown, blocked)]
     return state, tuple(notes)
 
@@ -156,13 +156,13 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     now.values[effect.name] = effect.value
     chosen = _taken(now.fields, now.values)
     written: dict[str, Json] = {}
-    seen: dict[str, Json] | None = None
+    seen = ""
 
     def merged() -> bytes:
         nonlocal seen, written
         found, _, unread = _read(now.saves.path)
-        if unread is None and found != seen:
-            seen, now.saves.kept = found, now.first | _taken(now.fields, found)
+        if unread is None and repr(found) != seen:
+            seen, now.saves.kept = repr(found), now.first | _taken(now.fields, found)
         written = {**found, **now.values}
         return disk.encoded({"version": VERSION, "values": written, **now.unknown})
 
