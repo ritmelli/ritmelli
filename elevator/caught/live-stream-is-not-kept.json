@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/sources/youtube/download.py", "rule": "SLF001", "time": "2027-01-02T02:46:57+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/sources/youtube/download.py", "rule": "reportUninitializedInstanceVariable", "time": "2027-01-02T02:55:23+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "43d096752f012bc38df29c261513487b76049669d87347d7616d506ed74b4673"
+  "fingerprint": "5eb3f3d3837143b92fee876d790534497e8ef90f144eb8056d00acb9a45b2823"
 }
