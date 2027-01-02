@@ -51,6 +51,7 @@ def test_a_second_ask_waits_for_the_first(limit: float) -> None:
     first.set()
     second.join()
     third.join(limit)
+    real_join(5)
     codes.append(child.join(5) or child.exitcode)
 """
 
@@ -75,5 +76,5 @@ def test_a_join_in_an_inner_function_passes_when_the_outer_one_asks() -> None:
     assert flagged(ASKED_OUTSIDE_THE_INNER_FUNCTION) == []
 
 
-def test_a_pause_a_join_with_no_written_limit_and_one_inside_a_call_pass() -> None:
+def test_a_pause_no_written_limit_a_plain_function_and_a_join_in_a_call_pass() -> None:
     assert flagged(NO_LIMIT_IGNORED) == []
