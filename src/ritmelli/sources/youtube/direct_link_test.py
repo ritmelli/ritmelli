@@ -19,7 +19,8 @@ PLAYERS = {
     "mini": """<script>function initializeMiniAudioPlayer(){
         jQuery("a[href*='.mp3']").mb_miniPlayer()}</script><a href="SOUND">Song</a>""",
 }
-ENDED = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nsong.mp3\n#EXT-X-ENDLIST\n"
+LIVE = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nsong.mp3\n"
+LISTS = {"live.m3u8": LIVE, "ended.m3u8": f"{LIVE}#EXT-X-ENDLIST\n"}
 
 
 class Sounds(http.server.BaseHTTPRequestHandler):
@@ -28,7 +29,7 @@ class Sounds(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         sound = f"http://{self.headers['Host']}{self.path}/sound.mp3"
         page = PLAYERS.get(self.path.rpartition("/")[2], "").replace("SOUND", sound)
-        text = ENDED if self.path == "/ended.m3u8" else page
+        text = LISTS.get(self.path.rpartition("/")[2], page)
         body = (text or self.path.removesuffix("/sound.mp3")).encode()
         whole = self.headers["Accept-Encoding"] == "identity"
         self.send_response(200)
@@ -74,7 +75,9 @@ def test_a_source_with_no_known_end_leaves_no_file_unless_the_request_is_endless
     skipped = source.ANSWERS["download"](asked, lambda _: None) == {"endless": True}
     assert (skipped, len([*tmp_path.iterdir()])) == (not ends, int(ends))
     source.ANSWERS["download"](asked | {"endless": True}, lambda _: None)
-    assert len([*tmp_path.iterdir()]) == 1
+    live = {"target": f"{site}v=abcdefghijk/live.m3u8", "temporary": True}
+    answer = source.ANSWERS["download"](asked | live, lambda _: None)
+    assert (answer, len([*tmp_path.iterdir()])) == ({"endless": True}, 1)
 
 
 @pytest.mark.parametrize(

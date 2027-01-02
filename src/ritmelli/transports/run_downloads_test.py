@@ -57,7 +57,7 @@ class Runs:
         with pytest.MonkeyPatch.context() as start:
             if full:
                 start.setattr(disk, "write", no_room)
-            keeper, _ = run.keeper_of(REGISTRY, self.folder)
+            keeper, *_ = run.keeper_of(REGISTRY, self.folder)
             run.post_downloads_left(keeper)
         keeper.start()
         return keeper

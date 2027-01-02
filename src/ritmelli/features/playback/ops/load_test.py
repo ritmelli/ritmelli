@@ -13,7 +13,8 @@ from ritmelli.storage.effects import FindAudio
 def test_load_cuts_the_start_keeps_repeat_clears_error_and_gain_and_resolves() -> None:
     refused = Message("queue.play_failed", {}, "Could not play Two.")
     one = Track("mock:one", "One", 200.0)
-    before = PlaybackState(error=refused, gain_db=9.0, load_sent=True)
+    sent = (Resolve("mock:one"),)
+    before = PlaybackState(error=refused, gain_db=9.0, load_sent=True, backup=sent)
     state, effect = load(State().put(before), one, 500.0, True)
     cut = Anchor(0, 199.95)
     assert state[PlaybackState] == PlaybackState(
