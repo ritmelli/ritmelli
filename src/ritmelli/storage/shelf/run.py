@@ -39,7 +39,7 @@ class Opened:
     pending: dict[str, Path]
     dates: dict[Path, int | None]
     left_by: dict[Path, str]
-    given: dict[str, set[Path]]
+    given: dict[Path, str]
 
 
 memory: list[Opened] = []
@@ -188,6 +188,7 @@ def _delete(now: Opened, path: Path, date: int | None, /) -> None:
     kept = now.cited | _names(now.shelf.records)
     if not (ntpath.normcase(path.name) in kept or deletions.replaced(path, date)):
         path.unlink(missing_ok=True)
+        now.given.pop(path, None)
     deletions.end(path)
     now.left_by.pop(path, None)
 
@@ -224,12 +225,13 @@ def _found(now: Opened, record: str, /) -> Path | None:
 
 
 def _outgrown(now: Opened, record: str, /) -> list[Path]:
-    """The files that the record had as it was deleted, once the disk has the shelf with
-    it and another file, which is there. Until then one of them may be the only copy.
-    Without the date of its delete, nothing tells one from a file put over it."""
-    if now.undeletable or now.saves.unsaved or not (new := _found(now, record)):
+    """The files that the record had before its last one, once the disk has the shelf
+    and the last one is there. Until then one of them may be the only copy. Without the
+    date of its delete, nothing tells one from a file put over it."""
+    last = _audio(now.here, now.files.get(record))
+    if now.undeletable or now.saves.unsaved or not (last and last.is_file()):
         return []
-    older = [each for each, by in now.left_by.items() if by == record and each != new]
+    older = [each for each, by in now.left_by.items() if by == record and each != last]
     return [each for each in older if now.dates[each] is not None]
 
 
@@ -272,7 +274,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
 def find_audio(effect: FindAudio, emit: Emit, /) -> None:
     now = _opened()
     if path := _found(now, effect.record):
-        now.given.setdefault(effect.record, set()).add(path)
+        now.given[path] = effect.record
         emit(AudioFound(effect, str(path)))
     else:
         emit(AudioMissing(effect))
@@ -281,20 +283,19 @@ def find_audio(effect: FindAudio, emit: Emit, /) -> None:
 @runs(DeleteAudio, rail="storage")
 def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
     now = _opened()
-    if effect.record in _files(now.shelf.records):
-        for audio in _outgrown(now, effect.record):
-            if effect.in_use:
-                now.pending[ntpath.normcase(audio)] = audio
-            else:
-                _try_delete(now, audio, now.dates[audio])
-        return
-    if now.undeletable:
+    on_shelf = effect.record in _files(now.shelf.records)
+    if now.undeletable and not on_shelf:
         raise RuntimeError(f"no audio file is deleted in this run: {now.undeletable}")
+    for audio in _outgrown(now, effect.record):
+        if effect.in_use:
+            now.pending[ntpath.normcase(audio)] = audio
+        else:
+            _try_delete(now, audio, now.dates[audio])
     path = _audio(now.here, now.files.get(effect.record))
-    if path is None:
+    if on_shelf or path is None:
         return
-    given = now.given.get(effect.record, {path})
-    if effect.in_use and (now.saves.unsaved or path in given):
+    read = path in now.given or effect.record not in now.given.values()
+    if effect.in_use and (now.saves.unsaved or read):
         now.pending[ntpath.normcase(path)] = path
     else:
         _delete(now, path, now.dates.get(path))

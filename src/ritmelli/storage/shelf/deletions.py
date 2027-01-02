@@ -35,8 +35,8 @@ def _date(audio: Path, /) -> int | None:
 
 def begin(audio: Path, /) -> int | None:
     """The file gets the date of now, which a copy of it from a backup does not have,
-    and this returns it, or None if the disk refuses it. Then, and when <name>.deleted
-    cannot be written, only this run can end the deletion."""
+    and this returns it, or None if the disk refuses it. Then only this run can end the
+    deletion. So too when <name>.deleted cannot be written, unless resume writes it."""
     try:
         os.utime(audio)
         date = audio.stat().st_mtime_ns
