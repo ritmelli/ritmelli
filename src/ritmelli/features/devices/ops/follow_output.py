@@ -29,8 +29,9 @@ def output_moved(before: State, after: State, /) -> bool:
     elif old.active_mic is None and playing is None and not old.list_read:
         return False
     if output is None:
-        left = playing is not None and playing not in after[DevicesState].outputs
-        return left and old.active_mic is None
+        new = after[DevicesState]
+        left = playing is not None and playing not in new.outputs
+        return left and (old.active_mic is None or bool(new.inputs or new.outputs))
     return output != playing
 
 
@@ -38,9 +39,8 @@ def without_mic(state: State, /) -> State:
     """The music goes on once the only microphone left, and the deck says that none is
     there."""
     devices = state[DevicesState]
-    listed = is_listed(devices.active_mic, devices.inputs)
     plays = devices.active_headphones in devices.outputs
-    if devices.active_mic is None or listed or not plays or not no_mic(state):
+    if devices.active_mic is None or not plays or not no_mic(state):
         return state
     alone = state.put(replace(devices, active_mic=None))
     return warned(alone, None, devices.active_headphones)

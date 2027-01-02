@@ -7,6 +7,7 @@ from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
 from ritmelli.features.devices.ops.no_mic import no_mic
 from ritmelli.features.devices.ops.track_open import OPENING, track_open
+from ritmelli.features.devices.ops.unopened import unopened
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, Result, State, on
@@ -42,7 +43,7 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
         moved = (
             chosen_mic_came
             or (default_mic(listed) is not None and (mic_left or headphones_left))
-            or (default_mic(listed) is not None and mic_came)
+            or (mic_came and not no_mic(after))
             or (asked.mic == DEFAULT and mic_moved)
             or (
                 asked.headphones == DEFAULT
@@ -57,4 +58,6 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
     if stays and not alone:
         return answer_waiting(after)
     counted = replace(listed, reader_lost=False, reader_reopens=0, list_reopens=1)
-    return Outcome(state.put(track_open(counted)), effects=(asked,))
+    closed = before.list_read and before.active_headphones is None and no_mic(state)
+    try_from_now = unopened(state).effects if closed and before.list_reopens else ()
+    return Outcome(state.put(track_open(counted)), effects=(asked, *try_from_now))

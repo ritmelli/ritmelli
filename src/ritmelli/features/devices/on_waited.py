@@ -26,6 +26,8 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     again = replace(wanted(state), lane="devices.retry")
     marker = f"{OPENING}{again.lane}"
     pending = tuple(marker if n == CHECKING else n for n in devices.mics_waiting)
+    if devices.list_read and marker not in pending:
+        pending = (*pending, marker)
     return Outcome(state.put(replace(tried, mics_waiting=pending)), effects=(again,))
 
 
