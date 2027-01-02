@@ -1,3 +1,5 @@
+import { pictured } from "./pictured.js";
+
 /** @typedef {{readonly ref: string, readonly title: string, readonly thumb: string | null}} Covered */
 /** @typedef {{src: string, cut: string}} Picture */
 
@@ -83,13 +85,14 @@ export function cover(track, short) {
     const first = (segmenter ? segmenter.segment(title).containing(0)?.segment : [...title][0]) ?? "";
     box.replaceChildren(...(short ? [first.toUpperCase()] : drawn(hash, dot, title)));
   };
-  if (!track.thumb) {
+  const address = track.thumb && pictured(track.thumb);
+  if (!address) {
     lettered();
     return box;
   }
   const image = Object.assign(new Image(), { alt: "", decoding: "async", referrerPolicy: "no-referrer" });
   image.addEventListener("error", lettered, { once: true });
-  image.src = track.thumb;
+  image.src = address;
   box.append(image);
   return box;
 }
@@ -107,7 +110,7 @@ export function picture(place, track, small) {
   place.dataset.drawn = drawing;
   place.replaceChildren(cover(track, small));
   const img = place.querySelector("img");
-  if (img && !small) whole(img);
+  if (img && !small) whole(img, track.thumb ?? "");
 }
 
 /**
@@ -169,9 +172,10 @@ function shown(img, found) {
  * A big cover, the hero's, where the small picture YouTube gives a track blurs: it takes the biggest picture YouTube
  * has, loaded once a video, with CORS so its bands can be measured and cut.
  * @param {HTMLImageElement} img
+ * @param {string} thumb
  */
-function whole(img) {
-  const id = YOUTUBE_PICTURE.exec(img.src)?.[1];
+function whole(img, thumb) {
+  const id = YOUTUBE_PICTURE.exec(thumb)?.[1];
   if (!id) return;
   const known = pictures.get(id);
   if (known instanceof Set) {
@@ -191,7 +195,7 @@ function whole(img) {
       for (const each of waiting) if (each.isConnected) shown(each, found);
     };
     probe.onerror = () => (rest.length ? tried(rest) : pictures.set(id, { src: "", cut: "" }));
-    probe.src = `https://i.ytimg.com/vi/${id}/${size}.jpg`;
+    probe.src = pictured(`https://i.ytimg.com/vi/${id}/${size}.jpg`);
   };
   tried(SIZES);
 }

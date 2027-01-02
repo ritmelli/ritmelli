@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "tools/shot_keys_test.py", "rule": "collection-literal-concatenation", "time": "2027-01-02T08:19:26+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/shot_send_test.py", "rule": "collection-literal-concatenation", "time": "2027-01-02T08:19:26+00:00", "tool": "python tools/lint/run.py"},
+    {"file": ".github/workflows/ui.yml", "rule": "debug-echo-left-in-step", "time": "2027-01-02T08:19:26+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "2e47c340550fb3c39dabecb3d610a8da3a6d97c55cbbcb107847a6e7a685ac06"
+}

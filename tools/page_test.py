@@ -25,16 +25,29 @@ from ritmelli.transports.hosted import files
 
 pytestmark = pytest.mark.timeout(10)
 OPTIONS = ("--version", "1.2.3", "--link", "link/")
-OTHERS = ("--version", "12.34.56", "--link", "A b/")
+PAIRS = ("https://b.example/C1/=D=e2/", "https://a.example/=/")
+PICTURES = ("--pictures", PAIRS[0], "--pictures", PAIRS[1])
+OTHERS = ("--version", "12.34.56", "--link", "A b/", *PICTURES)
 TOP = ["1.2.3", "LICENSE", "SOURCE.txt", "index.html"]
 STOPS = (OSError, ValueError, KeyboardInterrupt)
 THERE = ("full", "full/a", "empty", "empty/missing/..")
 NOWHERE = ("new/far/deep", "full/a/new")
+UNPAIRED = (
+    "http://a.example/=pictures/",
+    "https://a.example/b=c/=pictures/",
+    "https://a.example/\t/=pictures/",
+    "https://a.example/=my pictures/",
+    "https://a.example/=pictures/video",
+)
 ODD = ("v1.2.3", "1-2.3", "1.2-3", "1.2", "1.2.3.4", "1.2.3-b")
 REFUSED = (
     *((f"{name!r} already exists", [name, *OPTIONS]) for name in THERE),
     *((f"{name!r} is in a folder that", [name, *OPTIONS]) for name in NOWHERE),
     *((f"{odd!r} is not three", ["new", *OPTIONS, "--version", odd]) for odd in ODD),
+    *(
+        (f"{pair!r} is not https://FROM/=TO/", ["new", *OPTIONS, "--pictures", pair])
+        for pair in UNPAIRED
+    ),
     ("'link' does not end in /", ["new", "--version", "1.2.3", "--link", "link"]),
     ("'a/link' does not end in /", ["new", *OPTIONS, "--link", "a/link"]),
     ("--version", ["new", "--link", "link/"]),
@@ -42,11 +55,11 @@ REFUSED = (
 )
 HOSTED = """\
 import os
-def files(contract, ui, version, link):
+def files(contract, ui, version, link, pictures):
     for name in (".git", "src", "ui"): os.rename(f"../tree/{name}", f"../tree/{name} no more")
     held = [path for path in ui.parent.rglob("*") if path.is_file()]
     page = {path.relative_to(ui.parent).as_posix(): path.read_bytes() for path in held}
-    return {"index.html": f"{contract} {version} {link}".encode(), **page}
+    return {"index.html": f"{contract} {version} {link} {pictures}".encode(), **page}
 """
 SOURCES = {
     "src/queue/messages.toml": "",
@@ -110,7 +123,8 @@ def test_the_page_is_the_one_of_the_commit_whatever_happens_to_the_files_of_the_
     tree = Path("tree").absolute()
     listed = git(tree, "ls-files", "-z", "LICENSE", "src", "ui").split("\0")[:-1]
     of_the_commit = {path: (tree / path).read_bytes() for path in listed}
-    of_the_commit["index.html"] = b"RITMELLI.FEATURES 12.34.56 A b/"
+    index = f"RITMELLI.FEATURES 12.34.56 A b/ {[*PAIRS]}"
+    of_the_commit["index.html"] = index.encode()
     planted(ui.parent, {".git/info/attributes": "main.js export-ignore"})
     git(tree, "sparse-checkout", "set", "--no-cone", "/*", "!/ui/src/deck/")
     planted(tree, dict.fromkeys(CHANGED, "changed("))
@@ -191,7 +205,7 @@ def test_a_run_leaves_the_page_that_another_one_wrote_meanwhile_as_it_is(
     assert sorted(os.listdir()) == ["before", "clone", "empty", "meanwhile", "stopped"]
 
 
-def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use_and_no_commit(
+def test_it_refuses_an_argument_that_it_cannot_use_and_no_commit(
     ui: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     planted(Path("full"), {"a": "a"})

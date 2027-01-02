@@ -4,6 +4,7 @@ version: a cache would otherwise serve the old ones under a new index.html. `fil
 reads the folder it is given, and its caller answers for that folder being whole."""
 
 import json
+from collections.abc import Sequence
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -13,9 +14,12 @@ from ritmelli.transports.screen import texts
 LEFT_OUT = ("contract.d.ts", "texts.toml")
 
 
-def _index(ui: Path, version: str, link: str, /) -> str:
+def _index(ui: Path, version: str, link: str, pictures: Sequence[str], /) -> str:
     page = (ui / "index.html").read_bytes().decode()
     mark = f'<meta name="ritmelli-link" content="{escape(link)}">'
+    if pictures:
+        pairs = escape(" ".join(pictures))
+        mark += f'\n<meta name="ritmelli-pictures" content="{pairs}">'
     for old, new in (("src/", f"{version}/src/"), ("<head>", f"<head>\n{mark}")):
         if old not in page:
             raise ValueError(f"index.html has no {old}")
@@ -24,7 +28,12 @@ def _index(ui: Path, version: str, link: str, /) -> str:
 
 
 def files(
-    contract: dict[str, Any], ui: Path, version: str, link: str, /
+    contract: dict[str, Any],
+    ui: Path,
+    version: str,
+    link: str,
+    pictures: Sequence[str] = (),
+    /,
 ) -> dict[str, bytes]:
     found = [path for path in (ui / "src").rglob("*") if path.is_file()]
     kept = [path for path in found if path.name not in LEFT_OUT]
@@ -34,7 +43,7 @@ def files(
         versioned[f"texts/{lang}.json"] = worded.encode()
     source = f"https://github.com/ritmelli/ritmelli/tree/v{version}\n"
     return {
-        "index.html": _index(ui, version, link).encode(),
+        "index.html": _index(ui, version, link, pictures).encode(),
         **{f"{version}/{path}": content for path, content in versioned.items()},
         "LICENSE": (ui.parent / "LICENSE").read_bytes(),
         "SOURCE.txt": source.encode(),
