@@ -42,8 +42,8 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
         )
         moved = (
             chosen_mic_came
+            or mic_came
             or (default_mic(listed) is not None and (mic_left or headphones_left))
-            or (mic_came and not no_mic(after))
             or (asked.mic == DEFAULT and mic_moved)
             or (
                 asked.headphones == DEFAULT

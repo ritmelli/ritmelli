@@ -6,7 +6,7 @@ from ritmelli.features.devices.on_devices_failed import devices_failed
 from ritmelli.features.devices.on_filter_reader_lost_test import LOST
 from ritmelli.features.devices.on_waited import waited
 from ritmelli.features.devices.on_waited_test import ENDED
-from ritmelli.features.devices.ops.track_open import CHECKING
+from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
 from ritmelli.kernel import State
 from ritmelli.ports.sound_device.effects import (
     NO_MICROPHONE,
@@ -105,11 +105,17 @@ def test_a_try_waits_for_an_open_on_its_way_once_a_list_was_read() -> None:
     states = State().put(CLOSED), opening, unread
     assert [len(waited(each, ENDED).effects) for each in states] == [1, 0, 1]
     started = replace(CLOSED, outputs=("Speakers",), default_output="Speakers")
-    tried = waited(State().put(started), ENDED).state
+    opened = waited(State().put(started), ENDED).state
     one_more = replace(SPEAKERS, outputs=("Speakers", "Tv"))
-    assert w.device_list_changed(tried, one_more).effects == ()
+    assert w.device_list_changed(opened, one_more).effects == ()
     mic = replace(SPEAKERS, inputs=("Mic",))
-    assert _after(replace(CLOSED, list_reopens=2), mic) == [(*OPENS, ENDED.of)]
+    tried = replace(CLOSED, list_reopens=2)
+    assert _after(tried, mic) == [(*OPENS, ENDED.of)]
+    assert _after(replace(tried, list_read=False, chosen_mic="Usb"), mic) == [OPENS]
+    retry = f"{OPENING}devices.retry"
+    for before, after in (("Usb",), ("Usb", retry)), ((CHECKING,), (retry,)):
+        again = waited(State().put(replace(CLOSED, mics_waiting=before)), ENDED)
+        assert again.state[w.DevicesState].mics_waiting == after
 
 
 def test_a_lost_reader_turn_that_fails_with_no_microphone_tries_again_soon() -> None:
