@@ -2,8 +2,8 @@ import ast
 import re
 from pathlib import Path
 
-PYTEST_INI = Path(__file__).resolve().parents[2] / "pytest.ini"
-TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].split()
+PYTEST_INI = Path(__file__).parents[2] / "pytest.ini"
+TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_bytes().decode())[0].split()
 A_SECOND_OR_MORE = re.compile(r".+\.join\((timeout=)?[1-9][\d.]*\)")
 MESSAGE = (
     "this join gives up at its limit and the code around it never asks is_alive(), so"
