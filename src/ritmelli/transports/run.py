@@ -51,8 +51,10 @@ from ritmelli.ports.voice_changer import voice_manifest
 from ritmelli.ports.voice_changer.voice_manifest import VoiceManifest
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
+from ritmelli.reports import start as reports
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.outline import registry_with_contract
+from ritmelli.reports.sender import Sender
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
@@ -184,17 +186,18 @@ def remote_token(data_folder: Path, /) -> str:
     return token
 
 
-def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
-    """Starts the sources, and gives the keeper with the state the app opens with and
-    the setup of the sound. The downloads that the last runs did not end go on."""
+def keeper_of(
+    registry: Registry, data_folder: Path, /
+) -> tuple[Keeper, SoundSetup, Sender | None]:
+    """Starts the sources, and gives the keeper with the state the app opens with, the
+    setup of the sound and what sends the reports, if anything does."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
+    shown, reports_folder = consent.text(ui_folder()), data_folder / "reports"
+    installation = Installation(reports_folder)
     loaded = loaded.put(
         consent.started(
-            loaded[TelemetryState],
-            setup_choice.refusal(),
-            consent.text(ui_folder()),
-            Installation(data_folder / "reports").since,
+            loaded[TelemetryState], setup_choice.refusal(), shown, installation.since
         )
     )
     for note in notes:
@@ -209,9 +212,7 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
         railed(mixed_executors()),
         loaded.put(seeded).put(voiced),
     )
-    if left := shelf.left():
-        keeper.post(DownloadsLeft(left))
-    return keeper, setup
+    return keeper, setup, reports.ready(keeper, installation, shown, reports_folder)
 
 
 def runner_of(
@@ -223,11 +224,30 @@ def runner_of(
     return web.AppRunner(made, shutdown_timeout=REPLY_WAIT), came_by
 
 
+def post_downloads_left(keeper: Keeper, /) -> None:
+    """The downloads that the last runs did not end go on, once the disk has this start
+    in their count. An app that does not open asks for none, so this comes after the
+    port and the sound, which can fail."""
+    left = shelf.left()
+    if not left:
+        return
+    counted = True
+    try:
+        shelf.count_start(keeper.snapshot().state[LibraryState].shelf)
+    except OSError as error:
+        counted = False
+        print(
+            f"downloads left wait for the next start, this one is not counted: {error}",
+            file=sys.stderr,
+        )
+    keeper.post(DownloadsLeft(left, counted))
+
+
 def served(port: int, invite: str | None = None, /) -> Served:
     registry, contract = registry_with_contract()
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
-    keeper, setup = keeper_of(registry, data_folder)
+    keeper, setup, sender = keeper_of(registry, data_folder)
     hosts: set[str] = set()
     runner, came_by = runner_of(contract, keeper, token, hosts)
     loop = asyncio.new_event_loop()
@@ -245,10 +265,12 @@ def served(port: int, invite: str | None = None, /) -> Served:
         keeper.snapshot().state[MixState].volume,
         flush=True,
     )
+    post_downloads_left(keeper)
     keeper.start()
     gc.freeze()
     stop_aftermath = aftermath.start(data_folder)
     stop_health = health.start(keeper.snapshot, meter, data_folder)
+    stop_reports = reports.start(keeper, sender)
     keeper.post(CoversDue())
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
@@ -263,6 +285,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         loop.close()
         keeper.stop()
         stop_stall_watch()
+        stop_reports()
         stop_health()
         stop_aftermath()
         voice_changer.stop()
