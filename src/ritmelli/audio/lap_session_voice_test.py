@@ -122,7 +122,7 @@ def test_the_permission_is_fresh_and_goes_before_the_heartbeat(bench: Bench) -> 
     assert bench.writes(bench.lap.close) == [("pista_reservado", 0), *beat, ("alvo", 0)]
 
 
-def test_a_stalled_filter_delays_only_the_voice_back_after_a_mute(bench: Bench) -> None:
+def test_a_stalled_filter_delays_neither_cut_nor_permission(bench: Bench) -> None:
     reader, cut = bench.record["leitor"][0][:1], bench.record["sem_voz"]
     reader["dono"], reader["ep"], reader["batida"] = 1, MIC, NOW
     bench.record["escrito"] = 3 * BLOCK
@@ -131,7 +131,4 @@ def test_a_stalled_filter_delays_only_the_voice_back_after_a_mute(bench: Bench) 
     assert [bench.after(), int(cut[0])] == [0, 1]
     reader["dono"] = 0
     assert [bench.after(), bench.after(), int(cut[0])] == [0, 0, 1]
-    reader["dono"] = 1
-    assert [bench.after(UNMUTE), bench.after(), int(cut[0])] == [2, 2, 1]
-    reader["dono"] = 0
-    assert [bench.after(), bench.after(), int(cut[0])] == [2, 2, 0]
+    assert [bench.after(UNMUTE), bench.after(), int(cut[0])] == [2, 2, 0]
