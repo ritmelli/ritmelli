@@ -121,6 +121,7 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
         "window.closed",
         "window.page_failed",
         "window.started",
+        "write",
     )
     for place in (*listed, *own):
         kept = Kept.of_record(journaled("fault", where=place, fault=fault))

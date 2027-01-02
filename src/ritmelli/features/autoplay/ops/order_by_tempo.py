@@ -16,6 +16,7 @@ from ritmelli.features.queue.ops.waits_for_similar import waits_for_similar
 from ritmelli.features.queue.state import Entry, QueueState, SimilarOrderedAfterEnd
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
+from ritmelli.sources.effects import Similar
 
 
 def _cost(tempo: Tempo | None, cursor: float | None, no_beat: bool, /) -> float:
@@ -90,6 +91,10 @@ def _ordered(state: State, hour: bool, /) -> State:
     return filled.put(replace(left, built_order=order))
 
 
+def _named(row: Similar, channel: str | None, /) -> Similar:
+    return replace(row, hit=replace(row.hit, channel=row.hit.channel or channel))
+
+
 def order_by_tempo(state: State, /) -> Outcome[Result]:
     autoplay, items = state[AutoplayState], state[QueueState].items
     place = places(state)
@@ -98,7 +103,9 @@ def order_by_tempo(state: State, /) -> Outcome[Result]:
         for each in items
         if not each.similar
     }
-    found = tuple(each for at, each in enumerate(autoplay.found) if at not in mine)
+    told = {video_of(state, each.ref): each.channel for each in items}
+    rows = (each for at, each in enumerate(autoplay.found) if at not in mine)
+    found = tuple(_named(each, told.get(each.hit.ref)) for each in rows)
     if found != autoplay.found:
         state = state.put(replace(autoplay, found=found))
     ordered = _ordered(state, autoplay.on)

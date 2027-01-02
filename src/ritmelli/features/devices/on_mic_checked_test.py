@@ -1,6 +1,9 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.features.devices import on_device_list_waiting_test as waiting
+from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_mic_checked import mic_checked
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.state import DevicesState
@@ -69,3 +72,29 @@ def test_a_setup_stays_pending_when_another_mic_takes_its_place() -> None:
     again = mic_checked(ended.state, MicChecked(USB.upper(), False))
     assert not again.effects
     assert waiting.said(again.state) == ("devices.mic_not_ready", {"name": USB.upper()})
+    opened = waiting.sound.DevicesOpened(waiting.DEFAULTS, USB, None)
+
+    def in_use(before: State, mic: str) -> State:
+        open_now = devices_opened(before, replace(opened, mic=mic)).state
+        return mic_checked(open_now, MicChecked(mic, False)).state
+
+    def failed(before: State, mic: str) -> tuple[str, object] | None:
+        ended = mic_setup_ended(before, MicSetupEnded(RunMicSetup(mic), "busy"))
+        return waiting.said(ended.state)
+
+    headset_running = ("devices.mic_setup_running", {"name": HEADSET})
+    usb_not_ready = ("devices.mic_not_ready", {"name": USB})
+    assert failed(in_use(state, HEADSET), USB) == headset_running
+    assert failed(in_use(ended.state, USB), HEADSET) == usb_not_ready
+    assert failed(in_use(state, USB), "Desk") == (usb_not_ready[0], {"name": "Desk"})
+    told = in_use(ended.state, USB)
+    song = told.put(PlaybackState(error=PLAY_FAILED))
+    assert failed(song, HEADSET) == (usb_not_ready[0], {"name": HEADSET})
+    both = replace(told[DevicesState], mic_setup_for=(USB, HEADSET))
+    crossed = told.put(replace(both, mics_waiting=(HEADSET, "Desk")))
+    back = mic_checked(crossed, MicChecked(USB, False))
+    assert back.effects == (RunMicSetup("Desk"),)
+    assert waiting.said(back.state) == usb_not_ready
+    first = replace(both, mic_setup_for=(HEADSET,), mics_waiting=(USB, HEADSET))
+    usb_running = ("devices.mic_setup_running", {"name": USB})
+    assert failed(State().put(first), "Desk") == usb_running

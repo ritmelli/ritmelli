@@ -60,22 +60,27 @@ class Microphone:
         return PART
 
     def due(self) -> bytes:
-        """The PART, the voice and the clock due now, or nothing, for one message."""
+        """The PART, the voice and the clock due now, or nothing, for one message. The
+        microphone may shut in its own thread while the frames are written: when it is
+        still shut after the last one, none of them leaves."""
         now = self._now()
         if self._began is None:
             self._began = now
         clock = round((now - self._began) * VOICE_RATE)
-        shut = self._mic.blocked is not None
         blocks = self._mic.take()
         newest = blocks[-1].generation if blocks else self._generation
-        message = b""
-        if shut or self._owed or newest != self._generation:
+        message = voice = b""
+        if self._owed or newest != self._generation:
             parts = max(self._owed, self._spoke)
             message = self.part() * parts
             self._generation, self._owed = newest, 0
+        spoke, index = self._spoke, self._index
         for block in blocks:
             if block.generation == newest != self._ended:
-                message += self._said(block, clock)
+                voice += self._said(block, clock)
+        if self._mic.blocked is not None:
+            voice, self._index = self.part() * spoke, index
+        message += voice
         if not self._spoke:
             self._index = max(self._index, clock)
         turn = clock // (TIME_EVERY_S * VOICE_RATE)
