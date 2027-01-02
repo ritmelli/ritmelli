@@ -150,6 +150,13 @@ def _fields_of(step: str, /) -> Rules:
     }
 
 
+def make_tables() -> None:
+    """Called before the sound: beside it, the first report would take too long."""
+    for name in _declared()[0]:
+        _fields_of(name)
+    _numbers("", {})
+
+
 def _only(given: Json, rules: Rules, /) -> tuple[Raw, int]:
     if not isinstance(given, dict):
         return {}, 1
