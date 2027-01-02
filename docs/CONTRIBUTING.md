@@ -55,6 +55,8 @@ uv run python tools/proof/prove.py
 `--ignore-noqa` means a `# noqa` comment silences nothing. Fix the code instead.
 A warning fails its step too: pyright runs with `--warnings`, and `filterwarnings` in `pytest.ini` says which warnings
 fail a test.
+The pytest step gives each process its own test files, and its line `4 workers [N items]` counts the tests of the first
+process only. With a path, `-x`, `--lf` or `--sw`, every process imports all the files of the run.
 The ui step first names each key of a `ui/src/**/texts.toml` that is not a table with `en` and `pt`, and fails on one.
 Then it writes the types of the contract to `ui/src/contract.d.ts`, which git ignores, and runs `npm ci`,
 `tsc` and eslint in `ui/`. An `eslint-disable` comment silences nothing there either. The step needs Node with npm:
