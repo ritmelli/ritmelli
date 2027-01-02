@@ -44,7 +44,8 @@ def nothing() -> None: ...
 class Run(Server, threading.Event):
     """Gives its answers in order, and only the waits of the sender move its clock. In
     each wait the next of `meanwhile` happens, and with none left the sender stops.
-    `rested` keeps its short rests, which move nothing."""
+    `rested` keeps its short rests, which move nothing. `late` holds the threads that
+    the choices open: they run only once nothing wakes the sender."""
 
     def __init__(self, patch: pytest.MonkeyPatch, root: Path, *answers: Answer) -> None:
         threading.Event.__init__(self)
@@ -55,7 +56,7 @@ class Run(Server, threading.Event):
         self.code, self.choice, self.join = Installation(root), YES, Mock()
         self.root, self.rests = root, list[tuple[float, str | None]]()
         self.may: Callable[[Report], bool] = lambda _: True
-        self.rested = list[float]()
+        self.rested, self.late = list[float](), list[Callable[[], None]]()
 
         class Opening(Sender):
             @override
@@ -79,6 +80,8 @@ class Run(Server, threading.Event):
         assert timeout is not None
         if timeout > 0:
             self.rests.append((self.passed, Installation(self.root).id))
+            while self.late and not self.is_set():
+                self.late.pop(0)()
             (self.meanwhile.pop(0) if self.meanwhile else self.sender.stop)()
             self.passed += 0 if self.is_set() else timeout
         return True
@@ -104,8 +107,13 @@ class Run(Server, threading.Event):
         self.sender.wake()
 
     def choose(self, *choices: Choice) -> None:
-        for self.choice in choices:
-            self.sender.follow(self.choice)
+        def slow(target: Callable[[], None], **_: object) -> Mock:
+            return Mock(start=partial(self.late.append, target))
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(sender, "Thread", slow)
+            for self.choice in choices:
+                self.sender.follow(self.choice)
 
 
 def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
@@ -403,10 +411,10 @@ def stopped_with_no_new_thread(
     for shown, said in (("3", (NO,)), (None, (NO, YES))):
         Installation(folder).draw(lambda: True)
         app = Sender(Spool(folder), http, Installation(folder), shown, lambda _: True)
-        for each in said:
-            app.follow(each)
         with patch.context() as refused:
             refused.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError))
+            for each in said:
+                app.follow(each)
             app.stop()
         assert Installation(folder).id is None
 
@@ -486,8 +494,10 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     [thread] = set(threading.enumerate()) - before
     assert (thread.name, thread.daemon) == (sender.NAME, True)
     assert asked.wait(1)
-    for each in new:
-        stuck.follow(each)
+    with pytest.MonkeyPatch.context() as refused:
+        refused.setattr(Worker, "start", Mock(side_effect=RuntimeError))
+        for each in new:
+            stuck.follow(each)
     assert (code := old or saved.id) is not None and Installation(tmp_path).id == code
     began = monotonic()
     stopping.pop_all()

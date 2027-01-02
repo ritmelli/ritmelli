@@ -3,6 +3,7 @@ person: the journal counts it, and a report the server may still take waits on d
 
 import math
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 from threading import Event, Lock, Thread
 from time import monotonic, sleep, time
 from typing import NamedTuple, override
@@ -89,10 +90,21 @@ class Sender:
         Thread(target=self._run, name=NAME, daemon=True).start()
 
     def follow(self, telemetry: TelemetryState, /) -> None:
+        """Never waits for the disk. The thread that sends may be waiting for the
+        network, so another one takes back at once what a no ends. When the system
+        refuses that one, the thread that sends does it once its post is over."""
         if telemetry != self._choice.made:
             ends = telemetry.choice != "on" or agreed(telemetry, self._shown)
             self._choice = LastChoice(telemetry, self._choice.ended + ends)
             self.wake()
+            with suppress(RuntimeError):
+                Thread(target=self._take_back_undrawn, name=NAME, daemon=True).start()
+
+    def _take_back_undrawn(self) -> None:
+        """Run late, it finds the code of the next yes, which stays."""
+        with self._drawing:
+            if self._drawn_for.ended < self._choice.ended:
+                self._take_back()
 
     def wake(self) -> None:
         """For a new report or another choice of the person. A wait after a failure
