@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "tools/mutation/mutate_stopped_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T17:43:07+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "d9ed842675b852562d8072ea2213cf1936529d09e2e3a8cbd4bef46310bd76a0"
+}
