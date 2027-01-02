@@ -9,6 +9,7 @@ RAIL_OF = {
     effects.SaveShelf: "storage",
     effects.FindAudio: "storage",
     effects.DeleteAudio: "storage",
+    effects.EndUndo: "storage",
     effects.AudioReleased: "storage",
     effects.SavePhones: "storage",
     effects.SaveAlbumTracks: "storage",

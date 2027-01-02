@@ -24,7 +24,8 @@ class AudioFile:
 @dataclass(frozen=True)
 class SaveShelf(Effect):
     """A limited number of the next starts ask again for each download asked, until it
-    is ended. The write that puts its record on the shelf ends it."""
+    is ended. The write that puts its record on the shelf ends it. A record that is back
+    on the shelf before its EndUndo, with none of files, gets the file it had."""
 
     shelf: tuple[Record, ...]
     files: tuple[AudioFile, ...] = ()
@@ -60,7 +61,9 @@ class AudioMissing(Event):
 
 @dataclass(frozen=True)
 class DeleteAudio(Effect):
-    """With in_use, the file waits for the AudioReleased of its stream, and goes then
+    """A file that goes before the EndUndo of its record waits for it, as told there.
+
+    With in_use, the file waits for the AudioReleased of its stream, and goes then
     unless the shelf or the library of v0.7.0 lists it, or it lost the date that the
     delete gave it, as with another file put over it. One still there as the app closes
     goes at a later start, unless one of those holds, its deletion was not noted beside
@@ -68,6 +71,16 @@ class DeleteAudio(Effect):
 
     record: str
     in_use: bool
+
+
+@dataclass(frozen=True)
+class EndUndo(Effect):
+    """The file of a deleted record goes now, or as the sound or an analysis lets go of
+    it. One let go of before this waits as <name>.undo, which no download takes, and the
+    next start deletes it there too. It does not wait if the disk refuses that name or a
+    file of the person has it."""
+
+    record: str
 
 
 @dataclass(frozen=True)

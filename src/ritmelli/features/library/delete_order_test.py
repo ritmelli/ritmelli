@@ -4,6 +4,7 @@ from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.ops.unmeasured import unmeasured
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
 from ritmelli.features.library.delete import Delete
+from ritmelli.features.library.delete_test import undo
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
@@ -62,5 +63,5 @@ def test_the_tempo_of_the_record_takes_the_place_of_the_measure_of_its_video() -
     left = run(start, Delete("r2"))
     rows = (BELOW, VideoTempo(VIDEO, GONE.tempo))
     assert left.state[AutoplayState].analyzed == rows
-    saved = (SaveShelf((FILE,)), SaveTempos(rows), DeleteAudio("r2", in_use=False))
-    assert left.effects == saved
+    gone = DeleteAudio("r2", in_use=False)
+    assert left.effects == (SaveShelf((FILE,)), SaveTempos(rows), undo("r2"), gone)

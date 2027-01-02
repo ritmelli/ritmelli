@@ -8,7 +8,7 @@ from ritmelli.features.library.state import DownloadAsked, LibraryState
 from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
-from ritmelli.storage.effects import AudioReleased, DeleteAudio
+from ritmelli.storage.effects import AudioReleased, DeleteAudio, EndUndo
 from ritmelli.storage.shelf import run
 from ritmelli.storage.shelf.downloaded_again_test import (
     ROW,
@@ -94,6 +94,7 @@ def test_a_copy_put_over_the_file_stays_at_the_next_start_and_at_the_release(
                 run.delete_audio(DeleteAudio(SONG.id, False), list[Event]().append)
             else:
                 run.audio_released(AudioReleased(str(audio)), list[Event]().append)
+            run.end_undo(EndUndo(SONG.id), list[Event]().append)
             assert files(tmp_path) == ({NAME} if copy else set())
 
 

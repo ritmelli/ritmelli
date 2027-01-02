@@ -52,6 +52,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - defeito gravado = fault (an exception as data: its type, the file, the function and the line of each frame, its causes and a few numbers, never its text)
 - degrau = glass tier (how high a glass sits: anchored, fixed to the window with no shadow; floating, a panel over the page with a soft shadow; raised, the dock, with the strongest edge and shadow)
 - deixar no ponto = cue (put a deck at a point of its track: a seek, or the next deck going on from a kept block)
+- desfazer = undo (bringing a deleted record back to the shelf with its file, which waits a while for it after the delete; the command is `restore`)
 - deslocamento = semitone shift (the semitones from the speaker pitch to the voice pitch, from -24 to +24)
 - destino = destination (the Sentry project that takes the reports of a build: one for the test builds, one for the published ones)
 - diário = journal (diagnostics.jsonl, in the logs of the data folder: a line of JSON per journal record of the app, from one run to the next; the journal of transitions is another one)

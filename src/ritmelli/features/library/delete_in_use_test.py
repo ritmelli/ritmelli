@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import Plan
 from ritmelli.features.library.delete import Delete
-from ritmelli.features.library.delete_test import ONE, START, TWO
+from ritmelli.features.library.delete_test import ONE, START, TWO, undo
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import Armed, TransitionState
@@ -34,4 +34,5 @@ def test_the_record_of_an_armed_transition_waits_and_one_looked_up_does_not() ->
 
 def test_the_file_of_the_record_the_analysis_reads_waits_for_its_end() -> None:
     analyzing = START.put(replace(START[LibraryState], analyzing="r3"))
-    assert run(analyzing, Delete("r3")).effects == (SaveShelf((ONE, TWO)),)
+    saved = (SaveShelf((ONE, TWO)), undo("r3"))
+    assert run(analyzing, Delete("r3")).effects == saved

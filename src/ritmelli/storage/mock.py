@@ -4,6 +4,7 @@ from ritmelli.storage.effects import (
     AudioMissing,
     AudioReleased,
     DeleteAudio,
+    EndUndo,
     FindAudio,
     SaveAlbumTracks,
     SaveLoudness,
@@ -16,6 +17,7 @@ from ritmelli.storage.effects import (
 saved: dict[str, float | bool | str | None] = {}
 shelves: list[SaveShelf] = []
 deleted: list[DeleteAudio] = []
+undo_ended: list[EndUndo] = []
 released: list[AudioReleased] = []
 phones: list[SavePhones] = []
 album_tracks: list[SaveAlbumTracks] = []
@@ -44,6 +46,11 @@ def find_audio(effect: FindAudio, emit: Emit, /) -> None:
 @runs(DeleteAudio, rail="storage")
 def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
     deleted.append(effect)
+
+
+@runs(EndUndo, rail="storage")
+def end_undo(effect: EndUndo, _emit: Emit, /) -> None:
+    undo_ended.append(effect)
 
 
 @runs(AudioReleased, rail="storage")
