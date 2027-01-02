@@ -23,7 +23,7 @@ import aiohttp
 from ritmelli.ports.session.local_app import REMOTE, REQUEST_ID
 from ritmelli.transports.screen import PAGE
 
-READY = 10.0
+ANSWER = 10.0
 LOAD = 30.0
 START = 60.0
 EXPECT = 5.0
@@ -175,7 +175,7 @@ class Tab:
         self.features: dict[str, str] = {}
 
     async def call(
-        self, method: str, args: Mapping[str, object], /, seconds: float = READY
+        self, method: str, args: Mapping[str, object], /, seconds: float = ANSWER
     ) -> dict[str, Any]:
         sent = {"id": next(self.ids), "method": method, "params": args, **self.session}
         await self.socket.send_json(sent)
@@ -184,7 +184,7 @@ class Tab:
                 pass
         return reply.get("result", {})
 
-    async def value(self, code: str, /, seconds: float = READY) -> Any:
+    async def value(self, code: str, /, seconds: float = ANSWER) -> Any:
         evaluate = {"expression": code, "awaitPromise": True, "returnByValue": True}
         reply = await self.call("Runtime.evaluate", evaluate, seconds)
         return reply.get("result", {}).get("value")
@@ -254,10 +254,10 @@ class Tab:
 
     async def offline(self) -> bool:
         cast(IO[bytes], self.mock.stdin).close()
-        return await asyncio.to_thread(self.mock.wait, READY) == 0
+        return await asyncio.to_thread(self.mock.wait, ANSWER) == 0
 
     async def waited(self, ms: str, /) -> bool:
-        await self.value(WAIT.format(int(ms)), READY + int(ms) / 1000)
+        await self.value(WAIT.format(int(ms)), ANSWER + int(ms) / 1000)
         return True
 
     async def media(self, value: str, /) -> bool:

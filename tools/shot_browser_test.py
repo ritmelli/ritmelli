@@ -95,7 +95,8 @@ def roll(names: str, room: int, holds: int) -> str:
 
 def worded(place: str, tag: str = "button", inside: str = "b") -> str:
     box = "position: fixed; left: 50px; top: 50px; width: 50px; height: 50px"
-    text = f'<{inside} style="position: absolute; {place}">Key</{inside.split()[0]}>'
+    start = f'<{inside} style="position: absolute; {place}">'
+    text = f"<span>{start}<i></i>Key<i></i></{inside.split()[0]}></span>"
     return f'<{tag} style="{box}; padding: 0; border: 0"> {text} </{tag.split()[0]}>'
 
 

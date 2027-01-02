@@ -4,5 +4,5 @@
     {"file": "tools/shot_send_test.py", "rule": "collection-literal-concatenation", "time": "2027-01-02T08:19:26+00:00", "tool": "python tools/lint/run.py"},
     {"file": ".github/workflows/ui.yml", "rule": "debug-echo-left-in-step", "time": "2027-01-02T08:19:26+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "871f3673abf5d6706da3581ec121db164e90750482206249bf1c9c38957272f5"
+  "fingerprint": "3742c81d9f40357097b8bd612fad47984b366869321b9d415cd89fcfea351a82"
 }
