@@ -1,7 +1,9 @@
 /* The offer of a session is the compact dialog of glass. It stands on a fixed line near the middle of the window and
    grows upward, so its keys stay where they are as the title gets the names, and its texts scroll in the room above.
-   A failed link keeps the room of the texts it hides, so a click on its way to them lands on no veil. */
+   It is a grid, since in a flex column Chrome can keep the bar of the texts once the window grows. A failed link keeps
+   the room of the texts it hides, so a click on its way to them lands on no veil. */
 #offer dialog { --under: clamp(19px, 50dvh - 170px, 100dvh - 480px); margin-block: auto var(--under); max-height: calc(100dvh - 19px - var(--under)); }
+#offer dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 #offer .scroll { display: grid; gap: 12px; overflow-wrap: anywhere; }
 #offer .says { display: grid; }
 #offer .says > p { grid-area: 1 / 1; }
