@@ -95,10 +95,14 @@ def new_child(
 def test_a_refusal_holds_in_every_child_until_edge_attests_a_new_visitor(
     monkeypatch: pytest.MonkeyPatch, attested_apart: Begun
 ) -> None:
+    def refused_meanwhile(*how: Any) -> tuple[int, str]:
+        attested.refuse("attested-0", True)
+        return edge_run([], PAGE, PLAYED)(*how)
+
     now = [2_000_000_000.0]
     monkeypatch.setattr(attested, "clock", lambda: now[0])
     monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
-    monkeypatch.setattr(attested, "run", edge_run([], PAGE, PLAYED))
+    monkeypatch.setattr(attested, "run", refused_meanwhile)
     answers = {"usual": USUAL, "visitor-1": NOT_A_BOT}
 
     def answer(asked: str) -> object:
@@ -207,8 +211,10 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
         assert len(begun) == started + 1
         monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
         begun[-1]()
-    old = iter([kept() | {"visitor": "attested-0"}])
-    monkeypatch.setattr(attested.disk, "read", lambda _="": next(old, None) or kept())
+    assert attested.visitor() == "attested-1"
+    plant("attested-0", now[0])
+    news = (look and plant("attested-1", now[0]) for look in (0, 1))
+    monkeypatch.setattr(attested, "clock", lambda: next(news, None) or now[0])
     assert attested.visitor() == "attested-1"
     now[0] += 2400.0
     assert attested.visitor() is None

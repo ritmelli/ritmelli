@@ -145,8 +145,7 @@ def test_a_private_video_is_told_on_both_streams_with_no_fault(
     plant_music(monkeypatch, FakeMusic("visitor-2", {}))
     with pytest.raises(RuntimeError):
         address.resolve(VIDEO)
-    told = [numbers for _, numbers in reasons(recorded)]
-    assert told == [USUAL | refused, FAST | refused]
+    assert [told for _, told in reasons(recorded)] == [USUAL | refused, FAST | refused]
     assert faults(recorded) == []
 
 
