@@ -31,7 +31,7 @@ dev = [
     "pyright",
     "pytest",
     "pytest-timeout",
-    "pytest-xdist",
+    "pytest-xdist>=3.9",
     "ruff",
 ]
 
