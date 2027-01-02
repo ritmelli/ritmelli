@@ -12,11 +12,13 @@ and after a failed one the queue can run out. On fills the room the same way; of
 the similar entries out, and the one a skip waits for no longer plays by itself. It is
 saved, and a new install starts with it on.
 The room takes no album track that the lookups so far give a video that stays out, nor
-another video with its title once that video started or a person took it out, or with
-its title and artist while it is here. When a lookup gives a song, the similar entries
-of it that nobody moved leave if it is on the deck, or if a person chose or moved it in
-the queue. If not, one of them stays, but all can leave once a person took the song out
-or one with its title started.
+another video with its title once that video is on the deck, started or was taken out by
+a person. One that came before the title or the channel of the link on the deck leaves
+once that comes, unless moved.
+It also takes none with the title and an artist of a song that is here. When a lookup
+gives a song, the similar entries of it that nobody moved leave if it is on the deck, or
+if a person chose or moved it in the queue. If not, one of them stays, but all can leave
+once a person took the song out, or once one with its title is on the deck or started.
 A similar track that its source refuses while the app prepares it leaves the queue for
 this session when another similar one is behind it, up to a limit during one track. One
 a person moved, or that previous put back, stays.

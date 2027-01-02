@@ -42,6 +42,7 @@ PLACES = (
     " aftermath.filter_state"
     " aftermath.bookmarks"
     " aftermath.crashes"
+    " aftermath.updater_failing"
     " aftermath.updater_silent"
     " ritmelli-reports"
     " aftermath.mic_setup"
