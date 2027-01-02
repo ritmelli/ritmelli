@@ -38,7 +38,7 @@ def test_the_tree_is_the_head_of_the_pr_plus_the_proof(capsys: pytest.CaptureFix
 
 @pytest.mark.timeout(240)
 def test_what_the_refusal_does_and_how_it_is_undone(capsys: pytest.CaptureFixture[str]) -> None:
-    assert shown(capsys, sys.executable, "probe.py") == 0
+    assert shown(capsys, sys.executable, "as_a_person.py", "probe.py") == 0
 
 
 @pytest.mark.timeout(240)
@@ -47,7 +47,8 @@ def test_the_script_with_a_refusal_that_can_be_undone(capsys: pytest.CaptureFixt
     base = Path(os.environ["RUNNER_TEMP"]) / "base"
     assert shown(capsys, "git", "fetch", "--depth=1", "origin", BASE) == 0
     assert shown(capsys, "git", "worktree", "add", "--detach", str(base), BASE) == 0
-    (base / "card_variant.py").write_bytes((ROOT / "card_variant.py").read_bytes())
+    for name in ("card_variant.py", "as_a_person.py"):
+        (base / name).write_bytes((ROOT / name).read_bytes())
     assert shown(capsys, sys.executable, "-c", WHERE, src=base) == 0
-    shown(capsys, sys.executable, "card_variant.py", src=base)
-    assert shown(capsys, sys.executable, "card_variant.py") == 0
+    shown(capsys, sys.executable, "as_a_person.py", "card_variant.py", src=base)
+    assert shown(capsys, sys.executable, "as_a_person.py", "card_variant.py") == 0
