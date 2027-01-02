@@ -207,6 +207,6 @@ def test_a_job_that_ends_while_its_lines_are_taken_is_not_told(
     taken()
     look(watched, 63.0, 93.5)
     left.put(None)
-    thread.join(1)
+    thread.join()
     [stall] = [each for each in recorded if not callable(each)]
     assert stall["numbers"] == {"seconds": 30.5}

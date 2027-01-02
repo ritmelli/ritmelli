@@ -84,6 +84,7 @@ function typed(target) {
  * the focus left in it or fallen to the page, the focus goes back to the control that opened it, such as the button
  * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
  * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it.
+ * The dialog opens with no returnValue, so one that closes with no answer does not repeat the last answer.
  * The browser hides each open popover that does not hold the dialog. It closes here first, with the dialog open in it,
  * such as the one that asks before the queue is cleared, which would stay modal out of sight, and its opener takes the
  * focus.
@@ -165,6 +166,7 @@ function watch(dialog) {
       for (const each of modals.keys()) if (popover.contains(each)) each.close();
       popover.hidePopover();
     }
+    dialog.returnValue = "";
     dialog.showModal();
     modals.delete(dialog);
     modals.set(dialog, open);

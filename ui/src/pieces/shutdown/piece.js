@@ -13,7 +13,6 @@ dialog.setAttribute("aria-labelledby", "shutdown-title");
  * dialog closes, the focus goes back to the control that had it when the dialog opened, such as the button that asked.
  */
 export function askShutdown() {
-  dialog.returnValue = "";
   openModal(dialog, /** @type {HTMLElement | null} */ (document.activeElement));
 }
 

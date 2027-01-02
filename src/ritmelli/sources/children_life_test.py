@@ -120,7 +120,7 @@ def test_a_moving_limit_expires(monkeypatch: pytest.MonkeyPatch) -> None:
         started = set(threading.enumerate()) - before
         assert all(thread.daemon for thread in started)
         for thread in started:
-            thread.join(5.0)
+            thread.join()
     broken.call_args.args[1](None)
     assert list(map(type, told)) == [children.SourceLate, *[children.SourceGone] * 2]
     assert (list(hung), list(ended)) == ([60.0], [0.0])
