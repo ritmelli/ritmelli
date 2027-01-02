@@ -13,5 +13,6 @@ def failed(state: State, error: Message, /) -> State:
         error=error,
         starting=False,
         load_sent=False,
+        backup=(),
     )
     return state.put(deck)

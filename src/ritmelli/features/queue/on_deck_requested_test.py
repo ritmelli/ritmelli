@@ -1,0 +1,42 @@
+from dataclasses import replace
+
+import pytest
+
+from ritmelli.audio.effects import DeckFailed, LoadDeck
+from ritmelli.features.library.state import LibraryState
+from ritmelli.features.playback.ops.started import NowPlaying
+from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.on_deck_failed import deck_failed
+from ritmelli.features.queue.on_deck_failed_test import RUNNING
+from ritmelli.features.queue.on_deck_stream_test import DENIED, STATE, STREAM, TRACK
+from ritmelli.features.queue.on_resolved import resolved
+from ritmelli.kernel import Outcome
+from ritmelli.sources.effects import Resolve, Resolved
+
+LINK = "youtube:https://www.youtube.com/live/9DO79KC_qoE"
+SONG = replace(TRACK, ref=LINK, similar=False, video=TRACK.ref[8:])
+BACKUP = Resolve(TRACK.ref, stream_error=DENIED.reason, lane="deck.load")
+DECK = STATE.put(replace(STATE[PlaybackState], track=SONG))
+
+
+@pytest.mark.parametrize("start", (0.0, 63.0))
+def test_a_requested_song_waits_for_its_download_and_keeps_why_its_stream_failed(
+    monkeypatch: pytest.MonkeyPatch, start: float
+) -> None:
+    whole = replace(BACKUP, attempt=2)
+    backup = whole if start else BACKUP
+    failed = replace(DENIED, of=replace(STREAM, start=start))
+    waiting = DECK.put(replace(DECK[PlaybackState], load_sent=False, backup=(backup,)))
+    assert deck_failed(DECK, failed) == Outcome(waiting, reply_on=backup)
+    load = resolved(waiting, Resolved(backup, "saved.webm")).reply_on
+    assert isinstance(load, LoadDeck)
+    broken = DeckFailed(load, "broken")
+    assert deck_failed(waiting, broken).rejected is not None
+    monkeypatch.setattr(LoadDeck, "streaming", True)
+    assert deck_failed(waiting, broken).reply_on == whole
+
+
+def test_a_song_waits_for_its_own_save() -> None:
+    save = replace(RUNNING, id=LINK)
+    waits = deck_failed(DECK.put(LibraryState(downloads=(save,))), DENIED)
+    assert waits.result == NowPlaying(LINK, SONG.title) and waits.reply_on is None

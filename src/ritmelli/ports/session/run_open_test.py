@@ -125,6 +125,7 @@ def test_the_child_gets_its_setup_in_the_first_line_and_none_of_it_in_the_argume
         opened.close()
     argv = [sys.executable, "-m", "ritmelli.app", "--session"]
     assert opened.given == [(argv, None)] * 2
+    assert TOKEN not in repr(SETUP)
 
 
 def test_a_close_and_the_next_session_say_stop_the_app_closing_does_not_and_all_end_it(
