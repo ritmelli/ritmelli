@@ -11,8 +11,9 @@ from ritmelli.ports.sound_device.tuning import WATCH_S
 
 def no_mic(state: State, /) -> bool:
     """The list has no microphone to open. A virtual cable is one only when chosen."""
-    physical = first_physical(*state[DevicesState].inputs)
-    return physical is None and wanted(state).mic == DEFAULT
+    inputs = state[DevicesState].inputs
+    asks_default = not inputs or wanted(state).mic == DEFAULT
+    return first_physical(*inputs) is None and asks_default
 
 
 def opened_alone(state: State, /) -> Outcome[Result]:

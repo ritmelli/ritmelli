@@ -9,7 +9,7 @@ from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import LIST_TRIES, READER_REOPENS
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.kernel import Message, Outcome, Rejected, Result, State, message, on
-from ritmelli.ports.sound_device.effects import DevicesFailed
+from ritmelli.ports.sound_device.effects import NO_MICROPHONE, DevicesFailed
 
 
 def _said(event: DevicesFailed, /) -> Message:
@@ -18,7 +18,10 @@ def _said(event: DevicesFailed, /) -> Message:
 
 @on(DevicesFailed)
 def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
-    state = state.put(track_open(state[DevicesState], event.of))
+    devices = state[DevicesState]
+    if devices.list_read and not (devices.inputs or devices.outputs):
+        event = replace(event, reason=NO_MICROPHONE)
+    state = state.put(track_open(devices, event.of))
     if event.of.lane == "devices.reader_reopen":
         failed = errored(unopened(state).state, _said(event))
         devices = failed[DevicesState]

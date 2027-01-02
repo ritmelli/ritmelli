@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.follow_output import mic_left
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.no_mic import no_mic
 from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
@@ -17,7 +18,8 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
         return Outcome(state)
     if event.of.lane == "devices.reader":
         return _lost_reader_waited(state)
-    alone = devices.active_headphones is not None and no_mic(state)
+    opens = devices.list_read and OPENING in devices.mics_waiting
+    alone = no_mic(state) and (devices.active_headphones is not None or opens)
     if devices.active_mic is not None or alone:
         return Outcome(state)
     tried = replace(devices, list_reopens=devices.list_reopens + 1)
@@ -32,6 +34,8 @@ def _lost_reader_waited(state: State, /) -> Outcome[Result]:
     count_stands = devices.reader_lost
     if not count_stands:
         return Outcome(state)
+    state = mic_left(state)
+    devices = state[DevicesState]
     counted = replace(devices, reader_reopens=devices.reader_reopens + 1)
     asked = replace(wanted(state), lane="devices.reader_reopen")
     headphones_play_with_no_mic = no_mic(state) and is_listed(

@@ -33,7 +33,7 @@ def _listed(chosen: tuple[str, str], listed: DeviceListChanged, tries: int) -> S
         (("default", "default"), NO_MIC, NO_USB, (OpenDevices("default", "default"),)),
         (("Mic", "default"), NO_PHONES, NO_USB, (OpenDevices("Mic", "default"),)),
         (("Mic", "Phones"), DESK, BOTH_MOVED, ()),
-        (("Mic", "default"), NO_USB, NO_MIC, ()),
+        (("Mic", "default"), NO_USB, NO_MIC, (OpenDevices("default", "default"),)),
     ],
 )
 def test_a_list_opens_again_when_a_chosen_device_or_a_default_followed_changes(

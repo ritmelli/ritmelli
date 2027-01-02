@@ -13,6 +13,6 @@ def moved_since_start(state: State, asked: OpenDevices, /) -> bool:
     if asked.headphones == DEFAULT:
         headphones = first_physical(devices.default_output)
     closed = devices.active_mic is None and devices.active_headphones is None
-    if closed or (mic is None and devices.active_mic is not None):
+    if mic is None or closed:
         return False
     return (mic, headphones) != (devices.active_mic, devices.active_headphones)
