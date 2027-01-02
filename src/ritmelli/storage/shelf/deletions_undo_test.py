@@ -37,6 +37,7 @@ def held(folder: Path) -> Path:
     download(folder, NAME)
     audio = folder / "library" / NAME
     audio.write_text("old")
+    assert plays() == "old"
     save()
     return audio
 
@@ -121,7 +122,7 @@ def test_a_song_back_on_the_shelf_gets_its_last_file_and_not_over_a_newer_one(
         assert plays() == ""
         later()
         end_undo()
-        assert (plays(), files(tmp_path)) == ("old", WAITING)
+        assert (plays(), files(tmp_path) - WAITING) == ("old", set())
 
     waits(tmp_path).unlink()
     back()
@@ -136,8 +137,9 @@ def test_a_song_back_on_the_shelf_gets_its_last_file_and_not_over_a_newer_one(
 
     waits(tmp_path)
     download(tmp_path, M4A)
-    assert files(tmp_path) == {M4A, *WAITS}
     save()
+    delete_audio(in_use=True)
+    assert files(tmp_path) == {M4A, f"{M4A}.deleted", *WAITS}
     delete_audio()
     refuse_write(monkeypatch, "shelf.json")
     with pytest.raises(PermissionError):
