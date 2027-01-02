@@ -35,9 +35,8 @@ NEIGHBORS = 32
 SEEN: list[str] = []
 FOUND: list[set[str]] = []
 REPORTED: set[str] = set()
-NOT_IN_BOTH = (
-    "Only one of two processes found this file, so a test may not have run."
-    " Run pytest again."
+NOT_IN_ALL = (
+    "Not every process found this file, so a test may not have run. Run pytest again."
 )
 LEFT = "It did not run: its process died, and the next one did not find it."
 
@@ -112,7 +111,7 @@ def pytest_testnodedown(node: WorkerController, error: object | None) -> None:
     differ = FOUND[0].union(*FOUND) - FOUND[0].intersection(*FOUND) - REPORTED
     REPORTED.update(differ)
     for file in sorted(differ):
-        fail(node.config, file, NOT_IN_BOTH)
+        fail(node.config, file, NOT_IN_ALL)
 
 
 @pytest.hookimpl(wrapper=True)
