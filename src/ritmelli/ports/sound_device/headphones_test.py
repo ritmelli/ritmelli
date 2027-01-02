@@ -175,7 +175,7 @@ def test_a_choice_of_device_waits_for_the_headphones_that_are_opening(
     look, _ = started(layout, request, fakes)
     sd.streams[1].settings["finished_callback"]()
     look(BOTH)
-    choice.join(1)
+    choice.join()
     assert log == ["opened", "rescan"]
     states = [stream.state for stream in sd.streams]
     assert states == ["closed", "closed", "closed", "open"]
