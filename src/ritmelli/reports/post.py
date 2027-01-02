@@ -7,7 +7,14 @@ from email.message import Message
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
-from ritmelli.ports.http.run import TIMEOUT, tls
+from ritmelli.kernel import Constant
+from ritmelli.ports.http.run import tls
+
+TIMEOUT = Constant(
+    10.0,
+    "s",
+    why="Reports leave one at a time: a server that stops answering holds the next.",
+)
 
 
 class Withdrawn(Exception): ...
