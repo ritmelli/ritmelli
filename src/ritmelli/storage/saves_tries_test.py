@@ -1,7 +1,5 @@
 import json
 import os
-from collections.abc import Iterator
-from itertools import cycle
 from pathlib import Path
 
 import pytest
@@ -37,19 +35,19 @@ def test_the_last_file_a_failed_save_reads_tells_whether_its_choice_is_unsaved(
     """True equals 1 in Python, and only 1 is a volume."""
 
     def put_back(*_: object) -> None:
-        put(file, next(theirs))
+        put(file, theirs)
         refuse()
 
     monkeypatch.setattr(os, "replace", put_back)
     turned = list[Event]()
-    for level, volumes in ((True, (1, True)), (False, (True, 1))):
-        theirs: Iterator[dict[str, Json]] = cycle(
-            {"mix.auto_level": level, "mix.volume": each, "mix.new": each}
-            for each in volumes
-        )
-        put(file, {"mix.volume": volumes[0]})
+    for name, value, level, first, last in (
+        ("mix.volume", 1.0, True, 1, True),
+        ("voice.used", "", False, 0.5, 1.0),
+    ):
+        theirs: dict[str, Json] = {"mix.auto_level": level, "mix.volume": last}
+        put(file, {**theirs, "mix.volume": first})
         with pytest.raises(PermissionError, match="held by another program"):
-            save("mix.volume", 1.0, turned)
+            save(name, value, turned)
     assert turned == [SaveTurned(SETTINGS, True), SaveTurned(SETTINGS, False)]
 
 
@@ -78,30 +76,28 @@ def test_a_settings_save_ends_by_the_clock_and_a_save_of_the_shelf_by_its_tries(
     file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     last_try = disk.TRIES * disk.STEP - disk.STEP
-    now, read_text = -1.0, Path.read_text
-    writes, swaps = list[float](), list[float]()
+    now, late, swaps, read_text = 0.0, 0.0, 0, Path.read_text
 
     def slept(seconds: float) -> None:
         nonlocal now
         now += seconds + 0.002
-        if not 0.4 < now < 0.9:
-            put(file, {"mix.new": now})
 
     def read(path: Path, encoding: str) -> str:
         nonlocal now
-        now = now + 0.005 if now < 0.9 else max(now, last_try)
+        now = now + 0.005 if now < 0.9 else max(now, late)
+        if not 0.4 < now < last_try:
+            put(file, {"mix.new": now})
         return read_text(path, encoding)
 
     def synced(_: int) -> None:
         nonlocal now
-        writes.append(now)
-        now = max(now + 0.009, 0.0)
+        now += 0.009
         if 0.01 < now < 0.2:
             refuse()
 
     def held(*_: object) -> None:
-        nonlocal now
-        swaps.append(now)
+        nonlocal now, swaps
+        swaps += 1
         now += 0.005
         refuse()
 
@@ -110,14 +106,16 @@ def test_a_settings_save_ends_by_the_clock_and_a_save_of_the_shelf_by_its_tries(
     monkeypatch.setattr(Path, "read_text", read)
     monkeypatch.setattr(os, "fsync", synced)
     monkeypatch.setattr(os, "replace", held)
-    with pytest.raises(PermissionError, match="held by another program"):
-        save("mix.volume", 0.5, [])
-    assert (now, max(writes) < 0.5) == (last_try, True)
+    for jump, end in ((last_try, last_try), (last_try - 0.001, last_try + 0.016)):
+        now, late = -0.014, jump
+        with pytest.raises(PermissionError, match="held by another program"):
+            save("mix.volume", 0.5, [])
+        assert now == pytest.approx(end)
 
-    swaps.clear()
+    swaps = 0
     with pytest.raises(PermissionError, match="held by another program"):
         save("library.shelf", (ONE,), [])
-    assert len(swaps) == disk.TRIES
+    assert swaps == disk.TRIES
 
 
 def test_a_rewrite_refused_halfway_is_written_whole_again_before_the_swap(

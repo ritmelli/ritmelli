@@ -64,7 +64,6 @@ def test_a_swap_refused_99_times_goes_through_on_the_100th(
 ) -> None:
     target = tmp_path / "phones.json"
     tries: list[str] = []
-    waits: list[float] = []
     replace = os.replace
 
     def held(source: str, destination: Path) -> None:
@@ -74,8 +73,7 @@ def test_a_swap_refused_99_times_goes_through_on_the_100th(
         replace(source, destination)
 
     monkeypatch.setattr(os, "replace", held)
-    monkeypatch.setattr(disk.time, "sleep", waits.append)
-    monkeypatch.setattr(disk.time, "perf_counter", count().__next__)
+    monkeypatch.setattr(disk.time, "sleep", list[float]().append)
     disk.write(target, {"phones": []})
     assert disk.read(target) == {"phones": []}
 
