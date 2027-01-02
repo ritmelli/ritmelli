@@ -43,13 +43,13 @@ pathlib.Path(sys.argv[1]).touch()
 APP = """
 import queue, sys
 from ritmelli.ports.process.child import open_child
-python, runs, settles, settled = sys.argv[1:]
+python, runs, settles, *settled = sys.argv[1:]
 def tell(line):
     print(line, flush=True)
 heard = queue.SimpleQueue()
-changer = [python, "-c", settles, settled, "--voice-changer"]
-open_child(changer, heard.put, tell, None)
-heard.get()
+for file, mode in zip(settled, ("--voice-changer", "--session")):
+    open_child([python, "-c", settles, file, mode], heard.put, tell, None)
+    heard.get()
 open_child([python, "-c", runs, "--source"], tell, tell, None)
 sys.stdin.read()
 """
@@ -85,21 +85,21 @@ def test_a_child_that_the_app_kills_takes_the_program_it_runs_with_it() -> None:
 
 @on_windows
 @pytest.mark.timeout(10)
-def test_an_app_killed_takes_the_program_of_a_source_and_lets_the_voice_changer_settle(
+def test_an_app_killed_takes_a_source_program_and_lets_voice_changer_and_session_settle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import _winapi
 
     monkeypatch.setenv("PYTHONPATH", str(Path(ritmelli.__file__).parents[1]))
-    settled = tmp_path / "settled"
-    app = spawn([sys.executable, "-c", APP, PYTHON, RUNS, SETTLES, str(settled)])
+    settled = [tmp_path / "voice_changer", tmp_path / "session"]
+    app = spawn([sys.executable, "-c", APP, PYTHON, RUNS, SETTLES, *map(str, settled)])
     pid = int(app.stdout.readline())
     program = _winapi.OpenProcess(_winapi.SYNCHRONIZE, False, pid)
     app.kill()
     ended = _winapi.WaitForSingleObject(program, 2000)
     _winapi.CloseHandle(program)
     assert ended == _winapi.WAIT_OBJECT_0
-    assert came(settled, 3)
+    assert [came(file, 3) for file in settled] == [True, True]
 
 
 @on_windows
