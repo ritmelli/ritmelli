@@ -1,5 +1,6 @@
 from ritmelli.features.devices.ops.answer_waiting import answer_waiting
 from ritmelli.features.devices.ops.default_mic import first_physical
+from ritmelli.features.devices.ops.track_open import OPENING
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import LIST_TRIES
@@ -16,7 +17,9 @@ def no_mic(state: State, /) -> bool:
 
 def opened_alone(state: State, /) -> Outcome[Result]:
     """No check of a filter comes after headphones that opened with no microphone. One
-    that the list has is tried again."""
-    if no_mic(state) or state[DevicesState].list_reopens >= LIST_TRIES:
+    that the list has is tried again, unless a newer open is on its way."""
+    devices = state[DevicesState]
+    last = OPENING in devices.mics_waiting or devices.list_reopens >= LIST_TRIES
+    if no_mic(state) or last:
         return answer_waiting(state, finished=True)
     return Outcome(state, effects=(Wait(WATCH_S, lane="devices.again"),))

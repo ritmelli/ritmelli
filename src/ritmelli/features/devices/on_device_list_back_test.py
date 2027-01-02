@@ -41,8 +41,7 @@ def test_a_microphone_that_is_back_as_a_choice_opens_is_opened_again_by_its_answ
         listed = DeviceListChanged(inputs, OPEN.outputs, None, None)
         state = device_list_changed(state, listed).state
     assert state[DevicesState].list_reopens == -len(again)
-    mic = None if again else "Usb"
-    answered = devices_opened(state, DevicesOpened(BUDS, mic, "Buds"))
+    answered = devices_opened(state, DevicesOpened(BUDS, "Usb", "Buds"))
     assert answered.effects[2:] == again
 
 

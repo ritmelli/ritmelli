@@ -19,6 +19,7 @@ ALONE = w.DevicesState(
     default_output="Phones",
     list_read=True,
 )
+UNSEEN = replace(ALONE, inputs=("Mic",))
 RETRY = replace(w.DEFAULTS, lane="devices.retry")
 
 
@@ -57,10 +58,9 @@ def test_a_listed_microphone_that_did_not_open_is_tried_again() -> None:
         last = _alone(state, asked)
         ended = last.state[w.DevicesState]
         assert (last.effects, ended.mics_waiting) == ((), ()) and ended.reader_lost
-    unseen = replace(ALONE, inputs=("Mic",))
-    chose = _chose(unseen, ChooseDevices(headphones="Phones"))
+    chose = _chose(UNSEEN, ChooseDevices(headphones="Phones"))
     assert chose.effects[2:] == (ENDED.of,)
-    assert _chose(unseen, ChooseDevices("default")).rejected is not None
+    assert _chose(UNSEEN, ChooseDevices("default")).rejected is not None
 
 
 def test_the_default_microphone_chosen_with_none_gives_the_one_in_use_back() -> None:
@@ -84,13 +84,14 @@ def test_a_start_with_no_microphone_follows_what_the_first_lists_have() -> None:
     lists = [w.device_list_changed(alone.state, each) for each in (cable, buds, mic)]
     assert [each.effects for each in lists] == [(), (w.DEFAULTS,), (w.DEFAULTS,)]
     one_more = replace(mic, outputs=("Phones", "Buds"))
-    assert w.device_list_changed(lists[2].state, one_more).effects == ()
-    half_read = replace(mic, inputs=(), default_input="Mic")
-    half = w.device_list_changed(alone.state, half_read)
-    assert w.device_list_changed(half.state, mic).effects == (w.DEFAULTS,)
+    assert w.device_list_changed(State().put(UNSEEN), one_more).effects == ()
+    for inputs, opens in ((), (w.DEFAULTS,)), ((CABLE,), ()):
+        half_read = replace(mic, inputs=inputs, default_input="Mic")
+        half = w.device_list_changed(alone.state, half_read)
+        assert w.device_list_changed(half.state, mic).effects == opens
 
 
 def test_an_open_alone_with_a_newer_one_on_its_way_brings_no_message() -> None:
-    asked = State().put(track_open(track_open(ALONE)))
-    left = replace(ALONE, mics_waiting=(OPENING,))
+    asked = State().put(track_open(track_open(UNSEEN)))
+    left = replace(UNSEEN, mics_waiting=(OPENING,))
     assert _alone(asked, w.DEFAULTS) == Outcome(State().put(left))

@@ -5,7 +5,7 @@ from ritmelli.features.devices.ops.default_mic import default_mic
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
 from ritmelli.features.devices.ops.no_mic import no_mic
-from ritmelli.features.devices.ops.track_open import track_open
+from ritmelli.features.devices.ops.track_open import OPENING, track_open
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, Result, State, on
@@ -30,7 +30,7 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
         chosen_mic_came = named and not is_listed(asked.mic, before.inputs)
         mic_moved = default_mic(listed) not in (None, default_mic(before))
         mic, headphones = before.active_mic, before.active_headphones
-        mic_came = mic is None and no_mic(state)
+        mic_came = mic is None and no_mic(state) and OPENING not in before.mics_waiting
         mic_left = is_listed(mic, before.inputs) and mic not in event.inputs
         headphones_left = (
             is_listed(headphones, before.outputs) and headphones not in event.outputs

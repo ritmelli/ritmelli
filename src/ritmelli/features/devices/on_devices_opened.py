@@ -88,6 +88,5 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
             chosen = track_open(chosen)
         chosen = replace(chosen, choosing=None, list_reopens=len(again))
     told = warned(state.put(chosen), event.mic, event.headphones)
-    alone = event.mic is None and not again
-    done: Outcome[Result] = opened_alone(told) if alone else Outcome(told)
+    done: Outcome[Result] = opened_alone(told) if event.mic is None else Outcome(told)
     return replace(done, effects=(*saved, *again, *done.effects))
