@@ -12,8 +12,8 @@ disk would cut it. The version is the tag of that commit. The link goes from the
 the app, so it ends in /.
 
 A place that lets the page load only from itself serves the covers too. Then the page
-takes the start of the address of each cover that the place serves, and what goes there
-instead, in one option for each start:
+takes the start of the address of each cover that the place serves, and the path there
+that goes in its place, in one option for each start:
 
     --pictures https://i.ytimg.com/=pictures/video/
 
@@ -72,9 +72,9 @@ def main(argv: list[str], /) -> None:
     if not given.link.endswith("/"):
         parser.error(f"link {given.link!r} does not end in /")
     for pair in given.pictures:
-        if not re.fullmatch(r"https://[^\s=]+/=\S*/", pair):
-            form = "https://FROM/=TO/, with no space and no = in FROM"
-            parser.error(f"pictures {pair!r} is not {form}")
+        if not re.fullmatch(r"https://[^\s=]+/=(?!//|[^/?]*:)[^\s\\]*/", pair):
+            form = "https://FROM/=TO/, with no space, no = in FROM"
+            parser.error(f"pictures {pair!r} is not {form} and no host or \\ in TO")
     beside = folder.with_name(f"ritmelli-page-{uuid4().hex}")
     try:
         try:

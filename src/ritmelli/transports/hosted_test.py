@@ -58,6 +58,8 @@ def test_the_pairs_of_the_pictures_are_one_mark_after_the_link(tmp_path: Path) -
         '<meta name="ritmelli-pictures" content="A=b &quot;&amp;">',
         '<link href="1.2.3/src/a.css">',
     ]
+    alone = files({"messages": {}}, tmp_path / "ui", "1.2.3", "/", ("A=b",))
+    assert b'<meta name="ritmelli-pictures" content="A=b">' in alone["index.html"]
 
 
 @pytest.mark.parametrize("lost", ["<head>", "src/"])
