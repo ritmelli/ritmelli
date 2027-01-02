@@ -13,7 +13,8 @@ from ritmelli.storage.effects import SaveShelf
 from ritmelli.storage.shelf import run
 from ritmelli.storage.shelf.file import STARTS
 
-ASKED = (DownloadAsked("b", "B"), DownloadAsked("c", "C"), DownloadAsked("a", "A"))
+SAVED = DownloadAsked("c", "C", save=True)
+ASKED = (DownloadAsked("b", "B"), SAVED, DownloadAsked("a", "A"))
 
 
 def save(*asked: DownloadAsked) -> None:
@@ -26,7 +27,7 @@ def opened(folder: Path, /) -> tuple[DownloadAsked, ...]:
 
 
 def rows(starts: float, *downloads: DownloadAsked) -> list[dict[str, Any]]:
-    return [{"ref": e.ref, "label": e.label, "starts": starts} for e in downloads]
+    return [{**vars(each), "starts": starts} for each in downloads]
 
 
 def held(folder: Path, /) -> Any:
@@ -70,7 +71,7 @@ def test_a_start_whose_write_failed_is_not_counted_by_the_next_save_either(
 
 
 def test_a_row_of_another_shape_is_left_out_and_the_shelf_opens(tmp_path: Path) -> None:
-    good: Any = {"ref": "youtube:a", "label": "A", "starts": 1, "mood": "calm"}
+    good: Any = {"ref": "youtube:a", "label": "A", "starts": 1, "save": "calm"}
     bad: Any = ["loose", {}, *({**good, e: None} for e in ("ref", "label", "starts"))]
     file = tmp_path / "library" / "shelf.json"
     record = {"id": "a", "title": "A", "added": "2000", "cue": 7}

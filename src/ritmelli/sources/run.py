@@ -32,6 +32,7 @@ from ritmelli.sources.effects import (
     Downloaded,
     DownloadFailed,
     DownloadProgressed,
+    DownloadSkipped,
     FindAlbumTrack,
     FindChannel,
     FindSimilar,
@@ -369,12 +370,15 @@ def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
     folder = str(downloads)
 
     def found(answer: Mapping[str, Any]) -> Event:
+        if "endless" in answer:
+            return DownloadSkipped(effect)
         now = datetime.now(UTC).astimezone().replace(tzinfo=None)
         added = now.isoformat(timespec="seconds")
         return Downloaded(effect, answer["file"], children.hit(answer["hit"]), added)
 
     def request(target: str) -> Mapping[str, Any]:
-        return {"op": "download", "target": target, "folder": folder}
+        sent = {"op": "download", "target": target, "folder": folder}
+        return sent | {"endless": effect.endless}
 
     def progress(part: float) -> None:
         emit(DownloadProgressed(effect.job, part))

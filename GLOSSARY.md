@@ -199,6 +199,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - seca = dry-out
 - seguir o volume = loudness match (the gain that brings the loudness of a converted batch to that of the one who speaks, with a ceiling of -1 dBFS)
 - sem barra = chromeless (the app window with no Windows title bar: the page reaches the top edge and draws the window controls; the window keeps the borders, the shadow and the snap of Windows)
+- sem fim = endless (a source with no known end: a live stream, a web radio, or a link that tells neither its duration nor its size; the app records one only for a person who asked to save it)
 - semente = seed (the slices an app in --mock starts with: the `[seed.<subject>]` of a proof script, passed as `--seed`; in the queue state, also the number its shuffle draws from, with no effect)
 - sessão = session (the time in which people in a call control the music of one PC, after its person accepts)
 - sobreposição = overlap (the time both tracks sound, inside the splice)
