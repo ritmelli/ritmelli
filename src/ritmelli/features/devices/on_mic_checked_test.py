@@ -88,6 +88,8 @@ def test_a_setup_stays_pending_when_another_mic_takes_its_place() -> None:
     assert failed(in_use(ended.state, USB), HEADSET) == usb_not_ready
     assert failed(in_use(state, USB), "Desk") == (usb_not_ready[0], {"name": "Desk"})
     told = in_use(ended.state, USB)
+    song = told.put(PlaybackState(error=PLAY_FAILED))
+    assert failed(song, HEADSET) == (usb_not_ready[0], {"name": HEADSET})
     both = replace(told[DevicesState], mic_setup_for=(USB, HEADSET))
     crossed = told.put(replace(both, mics_waiting=(HEADSET, "Desk")))
     back = mic_checked(crossed, MicChecked(USB, False))
