@@ -23,6 +23,8 @@
   scroll-padding-top: calc(var(--top) + var(--notice-room));
   & #pane-player { scroll-padding-top: var(--notice-room); }
 }
+/* Before its first state the page knows no song, and the player would say that nothing plays. */
+body:not([data-ready]) :is(#pane-player, #pane-queue) { visibility: hidden; }
 /* The parts of the player stack in the column of the pane, up to 460px tall: the sum, rounded up, of the cover, 244px
    tall, a title of one line, the artist, the time, the keys, the volume and their margins. A longer title shrinks the
    cover down to its small square, so the keys stay under the hand that presses Next again. Then the pane scrolls. */

@@ -46,5 +46,5 @@ def test_when_a_thread_does_not_start_the_child_ends_and_that_error_comes_up(
     with pytest.raises(ValueError, match="closed file"):
         child.send("")
     for each in started:
-        each.join(5)
+        each.join()
     assert (len(started), recorded, heard) == (most, [], [])
