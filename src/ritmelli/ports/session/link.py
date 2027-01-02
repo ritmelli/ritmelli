@@ -11,18 +11,13 @@ import aiohttp
 from aiohttp import ClientWebSocketResponse as Dialed
 
 from ritmelli.kernel import Constant
-from ritmelli.ports.session.from_server import (
-    CLOSED_AS,
-    SERVER_MESSAGE_BYTES,
-    FromServer,
-    Refused,
-    Welcome,
-)
+from ritmelli.ports.session import from_server
+from ritmelli.ports.session.from_server import CLOSED_AS, FromServer, Refused, Welcome
 
 OPEN_S = Constant(10.0, "s", why="The relay has this to answer, and again to welcome.")
-HEARTBEAT_S = Constant(10.0, "s", why="A relay that misses a ping is gone in 5 s.")
+HEARTBEAT_S = Constant(10.0, "s", why="No answer to a ping in half of this is a drop.")
 END_S = Constant(0.5, "s", why="A long message may still be on its way out.")
-CLOSE_S = Constant(1.0, "s", why="The app gives the session child 2 s to leave.")
+CLOSE_S = Constant(1.0, "s", why="The app waits little for the session child to leave.")
 
 
 class Link:
@@ -45,11 +40,12 @@ class Link:
                     self._address,
                     heartbeat=HEARTBEAT_S,
                     compress=15,
-                    max_msg_size=int(SERVER_MESSAGE_BYTES) + 1,
+                    max_msg_size=int(from_server.SERVER_MESSAGE_BYTES) + 1,
                 )
         except aiohttp.ClientError as error:
             raise ConnectionError("the relay did not take the link") from error
-        await _sent(self._live(), hello)
+        with suppress(OSError):
+            await _sent(self._live(), hello)
         async with asyncio.timeout(OPEN_S):
             while not isinstance(heard := await self._heard(), Welcome):
                 pass
@@ -69,8 +65,8 @@ class Link:
 
     async def end(self, reason: str) -> None:
         """Closes the link and, once the caps were said, ends the session: the relay
-        takes no `end` before them. Keep a task reading `messages` until it is back.
-        With none, aiohttp does not wait for the relay, and the `end` may be lost."""
+        takes no `end` before them. After a read of `messages` was cancelled, aiohttp
+        does not wait for the relay, and the `end` may be lost."""
         goodbye = {"type": "end", "reason": reason}
         await self._leave(1000, goodbye if self._spoke and not self._code else None)
 
