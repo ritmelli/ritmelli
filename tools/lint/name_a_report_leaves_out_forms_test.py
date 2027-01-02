@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import name_a_report_leaves_out as rule
 from name_a_report_leaves_out_test import hits
 
@@ -19,7 +21,15 @@ def start(work: Callable[[], None], where: str) -> None:
     Part(target=self.planted, name="planted")
 
 
+class Planted:
+    def work(self) -> None: ...
+
+
 MODES = {"planted": "planted"}
+"""
+TYPED = """\
+PLACES: list[Literal["typed"]] = ["planted"]
+PLACES_OF_ANOTHER = ["other"]
 """
 ERRORS = """\
 class Planted(Exception): ...
@@ -37,6 +47,18 @@ def test_a_name_that_a_constant_of_the_module_holds_is_read() -> None:
 
 def test_a_name_built_as_the_app_runs_and_a_call_of_another_kind_pass() -> None:
     assert hits("src/ritmelli/app.py", NOT_READ) == []
+
+
+def test_a_thread_with_none_for_a_name_takes_the_one_of_its_method() -> None:
+    found = [(1, rule.MESSAGE.format("planted", rule.PLACES))]
+    source = "Thread(target=self.planted, name=None)"
+    assert hits("src/ritmelli/app.py", source) == found
+
+
+def test_a_list_with_a_type_gives_the_names_of_its_value_alone(tmp_path: Path) -> None:
+    path = tmp_path / "lists.py"
+    path.write_text(TYPED, "utf-8")
+    assert rule.listed(f"PLACES of {path}") == {"", "planted"}
 
 
 def test_an_error_counts_only_in_a_module_that_runs_in_a_child() -> None:
