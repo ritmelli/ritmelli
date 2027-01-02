@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.on_devices_failed import devices_failed
+from ritmelli.features.devices.ops.follow_output import output_moved
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
 from ritmelli.features.devices.ops.no_mic import no_mic, opened_alone
@@ -28,9 +29,11 @@ def _kept(
 def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
     devices = state[DevicesState]
     opens_again, same_list = devices.list_reopens < 0, devices.list_reopens > 0
+    mic, headphones = devices.active_mic, devices.active_headphones
+    if mic is None and no_mic(state) and not devices.list_reopens:
+        return (wanted(state),) if output_moved(state, state) else ()
     if not devices.inputs and not opens_again:
         return ()
-    mic, headphones = devices.active_mic, devices.active_headphones
     mic_here = same_list or is_listed(mic, devices.inputs)
     headphones_here = same_list or is_listed(headphones, devices.outputs)
     mic_said = DEFAULT if asked.lane == "devices.choose_headphones" else asked.mic

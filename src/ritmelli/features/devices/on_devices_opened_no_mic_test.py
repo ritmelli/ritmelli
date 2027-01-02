@@ -81,8 +81,10 @@ def test_a_start_with_no_microphone_follows_what_the_first_lists_have() -> None:
     cable = w.sound.DeviceListChanged((CABLE,), ("Phones",), CABLE, "Phones")
     buds = replace(cable, outputs=("Buds",), default_output="Buds")
     mic = replace(cable, inputs=("Mic",))
-    lists = [w.device_list_changed(alone.state, each) for each in (cable, buds, mic)]
-    assert [each.effects for each in lists] == [(), (w.DEFAULTS,), (w.DEFAULTS,)]
+    unnamed = replace(cable, inputs=(CABLE, ""))
+    lists = cable, buds, mic, unnamed
+    opens = [w.device_list_changed(alone.state, each).effects for each in lists]
+    assert opens == [(), *[(w.DEFAULTS,)] * 3]
     one_more = replace(mic, outputs=("Phones", "Buds"))
     assert w.device_list_changed(State().put(UNSEEN), one_more).effects == ()
     for inputs, opens in ((), (w.DEFAULTS,)), ((CABLE,), ()):

@@ -74,10 +74,11 @@ def test_only_a_list_change_that_opens_the_devices_ends_the_count() -> None:
         no_mic.state, DeviceListChanged(("Usb",), (), "Usb", None)
     )
     listed = replace(OPEN[DevicesState], inputs=("Usb",), default_input="Usb")
+    listed = replace(listed, active_mic=None)
     after = replace(listed, list_reopens=1, mics_waiting=(OPENING, *PENDING))
     assert (no_mic.effects, no_mic.state[DevicesState].reader_reopens) == ((), 1)
     assert usb == Outcome(
-        State().put(after), effects=(OpenDevices("default", "default"),)
+        no_mic.state.put(after), effects=(OpenDevices("default", "default"),)
     )
 
 

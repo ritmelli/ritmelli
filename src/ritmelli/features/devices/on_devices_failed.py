@@ -1,6 +1,8 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.answer_waiting import answer_waiting
+from ritmelli.features.devices.ops.follow_output import output_wanted
+from ritmelli.features.devices.ops.no_mic import no_mic
 from ritmelli.features.devices.ops.superseded import superseded
 from ritmelli.features.devices.ops.track_open import track_open
 from ritmelli.features.devices.ops.unopened import unopened
@@ -10,11 +12,13 @@ from ritmelli.features.devices.tuning import LIST_TRIES, READER_REOPENS
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, Outcome, Rejected, Result, State, message, on
-from ritmelli.ports.sound_device.effects import DevicesFailed
+from ritmelli.ports.sound_device.effects import NO_MICROPHONE, DevicesFailed
 
 
-def _said(event: DevicesFailed, /) -> Message:
-    return message(__name__, "devices.unopened", detail=event.reason)
+def _said(devices: DevicesState, event: DevicesFailed, /) -> Message:
+    lacks_all = devices.list_read and not (devices.inputs or devices.outputs)
+    detail = NO_MICROPHONE if lacks_all else event.reason
+    return message(__name__, "devices.unopened", detail=detail)
 
 
 def _without_the_devices_in_use(closed: State, /) -> State:
@@ -27,8 +31,11 @@ def _without_the_devices_in_use(closed: State, /) -> State:
 def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     state = state.put(track_open(state[DevicesState], event.of))
     if event.of.lane == "devices.reader_reopen":
-        failed = errored(unopened(state).state, _said(event))
-        devices = failed[DevicesState]
+        closed = unopened(state)
+        devices = closed.state[DevicesState]
+        failed = errored(closed.state, _said(devices, event))
+        if no_mic(failed) and output_wanted(failed) is not None:
+            return Outcome(failed, closed.effects)
         retry = devices.reader_lost and devices.reader_reopens < READER_REOPENS
         return answer_waiting(failed, finished=not retry)
     devices = replace(state[DevicesState], reader_lost=False, reader_reopens=0)
@@ -44,7 +51,7 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
             if superseded(devices, event.of):
                 told = _without_the_devices_in_use(closed.state)
             else:
-                told = errored(closed.state, _said(event))
+                told = errored(closed.state, _said(devices, event))
             if devices.list_reopens >= LIST_TRIES:
                 return answer_waiting(told, finished=True)
             return Outcome(told, closed.effects)

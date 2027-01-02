@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.follow_output import without_mic
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.no_mic import no_mic
 from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
@@ -24,6 +25,8 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     again = replace(wanted(state), lane="devices.retry")
     marker = f"{OPENING}{again.lane}"
     pending = tuple(marker if n == CHECKING else n for n in devices.mics_waiting)
+    if devices.list_read and marker not in pending:
+        pending = (*pending, marker)
     return Outcome(state.put(replace(tried, mics_waiting=pending)), effects=(again,))
 
 
@@ -32,6 +35,8 @@ def _lost_reader_waited(state: State, /) -> Outcome[Result]:
     count_stands = devices.reader_lost
     if not count_stands:
         return Outcome(state)
+    state = without_mic(state)
+    devices = state[DevicesState]
     counted = replace(devices, reader_reopens=devices.reader_reopens + 1)
     asked = replace(wanted(state), lane="devices.reader_reopen")
     headphones_play_with_no_mic = no_mic(state) and is_listed(
