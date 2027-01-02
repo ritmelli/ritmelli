@@ -1,6 +1,7 @@
 #!/bin/bash
 # all.sh [base]: from the root of a clone, after `uv sync`. Runs each script and the storage tests on the
 # commit of now and on the base, all at the same time. The base is the merge base with main when none is given.
+# ONLY=orders runs the drawn orders alone, and ONLY=rest all but them: two machines can share the work.
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 base=$(git rev-parse "${1:-$(git merge-base origin/main HEAD)}")
@@ -19,8 +20,9 @@ echo "head $(git rev-parse --short HEAD), base ${base:0:9}"
   done
   echo "tests-head $PWD/src pytest -q -p no:cacheprovider src/ritmelli/storage"
   [ -z "$tests" ] || echo "changed-tests-base $work/base/src pytest -q -p no:cacheprovider $(printf "$work/base/%s " $tests)"
-} | PARTS=$work/parts xargs -P "$(nproc)" -L 1 bash -c 'name=$0; code=$1; shift; PYTHONPATH=$code uv run --no-sync "$@" > "$PARTS/$name" 2>&1; echo "exit $?" >> "$PARTS/$name"'
+} | case "${ONLY:-all}" in orders) grep "^orders-" ;; rest) grep -v "^orders-" ;; *) cat ;; esac |
+  PARTS=$work/parts xargs -P "$(nproc)" -L 1 bash -c 'name=$0; code=$1; shift; PYTHONPATH=$code uv run --no-sync "$@" > "$PARTS/$name" 2>&1; echo "exit $?" >> "$PARTS/$name"'
 for part in "$work"/parts/*; do
   echo "== ${part##*/}"
-  grep -E '^(DIFF|WRONG|FAILED|ERROR|Traceback|exit|     held, real|[0-9]+ (cases|orders|wrong|passed|failed))' "$part"
+  grep -E '^(DIFF|WRONG|FAILED|ERROR|Traceback|exit|     (held, )?real|[0-9]+ (cases|orders|wrong|passed|failed))' "$part"
 done

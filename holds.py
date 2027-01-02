@@ -26,6 +26,7 @@ real = {
     "open": Path.open,
     "unlink": Path.unlink,
     "mkstemp": tempfile.mkstemp,
+    "link": os.link,
 }
 results: list[tuple[str, bool]] = []
 
@@ -40,7 +41,9 @@ class World:
         self.refused: tuple[str, ...] = ("settings.json",)
         self.denied: set[str] = set()
         self.on_sleep = self.on_swap = self.on_fsync = self.on_unlink = None
-        self.on_mkstemp = self.on_read = None
+        self.on_mkstemp = self.on_read = self.on_link = None
+        self.probing = False
+        self.reads: list[str] = []
         self.fsyncs: list[float] = []
         self.swaps: list[float] = []
         self.told: list[bool] = []
@@ -51,9 +54,15 @@ class World:
         def swap(source, target):
             world.swaps.append(world.now)
             world.now += world.swap_s
+            world.probing = str(source) == str(target)
             if world.on_swap and str(target).endswith(world.refused):
                 world.on_swap()
             return real["replace"](source, target)
+
+        def link(source, target):
+            if world.on_link:
+                world.on_link()
+            return real["link"](source, target)
 
         def fsync(descriptor):
             world.fsyncs.append(world.now)
@@ -63,7 +72,8 @@ class World:
                 world.on_fsync(os.fstat(descriptor).st_size)
 
         def opened(path, mode="r", *rest, **named):
-            if "r" in mode and path.name in ("settings.json", "config.json"):
+            if "r" in mode and path.name.startswith(("settings.", "config.json")):
+                world.reads.append(path.name)
                 world.now += world.read_s
                 if world.on_read:
                     world.on_read(path.name)
@@ -87,7 +97,7 @@ class World:
                 world.on_sleep()
 
         self.clock = time.perf_counter, time.monotonic, time.sleep
-        os.replace, os.fsync, Path.open = swap, fsync, opened
+        os.replace, os.fsync, Path.open, os.link = swap, fsync, opened, link
         Path.unlink, tempfile.mkstemp = unlink, mkstemp
         time.perf_counter = time.monotonic = lambda: world.now
         time.sleep = sleep
@@ -95,6 +105,7 @@ class World:
 
     def __exit__(self, *_):
         os.replace, os.fsync, Path.open = real["replace"], real["fsync"], real["open"]
+        os.link = real["link"]
         Path.unlink, tempfile.mkstemp = real["unlink"], real["mkstemp"]
         time.perf_counter, time.monotonic, time.sleep = self.clock
         shutil.rmtree(self.folder)
@@ -114,6 +125,17 @@ class World:
             if value is not None:
                 now[key] = value
         self.put(now)
+
+    def damage(self, content: bytes) -> None:
+        with real["open"](self.file, "wb") as file:
+            file.write(content)
+
+    def copies(self) -> list[bytes]:
+        found = []
+        for path in sorted(self.file.parent.glob("settings.unopened-*.json")):
+            with real["open"](path, "rb") as file:
+                found.append(file.read())
+        return found
 
     def session(self) -> list:
         run.opened(self.folder, SLICES, State())
@@ -512,6 +534,189 @@ def equals_3171() -> None:
                 case(f"3171-2 {name} {first!r} then {last!r}", behind, bool(w.told and w.told[-1]))
 
 
+CUT = b'{"version": 1, "val'
+NEWER = b'{"version": 2, "values": {"mix.volume": 0.9}}'
+UNREAD = {"settings.json"}
+
+
+def damaged(w, *contents):
+    """A run that opened a good file, and then each content, with a save over it."""
+    w.put({VOLUME: 0.4})
+    a = w.session()
+    for content in contents:
+        w.damage(content)
+        w.save(a, VOLUME, 0.3)
+    return a
+
+
+def new_file_refused(w, times=10**6):
+    """The refusals of the swap that the swap of the file with itself does not see."""
+    left = [times]
+
+    def swap():
+        if not w.probing and left[0]:
+            left[0] -= 1
+            refuse()
+
+    return swap
+
+
+def copies_2722() -> None:
+    with World() as w:
+        a = damaged(w, CUT, NEWER, CUT, b"", CUT + b" ")
+        w.save(a, VOLUME, 0.2)
+        want = [CUT, NEWER, b"", CUT + b" "]
+        case("2722 each content once, and none of the app's own", want, w.copies())
+    for label, unread in (("a good file", False), ("a file no one can read", True)):
+        with World() as w:
+            a = damaged(w)
+            w.damage(CUT)
+            w.denied = UNREAD if unread else set()
+            w.on_swap = new_file_refused(w, 7)
+            w.on_read = lambda name: w.denied.add(name) if "unopened" in name else None
+            said = w.save(a, VOLUME, 0.3)
+            w.on_read, w.denied = None, set()
+            w.save(a, VOLUME, 0.2)
+            case(f"2722 one name, {label}, the copy held against the reading", ("saved", [CUT]), (said, w.copies()))
+    for refusals in (1, 50, 10**6):
+        with World() as w:
+            a = damaged(w)
+            w.damage(CUT)
+            w.denied, w.on_swap = UNREAD, new_file_refused(w, refusals)
+            w.save(a, VOLUME, 0.3)
+            case(f"2722 a file no one can read, {refusals} refusals, one name", [CUT], w.copies())
+    for label, hook in (("its own swap", "swap"), ("the link", "link"), ("the reading of a copy", "read")):
+        for linked in (True, False):
+            with World() as w:
+                a = damaged(w, NEWER)
+                before = w.copies()
+                w.damage(CUT)
+
+                def goes(*given):
+                    if hook == "swap" and w.probing or hook == "link" or given and "unopened" in given[0]:
+                        real["unlink"](w.file, missing_ok=True)
+                    if hook == "link" and not linked:
+                        raise OSError(22, "no links")
+
+                setattr(w, f"on_{hook}", goes)
+                if not linked and hook != "link":
+                    w.on_link = lambda: (_ for _ in ()).throw(OSError(22, "no links"))
+                said = w.save(a, VOLUME, 0.3)
+                w.on_swap = w.on_link = w.on_read = None
+                extra = [each for each in w.copies()[len(before):] if each != CUT]
+                case(f"2722 gone before {label}, links {linked}", ("saved", 0.3, []), (said, w.start()[0], extra))
+    for label, denied, refused in (
+        ("held against all to the end", UNREAD, 10**6),
+        ("held against all for a while", UNREAD, 20),
+        ("held against the swap to the end", set(), 10**6),
+    ):
+        with World() as w:
+            a = damaged(w)
+            w.denied, left = set(denied), [refused]
+
+            def swap():
+                if left[0]:
+                    left[0] -= 1
+                    refuse()
+                w.denied = set()
+
+            def read(_):
+                w.denied = set(denied) if left[0] else set()
+
+            w.on_swap, w.on_read = swap, read
+            w.save(a, VOLUME, 0.3)
+            w.on_swap = w.on_read = None
+            w.denied = set()
+            w.save(a, VOLUME, 0.2)
+            case(f"2722 the app's own file {label}, no copy", [], w.copies())
+    with World() as w:
+        a = damaged(w)
+        w.on_fsync = full
+        w.save(a, VOLUME, 0.3)
+        w.damage(CUT)
+        w.save(a, VOLUME, 0.3)
+        case("2722 a full disk, no copy of a file that stays", [], w.copies())
+
+
+def no_links_2722() -> None:
+    def no_links():
+        raise OSError(22, "no links")
+
+    for label, later, want in (("another content", NEWER, [NEWER]), ("the app's own", None, [])):
+        with World() as w:
+            a = damaged(w)
+            own = w.file.read_bytes()
+            w.damage(CUT)
+            w.on_link = no_links
+            w.on_swap = once(lambda: None, once(lambda: (w.damage(later or own), refuse())))
+            said = w.save(a, VOLUME, 0.3)
+            case(f"2722 no links, changed to {label} at the first swap", ("saved", 0.3, want), (said, w.start()[0], w.copies()))
+    with World() as w:
+        a = damaged(w)
+        w.damage(CUT)
+        seen = []
+        w.on_link = no_links
+        w.on_fsync = lambda _: seen.append((w.file.read_bytes() != CUT, len(w.copies())))
+        said = w.save(a, VOLUME, 0.3)
+        case("2722 no links, the choice goes first", ("saved", [(False, 0), (True, 0)], [CUT]), (said, seen, w.copies()))
+    with World() as w:
+        a = damaged(w)
+        w.damage(CUT)
+        w.on_link = no_links
+        w.on_fsync = once(lambda _: None, full)
+        said = w.save(a, VOLUME, 0.3)
+        left = [*w.file.parent.glob("*.tmp")]
+        case("2722 no links and no room for the copy", ("saved", 0.3, [], []), (said, w.start()[0], w.copies(), left))
+
+
+def second_2722() -> None:
+    """What the copies cost in the second of a save: made-up reads of 5 ms, 20 copies."""
+    for label, refused in (("all swaps refused", lambda w: refuse), ("the new file refused", new_file_refused)):
+        for unread in (False, True):
+            with World() as w:
+                a = damaged(w, *(b"{%d" % n for n in range(20)))
+                w.damage(CUT)
+                w.denied = UNREAD if unread else set()
+                w.on_swap, w.read_s, w.swap_s, w.reads = refused(w), 0.005, 0.005, []
+                w.now = 0.0
+                w.save(a, VOLUME, 0.35)
+                took = w.now
+                again = len([each for each in w.reads if "unopened" in each])
+                ends = 1.0 + 20 * 0.005 + 0.03
+                case(f"2722 {label}, unread {unread}: each copy read once at most", (True, True), (again <= 20, took <= ends))
+                print(f"     {took:.3f} s, {again} reads of copies, {len(w.swaps)} swaps")
+
+
+def real_cost() -> None:
+    """The clock of the machine: a refused save over an unknown file, and one that goes well."""
+    for size, number in ((2_000, 0), (2_000, 20), (5_000_000, 20)):
+        for label in ("all refused", "new file refused", "not refused"):
+            folder, swap = Path(tempfile.mkdtemp(prefix="holds-")), os.replace
+            file = folder / "library" / "settings.json"
+            file.parent.mkdir()
+            file.write_text(json.dumps({"version": 1, "values": {VOLUME: 0.4}}), "utf-8")
+            run.opened(folder, SLICES, State())
+            for n in range(1, number + 1):
+                file.with_name(f"settings.unopened-{n}.json").write_bytes(b"%09d" % n + b"x" * size)
+            file.write_bytes(b"%09d" % 0 + b"x" * size)
+
+            def held(source, target):
+                if label == "all refused" or label == "new file refused" and str(source) != str(target):
+                    refuse()
+                return swap(source, target)
+
+            os.replace, began = held, time.perf_counter()
+            try:
+                run.save_settings(SaveSettings(VOLUME, 0.3), lambda _: None)
+            except PermissionError:
+                pass
+            finally:
+                os.replace = swap
+            took = time.perf_counter() - began
+            print(f"     real clock, {number} copies of {size} bytes, {label}: {took:.4f} s")
+            shutil.rmtree(folder)
+
+
 def real_clock() -> None:
     """A save held the whole time, with the clock and the waits of the machine."""
     for swap_s in (0.0, 0.005):
@@ -535,7 +740,7 @@ def real_clock() -> None:
         shutil.rmtree(folder)
 
 
-for group in (costs, real_clock, clock_3171, equals_3171, issue_1, issue_2, issue_3, issue_4, waits, replays, notices, sessions):
+for group in (costs, real_clock, real_cost, copies_2722, no_links_2722, second_2722, clock_3171, equals_3171, issue_1, issue_2, issue_3, issue_4, waits, replays, notices, sessions):
     group()
 bad = [name for name, ok in results if not ok]
 print(f"{len(results)} cases, {len(bad)} differ: {bad}")
