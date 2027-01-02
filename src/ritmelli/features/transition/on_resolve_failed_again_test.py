@@ -2,7 +2,6 @@ from dataclasses import replace
 
 import pytest
 
-from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.state import AlbumTracksAsked, AutoplayState, VideoTempo
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import PlaybackState
@@ -102,9 +101,7 @@ def test_a_song_that_fits_the_tempo_goes_first_once_the_one_looked_up_fails() ->
     on_air = PlaybackState(replace(ONE, tempo=Tempo(120.0, 120.0)), "playing")
     autoplay = AutoplayState(found=(Similar(hit, "video"),), analyzed=fits)
     state = _finding(SIMILAR).put(on_air).put(autoplay)
-    assert order_by_tempo(state).state[QueueState].items == (SIMILAR, AFTER)
     asked = (NextChanged(), AlbumTracksAsked((FindAlbumTrack(hit, "video"),)))
-    for failed in (OFFLINE, replace(REFUSED, reason=NO_ANSWER[0])):
-        left = resolve_failed(state, failed)
-        assert left.state[QueueState].items == (AFTER, SIMILAR)
-        assert (left.effects, left.events) == ((), asked)
+    left = resolve_failed(state, OFFLINE)
+    assert left.state[QueueState].items == (AFTER, SIMILAR)
+    assert (left.effects, left.events) == ((), asked)

@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 import pytest
 
 from ritmelli.audio.effects import (
@@ -9,14 +7,14 @@ from ritmelli.audio.effects import (
     PrepareTransition,
     TransitionPlanned,
 )
+from ritmelli.features.autoplay.ops.ask_album_tracks_test import clip
 from ritmelli.features.autoplay.state import AlbumTracksAsked, AutoplayState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_transition_planned import transition_planned
-from ritmelli.features.transition.ops.given_up import given_up
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, State
-from ritmelli.sources.effects import FindAlbumTrack, Hit, Similar
+from ritmelli.sources.effects import FindAlbumTrack
 
 LOAD = LoadDeck("memory:two", 0.0, False, None)
 PLANNED = TransitionPlanned(PrepareTransition(LOAD, lane="transition.plan"), PLAN)
@@ -51,9 +49,11 @@ def test_a_plan_that_comes_after_the_transition_left_planning_is_dropped() -> No
 
 
 def test_a_dropped_plan_asks_for_the_album_tracks_the_new_order_wants() -> None:
-    hit = Hit("youtube:similar0002", "Four", 200.0, None, None)
+    four = clip(4)
     queued = State().put(QueueState(items=(THREE, TWO))).put(PLANNING)
-    state = queued.put(AutoplayState(found=(Similar(hit, "video"),)))
-    asked = (AlbumTracksAsked((FindAlbumTrack(hit, "video"),)),)
-    left = replace(given_up(state, "planning"), effects=DROPPED, events=asked)
-    assert transition_planned(state, PLANNED) == left
+    left = transition_planned(queued.put(AutoplayState(found=(four,))), PLANNED)
+    refs = [each.ref for each in left.state[QueueState].items]
+    assert refs == [THREE.ref, TWO.ref, four.hit.ref]
+    assert left.state[TransitionState] == TransitionState(stage="due")
+    asked = (AlbumTracksAsked((FindAlbumTrack(four.hit, "video"),)),)
+    assert (left.effects, left.events) == (DROPPED, asked)

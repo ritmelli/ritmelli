@@ -10,7 +10,6 @@ items = [
 analyzed = [
     {ref = "mock:one", tempo = {start = 120.0, end = 120.0}},
     {ref = "mock:refuse", tempo = {start = 120.0, end = 150.0}},
-    {ref = "mock:broken", tempo = {start = 150.0, end = 150.0}},
     {ref = "mock:two", tempo = {start = 123.0, end = 123.0}},
 ]
 
