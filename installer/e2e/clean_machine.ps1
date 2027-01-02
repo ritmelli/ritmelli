@@ -239,7 +239,46 @@ try {
       throw "children still running 30 s after $($How): $leftover"
     }
   }
+  $reports = Join-Path $localDraft 'Ritmelli\reports'
+  $journal = Join-Path $appLogs 'diagnostics.jsonl'
+  $micResult = Join-Path $defaultApp 'microfone\result.json'
+  $usage = Join-Path $defaultApp '_internal\ui\src\pieces\usage\texts.toml'
+  function Show-Reports([string]$When, [bool]$Want) {
+    $there = Test-Path -LiteralPath $reports
+    $held = @(if ($there) { Get-ChildItem -LiteralPath $reports -Recurse -File -Name }) -join ' '
+    "PROOF $($When): reports folder $there $held"
+    if ($there -ne $Want) { throw "PROOF $($When): the reports folder is $there, not $Want" }
+  }
+  function Show-Choice {
+    $saved = Get-Content -LiteralPath (Join-Path $localDraft 'Ritmelli\library\settings.json') -Raw | ConvertFrom-Json
+    "PROOF saved: telemetry.choice $($saved.values.'telemetry.choice'), telemetry.text_version $($saved.values.'telemetry.text_version')"
+  }
+  function Send-Yes([string]$Text) {
+    $said = Send-Command $pc 'telemetry' -Body @{ on = $true; text = $Text } -Timeout 10
+    "PROOF a yes to the text $($Text): HTTP $($said.StatusCode)"
+    Start-Sleep -Seconds 3
+  }
+  # the records of the journal that open a report
+  function Read-Opening {
+    Get-Content -LiteralPath $journal -Encoding UTF8 | ForEach-Object { try { $_ | ConvertFrom-Json } catch { } } | Where-Object { $_.opens -eq $true }
+  }
+  # a result of the mic setup that cannot be read: the reader of the aftermath tells it, 20 s after the app opens
+  function Break-MicResult([string]$Text) {
+    $null = New-Item -ItemType Directory -Force (Split-Path $micResult)
+    [IO.File]::WriteAllText($micResult, $Text)
+  }
+  function Wait-Fault([string]$When, [int]$Count) {
+    $read = { Read-Opening | Where-Object { $_.where -eq 'aftermath.mic_setup' } }
+    $null = Wait-Deadline 90 { $opened.HasExited -or @(& $read).Count -ge $Count }
+    $told = @(& $read)
+    if ($opened.HasExited -or $told.Count -ne $Count) { throw "PROOF $($When): $($told.Count) faults of aftermath.mic_setup, not $Count" }
+    "PROOF $($When): journal has $($told[-1].kind) $($told[-1].fault.type) where $($told[-1].where), opens $($told[-1].opens), $($told[-1].at)"
+    Start-Sleep -Seconds 3
+  }
   try {
+    $merged = git log -1 --format=%s
+    $version = (Get-Content -LiteralPath $usage | Select-String -Pattern 'usage.version' -SimpleMatch -Context 0, 2).Context.PostContext -join ' '
+    "PROOF exe $($info.version), $merged, usage text $version"
     $described = Start-InDraft '--describe', "`"$describeFile`""
     if (-not $described.WaitForExit(30000)) {
       Stop-Process -Id $described.Id -Force -ErrorAction SilentlyContinue
@@ -296,11 +335,17 @@ try {
       throw "focus_window failed (curl $($r.Code), HTTP $($r.Out))"
     }
     if ($opened.HasExited) { throw "the installed app exited with $($opened.ExitCode) before shutdown" }
+    Show-Reports 'text 2, open, before the yes' $false
+    Send-Yes '2'
+    Show-Reports 'text 2, open, 3 s after the yes' $false
     $null = Send-Command $pc 'shutdown' -Timeout 10
     $note = if ($ready) { '' } else { ' (focus_window never saw a window in 60 s)' }
     Wait-Stopped 'shutdown' $note
+    Show-Choice
+    Show-Reports 'text 2, closed after the yes' $false
     "opened $exe (pid $($opened.Id)), 127.0.0.1:8799 answered caps as $($caps.role), --describe version $appVersion, voz.dll loaded, voice changer pedal off (no graphics card), shutdown exited with 0, 127.0.0.1:8799 stopped answering and left no children"
 
+    Break-MicResult 'proof one'
     $opened = Start-InDraft
     $window = Wait-Deadline 90 {
       if ($opened.HasExited) { return $true }
@@ -320,11 +365,52 @@ try {
       throw "after a second start, 127.0.0.1:8799 listens by pid '$pids', not $($opened.Id)"
     }
 
+    Wait-Fault 'text 2, open with the saved yes' 1
+    Show-Reports 'text 2, open, 3 s after the error' $false
     $opened.Refresh()
     if (-not $opened.CloseMainWindow()) {
       throw "CloseMainWindow did not send the close message to pid $($opened.Id)"
     }
     Wait-Stopped 'closing the window'
+    Show-Choice
+    Show-Reports 'text 2, closed after the yes and the error' $false
+    "PROOF data folder: $((Get-ChildItem -LiteralPath (Join-Path $localDraft 'Ritmelli') -Name) -join ' ')"
+    "PROOF every record that opens a report: $(@(Read-Opening | ForEach-Object { "$($_.kind) $($_.where)$($_.code)" }) -join ', ')"
+
+    # the control: the same exe over a text 3 makes a report of the same error, so the lines above look in the right place.
+    # Nothing leaves: the address of the reports is this machine.
+    $sentry = 'o4512454104907776.ingest.de.sentry.io'
+    [IO.File]::AppendAllText("$env:SystemRoot\System32\drivers\etc\hosts", "`r`n127.0.0.1 $sentry`r`n::1 $sentry`r`n")
+    Clear-DnsClientCache
+    $goes = @([Net.Dns]::GetHostAddresses($sentry) | ForEach-Object IPAddressToString)
+    "PROOF control: $sentry is $goes"
+    if ($goes | Where-Object { $_ -notin '127.0.0.1', '::1' }) { throw 'PROOF control: the address of the reports is not this machine' }
+    [IO.File]::WriteAllText($usage, [IO.File]::ReadAllText($usage).Replace('en = "2"', 'en = "3"').Replace('pt = "2"', 'pt = "3"'))
+    function Open-Control {
+      $script:opened = Start-InDraft
+      $window = Wait-Deadline 90 { $opened.Refresh(); $opened.HasExited -or $opened.MainWindowTitle -eq 'Ritmelli' }
+      if ($opened.HasExited -or -not $window) { throw 'PROOF control: the app did not open' }
+    }
+    function Close-Control {
+      $opened.Refresh()
+      $null = $opened.CloseMainWindow()
+      Wait-Stopped 'closing the control'
+    }
+    Open-Control
+    Show-Reports 'control, text 3, open, before the yes' $false
+    Send-Yes '3'
+    Close-Control
+    Show-Choice
+    Show-Reports 'control, text 3, closed after the yes' $true
+    Break-MicResult 'proof two'
+    Open-Control
+    Wait-Fault 'control, text 3, open with the saved yes' 2
+    Show-Reports 'control, text 3, open, 3 s after the error' $true
+    Close-Control
+    Show-Reports 'control, text 3, closed after the yes and the error' $true
+    $waits = @(Get-ChildItem -LiteralPath (Join-Path $reports 'waiting') -Filter *.json -File | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json })
+    "PROOF control: waiting $($waits.Count), $(@($waits | ForEach-Object { "$($_.opened.kind) $($_.opened.where) of version $($_.version)" }) -join ', ')"
+    if (-not @($waits | Where-Object { $_.opened.where -eq 'aftermath.mic_setup' })) { throw 'PROOF control: no report of the error waits' }
     "reopened $exe (pid $($opened.Id)), window titled Ritmelli, second start exited with 0 while first kept listening, CloseMainWindow exited with 0, 127.0.0.1:8799 stopped answering and left no children"
   } catch {
     $logFiles = @(if (Test-Path -LiteralPath $appLogs) { Get-ChildItem -LiteralPath $appLogs -File -ErrorAction SilentlyContinue })
