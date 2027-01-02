@@ -1,0 +1,16 @@
+/* The offer of a session is the compact dialog of glass. It stands on a fixed line near the middle of the window and
+   grows upward, so its keys stay where they are as the title gets the names, and its texts scroll in the room above.
+   It is a grid, since in a flex column Chrome can keep the bar of the texts once the window grows. A failed link keeps
+   the room of the texts it hides, so a click on its way to them lands on no veil. */
+#offer dialog { --under: clamp(19px, 50dvh - 170px, 100dvh - 480px); margin-block: auto var(--under); max-height: calc(100dvh - 19px - var(--under)); }
+#offer dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+#offer .scroll { display: grid; gap: 12px; overflow-wrap: anywhere; }
+#offer .says { display: grid; }
+#offer .says > p { grid-area: 1 / 1; }
+#offer [data-failed] :is(.sees, .ends, label, .yes) { visibility: hidden; }
+#offer label { display: grid; gap: 4px 10px; align-items: center; font-size: 15px; cursor: pointer; }
+#offer input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+#offer small { grid-column: 2; font-size: 13px; line-height: 1.35; color: var(--text-soft); }
+#offer .choices { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+/* While Join is off, a press goes through it, so one that began before it turned on never clicks it. */
+#offer .yes:disabled { opacity: .45; pointer-events: none; }
