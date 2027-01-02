@@ -400,13 +400,15 @@ def stopped_while_preparing(folder: Path, *, during_read: bool) -> None:
 def stopped_with_no_new_thread(
     patch: pytest.MonkeyPatch, folder: Path, http: Server
 ) -> None:
-    Installation(folder).draw(lambda: True)
-    app = Sender(Spool(folder), http, Installation(folder), "3", lambda _: True)
-    app.follow(NO)
-    with patch.context() as refused:
-        refused.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError))
-        app.stop()
-    assert Installation(folder).id is None
+    for shown, said in (("3", (NO,)), (None, (NO, YES))):
+        Installation(folder).draw(lambda: True)
+        app = Sender(Spool(folder), http, Installation(folder), shown, lambda _: True)
+        for each in said:
+            app.follow(each)
+        with patch.context() as refused:
+            refused.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError))
+            app.stop()
+        assert Installation(folder).id is None
 
 
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
