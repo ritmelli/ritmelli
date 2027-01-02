@@ -28,6 +28,7 @@ from ritmelli.sources.effects import (
     Downloaded,
     DownloadFailed,
     DownloadProgressed,
+    DownloadSkipped,
     FindAlbumTrack,
     FindChannel,
     Similar,
@@ -70,7 +71,8 @@ def test_a_download_sends_progress_then_its_file_and_when_it_came(
     assert events == []
     [(name, request, timeout, progress, done)] = onced
     sent = {"op": "download", "target": "abcdefghijk", "folder": str(tmp_path)}
-    assert (name, request, timeout) == ("planted", sent, None)
+    assert (name, timeout) == ("planted", None)
+    assert request == sent | {"endless": False}
     progress(0.5)
     before = f"{datetime.now(UTC).astimezone():%Y-%m-%dT%H:%M:%S}"
     done({"file": "abcdefghijk.webm", "hit": SENT})
@@ -82,6 +84,10 @@ def test_a_download_sends_progress_then_its_file_and_when_it_came(
         DownloadProgressed("j1", 0.5),
         Downloaded(effect, "abcdefghijk.webm", HIT, added),
     ]
+    done({"endless": True})
+    assert events[2:] == [DownloadSkipped(effect)]
+    run.download_audio(replace(effect, endless=True), events.append)
+    assert onced[1][1] == sent | {"endless": True}
 
 
 def test_a_download_with_no_folder_fails_without_a_child(

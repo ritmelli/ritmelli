@@ -3,9 +3,9 @@ that sit right behind it; with shuffle on and no next, at a random place up to t
 replaces a similar entry of the same video and keeps its qid, the title, channel and
 duration the command does not give, and with no next its place too when that one is
 ahead of there. A video on the shelf goes as its record; one off it starts to download
-now, unless the shelf file did not open. The remote queues by request, in mode queue. An
-idle deck, or one whose track ended, plays the entry now, unless the app is closing. One
-that waits for the internet does so for a shelf record.
+now, unless it is live or the shelf file did not open. The remote queues by request, in
+mode queue. An idle deck, or one whose track ended, plays the entry now, unless the app
+is closing. One that waits for the internet does so for a shelf record.
 See `server.py:452-481` of `v0.7.0`, `server.py:1267-1350` of `v0.7.0` and
 `comandos.py:162-192` of `v0.7.0`.
 """

@@ -5,7 +5,8 @@
  * download brought to the shelf is found by the record_id of its download.
  * The piece places the button and paints it again on each change of the mirror. A click on the ⊕ sends save, and a click
  * on the ✓ sends delete, with Undo in the notice, but in the queue, whose ✓ takes no press. A click while it downloads
- * says that it is already downloading.
+ * sends save too, since a track that only plays downloads as well and a live one of those is not kept, and says that it
+ * is already downloading.
  * The hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
  * the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
  * keeps one memory of the videos it showed off the shelf, filled by all.
@@ -136,13 +137,9 @@ export function paintTrackSave(button, state, t) {
  */
 export function pressSave(button, { send, mirror, t }) {
   const args = saveArgs(button);
-  const keep = () =>
-    send("save", args).then((reply) => (reply.ok ? noticeDone(t("save.started")) : notice(reply.error)));
   const { look, kept } = saveLook(mirror.state, button.dataset.video);
-  if (look === "downloading") {
-    noticeDone(t("save.already_downloading"));
-    return;
-  }
+  const said = look === "downloading" ? "save.already_downloading" : "save.started";
+  const keep = () => send("save", args).then((reply) => (reply.ok ? noticeDone(t(said)) : notice(reply.error)));
   if (!kept) {
     keep();
     return;
