@@ -11,7 +11,6 @@ from ritmelli.audio import run as audio
 from ritmelli.audio.effects import (
     FilterReaderBack,
     FilterReaderLost,
-    LoadDeck,
     MicRateChanged,
     MuteVoice,
     SendTestTone,
@@ -23,6 +22,7 @@ from ritmelli.audio.effects import (
 )
 from ritmelli.audio.feeder_test import Tape, music, opener
 from ritmelli.audio.messages import BLOCK, RATE, AudioEvent, ReadersChanged
+from ritmelli.audio.run_deck_cases_test import A as SONG
 from ritmelli.kernel import Event
 from ritmelli.ports.shared_memory import filter_ring
 from ritmelli.ports.sound_device import start
@@ -55,7 +55,6 @@ OPENED = DevicesOpened(ASKED, UMC, None)
 REFUSED = OSError("Error opening OutputStream: Device unavailable")
 AT_START = [DevicesOpenedAtStart(UMC, None), MicChecked(UMC, True)]
 RATE_TOLD = MicRateChanged(RATE)
-SONG = LoadDeck("a.webm", 0.0, False, None)
 EFFECT = SendVoicePreset(b"effect", b"")
 
 type Outcomes = Iterable[Opened | Exception]
@@ -64,14 +63,15 @@ type Started = Callable[[Outcomes, list[int]], list[Event]]
 
 class Game:
     """A game that stays on the microphone OLD. At each block, its filter reads the
-    target and the mute, takes the music when OLD is the target, and answers the voice
-    effect unless another filter has to. Silence in the ring is no music."""
+    target, the mute and the size of the voice effect, takes the music when OLD is the
+    target, and answers the effect unless another filter has to. Silence in the ring is
+    no music."""
 
     def __init__(self, mapping: Mapping) -> None:
         self.mapping = mapping
         self.reads = self.answers = True
         self.music = 0
-        self.blocks: list[tuple[int, int]] = []
+        self.blocks: list[tuple[int, int, int]] = []
         self.left = threading.Event()
 
     def play(self) -> None:
@@ -87,7 +87,8 @@ class Game:
             slot["lido"][0] = written
             if self.answers:
                 record["preset_feito"] = record["preset_seq"]
-            self.blocks.append((target, int(record["sem_voz"][0])))
+            mute, effect = int(record["sem_voz"][0]), int(record["preset_n"][0])
+            self.blocks.append((target, mute, effect))
 
     def hears_music(self) -> bool:
         before = self.music
@@ -100,7 +101,7 @@ class Game:
         return until(lambda: int(seq[0]) == ready)
 
     def targets(self) -> list[int]:
-        return [each for each, _ in groupby(target for target, _ in self.blocks)]
+        return [each for each, _ in groupby(target for target, _, _ in self.blocks)]
 
 
 @pytest.fixture
@@ -152,16 +153,17 @@ def readers() -> int | None:
 def test_the_voice_stays_muted_and_the_music_goes_on_when_devices_fail_and_then_open(
     started: Started, game: Game
 ) -> None:
-    """The voice effect goes on too. The filter of the game answers it, also the one
-    picked with no device open, so the rate is not told again."""
-    game.mapping.record["voz_taxa"] = RATE
-    heard = list[bool]()
+    """The voice effect goes on too. The filter of the game answers it while no device
+    is open, so the rate is not told again."""
+    game.mapping.record["voz_taxa"], game.answers = RATE, False
+    heard, muted = list[bool](), (OLD, 1, len(EFFECT.data))
 
     def outcomes() -> Iterator[Opened | Exception]:
         yield voiced(lambda: None)
         heard.append(game.hears_music())
         yield REFUSED
-        heard.append(game.gets_effect(posted) and game.hears_music())
+        game.answers = True
+        heard.append(game.hears_music())
         yield voiced(lambda: None)
 
     posted = started(outcomes(), [OLD, OLD])
@@ -169,12 +171,12 @@ def test_the_voice_stays_muted_and_the_music_goes_on_when_devices_fail_and_then_
     audio.load_deck(SONG, posted.append)
     audio.mute_voice(MuteVoice(on=True), posted.append)
     assert game.gets_effect(posted) and until(lambda: RATE_TOLD in posted)
-    assert until(lambda: game.blocks[-1:] == [(OLD, 1)])
+    assert until(lambda: game.blocks[-1:] == [muted])
     game.blocks.clear()
     open_devices(ASKED, posted.append)
     open_devices(ASKED, posted.append)
     heard.append(game.hears_music())
-    assert (heard, {*game.blocks}) == ([True] * 3, {(OLD, 1)})
+    assert (heard, {*game.blocks}) == ([True] * 3, {muted})
     assert posted.count(RATE_TOLD) == 1
 
 
