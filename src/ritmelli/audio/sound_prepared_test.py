@@ -66,6 +66,8 @@ def test_after_a_cut_the_next_track_plays_what_was_read_and_mixes_only_when_whol
         tapes["c"] = Tape(music(*[0.25] * 99), None)
         sound.prepare(next_track(6, "c"), (None, None), told)
         assert polls.quiet() and not b.closed.is_set() and b.allow(151)
+        if not ends:
+            wait_for_kept(monkeypatch, lambda k: k.generation == 4 and k.ended)
         assert told.wait(Planned) if ends else polls.quiet()
         sound.drop()
         assert sound.hear(150) == [0.5] * 100 + [0.125] * 50

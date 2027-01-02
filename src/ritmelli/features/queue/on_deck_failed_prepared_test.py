@@ -4,7 +4,7 @@ import pytest
 
 from ritmelli.audio.effects import PREPARED, DeckFailed, DeckStarted, LoadDeck
 from ritmelli.features.autoplay.state import AutoplayState
-from ritmelli.features.library.state import LibraryState, VideoLoudness
+from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.on_deck_failed import deck_failed
 from ritmelli.features.queue.on_deck_failed_test import MOVED
@@ -33,7 +33,8 @@ FOUND = AutoplayState(last_similar="youtube:before00001", found_of=VIDEO)
 LINKED = replace(MINE, video="linked00001", duration=100.0)
 HEARD = replace(SIMILAR, video="heard000001", duration=100.0)
 LOUD = LibraryState(
-    loudness=tuple(VideoLoudness(r, -9.0) for r in ("youtube:linked00001", HEARD.ref))
+    shelf=(Record("r2", "Mine", 100.0, "linked00001", None, None, ""),),
+    loudness=tuple(VideoLoudness(r, -9.0) for r in ("youtube:linked00001", HEARD.ref)),
 )
 UNPINNED = replace(SIMILAR, qid="q5", ref="youtube:similar0002")
 SHELF = (FindAudio("r1", lane="deck.load"),)
@@ -41,7 +42,7 @@ SHELF = (FindAudio("r1", lane="deck.load"),)
 
 def dropped(*items: Entry) -> State:
     order = tuple(each.qid for each in items)
-    queue = replace(RETRYING, items=items, shuffle=True, built_order=order)
+    queue = replace(RETRYING, items=items, retries=2, shuffle=True, built_order=order)
     return State().put(FOUND).put(LOADING).put(READ).put(LOUD).put(queue)
 
 
@@ -63,9 +64,7 @@ def test_what_was_read_of_the_next_song_plays_first_and_the_queue_follows_its_st
 ) -> None:
     video = f"youtube:{head.video}"
     tried = keep_trying(dropped(head, SAVED, UNPINNED), DOWN)
-    read = LoadDeck(
-        PREPARED, 0.0, False, -9.0, video, retry_before=95.0, lane="deck.load"
-    )
+    read = LoadDeck(PREPARED, 0, False, -9, video, retry_before=95, lane="deck.load")
     assert tried and (tried.effects, tried.events) == ((read,), MOVED)
     deck, order = tried.state[PlaybackState], (SAVED.qid, UNPINNED.qid)
     assert deck.track and (deck.track.ref, deck.load_sent) == (head.ref, True)
@@ -79,6 +78,7 @@ def test_what_was_read_of_the_next_song_plays_first_and_the_queue_follows_its_st
     followed = started[AutoplayState]
     now = (VIDEO, video) if head.similar else (video, FOUND.last_similar)
     assert (followed.found_of, followed.last_similar) == now
+    assert retry(started, 94.5)
 
 
 def test_a_next_song_that_gives_no_audio_goes_back_with_the_queue_as_it_was() -> None:

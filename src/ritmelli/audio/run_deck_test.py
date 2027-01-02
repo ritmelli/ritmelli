@@ -170,3 +170,4 @@ def test_a_prepared_load_plays_the_next_deck_only_when_the_sound_holds_it() -> N
     ]
     refused = DeckFailed(late, "no audio of the next track was read")
     assert posted == [refused, DeckStarted(quiet, 480, 0.0), refused]
+    assert sound.asked == []

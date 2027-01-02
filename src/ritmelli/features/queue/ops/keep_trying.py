@@ -80,7 +80,7 @@ def _prepared(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     plays = LoadDeck(
         PREPARED, 0.0, False, lufs, video, retry_before=before, lane="deck.load"
     )
-    deck = replace(tried.state[PlaybackState], load_sent=True)
+    deck = replace(tried.state[PlaybackState], track=track, load_sent=True)
     return replace(tried, state=tried.state.put(deck), effects=(plays,))
 
 
