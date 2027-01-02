@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.audio.effects import PrepareTransition, TransitionFailed
@@ -27,11 +29,10 @@ ONE_WITH_NO_CHANNEL: Mix = (
 TWO_WITH_NO_CHANNEL: Mix = (
     ("Amber road", None),
     ("Birch road", None),
-    ("Singer - Cedar", "Singer"),
 )
 
 
-def _lookups(mix: Mix, reason: str) -> list[str]:
+def _lookups(mix: Mix, reason: str, *, cut: bool = False) -> list[str]:
     hits = (
         Hit(f"youtube:song{at:07}", title, 210.0, channel, None)
         for at, (title, channel) in enumerate(mix)
@@ -47,8 +48,10 @@ def _lookups(mix: Mix, reason: str) -> list[str]:
                 stream = Resolved(lookup, "https://a.example/song", channel="Singer")
                 left = resolved(left.state, stream)
             case (PrepareTransition() as plan,):
-                left = transition_failed(left.state, TransitionFailed(plan, reason))
-            case (Wait(20.0) as wait,):
+                deck = replace(left.state[PlaybackState], starting=cut)
+                failed = TransitionFailed(plan, reason)
+                left = transition_failed(left.state.put(deck), failed)
+            case (Wait() as wait,):
                 log.append("|")
                 left = waited(left.state, Waited(wait, ""))
             case _:
@@ -65,7 +68,8 @@ def _lookups(mix: Mix, reason: str) -> list[str]:
         (TWO_WITH_NO_CHANNEL, "no_end", "0 1 | 0"),
     ],
 )
-def test_a_song_that_failed_comes_back_only_after_the_wait_of_20_s(
+def test_a_song_that_failed_comes_back_only_after_the_wait(
     mix: Mix, reason: str, lookups: str
 ) -> None:
     assert _lookups(mix, reason) == lookups.split()
+    assert _lookups(mix, reason, cut=True) == ["0"]

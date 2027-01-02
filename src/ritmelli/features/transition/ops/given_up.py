@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.ops.ask_album_tracks import ask_album_tracks
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.ops.find_next import find_next
 from ritmelli.features.transition.ops.try_again import try_again
@@ -30,6 +31,6 @@ def given_up(
 
 def _took_its_place(state: State, /) -> Outcome[Result]:
     transition = state[TransitionState]
-    if transition.burst is not None:
+    if transition.burst is not None or state[PlaybackState].starting:
         return Outcome(state, effects=try_again(state))
     return find_next(state.put(replace(transition, burst="asked")))
