@@ -14,13 +14,13 @@ CASES = {
         "src/disk.py": "def rewrite[T](path, made: Made[T], /, tries=TRIES) -> T: ...",
         "src/run.py": "from storage import disk\ndisk.rewrite(path, joined, tries=3)",
     },
-    "#2860": {
+    "a method": {
         "src/installation.py": "class Installation:\n  def draw(self, may=yes): ...",
         "src/sender.py": "self._installation.draw(lambda: not self._stopped)",
     },
     "#3121": {
-        "src/standby.py": "async def audio(ref, *, lane, retrying=False): ...",
-        "src/run.py": "import standby as of\nof.audio(ref, lane=lane, retrying=again)",
+        "src/standby.py": "def audio(ref, *, lane, unsaved=None): ...",
+        "src/run.py": "import standby as of\nof.audio(ref, lane=lane, unsaved=first)",
         "src/sound.py": "heard = effect.audio",
     },
     "#3168": {
@@ -31,12 +31,12 @@ CASES = {
 OMITTED = {
     "#2124": "src/mic_check.py:1: only the tests omit done of after_restart.",
     "#2731": "src/disk.py:1: only the tests omit tries of rewrite.",
-    "#2860": "src/installation.py:2: only the tests omit may of draw.",
-    "#3121": "src/standby.py:1: only the tests omit retrying of audio.",
+    "a method": "src/installation.py:2: only the tests omit may of draw.",
+    "#3121": "src/standby.py:1: only the tests omit unsaved of audio.",
     "#3168": "src/keep_trying.py:1: only the tests omit down of keep_trying.",
 }
 CALLED = {
-    "src/calls.py": "def f(m, n=1): ...\ndef g(n=1): ...\nf(1, 2)",
+    "src/calls.py": "async def f(m, /, n=1): ...\ndef g(n=1): ...\nf(1, 2)",
     "src/calls_test.py": "import calls\ncalls.f(1)\ncalls.g(2)",
     "src/grid.py": "class Grid:\n  @classmethod\n  def of(cls, n=1): ...\nGrid.of(2)",
     "src/tape.py": "class Tape(Thread):\n  def join(self, n=1): ...\n''.join(names)",
@@ -47,7 +47,7 @@ MAY_OMIT = {
     "src/star.py": "from calls import f\nf(1, *rest)",
     "src/package/__init__.py": "from calls import f as f",
     "src/package/calls.py": "def f(m): ...",
-    "installer/build.ps1": "python -c 'import calls; calls.f(1)'",
+    "installer/e2e/build.ps1": "python -c 'import calls; calls.f(1)'",
     "tools/build.ps1": "python -c 'from calls import f; f(1)'",
 }
 

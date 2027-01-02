@@ -101,7 +101,8 @@ def test_a_live_stream_is_left_to_its_address_and_tells_no_defect(
         calls[1][-1]({"endless": True})
         return PLAYED
 
-    assert standby.audio(OTHER, OTHER.ref[8:], lambda: None, stream) == PLAYED
+    hit = standby.audio(OTHER, OTHER.ref[8:], lambda: None, stream, retrying=False)
+    assert hit == PLAYED
     assert recorded == []
 
 
