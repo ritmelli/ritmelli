@@ -5,5 +5,5 @@
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2027-01-02T09:18:12+00:00", "tool": "python tools/proof/prove.py"},
     {"file": "src/ritmelli/features/devices/ops/answer_waiting.py", "rule": "reportOptionalMemberAccess", "time": "2027-01-02T09:42:58+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "1abf8f95dd256fec92122e72ce4fc98f0ca61d74372ef51b297f5100f81364af"
+  "fingerprint": "e0b750fbefb91ccf4c42e7a016f6d384f0e559b2070750060fa024a4c0342a98"
 }
