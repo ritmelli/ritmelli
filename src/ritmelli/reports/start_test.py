@@ -148,6 +148,7 @@ def test_what_cannot_be_read_at_the_start_stops_the_sending_and_not_the_taking_b
             app = App(folder, YES)
         assert names(Spool(folder)) == ["own"]
         app.choose(False, True)
+        assert until(lambda at=app.code, old=code: at.id not in (None, old))
         app.close()
         assert names(Spool(folder)) == [] and Installation(folder).id != code
     told = [(each["where"], each["fault"]["type"]) for each in recorded]
@@ -187,6 +188,9 @@ def test_a_no_where_nothing_may_leave_takes_back_what_a_later_yes_would_send(
         app.close()
         assert arrived() == left
         Answering.received.clear()
+    put(tmp_path / "no code", "own", "0" * 32)
+    App(tmp_path / "no code", no[0], "2").close()
+    assert names(Spool(tmp_path / "no code")) == []
 
 
 def test_the_sender_has_the_saved_choice_before_it_follows_the_state() -> None:
