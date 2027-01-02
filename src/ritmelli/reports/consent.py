@@ -46,7 +46,8 @@ def started(
     /,
 ) -> TelemetryState:
     """The choice the app opens with. shown is the version of the usage text the app
-    shows, and since is when the installation code was drawn, None with no code.
+    shows, or None from the source, where no yes draws an installation code. since is
+    when that code was drawn, None with no code.
 
     A refusal in the setup counts while the app has no answer. One of a text that says
     that the reports go out also counts over a yes in the app, unless that yes was to
