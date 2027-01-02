@@ -88,6 +88,7 @@ def test_a_saved_song_cut_early_is_asked_again_and_ends_where_its_file_does() ->
     sent = again.state.put(replace(again.state[PlaybackState], load_sent=True))
     over = replace(playing, status="ended", anchor=sent[PlaybackState].anchor)
     assert deck_failed(sent, FILE) == Outcome(SHELF.put(over), events=again.events)
-    assert deck_failed(sent, DENIED).rejected is not None
+    never = sent.put(QueueState())
+    assert deck_failed(sent, DENIED).rejected and deck_failed(never, FILE).rejected
     more = sent.put(replace(sent[QueueState], items=(MINE,)))
     assert deck_failed(more, FILE).state[QueueState].items == ()

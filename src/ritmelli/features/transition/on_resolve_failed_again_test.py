@@ -89,8 +89,7 @@ def test_a_similar_song_stays_when_the_source_gave_no_answer(
 
 
 def test_the_link_of_a_next_record_is_tried_again_as_a_video_is() -> None:
-    state = _finding(replace(CHOSEN, ref="shelf:r1"))
-    state = state.put(SHELF[LibraryState])
+    state = _finding(replace(CHOSEN, ref="shelf:r1")).put(SHELF[LibraryState])
     asked = replace(LOOKUP, ref=f"youtube:{LINKED.link}")
     left = replace(asked, attempt=2, until=15.0)
     tried = replace(OFFLINE, of=asked, again=left)
