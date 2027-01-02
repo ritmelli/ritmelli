@@ -51,7 +51,7 @@ def decode(bank: QuickSoundBank, slot: int) -> None:
     before = {*threading.enumerate()}
     bank.load(slot, SONG, 15.0 + slot)
     for thread in {*threading.enumerate()} - before:
-        thread.join(1)
+        thread.join()
 
 
 def test_a_decoder_that_fails_on_a_deck_leaves_each_line_down_to_where_it_broke(

@@ -28,6 +28,7 @@ PLACES = (
     "lint/command_scenarios_across_files.py",
     "lint/table_column_with_one_value.py",
     "lint/fake_refuses_a_call_by_its_position.py",
+    "lint/test_ignores_a_join_that_ran_out.py",
     "lint/name_a_report_leaves_out.py",
 )
 LAYOUT = "check_layout.py"
@@ -40,6 +41,7 @@ FOUR_COPIES = "def test_it():\n    assert X == 1\n" * 4
 WAITS = "subprocess.run([])\n"
 ROWS = "for a, b in ((1, 2), (1, 3)): ...\n"
 OPENS = "opens = [DEFAULT, OSError]\n"
+JOINS = "def test_it():\n    thread.join(5)\n"
 FAULT = "fault(error, 'planted')\n"
 PLAY = "class Play(Command): ...\n"
 FOUR_PLAYS = "def test_it():\n    run(Play())\n" * 4
@@ -108,6 +110,7 @@ FOUND = {
     ],
     "table_column_with_one_value": ["src/b/size_check.py"],
     "fake_refuses_a_call_by_its_position": ["src/b/size_check.py"],
+    "test_ignores_a_join_that_ran_out": ["src/b/size_check.py"],
     "name_a_report_leaves_out": ["src/ritmelli/features/deck/play_test.py"],
     "check_layout": [
         f"src/{p}: pytest skips {name}."
@@ -162,6 +165,7 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         commands,
         columns,
         refusals,
+        joins,
         unlisted,
     ) = (runpy.run_path(str(tmp_path / "tools" / p)) for p in PLACES)
     with pytest.raises(SystemExit):
@@ -207,6 +211,9 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         ],
         "fake_refuses_a_call_by_its_position": [
             p for p in tests if refusals["check"](Path(p), ast.parse(OPENS), "")
+        ],
+        "test_ignores_a_join_that_ran_out": [
+            p for p in tests if joins["check"](Path(p), ast.parse(JOINS), "")
         ],
         "name_a_report_leaves_out": [
             p for p in DECK if unlisted["check"](Path(p), ast.parse(FAULT), "")
