@@ -1,6 +1,7 @@
 import json
 import os
-from itertools import count
+from collections.abc import Iterator
+from itertools import cycle
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ from ritmelli.kernel import Event
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.effects import SaveTurned
-from ritmelli.storage.saves_test import FILES, SETTINGS, save
+from ritmelli.storage.saves_test import FILES, ONE, SETTINGS, save
 from ritmelli.storage.shelf.downloaded_again_test import refuse
 from ritmelli.storage.start import load
 
@@ -33,17 +34,22 @@ def file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_the_last_file_a_failed_save_reads_tells_whether_its_choice_is_unsaved(
     file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """True equals 1 in Python, and only 1 is a volume."""
+
     def put_back(*_: object) -> None:
-        put(file, {**theirs, "mix.new": next(new)})
+        put(file, next(theirs))
         refuse()
 
     monkeypatch.setattr(os, "replace", put_back)
-    turned, new = list[Event](), count()
-    for chosen, level in ((0.35, True), (0.4, False)):
-        theirs: dict[str, Json] = {"mix.volume": 0.4, "mix.auto_level": level}
-        put(file, {"mix.volume": 0.35})
+    turned = list[Event]()
+    for level, volumes in ((True, (1, True)), (False, (True, 1))):
+        theirs: Iterator[dict[str, Json]] = cycle(
+            {"mix.auto_level": level, "mix.volume": each, "mix.new": each}
+            for each in volumes
+        )
+        put(file, {"mix.volume": volumes[0]})
         with pytest.raises(PermissionError, match="held by another program"):
-            save("mix.volume", chosen, turned)
+            save("mix.volume", 1.0, turned)
     assert turned == [SaveTurned(SETTINGS, True), SaveTurned(SETTINGS, False)]
 
 
@@ -68,36 +74,50 @@ def test_a_save_that_goes_well_remembers_each_setting_it_wrote_and_no_other(
     assert turned == [SaveTurned(SETTINGS, True), SaveTurned(SETTINGS, False)] * 2
 
 
-def test_the_reads_and_the_rewrites_of_a_save_count_in_the_second_it_can_wait(
+def test_a_settings_save_ends_by_the_clock_and_a_save_of_the_shelf_by_its_tries(
     file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    now, read_text = -0.014, Path.read_text
+    last_try = disk.TRIES * disk.STEP - disk.STEP
+    now, read_text = -1.0, Path.read_text
+    writes, swaps = list[float](), list[float]()
 
     def slept(seconds: float) -> None:
         nonlocal now
-        now += seconds
-        if now < 0.4:
+        now += seconds + 0.002
+        if not 0.4 < now < 0.9:
             put(file, {"mix.new": now})
 
     def read(path: Path, encoding: str) -> str:
         nonlocal now
-        now += 0.005
+        now = now + 0.005 if now < 0.9 else last_try
         return read_text(path, encoding)
 
     def synced(_: int) -> None:
         nonlocal now
-        now += 0.009
+        writes.append(now)
+        now = max(now + 0.009, 0.0)
         if 0.01 < now < 0.2:
             refuse()
+
+    def held(*_: object) -> None:
+        nonlocal now
+        swaps.append(now)
+        now += 0.005
+        refuse()
 
     monkeypatch.setattr(disk.time, "sleep", slept)
     monkeypatch.setattr(disk.time, "perf_counter", lambda: now)
     monkeypatch.setattr(Path, "read_text", read)
     monkeypatch.setattr(os, "fsync", synced)
-    monkeypatch.setattr(os, "replace", refuse)
+    monkeypatch.setattr(os, "replace", held)
     with pytest.raises(PermissionError, match="held by another program"):
         save("mix.volume", 0.5, [])
-    assert -0.005 < round(disk.TRIES * disk.STEP - now, 6) <= disk.STEP
+    assert (now, max(writes) < 0.5) == (last_try, True)
+
+    swaps.clear()
+    with pytest.raises(PermissionError, match="held by another program"):
+        save("library.shelf", (ONE,), [])
+    assert len(swaps) == disk.TRIES
 
 
 def test_a_rewrite_refused_halfway_is_written_whole_again_before_the_swap(
