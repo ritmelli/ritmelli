@@ -1,13 +1,16 @@
 import os
 import threading
+import uuid
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
+from queue import SimpleQueue
 from unittest.mock import Mock
 
 import pytest
 
+from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.ports.sound_device.start_test import until
 from ritmelli.reports import sender
 from ritmelli.reports.installation import Installation
@@ -15,12 +18,10 @@ from ritmelli.reports.installation_test import YES
 from ritmelli.reports.post import Answer, Server
 from ritmelli.reports.report_test import REPORT
 from ritmelli.reports.sender import Sender
-from ritmelli.reports.sender_test import NO, TAKEN
+from ritmelli.reports.sender_test import NO, TAKEN, followed_with_no_new_thread
 from ritmelli.reports.spool import Spool
 
-
-class Inline(threading.Thread):
-    start = threading.Thread.run
+ANOTHER_NO = TelemetryState("off", "3")
 
 
 @contextmanager
@@ -56,60 +57,62 @@ def left(folder: Path) -> tuple[str | None, list[str]]:
 
 
 def test_a_no_takes_back_the_code_and_all_that_waits_while_a_post_is_held(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    for kind in (threading.Thread, Inline):
-        with held(folder := tmp_path / kind.__name__) as (app, saved, let_go):
-            old = saved.id
-            monkeypatch.setattr(sender, "Thread", kind)
-            app.follow(NO)
-            assert until(lambda at=folder: left(at) == (None, []))
-            monkeypatch.undo()
-            app.follow(YES)
-            let_go.set()
-            assert until(lambda at=saved: at.id is not None)
-        assert left(folder) == (saved.id, []) and saved.id not in (None, old)
+    with held(tmp_path) as (app, _, let_go):
+        app.follow(NO)
+        assert until(lambda: left(tmp_path) == (None, []))
+        let_go.set()
+        assert until((tmp_path / "sent" / "1-first.json").exists)
 
 
 def test_the_code_of_the_next_yes_comes_after_what_a_late_thread_takes_back_and_stays(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    late, drawing, waited = list[Callable[[], None]](), threading.Lock(), Mock()
-    truncate, here = os.truncate, threading.get_ident()
+    late, behind = list[Callable[[], None]](), list[threading.Thread]()
+    drawing, waits = threading.Lock(), SimpleQueue[threading.Thread]()
+    truncate, uuid4, here = os.truncate, uuid.uuid4, threading.get_ident()
 
     class Turn:
         def __enter__(self) -> None:
             if not drawing.acquire(blocking=False):
-                waited()
+                waits.put(threading.current_thread())
                 drawing.acquire()
 
         def __exit__(self, *_: object) -> None:
+            after = [*behind]
+            behind.clear()
             drawing.release()
-            while late and Installation(tmp_path).id is not None:
-                late.pop()()
+            for each in after:
+                each.join()
 
     def slow(target: Callable[[], None], **_: object) -> Mock:
         return Mock(start=partial(late.append, target))
 
     def truncated(path: Path, size: int) -> None:
         if threading.get_ident() == here:
-            assert left(tmp_path)[1] == ["first", "second"]
             let_go.set()
-            assert until(lambda: waited.called)
+            assert waits.get(timeout=1).name == sender.NAME
         truncate(path, size)
+
+    def drawn() -> uuid.UUID:
+        behind.append(threading.Thread(target=late.pop()))
+        behind[0].start()
+        assert waits.get(timeout=1) is behind[0]
+        return uuid4()
 
     monkeypatch.setattr(sender, "Lock", Turn)
     with held(tmp_path) as (app, saved, let_go):
         old = saved.id
         monkeypatch.setattr(sender, "Thread", slow)
         monkeypatch.setattr(os, "truncate", truncated)
-        for each in (NO, YES):
+        monkeypatch.setattr(uuid, "uuid4", drawn)
+        for each in (NO, ANOTHER_NO, YES):
             app.follow(each)
         late.pop(0)()
-        assert until(lambda: saved.id is not None)
+        assert until(lambda: saved.id not in (None, old))
         monkeypatch.undo()
-    assert not late and left(tmp_path) == (saved.id, [])
-    assert saved.id not in (None, old)
+    assert saved.id is not None and left(tmp_path) == (saved.id, []) and not late
 
 
 def test_following_a_no_waits_for_no_disk_also_when_the_system_refuses_a_thread(
@@ -119,13 +122,10 @@ def test_following_a_no_waits_for_no_disk_also_when_the_system_refuses_a_thread(
     monkeypatch.setattr(sender, "Lock", lambda: drawing)
     with held(tmp_path) as (app, saved, _), drawing:
         before, waiting = set(threading.enumerate()), ["first", "second"]
-        with monkeypatch.context() as refused:
-            refused.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError))
-            app.follow(NO)
+        followed_with_no_new_thread(app, NO)
         assert left(tmp_path) == (saved.id, waiting) and saved.id is not None
-        for each in (YES, YES):
+        for each in (ANOTHER_NO, ANOTHER_NO, YES):
             app.follow(each)
         [opened] = set(threading.enumerate()) - before
         assert (opened.name, opened.daemon) == (sender.NAME, True)
         assert left(tmp_path) == (saved.id, waiting) and saved.id is not None
-    assert left(tmp_path) == (None, [])

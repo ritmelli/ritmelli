@@ -4,6 +4,7 @@ person: the journal counts it, and a report the server may still take waits on d
 import math
 from collections.abc import Callable, Iterator
 from contextlib import suppress
+from dataclasses import asdict
 from threading import Event, Lock, Thread
 from time import monotonic, sleep, time
 from typing import NamedTuple, override
@@ -97,8 +98,10 @@ class Sender:
             ends = telemetry.choice != "on" or agreed(telemetry, self._shown)
             self._choice = LastChoice(telemetry, self._choice.ended + ends)
             self.wake()
-            with suppress(RuntimeError):
-                Thread(target=self._take_back_undrawn, name=NAME, daemon=True).start()
+            if telemetry.choice != "on":
+                other = Thread(target=self._take_back_undrawn, name=NAME, daemon=True)
+                with suppress(RuntimeError):
+                    other.start()
 
     def _take_back_undrawn(self) -> None:
         """Run late, it finds the code of the next yes, which stays."""
@@ -202,7 +205,7 @@ class Sender:
             return
         wait = min(asked, LONGEST_ASKED)
         if status is not None and status // 100 == 2:
-            self._spool.sent(report.id, now)
+            self._keep_copy(report, now)
             self._failures = 0
         else:
             http = {} if status is None else {"http": status}
@@ -214,6 +217,13 @@ class Sender:
             elif status != 429 or not asked:
                 wait = max(wait, self._after_a_failure())
         self._try_at = monotonic() + wait
+
+    def _keep_copy(self, report: Report, at: float, /) -> None:
+        """A no during the post has taken the report from the queue, and the copy of
+        what left comes from there."""
+        if self._choice is not self._settled:
+            self._spool.put(asdict(report))
+        self._spool.sent(report.id, at)
 
     def _after_a_failure(self) -> float:
         wait = RETRIES[min(self._failures, len(RETRIES) - 1)]
