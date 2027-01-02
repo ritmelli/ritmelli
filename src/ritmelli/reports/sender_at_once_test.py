@@ -72,15 +72,15 @@ def left(folder: Path) -> tuple[str | None, list[str]]:
 
 def occupied(patch: pytest.MonkeyPatch, file: Path, seconds: float) -> None:
     """Another program has the file for so long. It can be emptied after that, and never
-    deleted. Each try takes 40 ms, and only the tries and the rests move the clock."""
+    deleted. A try takes as long as 4 rests, and only tries and rests move the clock."""
     truncate, passed = os.truncate, list[float]()
 
     def clock() -> float:
-        return round(sum(passed), 2)
+        return round(sum(passed), 3)
 
     def truncated(path: Path, size: int) -> None:
         began = clock()
-        passed.append(0.04)
+        passed.append(4 * sender.disk.STEP)
         if began < seconds:
             raise PermissionError
         truncate(path, size)
@@ -125,7 +125,9 @@ def test_no_choice_is_saved_with_the_code_of_before_a_no_and_a_close_takes_the_r
 def test_a_no_tries_again_to_erase_the_code_and_then_takes_what_carries_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for seconds in (0.95, 1):
+    rest = sender.disk.STEP
+    limit = sender.disk.TRIES * rest
+    for seconds in (limit - 5 * rest, limit):
         folder = tmp_path / str(seconds)
         with held(folder) as (app, saved, _), monkeypatch.context() as taken:
             code = saved.id
@@ -133,8 +135,8 @@ def test_a_no_tries_again_to_erase_the_code_and_then_takes_what_carries_it(
             for each in (NO, YES):
                 app.follow(each)
             app.take_back_code()
-            assert sender.monotonic() == 0.99
-            assert left(folder) == ((None, WAITING) if seconds < 1 else (code, []))
+            assert sender.monotonic() == round(limit - rest, 3)
+            assert left(folder) == ((None, WAITING) if seconds < limit else (code, []))
 
 
 def test_what_left_keeps_its_copy_on_a_full_disk_and_what_a_no_ends_never_leaves(
