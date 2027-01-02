@@ -1,1 +1,1 @@
-head readers.py FFMPEG 20 deck+loudness+analysis deck+loudness
+head readers.py FFMPEG 20 wait analysis deck+loudness+analysis
