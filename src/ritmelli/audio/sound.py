@@ -239,7 +239,8 @@ class Sound:
         self._planning = Condition()
         self._preparing: Prepare | None = None
         self._answered: Prepare | None = None
-        self._next: int | None = None
+        self._next: tuple[int, Prepare] | None = None
+        self._taken: dict[int, float] = {}
         self._armed: StartTransition | None = None
         self._threads = [
             Thread(target=body, name=f"ritmelli-{name}", daemon=True)
@@ -345,13 +346,27 @@ class Sound:
         self._feeders[start.in_deck].cue(start.in_generation, start.in_seconds)
         self.send(start)
 
+    def play_prepared(self, deck: int, generation: int, before: float) -> bool:
+        feeder = self._feeders[deck]
+        kept = feeder.kept()
+        if kept is None or kept.generation != generation:
+            return False
+        self._taken, self._next = {generation: before}, None
+        feeder.cue(generation, kept.seconds)
+        self.halt(1 - deck)
+        return True
+
     def drop(self) -> None:
         self._preparing = None
         armed = self._armed
         if armed is not None:
             self.send(CancelTransition(armed.token))
-        elif self._next is not None:
-            self.halt(self._next)
+        elif (planned := self._next) is not None:
+            self._let_go(*planned)
+
+    def _let_go(self, deck: int, prepare: Prepare) -> None:
+        if prepare[0].generation not in self._taken:
+            self.halt(deck)
 
     def remember(self, key: str, lufs: float) -> None:
         self._measures[key] = (lufs, True)
@@ -489,7 +504,7 @@ class Sound:
             if both is None:
                 if self._running() and on_air and on_air.over and not on_air.cut:
                     diagnostics.reason("transition.next_not_ready", **ready)
-                self.halt(into)
+                self._let_go(into, prepare)
                 continue
             began = time.perf_counter()
             try:
@@ -500,11 +515,11 @@ class Sound:
                 planned = replace(VOLUME, reason="failed")
             took = time.perf_counter() - began
             if self._preparing is prepare:
-                self._answered, self._next = prepare, into
+                self._answered, self._next = prepare, (into, prepare)
                 self._tell(planned, *both)
                 prepare[2](planned)
             else:
-                self.halt(into)
+                self._let_go(into, prepare)
             if self._journal is not None:
                 try:
                     said = line(both[0], planned, took, self._mixer.seconds)
@@ -549,7 +564,10 @@ class Sound:
         return self._running() and self._preparing is prepare
 
     def _both(self, out: int, into: int) -> tuple[Kept, Kept] | None:
-        a, b = self._feeders[out].kept(), self._feeders[into].kept()
+        a, b, taken = self._feeders[out].kept(), self._feeders[into].kept(), self._taken
+        if a and a.ended and second(a, len(a.blocks)) < taken.get(a.generation, 0.0):
+            self._decks[out].cut_generation = a.generation
+            return None
         return (
             (a, b)
             if a is not None and a.ended and b is not None and self._enough(a, b)

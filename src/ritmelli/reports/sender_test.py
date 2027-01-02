@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import datetime
 from functools import partial
-from itertools import accumulate, product, starmap
+from itertools import accumulate, groupby, product, starmap
 from pathlib import Path
 from time import monotonic
 from timeit import timeit
@@ -39,6 +39,13 @@ OFFLINE = Answer(None, 0.0)
 
 
 def nothing() -> None: ...
+
+
+def followed_with_no_new_thread(app: Sender, *choices: Choice) -> None:
+    with pytest.MonkeyPatch.context() as refused:
+        refused.setattr(sender.Thread, "start", Mock(side_effect=RuntimeError))
+        for each in choices:
+            app.follow(each)
 
 
 class Run(Server, threading.Event):
@@ -105,7 +112,7 @@ class Run(Server, threading.Event):
 
     def choose(self, *choices: Choice) -> None:
         for self.choice in choices:
-            self.sender.follow(self.choice)
+            followed_with_no_new_thread(self.sender, self.choice)
 
 
 def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
@@ -130,6 +137,12 @@ def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
     told = [(each["code"], each["opens"], each["numbers"]) for each in recorded]
     numbers = [{}, {"http": 500}, {"http": 302}, {}, {"http": 503}, {}]
     assert told == [("reports.refused", False, each) for each in numbers]
+    monkeypatch.setattr("ritmelli.reports.spool.MOST_WAITING", 2)
+    full = Run(monkeypatch, tmp_path / "full", TAKEN, TAKEN)
+    full.put("asked", by_person=True)
+    full.put("other")
+    full.sender.start()
+    assert full.posted == [(0, "asked"), (0, "other")]
 
 
 def test_the_wait_the_server_asks_for_holds_up_to_a_limit_whatever_wakes_the_sender(
@@ -172,6 +185,8 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 
     def may(report: Report) -> bool:
         asked.append(len(run.rested))
+        if report.steps or report.noted or report.opened:
+            whole.append(report.id)
         if not run.tries:
             decoded[report.id] = report
             if report.id == "d":
@@ -189,14 +204,16 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
         gone.clear()
         rested.clear()
         decoded = WeakValueDictionary[str, Report]()
-        held: list[str] = []
+        held, whole = list[str](), list[str]()
         answers = [Answer(each, 0.0) for each in (400, 413, status)]
         run = Run(monkeypatch, tmp_path, *answers)
         run.may, run.meanwhile = may, [partial(gone.append, "d"), *[nothing] * 13]
         run.put("a", noted=noted)
-        run.put("b", "c", "d")
+        run.put("b", "c")
+        run.put("d", noted=noted)
         run.sender.start()
         assert held == ["a", "d"]
+        assert [each for each, _ in groupby(whole)] == ["a", "b", "c"]
         assert run.posted == [(0, "a"), (0, "b"), (0, "c")]
         assert (rested, {*run.rested}) == ([(10, 11), (17, 18), (22, 23)], {PAUSE})
         assert names(Spool(tmp_path)) == ["c"]
@@ -359,7 +376,7 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
             try:
                 try:
                     assert asked.wait(5)
-                    app.follow(last)
+                    followed_with_no_new_thread(app, last)
                 finally:
                     elapsed = caller.submit(timeit, app.stop, number=1)
                 assert elapsed.result(3) < 1 and (not early or left.is_set())
@@ -403,8 +420,7 @@ def stopped_with_no_new_thread(
     for shown, said in (("3", (NO,)), (None, (NO, YES))):
         Installation(folder).draw(lambda: True)
         app = Sender(Spool(folder), http, Installation(folder), shown, lambda _: True)
-        for each in said:
-            app.follow(each)
+        followed_with_no_new_thread(app, *said)
         with patch.context() as refused:
             refused.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError))
             app.stop()
@@ -486,8 +502,7 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     [thread] = set(threading.enumerate()) - before
     assert (thread.name, thread.daemon) == (sender.NAME, True)
     assert asked.wait(1)
-    for each in new:
-        stuck.follow(each)
+    followed_with_no_new_thread(stuck, *new)
     assert (code := old or saved.id) is not None and Installation(tmp_path).id == code
     began = monotonic()
     stopping.pop_all()
