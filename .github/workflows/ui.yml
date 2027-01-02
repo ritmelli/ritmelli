@@ -45,7 +45,7 @@ jobs:
           shoot() {
             echo "$1 $2 $3"
             # the wait lets the color changes of the page end, so no picture shows a key halfway between two colors
-            uv run python tools/shot.py --seed "ui/shots/$1.json" --role "$2" --size "$3" --lang "$lang" --wait 1000 "${@:4}" --out "shots/$1-$2-$3-$lang.png" || failed=1
+            uv run python tools/shot.py --seed "ui/shots/$1.json" --role "$2" --size "$3" --lang "$lang" --expect "html[lang=${lang%-*}]" --wait 1000 "${@:4}" --out "shots/$1-$2-$3-$lang.png" || failed=1
           }
           for size in 1366x768 1920x1080 "999x${smallest#*x}" "$smallest"; do
             for seed in desk readme alerts; do shoot "$seed" pc "$size"; done
@@ -64,8 +64,8 @@ jobs:
           for size in 320x180 180x320; do shoot remote hosted "$size" "${parts[0]}" "${parts[1]}" --expect-style '#mix:display=none' --expect-style '#pane-queue:display=none'; done
           # with the alert of YouTube hidden, the warning of the unread shelf lies over the hero, of these sizes only at this one
           shoot unread pc 1920x1080 --expect '#hero[data-alert]'
-          # Portuguese takes more room than English, so the smallest pages are the first where its text does not fit
-          echo "the smallest pages in Portuguese"
+          # Portuguese takes more room than English, so its text stops fitting first on the narrowest page of the PC and of the phone
+          echo "the narrowest page of the PC and of the phone, in Portuguese"
           lang=pt-BR
           for seed in desk alerts; do shoot "$seed" pc "$smallest"; done
           shoot crossing pc "$smallest" "${low[@]}"

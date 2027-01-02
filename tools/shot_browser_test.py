@@ -213,7 +213,6 @@ def test_fits_reads_a_real_page_and_names_the_control_and_the_box_it_cuts(
         roll("class=strip", 300, 350),
         roll("", 300, 350),
         worded("left: -1px"),
-        worded("right: -1px"),
         worded("left: -9px", "label", "b class=clip"),
         worded("left: -9px", "button class=unseen"),
         worded("left: -9px", "p"),

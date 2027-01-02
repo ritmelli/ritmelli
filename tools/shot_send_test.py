@@ -31,7 +31,8 @@ class Heard(http.server.BaseHTTPRequestHandler):
 here = http.server.HTTPServer(("127.0.0.1", 0), Heard)
 threading.Thread(target=here.serve_forever, daemon=True).start()
 phone = f"http://127.0.0.1:{here.server_port}"
-print(json.dumps({"pc": phone + "/pc", "phone": phone, "remote": "token"}), flush=True)
+ports = {"pc": phone + "/pc", "phone": phone, "hosted": phone, "remote": "token"}
+print(json.dumps(ports), flush=True)
 sys.stdin.read()"""
 PHONE = {
     READY: True,
@@ -96,7 +97,7 @@ def test_send_posts_the_command_with_its_body_to_the_port_of_its_role(
     monkeypatch.setattr(shot_test, "MOCK", SERVED)
     phone = ["--send", "phone", "volume", '{"level": 0.5}']
     remote = ["--send", "remote", "skip", "{}"]
-    page = ["--offline", "--role", "phone", "--lang", "pt-BR"]
+    page = ["--offline", "--role", "hosted", "--lang", "pt-BR"]
     argv = options(tmp_path, "390x844") + phone + remote + page
     code, _, asked = shoot(monkeypatch, PHONE, argv, None)
     assert (code, capsys.readouterr().out) == (0, SAID)

@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
+from unittest.mock import Mock, call
 
 import pytest
 import shot
@@ -176,17 +177,11 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
     }
     expects = ["--expect", "#deck .title=Three", "--expect", "body[data-role=pc]"]
     argv = options(tmp_path, "1366x768") + STEPS + expects
-    limits: list[float] = []
-    value = shot.Tab.value
-
-    async def noted(tab: shot.Tab, code: str, /, seconds: float = shot.READY) -> Any:
-        limits.append(seconds)
-        return await value(tab, code, seconds)
-
-    monkeypatch.setattr(shot.Tab, "value", noted)
+    limits = Mock(wraps=asyncio.timeout)
+    monkeypatch.setattr(asyncio, "timeout", limits)
     code, made, asked = shoot(monkeypatch, answers | flat, argv, None)
     assert (code, capsys.readouterr().out) == (0, SAID)
-    assert shot.READY + 1.5 in limits
+    assert call(shot.READY + 1.5) in limits.mock_calls
     assert (tmp_path / "shot.png").read_bytes() == bytes(5 << 20)
     metrics = {"width": 1366, "height": 768, "deviceScaleFactor": 1, "mobile": False}
     assert asked == [
