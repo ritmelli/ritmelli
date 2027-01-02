@@ -67,7 +67,7 @@ def test_the_record_goes_on_the_shelf_and_the_deck_loading_its_link_keeps_it(
     hit = Hit(VIDEO, "Two", 180.0, "Channel", "thumb")
     event = Downloaded(DownloadAudio(fetched, fetched), f"{ID}.webm", hit, ADDED)
     record = Record(ID, "Two", 180.0, ID, "thumb", "Channel", ADDED, tempo=tempo)
-    record = replace(record, source_title="Two")
+    record = replace(record, source_title="Two", link=LINK)
     done = replace(running, status="done", progress=1.0, record_id=ID, label="Two")
     files = (AudioFile(ID, f"{ID}.webm"),)
     track = Track(

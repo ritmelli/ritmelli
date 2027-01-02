@@ -8,9 +8,10 @@ from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.failed_in_a_row import failed_in_a_row
 from ritmelli.features.queue.ops.keep_trying import keep_trying
-from ritmelli.features.queue.ops.no_retries import ends_internet_wait, no_retries
+from ritmelli.features.queue.ops.no_retries import ends_internet_wait
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
+from ritmelli.features.queue.ops.song_failed import song_failed
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.queue.tuning import FAILURES_BEFORE_WAIT, NEXT_TRY_AFTER
@@ -44,10 +45,7 @@ def stream_failed(
         case PlaybackState(track=Track(similar=True), status="loading") if not retrying:
             return _similar_failed(state, reason)
         case _:
-            if retrying:
-                state, _ = retire(state)
-                state = no_retries(state)
-    return play_failed(state, "queue.play_failed", detail=reason)
+            return song_failed(state, "queue.play_failed", detail=reason)
 
 
 def _similar_failed(state: State, reason: str, /) -> Outcome[Result]:

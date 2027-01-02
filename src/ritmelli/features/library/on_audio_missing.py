@@ -13,7 +13,8 @@ def audio_missing(state: State, event: AudioMissing, /) -> Outcome[Result]:
     record = played(state, f"shelf:{event.of.record}")
     if record is None:
         return analysis_ended(state, event.of.record)
-    if record.youtube_id is None:
+    target = record.link or record.youtube_id
+    if target is None:
         return failed_analysis_ended(state, record.id)
-    resolve = Resolve(f"youtube:{record.youtube_id}", lane="library.analyze")
+    resolve = Resolve(f"youtube:{target}", lane="library.analyze")
     return Outcome(state, effects=(resolve,))

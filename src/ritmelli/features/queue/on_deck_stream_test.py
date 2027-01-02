@@ -21,6 +21,7 @@ STREAM = LoadDeck(
     "https://a", 0.0, False, None, retry_before=213.0 - STREAM_DROPPED, lane="deck.load"
 )
 DENIED = DeckFailed(STREAM, "ffmpeg did not exit with code 0: 3436169992")
+FILE = DeckFailed(replace(STREAM, stream="saved.webm"), "broken")
 STATE = State().put(PlaybackState(TRACK, "loading", starting=True, load_sent=True))
 
 
@@ -80,3 +81,4 @@ def test_a_drop_reopens_the_prepared_file_at_the_last_position() -> None:
         STREAM, stream="saved.webm", start=63.0, keep_waveform=True
     )
     assert saved.state[QueueState].retrying == TRACK.ref
+    assert deck_failed(saved.state, FILE).rejected is not None

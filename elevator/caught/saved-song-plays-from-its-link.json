@@ -1,0 +1,10 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/queue/on_audio_missing.py", "rule": "uv run ruff format --check", "time": "2027-01-02T07:39:41+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/queue/on_audio_missing.py", "rule": "reportReturnType", "time": "2027-01-02T07:40:39+00:00", "tool": "pyright"},
+    {"file": "", "rule": "uv run lint-imports", "time": "2027-01-02T07:40:39+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/features/queue/ops/no_audio.py", "rule": "W505", "time": "2027-01-02T09:05:47+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/queue/on_deck_failed_prepared_test.py", "rule": "uv run pytest -n4", "time": "2027-01-02T10:38:52+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "b58fde38dd88ef5f7c29e5c39d5bf41b9074a2ac8291525ea047c8c9624a3ec2"
+}

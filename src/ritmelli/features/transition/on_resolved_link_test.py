@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.audio.effects import (
@@ -82,3 +84,13 @@ def test_a_next_pasted_link_takes_the_title_channel_and_length_of_its_stream() -
     found = Resolved(FOUND.of, "memory:three", None, 213.0, "Three", "Artist")
     told = Entry("q2", LINK, "Three", 213.0, "Artist")
     assert resolved(state, found).state[QueueState].items == (told, after)
+
+
+def test_a_next_record_prepares_from_its_link_unless_it_gives_another_song() -> None:
+    saved = QueueState(items=(Entry("q2", f"shelf:{SAVED.id}", "Three"),))
+    state = State().put(saved).put(FINDING)
+    load = LoadDeck("memory:three", 0.0, False, None, "youtube:1234567890")
+    preparing = PrepareTransition(load, lane="transition.plan")
+    assert resolved(state, FOUND) == Outcome(state.put(PLANNING), effects=(preparing,))
+    due = state.put(TransitionState(stage="due"))
+    assert resolved(state, replace(FOUND, id="other")) == Outcome(due)

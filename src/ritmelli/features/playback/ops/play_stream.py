@@ -15,7 +15,7 @@ from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retry import retry_before
 from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.features.queue.ops.wants_channel import wants_channel
-from ritmelli.features.queue.state import ChannelWanted, QueueState
+from ritmelli.features.queue.state import ChannelWanted
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolved
 from ritmelli.storage.effects import AudioFound
@@ -36,7 +36,7 @@ def play_stream(state: State, found: Resolved | AudioFound, /) -> Outcome[NowPla
         video,
         keep_waveform=keep_waveform(found),
         paused=deck.status == "paused",
-        retry_before=retry_before(track, state[QueueState].retries) if track else 0.0,
+        retry_before=retry_before(state, track) if track else 0.0,
         lane="deck.load",
     )
     if track is None:

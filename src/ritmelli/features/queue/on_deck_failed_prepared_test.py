@@ -32,8 +32,10 @@ ARMED = TransitionState(stage="armed")
 FOUND = AutoplayState(last_similar="youtube:before00001", found_of=VIDEO)
 LINKED = replace(MINE, video="linked00001", duration=100.0)
 HEARD = replace(SIMILAR, video="heard000001", duration=100.0)
+WEB = replace(SAVED, qid="q9", ref="shelf:r9", video="123456789", duration=100.0)
+SITE = Record("r9", "Web", 100.0, WEB.video, None, None, "", lufs=-9, link="https://a")
 LOUD = LibraryState(
-    shelf=(Record("r2", "Mine", 100.0, "linked00001", None, None, ""),),
+    shelf=(Record("r2", "Mine", 100.0, "linked00001", None, None, ""), SITE),
     loudness=tuple(VideoLoudness(r, -9.0) for r in ("youtube:linked00001", HEARD.ref)),
 )
 UNPINNED = replace(SIMILAR, qid="q5", ref="youtube:similar0002")
@@ -58,7 +60,7 @@ def test_a_cut_keeps_what_was_read_of_the_next_song_while_the_stream_is_asked() 
     assert read and armed and (read.events, armed.events) == ((), MOVED)
 
 
-@pytest.mark.parametrize("head", (LINKED, HEARD))
+@pytest.mark.parametrize("head", (LINKED, HEARD, WEB))
 def test_what_was_read_of_the_next_song_plays_first_and_the_queue_follows_its_start(
     head: Entry,
 ) -> None:
@@ -74,10 +76,11 @@ def test_what_was_read_of_the_next_song_plays_first_and_the_queue_follows_its_st
     assert tried.state[AutoplayState] == FOUND
     started = deck_started(tried.state, DeckStarted(read, 0, 0.0)).state
     alone = replace(left, items=(SAVED,), built_order=(SAVED.qid,))
-    assert started[QueueState] == (left if head.similar else alone)
+    assert started[QueueState] == (alone if head == LINKED else left)
     followed = started[AutoplayState]
-    now = (VIDEO, video) if head.similar else (video, FOUND.last_similar)
-    assert (followed.found_of, followed.last_similar) == now
+    song = video if head == LINKED else VIDEO
+    similar = video if head.similar else FOUND.last_similar
+    assert (followed.found_of, followed.last_similar) == (song, similar)
     assert retry(started, 94.5)
 
 

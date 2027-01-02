@@ -76,7 +76,7 @@ def _prepared(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     track = track_of(state, state[QueueState].items[0])
     video = video_of(state, track.ref, track.video)
     lufs = lufs_of(state, track.ref, video)
-    before = retry_before(track, tried.state[QueueState].retries)
+    before = retry_before(tried.state, track)
     plays = LoadDeck(
         PREPARED, 0.0, False, lufs, video, retry_before=before, lane="deck.load"
     )
