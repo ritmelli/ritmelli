@@ -1,11 +1,13 @@
 import runpy
+import signal
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import mutate
 import pytest
-from mutate_test import KINDS, PYTEST_INI, TOOL
+from mutate_test import KINDS, PYTEST_INI, TOOL, every_change
 
 FILES = {
     ".gitignore": "filter/apo/saida/\nfilter/bench/out/\nbuild/\n",
@@ -18,6 +20,17 @@ LINUX = ("tools/proof/forked.py", "tools/proof/forked_app.py")
 LEFT_OUT = [mutate.LEFT_OUT.format(path) for path in LINUX]
 OTHER_SURVIVES = "other.py:1: <module>: X = [] -> pass"
 SURVIVE = [f"{path}:1: <module>: X = [] -> pass" for path in LINUX]
+READS_LOW = """import os
+import subprocess
+import sys
+
+CODE = "import os, planted; assert str(planted.LOW) == os.environ['EXPECTED']"
+
+
+def test_low():
+    os.utime("planted.py", (0, 0))
+    subprocess.run([sys.executable, "-c", CODE], check=True)
+"""
 
 
 @pytest.mark.timeout(10)
@@ -34,6 +47,17 @@ def test_a_built_dll_goes_to_the_copy_and_another_ignored_file_does_not(
     copies = [each.relative_to(into).as_posix() for each in found]
     built = ["filter/apo/saida/voz.dll", "filter/bench/out/bench.dll"]
     assert sorted(copies) == [".gitignore", *built]
+
+
+@pytest.mark.timeout(40)
+def test_a_python_the_tests_open_never_loads_the_bytecode_of_another_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
+    monkeypatch.setenv("EXPECTED", "3")
+    (tmp_path / "planted_test.py").write_text(READS_LOW, "utf-8")
+    survivor = "planted.py:1: <module>: 7 -> 8\n"
+    assert every_change(tmp_path, "LOW, HIGH = 3, 7\n") == survivor
 
 
 @pytest.mark.timeout(10)
@@ -61,6 +85,7 @@ def test_a_file_only_linux_runs_is_changed_there_alone_or_not_and_never_on_windo
     for git in (["git", "init", "-q"], ["git", "add", "-A"]):
         subprocess.run(git, cwd=tmp_path, check=True)
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(signal, "signal", Mock())
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(sys, "argv", [str(TOOL), EMPTY_TREE, *flags])
     with pytest.raises(SystemExit) as done:

@@ -165,7 +165,7 @@ def test_an_address_that_fails_after_its_file_tells_nothing_more_of_the_file(
 ) -> None:
     events: list[Event] = []
     play_what_came(monkeypatch, events.append)(SourceGone(BOT))
-    assert capsys.readouterr().err == "autoplay: SourceGone preparing abcdefghijk\n"
+    assert capsys.readouterr().err == "standby: SourceGone preparing abcdefghijk\n"
     keeper = Recording(discover(ritmelli.features), {}, LOADING)
     now = keeper.snapshot()
     later = now._replace(state=State())
@@ -176,7 +176,7 @@ def test_an_address_that_fails_after_its_file_tells_nothing_more_of_the_file(
         plant_ask(monkeypatch, error)
         standby.kept[DECK.ref].can_stream = True
         run.resolve(BACKUP, emit)
-        said = f"autoplay: {type(error).__name__} preparing abcdefghijk\n"
+        said = f"standby: {type(error).__name__} preparing abcdefghijk\n"
         assert capsys.readouterr().err.startswith(said)
     growing, *again = events
     assert isinstance(growing, Resolved)

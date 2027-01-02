@@ -1,5 +1,5 @@
 import { notice, noticeDone } from "../../notice.js";
-import { LINK } from "../link.js";
+import { videoIn } from "../link.js";
 
 /** @import { Tools } from "../../main.js" */
 /**
@@ -9,13 +9,12 @@ import { LINK } from "../link.js";
 
 const LONGEST = 200;
 const ADDRESS = /^https?:\/\//;
-const YOUTUBE = /^https?:\/\/(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)\//;
 const TOUCH = matchMedia("(pointer: coarse)");
 
 /**
  * A field that asks for a song, by its name or by the link of a YouTube video, and two keys, Add to queue and Play now.
  * Enter is Add to queue, so the easiest gesture does not cut the music other people hear. A text that starts with
- * http:// or https:// goes to the app only when YOUTUBE and LINK both match it, and is refused here otherwise. The keys
+ * http:// or https:// goes to the app only when videoIn finds a video in it, and is refused here otherwise. The keys
  * are off until send gives a reply, and keep the focus. A notice says what the app did. The text leaves the field once
  * the app takes the request, unless the person changed it meanwhile, and stays when the app refuses it or finds no
  * song. On a touch screen the field lets the focus go, which puts away the keyboard and shows the whole page again.
@@ -42,7 +41,7 @@ export function mount(root, { send, mirror, t }) {
     if (TOUCH.matches) field.blur();
     const typed = field.value;
     const text = typed.trim();
-    if (ADDRESS.test(text) && !(YOUTUBE.test(text) && LINK.test(text))) {
+    if (ADDRESS.test(text) && !videoIn(text)) {
       refuse("request.only_videos");
       return;
     }

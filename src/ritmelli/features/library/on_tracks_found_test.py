@@ -17,10 +17,8 @@ def test_the_hits_that_came_are_the_reply_and_youtube_is_up_again() -> None:
 def test_the_search_of_a_save_downloads_the_first_hit_and_no_hit_refuses() -> None:
     one = Hit("mock:one", "One", 180.0, "Mock", None)
     found = TracksFound(SearchTracks("one", 1, 0, tag="save"), (one,))
-    asked = Download(
-        "mock:one", "download", "One", "running", 0.0, None, None, False, 0.0
-    )
-    saved = SaveShelf((), asked=(DownloadAsked("mock:one", "One"),))
+    asked = Download("mock:one", "save", "One", "running", 0.0, None, None, False, 0.0)
+    saved = SaveShelf((), asked=(DownloadAsked("mock:one", "One", save=True),))
     assert tracks_found(State(), found) == Outcome(
         State().put(LibraryState(downloads=(asked,))),
         effects=(saved, DownloadAudio("mock:one", "mock:one")),

@@ -1,9 +1,11 @@
 import json
+import math
 import os
 import tempfile
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 
 from ritmelli.kernel import Constant
@@ -59,7 +61,7 @@ def encoded(data: Json, /) -> bytes:
 
 
 def write_bytes(path: Path, data: bytes, /) -> None:
-    rewrite(path, lambda: data)
+    rewrite(path, lambda: data, math.inf)
 
 
 def _fill(file: int | str, data: bytes, /) -> None:
@@ -69,32 +71,36 @@ def _fill(file: int | str, data: bytes, /) -> None:
         os.fsync(opened.fileno())
 
 
-def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
+def rewrite(path: Path, made: Callable[[], bytes], wait: float, /) -> None:
     """made gives the bytes to write, from the file at path when they depend on it. It
     runs again right before each swap. While it gives other bytes, they are written
-    first, for as long as a refused swap is tried again."""
+    first. The tries end at TRIES, or once wait seconds passed since the first write. No
+    rewrite starts after that, and a file that is ready still gets a last swap."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = made()
+    data: bytes | None = made()
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
     )
     try:
         _fill(handle, data)
-        left, last = int(TRIES), time.monotonic() + TRIES * STEP
-        while True:
-            try:
-                latest = made()
-                if latest == data:
+        end, refused = time.perf_counter() + wait, None
+        for tried in count(1):
+            latest = made()
+            last = tried == TRIES or time.perf_counter() + STEP >= end
+            if latest == data:
+                try:
                     os.replace(temporary, path)
                     return
-                if time.monotonic() > last:
-                    raise TimeoutError(f"{path.name} keeps changing")
-                _fill(temporary, latest)
-                data = latest
-            except PermissionError:
-                left -= 1
-                if not left:
-                    raise
+                except PermissionError as error:
+                    refused = error
+            elif not last:
+                try:
+                    _fill(temporary, latest)
+                    data, refused = latest, None
+                except PermissionError as error:
+                    data, refused = None, error
+            if last:
+                raise refused or TimeoutError(f"{path.name} keeps changing")
             time.sleep(STEP)
     except BaseException:
         Path(temporary).unlink()

@@ -11,6 +11,7 @@ from ritmelli.sources.effects import (
     Downloaded,
     DownloadFailed,
     DownloadProgressed,
+    DownloadSkipped,
     FindAlbumTrack,
     FindSimilar,
     FindSongs,
@@ -87,14 +88,16 @@ def test_a_hit_a_similar_and_an_album_track_are_frozen() -> None:
 def test_the_mock_downloads_a_mock_track_after_half_and_refuses_the_rest() -> None:
     one, refuse = DownloadAudio("j1", "mock:one"), DownloadAudio("j1", "mock:refuse")
     video = DownloadAudio("j2", "youtube:abcdefghijk")
+    live, kept = (DownloadAudio("j3", "mock:live-stream", e) for e in (False, True))
     events: list[Event] = []
-    for effect in (one, refuse, video):
+    for effect in (one, refuse, video, live, kept):
         download_audio(effect, events.append)
     assert events == [
         DownloadProgressed("j1", 0.5),
         Downloaded(one, "one.mock", hit("mock:one", "One"), "2000-01-01T00:00:00"),
         DownloadFailed(refuse, "mock refused"),
         DownloadFailed(video, "mock downloads only mock refs"),
+        DownloadSkipped(live),
     ]
 
 

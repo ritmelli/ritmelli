@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/storage/settings/run.py"
+function = "save_settings.merged"
+change = "unread is None and repr(found) != seen -> unread is None"
+why = "The check only skips the work of taking the same settings again at each try of a save: the same file gives the same settings each time."

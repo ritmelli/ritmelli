@@ -59,6 +59,7 @@ def test_a_file_that_is_missing_or_not_a_bare_name_is_never_found_nor_deleted(
         run.delete_audio(DeleteAudio(find.record, in_use=False), events.append)
 
     assert events == [AudioMissing(find) for find in finds]
+    assert not [*tmp_path.rglob("*.deleted")]
 
 
 def test_a_new_record_takes_only_a_bare_file_name_and_its_file_goes_once_it_left(

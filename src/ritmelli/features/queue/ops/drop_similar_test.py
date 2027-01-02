@@ -3,7 +3,12 @@ from itertools import permutations
 
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.library.state import LibraryState, Record, Tempo
-from ritmelli.features.queue.ops.drop_similar import drop_similar, drop_unpinned
+from ritmelli.features.playback.state import Track
+from ritmelli.features.queue.ops.drop_similar import (
+    drop_same_song,
+    drop_similar,
+    drop_unpinned,
+)
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
@@ -84,3 +89,13 @@ def test_a_moved_similar_entry_leaves_as_a_video_of_its_album_track_plays() -> N
             queue = QueueState(items=(MINE, *leaving, *named))
             dropped = drop_unpinned(start.put(queue), playing)
             assert dropped[QueueState].items == stay
+
+
+def test_the_song_that_plays_leaves_only_in_the_similar_entries_nobody_moved() -> None:
+    clip = Entry("q5", "youtube:bbbbbbbbbbb", "Song Title (Clip)", similar=True)
+    moved, mine = replace(clip, qid="q6", pinned=True), replace(MINE, title=clip.title)
+    order = ("q5", "q1", "q3", "q6")
+    queue = QueueState((mine, SIMILAR, clip, moved), shuffle=True, built_order=order)
+    left = replace(queue, items=(mine, SIMILAR, moved), built_order=("q1", "q3", "q6"))
+    playing = Track("youtube:aaaaaaaaaaa", "Song Title")
+    assert drop_same_song(State().put(queue), playing) == State().put(left)

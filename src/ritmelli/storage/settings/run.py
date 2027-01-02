@@ -1,7 +1,6 @@
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
-from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
 
@@ -115,7 +114,7 @@ def opened(
             notes.append(f"setting {error} {LEFT_OUT}")
     first = {name: getattr(State()[kind], at) for name, (kind, at) in fields.items()}
     first |= _taken(fields, old)
-    saves = Saves(path, first | _taken(fields, values))
+    saves = Saves(path, first | _taken(fields, values), disk.TRIES * disk.STEP)
     memory[:] = [Opened(saves, fields, first, values, unknown, blocked)]
     return state, tuple(notes)
 
@@ -131,12 +130,6 @@ def _taken(fields: Fields, values: Mapping[str, Json], /) -> dict[str, object]:
                 state = _set(state, fields, name, value)
             taken[name] = getattr(state[kind], field)
     return taken
-
-
-def _merged(now: Opened, /) -> bytes:
-    values = {**_read(now.saves.path)[0], **now.values}
-    data: Json = {"version": VERSION, "values": values, **now.unknown}
-    return disk.encoded(data)
 
 
 @runs(SaveSettings, rail="storage")
@@ -161,8 +154,17 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    found, _, unread = _read(now.saves.path)
-    if unread is None:
-        now.saves.kept = now.first | _taken(now.fields, found)
-    gets = now.saves.kept | _taken(now.fields, now.values)
-    now.saves.write(partial(_merged, now), gets, emit)
+    chosen = _taken(now.fields, now.values)
+    written: dict[str, Json] = {}
+    seen = ""
+
+    def merged() -> bytes:
+        nonlocal seen, written
+        found, _, unread = _read(now.saves.path)
+        if unread is None and repr(found) != seen:
+            seen, now.saves.kept = repr(found), now.first | _taken(now.fields, found)
+        written = {**found, **now.values}
+        return disk.encoded({"version": VERSION, "values": written, **now.unknown})
+
+    now.saves.write(merged, lambda: now.saves.kept | chosen, emit)
+    now.saves.kept = now.first | _taken(now.fields, written)

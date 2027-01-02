@@ -388,7 +388,9 @@ class Lap:
                 ring.target(target)
                 self._answer(ring, target)
                 self._share(ring, target)
-                ring.heartbeat(self._mixer.mute or self._voice_by_app, beat)
+                ring.heartbeat(
+                    self.sharing.muted or self._mixer.mute or self._voice_by_app, beat
+                )
                 self._listen(ring, target, now)
             else:
                 self._answer_alone()
