@@ -33,7 +33,7 @@ PLACED = Waiting(Track(MINE.ref, "Mine"), 0.0, entry=MINE)
 SOUGHT = PlaybackState(PLACED.track, "loading", anchor=Anchor(0, 30.0), starting=True)
 NEW = {"title": "New"}
 LINKED = Record("r1", "Saved", 200.0, "r1", None, None, "", link="https://a.example/1")
-SHELF = State().put(LibraryState(shelf=(LINKED, replace(LINKED, id="r2"))))
+SHELF = State().put(LibraryState((LINKED, replace(LINKED, id="r2")))).put(QueueState())
 SECOND = Entry("q6", "shelf:r2", "Second")
 
 

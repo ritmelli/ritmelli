@@ -41,7 +41,7 @@ def test_a_missing_file_with_a_video_is_measured_by_the_stream_of_the_video() ->
 
 
 def test_a_missing_file_with_a_link_is_measured_by_the_stream_of_that_song() -> None:
-    linked = replace(ONE, link="https://example.com/one")
+    linked = replace(ONE, youtube_id="r1", link="https://example.com/one")
     start = State().put(LibraryState((linked,), analyzing="r1"))
     resolve = Resolve("youtube:https://example.com/one", lane="library.analyze")
     assert audio_missing(start, MISSING) == Outcome(start, effects=(resolve,))

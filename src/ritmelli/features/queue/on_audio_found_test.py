@@ -1,11 +1,12 @@
 from dataclasses import replace
 
 from ritmelli.audio.effects import LoadDeck
+from ritmelli.features.library.state import LibraryState
 from ritmelli.features.queue.on_audio_found import audio_found
 from ritmelli.features.queue.on_audio_missing import audio_missing
 from ritmelli.features.queue.ops import keep_trying_test as offline
 from ritmelli.features.queue.ops.forget import forget
-from ritmelli.features.queue.ops.keep_trying import keep_trying
+from ritmelli.features.queue.ops.keep_trying import LOOKUP, keep_trying
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Outcome, State
@@ -19,10 +20,11 @@ def test_the_file_of_the_record_is_the_reply_that_loads_the_deck() -> None:
 
 
 def test_offline_a_song_with_a_link_takes_the_deck_once_its_file_is_found() -> None:
-    first, second = (FindAudio(each, lane="queue.saved") for each in ("r1", "r2"))
+    first, second = (FindAudio(each, lane=LOOKUP) for each in ("r1", "r2"))
     kept = (offline.SIMILAR, offline.SAVED, offline.MINE)
-    queue = QueueState((*kept, offline.SECOND, replace(offline.SAVED, qid="q7")))
-    start = offline.SHELF.put(offline.LOADING)
+    queue = QueueState((*kept, replace(offline.SAVED, qid="q7"), offline.SECOND))
+    video = replace(offline.LINKED, id="r2", youtube_id="abcdefghijk", link=None)
+    start = State().put(LibraryState((offline.LINKED, video))).put(offline.LOADING)
     dropped = start.put(replace(offline.RETRYING, items=queue.items))
     waits = start.put(replace(queue, waiting=offline.WAITS))
     tried = keep_trying(dropped, offline.DOWN)
@@ -32,7 +34,7 @@ def test_offline_a_song_with_a_link_takes_the_deck_once_its_file_is_found() -> N
     found = AudioFound(second, "r2.mp3")
     went = audio_found(waits, found)
     assert went.effects == (FindAudio("r2", lane="deck.load"),)
-    assert went.state[QueueState].items == (*kept, queue.items[-1])
+    assert went.state[QueueState].items == queue.items[1:-1]
     for late in (dropped, forget(waits, offline.SECOND.ref)):
         assert audio_found(late, found) == Outcome(late)
 

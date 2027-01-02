@@ -68,11 +68,11 @@ def test_a_record_asks_for_its_link_and_one_deleted_as_it_waits_gives_way() -> N
     start = State().put(shelf).put(deck)
     asked = Resolve(LINK, lane="deck.load")
     assert audio_missing(start, MISSING) == Outcome(start, reply_on=asked)
-    queue = QueueState(items=(Q1,), retrying=track.ref, retries=1)
-    deleted = start.put(LibraryState()).put(queue)
-    went = audio_missing(deleted, MISSING).state
+    kept = QueueState(items=(Q1,))
+    gone = start.put(LibraryState()).put(replace(kept, retrying=track.ref, retries=1))
+    went = audio_missing(gone, MISSING).state
     assert (went[PlaybackState].track, went[QueueState]) == (ONE, QueueState())
-    paused = deleted.put(replace(deck, status="paused"))
-    for each in (paused, deleted.put(QueueState(items=(Q1,)))):
+    paused = gone.put(replace(deck, status="paused"))
+    for each in (paused, gone.put(kept)):
         left = audio_missing(each, MISSING).state
-        assert (left[PlaybackState].track, left[QueueState].items) == (None, (Q1,))
+        assert (left[PlaybackState].track, left[QueueState]) == (None, kept)
