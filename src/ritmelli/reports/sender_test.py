@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import datetime
 from functools import partial
-from itertools import accumulate, product, starmap
+from itertools import accumulate, groupby, product, starmap
 from pathlib import Path
 from time import monotonic
 from timeit import timeit
@@ -185,6 +185,8 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 
     def may(report: Report) -> bool:
         asked.append(len(run.rested))
+        if report.steps or report.noted or report.opened:
+            whole.append(report.id)
         if not run.tries:
             decoded[report.id] = report
             if report.id == "d":
@@ -202,14 +204,16 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
         gone.clear()
         rested.clear()
         decoded = WeakValueDictionary[str, Report]()
-        held: list[str] = []
+        held, whole = list[str](), list[str]()
         answers = [Answer(each, 0.0) for each in (400, 413, status)]
         run = Run(monkeypatch, tmp_path, *answers)
         run.may, run.meanwhile = may, [partial(gone.append, "d"), *[nothing] * 13]
         run.put("a", noted=noted)
-        run.put("b", "c", "d")
+        run.put("b", "c")
+        run.put("d", noted=noted)
         run.sender.start()
         assert held == ["a", "d"]
+        assert [each for each, _ in groupby(whole)] == ["a", "b", "c"]
         assert run.posted == [(0, "a"), (0, "b"), (0, "c")]
         assert (rested, {*run.rested}) == ([(10, 11), (17, 18), (22, 23)], {PAUSE})
         assert names(Spool(tmp_path)) == ["c"]

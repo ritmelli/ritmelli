@@ -255,12 +255,12 @@ class MicRateChanged(Event, feature="voice"):
 
 @dataclass(frozen=True)
 class FilterReaderLost(Event, feature="devices"):
-    """No filter reads the ring any more."""
+    """The sound sees no filter read the ring, or a new open of the devices began."""
 
 
 @dataclass(frozen=True)
 class FilterReaderBack(Event, feature="devices"):
-    """A filter reads the ring again."""
+    """The sound sees a filter read the ring, or the devices opened while one did."""
 
 
 @dataclass(frozen=True)

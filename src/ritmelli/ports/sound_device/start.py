@@ -8,7 +8,7 @@ from typing import Any, NamedTuple
 
 from ritmelli import diagnostics
 from ritmelli.audio import live_input
-from ritmelli.audio.device import Device, Nothing
+from ritmelli.audio.device import Device, NoMicrophone, Nothing
 from ritmelli.audio.live_input import LiveInput
 from ritmelli.audio.messages import RATE, AudioEvent, MicRate, ReadersChanged
 from ritmelli.audio.ring import Chain, Layout
@@ -49,7 +49,7 @@ class SoundSetup(NamedTuple):
 
 class FilterInUse:
     """The filter keeps its target while no device is open, so the game keeps the music,
-    the mute and the voice effect. The features hear that nobody reads until one opens:
+    the mute and the voice effect. The features hear of no reader until a mic opens:
     a reader seen before that would end their tries to open it. On the same target they
     then hear the rate again if the last voice effect has no answer, which makes them
     send it again: the filter that had to answer it may have closed first. One with an
@@ -92,10 +92,10 @@ class FilterInUse:
         sound.use(device, target)
         lost = same and self._answer_lost()
         with self._telling:
-            self._closed = False
+            self._closed = isinstance(device, NoMicrophone)
             if lost and self._rate is not None:
                 self._tell(self._rate)
-            self._tell(ReadersChanged(self._readers))
+            self._tell(ReadersChanged(0 if self._closed else self._readers))
 
     def _answer_lost(self) -> bool:
         if not self._unanswered():
@@ -119,8 +119,10 @@ def _active_mic() -> str | None:
     return None if _opened is None else _opened.mic
 
 
-def _open(sd: Any, mic: str, headphones: str | None) -> tuple[Opened, int]:
+def _open(sd: Any, mic: str, headphones: str | None, kept: int) -> tuple[Opened, int]:
     opened = open_devices(sd, mic, headphones, int(MIC_MAX))
+    if opened.mic is None:
+        return opened, kept
     try:
         return opened, target_of_mic(opened.mic)
     except Exception:
@@ -128,7 +130,9 @@ def _open(sd: Any, mic: str, headphones: str | None) -> tuple[Opened, int]:
         raise
 
 
-def report_filter(post: Emit, mic: str, target: int) -> None:
+def report_filter(post: Emit, mic: str | None, target: int) -> None:
+    if mic is None:
+        return
     filtered = target != 0
     print(f"microphone {mic!a}: filter ready: {filtered}")
     post(MicChecked(mic, filtered))
@@ -182,13 +186,13 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     import sounddevice as sd
 
     try:
-        opened, target = _open(sd, setup.mic, setup.headphones)
+        opened, target = _open(sd, setup.mic, setup.headphones, in_use.target)
     except Exception as error:
         diagnostics.fault(error, "devices_at_start")
         post(DevicesNotOpened(str(error)))
     else:
         _opened, in_use.target = opened, target
-        sound.use(opened.device, target)
+        sound.use(opened.port, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
     loudness = FileLoudness(setup.ffmpeg)
@@ -233,9 +237,9 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     import sounddevice as sd
 
     rescan(sd)
-    opened, target = _open(sd, mic, headphones)
+    opened, target = _open(sd, mic, headphones, in_use.target)
     _opened = opened
-    in_use.open(sound, opened.device, target)
+    in_use.open(sound, opened.port, target)
     return opened, target
 
 
