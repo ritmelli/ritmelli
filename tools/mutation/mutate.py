@@ -363,4 +363,6 @@ def main(root: Path, base: str) -> int:
 if __name__ == "__main__":
     for number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(number, stop)
-    sys.exit(main(Path.cwd(), sys.argv[1]))
+    import windows_time
+
+    sys.exit(windows_time.run())
