@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from http.client import HTTPConnection
 from pathlib import Path
+from unittest.mock import Mock
 from urllib.parse import urlsplit
 
 import pytest
@@ -15,6 +16,7 @@ from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.audio.run import meter
 from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import SoundStarted
+from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.state import VoiceSoundStarted
 from ritmelli.health import shelf_gone, watch
 from ritmelli.kernel import Effect, Emit, Event, Role
@@ -23,6 +25,7 @@ from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.aftermath import start as aftermath
+from ritmelli.machine.build import Build
 from ritmelli.machine.setup_choice import Refusal
 from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.window import run as window
@@ -68,21 +71,21 @@ def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to
         voice = (heard(events), heard(events))[1]["state"]["voice"]
     finally:
         running.close()
-    assert (voice["monitor_volume"], len(voice["effects"])) == (0.3, 12)
+    assert (voice["monitor_volume"], len(voice["effects"])) == (0.3, len(options()))
     assert capsys.readouterr().err == (
         "setting mix.gone: no slice has this field."
         " It is left out of the state, and the file keeps it.\n"
     )
 
 
-def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refused(
+def test_a_yes_with_no_code_stays_from_the_source_and_a_build_asks_it_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     texts, library = tmp_path / consent.TEXTS, tmp_path / "Ritmelli" / "library"
     texts.parent.mkdir(parents=True)
-    texts.write_text('["usage.version"]\nen = "3"\npt = "3"\n', encoding="utf-8")
+    texts.write_text('["usage.version"]\nen = "4"\npt = "4"\n', encoding="utf-8")
     library.mkdir(parents=True)
-    values = {"telemetry.choice": "on", "telemetry.text_version": "3"}
+    values = {"telemetry.choice": "on", "telemetry.text_version": "4"}
     settings = json.dumps({"version": 1, "values": values})
     (library / "settings.json").write_text(settings, "utf-8")
     monkeypatch.setattr(run, "ui_folder", lambda: tmp_path)
@@ -99,7 +102,11 @@ def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refus
         finally:
             running.close()
 
-    assert opened(None) is None
+    assert [opened(None), opened(None)] == ["on", "on"]
+    made = Build("0.900.1", "c0", "test")
+    for build in (Mock(side_effect=OSError), Mock(return_value=made)):
+        monkeypatch.setattr(run, "build", build)
+        assert opened(None) is None
     assert opened(Refusal("3", None)) == "off"
     Installation(tmp_path / "Ritmelli" / "reports").draw(lambda: True)
     assert opened(None) == "on"

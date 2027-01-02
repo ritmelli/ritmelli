@@ -34,7 +34,7 @@ jobs:
           enable-cache: false
       - run: uv sync --locked
         if: steps.paths.outputs.run == 'true'
-      - name: The desk at the sizes of the page in the pc window, and the phone at its own
+      - name: The desk at the sizes of the page in the pc window, and the phone and the remote role at their own
         if: steps.paths.outputs.run == 'true'
         run: |
           mkdir shots
@@ -58,6 +58,10 @@ jobs:
             for seed in phone readme alerts; do shoot "$seed" phone "$size"; done
             shoot crossing phone "$size" --expect '#player[data-crossing]'
           done
+          parts=(--expect '#player > .title=Three' --expect '#mix .volume:not([hidden]) .slider=' --expect '#request form:not([hidden])=' --expect '#queue .count=8')
+          for size in 1100x620 700x420 390x844 844x390 480x270; do shoot remote hosted "$size" "${parts[@]}"; done
+          # a window this small holds the player alone
+          for size in 320x180 180x320; do shoot remote hosted "$size" "${parts[0]}" "${parts[1]}" --expect-style '#mix:display=none' --expect-style '#pane-queue:display=none'; done
           # with the alert of YouTube hidden, the warning of the unread shelf lies over the hero, of these sizes only at this one
           shoot unread pc 1920x1080 --expect '#hero[data-alert]'
           exit "$failed"

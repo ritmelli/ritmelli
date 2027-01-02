@@ -1,13 +1,19 @@
 from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.on_audio_missing import audio_missing
+from ritmelli.features.queue.on_audio_missing_test import MISSING
 from ritmelli.features.queue.on_deck_failed_test import MOVED
 from ritmelli.features.queue.on_similar_ordered_after_end_test import entry
 from ritmelli.features.queue.ops.change_copies import change_copies
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.keep_trying import keep_trying, make_way
+from ritmelli.features.queue.ops.no_retries import ends_internet_wait
+from ritmelli.features.queue.ops.retire import HISTORY, PLAYED, retire
 from ritmelli.features.queue.ops.stream_failed_test import DROPPED, LOADING, VIDEO
+from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.queue.tuning import FIRST_WAIT
 from ritmelli.features.window.state import WindowState
@@ -26,8 +32,21 @@ RETRYING = QueueState(retrying=VIDEO, retries=1)
 WAITS = Waiting(DROPPED, 200.0, 1)
 PAUSED = replace(LOADING, status="paused")
 PLACED = Waiting(Track(MINE.ref, "Mine"), 0.0, entry=MINE)
-SOUGHT = PlaybackState(PLACED.track, "loading", anchor=Anchor(0, 30.0), starting=True)
+FILLED = replace(PLACED.track, video="queued00001")
+SOUGHT = PlaybackState(FILLED, "loading", anchor=Anchor(0, 30.0), starting=True)
 NEW = {"title": "New"}
+
+
+def _saved_and_gone(ref: str, /) -> tuple[State, State]:
+    record = Record("r1", "Mine", 200.0, "queued00001", None, None, "")
+    job = Download(ref, "download", "Mine", "done", 1.0, None, "r1", False, 0.0)
+    saved = State().put(LibraryState(shelf=(record,), downloads=(job,)))
+    went = went_on(saved.put(QueueState((replace(MINE, ref=ref),))))
+    assert went is not None
+    return went.state, audio_missing(went.state, MISSING).state
+
+
+SAVED_AND_GONE = (*_saved_and_gone(MINE.ref), *_saved_and_gone("youtube:link"))
 
 
 def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
@@ -44,17 +63,33 @@ def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
         kept = start.put(replace(deck, error=None, load_sent=False))
         kept = kept.put(QueueState(items=items, waiting=WAITS))
         assert done == Outcome(kept, effects=() if deck == PAUSED else AGAIN)
+    for state in SAVED_AND_GONE:
+        done = keep_trying(state, DOWN)
+        assert done and done.effects == AGAIN
+        assert done.state[QueueState].items == ()
     assert keep_trying(State().put(LOADING), DOWN) is None
 
 
 def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None:
+    own, similar = replace(DROPPED, ref=SIMILAR.ref), replace(DROPPED, similar=True)
     link = Track("youtube:https://a.example/live", "Link", 300.0)
-    queue = QueueState((SIMILAR, NEAR), (PLACED.track,), True, ("q1", "q5"), ("old",))
-    for song in (DROPPED, link, replace(link, video="linked00001")):
+    history = tuple(Track(f"mock:{n}", "Old") for n in range(int(HISTORY)))
+    played = (*(f"youtube:{n:011d}" for n in range(1, int(PLAYED))), VIDEO)
+    queue = QueueState((SIMILAR, NEAR), history, True, ("q1", "q5"), played)
+    for song in (own, similar, link, replace(link, video="linked00001")):
         start = State().put(AutoplayState()).put(replace(LOADING, track=song))
         retrying = replace(queue, retrying=song.ref, retries=1)
         tried = keep_trying(start.put(retrying), DOWN)
         assert tried is not None and tried.events == MOVED
+        plays = tried.state.put(retire(start.put(queue))[0][QueueState])
+        forgot = tried.state.put(replace(tried.state[QueueState], waiting=WAITS))
+        for ended, usual in (
+            (ends_internet_wait(tried.state), plays),
+            (ends_internet_wait(forgot), plays),
+            (retire(tried.state)[0], retire(plays)[0]),
+        ):
+            left, right = ended[QueueState], usual[QueueState]
+            assert (left.history, left.played) == (right.history, right.played)
         after = start.put(replace(queue, waiting=replace(WAITS, track=song)))
         was, now = (change_copies(each, lambda _: NEW) for each in (tried.state, after))
         for ref in (NEAR.ref, SIMILAR.ref):

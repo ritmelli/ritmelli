@@ -11,9 +11,11 @@ e o seu instalador acessam a internet nas seguintes situações:
   envios comuns), carregando as capas dos servidores de imagens do YouTube e do YouTube Music; quando ele procura um
   canal no YouTube Music pelo identificador da música atual no prato (mesmo quando pausada), da primeira música da
   fila ou de uma música baixada na segunda tentativa; ao preparar a conexão com
-  o YouTube (`youtube.com/robots.txt`) e ao abrir um vídeo público do YouTube em uma instância temporária e sem janela
+  o YouTube (`youtube.com/robots.txt` e a página inicial de `music.youtube.com`) e ao abrir um vídeo público do
+  YouTube em uma instância temporária e sem janela
   do Microsoft Edge para obter um identificador de visitante para a reprodução e para uma nova tentativa quando o
-  YouTube recusa um download; e quando você escolhe **Abrir no YouTube** na prateleira. O YouTube e o YouTube Music são
+  YouTube recusa um download; para conferir se o YouTube responde (`youtube.com/generate_204`), depois de uma busca que
+  falhou ou quando você pede; e quando você escolhe **Abrir no YouTube** na prateleira. O YouTube e o YouTube Music são
   serviços do Google, sujeitos à [política de privacidade do Google](https://policies.google.com/privacy?hl=pt-BR).
 - **Atualizações no GitHub:** a tarefa de atualização consulta no
   [ritmelli-releases](https://github.com/ritmelli/ritmelli-releases) o manifesto público das versões e a assinatura dele
@@ -66,8 +68,10 @@ connect to the internet in the following situations:
   it, except for regular uploads), loading covers from YouTube and YouTube Music image servers; when it looks up a
   channel on YouTube Music using the ID of the current song on the deck (even when paused), the first song in the
   queue, or a song downloaded on the second try; to warm up the
-  connection to YouTube (`youtube.com/robots.txt`) and open a public YouTube video in a temporary headless Microsoft
-  Edge instance to obtain a visitor ID for playback and for a second try when YouTube refuses a download; and when you
+  connection to YouTube (`youtube.com/robots.txt` and the home page of `music.youtube.com`) and open a public YouTube
+  video in a temporary headless Microsoft
+  Edge instance to obtain a visitor ID for playback and for a second try when YouTube refuses a download; to check
+  whether YouTube answers (`youtube.com/generate_204`), after a search that failed or when you ask for it; and when you
   choose **Open on YouTube** on the shelf. YouTube and YouTube Music are Google services, covered by
   [Google's privacy policy](https://policies.google.com/privacy).
 - **Updates on GitHub:** the update task checks the public release manifest and its signature in

@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -54,8 +55,9 @@ def test_the_new_file_wins_by_name_and_the_old_one_gives_the_rest(
 
 
 def test_a_value_that_does_not_fit_and_a_name_with_no_slice_are_noted_and_kept(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(run, "VERSION", 2)
     library = tmp_path / "Ritmelli" / "library"
     library.mkdir(parents=True)
     old = library / "config.json"
@@ -84,7 +86,7 @@ def test_a_value_that_does_not_fit_and_a_name_with_no_slice_are_noted_and_kept(
     )
     assert state[MixState] == MixState()
     assert disk.read(new) == {
-        "version": 1,
+        "version": 2,
         "values": {**kept, "autoplay.on": False},
         "later": [1],
     }
@@ -95,16 +97,16 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "Ritmelli"
-    written: list[Json] = []
-    write = disk.write
+    written: list[Path] = []
+    rewrite = disk.rewrite
 
-    def full_once(path: Path, data: Json, /) -> None:
-        written.append(data)
+    def full_once(path: Path, *given: Any) -> None:
+        written.append(path)
         if len(written) == 1:
             raise OSError(28, "No space left on device")
-        write(path, data)
+        rewrite(path, *given)
 
-    monkeypatch.setattr(disk, "write", full_once)
+    monkeypatch.setattr(disk, "rewrite", full_once)
 
     _, notes = run.opened(folder, SLICES, State())
     created = folder.exists()

@@ -12,6 +12,7 @@ import pytest
 
 from ritmelli.diagnostics.journal import FILE
 from ritmelli.features.pairing.ops.hashed import hashed
+from ritmelli.features.voice.ops.options import options
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import mock
 from ritmelli.transports.http_local import COOKIE, REMOTE
@@ -76,6 +77,8 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
         talked["hosted"] = role_heard(asked(hosted, "GET", "/api/events"))
         each = [ports[name][7:] for name in ("pc", "phone", "public", "hosted")]
         talked["passes"] = [asked(one, "POST", "/link/pass").read() for one in each]
+        talked["on"] = [asked(at, "POST", "/link/api/command/back") for at in each]
+        talked["link"] = ports["link"].removeprefix(ports["pc"])
         talked["open"] = phone
         return ""
 
@@ -85,6 +88,8 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
     assert talked["skip"] == {"ref": "mock:one", "title": "One"}
     assert talked["hosted"] == "remote"
     assert talked["passes"] == [b'{"pass": "mock-%d"}' % n for n in (1, 2, 3, 4)]
+    assert [each.status for each in talked["on"]] == [200] * 4
+    assert talked["link"] == "/link"
     assert talked["open"].sock.recv(1) == b""
 
 
@@ -184,7 +189,7 @@ def test_data_opens_the_folder_of_the_base_under_the_seed_and_starts_again_with_
     shelf = [each["id"] for each in first["library"]["shelf"]]
     assert shelf == ["fixture0001", "fixture0002"]
     assert [first["mix"]["volume"], again["mix"]["volume"]] == [0.2, 0.3]
-    assert len(first["voice"]["effects"]) == 12
+    assert len(first["voice"]["effects"]) == len(options())
     assert capsys.readouterr().err.splitlines() == [NOTE, NOTE]
 
 

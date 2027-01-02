@@ -1,3 +1,5 @@
+from runpy import run_path
+
 import pytest
 
 from ritmelli.kernel import Event
@@ -52,7 +54,8 @@ def test_the_mock_check_finds_no_silent_device() -> None:
 def test_the_real_executor_raises_until_the_sound_starts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(start, "_sound", None)
+    just_loaded = run_path(start.__file__)
+    monkeypatch.setattr(run, "started", just_loaded["started"])
     with pytest.raises(RuntimeError) as error:
         run.open_devices(OpenDevices("default", "default"), print)
     assert str(error.value) == "the sound is not started"

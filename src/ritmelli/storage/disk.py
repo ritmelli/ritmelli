@@ -1,10 +1,11 @@
 import json
+import math
 import os
 import tempfile
 import time
-from collections.abc import Mapping
-from contextlib import suppress
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 
 from ritmelli.kernel import Constant
@@ -23,14 +24,30 @@ class Unreadable:
     reason: str
 
 
-def read(path: Path, /) -> Json | Unreadable | None:
+type Content = bytes | Unreadable | None
+
+
+def contents(path: Path, /) -> Content:
     try:
-        data: Json = json.loads(path.read_text(encoding="utf-8"))
+        return path.read_bytes()
     except FileNotFoundError:
         return None
-    except (OSError, ValueError) as error:
+    except OSError as error:
+        return Unreadable(str(error))
+
+
+def parsed(content: Content, /) -> Json | Unreadable | None:
+    if not isinstance(content, bytes):
+        return content
+    try:
+        data: Json = json.loads(content.decode().replace("\r\n", "\n"))
+    except ValueError as error:
         return Unreadable(str(error))
     return Unreadable("its JSON is null") if data is None else data
+
+
+def read(path: Path, /) -> Json | Unreadable | None:
+    return parsed(contents(path))
 
 
 def versioned(
@@ -52,25 +69,63 @@ def versioned(
 
 
 def write(path: Path, data: Json, /) -> None:
-    write_bytes(path, json.dumps(data, indent=1).encode())
+    write_bytes(path, encoded(data))
+
+
+def encoded(data: Json, /) -> bytes:
+    return json.dumps(data, indent=1).encode()
 
 
 def write_bytes(path: Path, data: bytes, /) -> None:
+    rewrite(path, lambda: data, math.inf)
+
+
+def _fill(file: int | str, data: bytes, /) -> None:
+    with open(file, "wb") as opened:
+        opened.write(data)
+        opened.flush()
+        os.fsync(opened.fileno())
+
+
+def rewrite(
+    path: Path,
+    made: Callable[[], bytes],
+    wait: float,
+    before: Callable[[], object] = lambda: None,
+    /,
+) -> None:
+    """made gives the bytes to write, from the file at path when they depend on it. It
+    runs again right before each swap. While it gives other bytes, they are written
+    first. The tries end at TRIES, or once wait seconds passed since the first write. No
+    rewrite starts after that, and a file that is ready still gets a last swap. Each try
+    of the swap calls before first, and a PermissionError there refuses the try too."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    data: bytes | None = made()
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
     )
     try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-            file.flush()
-            os.fsync(file.fileno())
-        for _ in range(int(TRIES) - 1):
-            with suppress(PermissionError):
-                os.replace(temporary, path)
-                return
+        _fill(handle, data)
+        end, refused = time.perf_counter() + wait, None
+        for tried in count(1):
+            latest = made()
+            last = tried == TRIES or time.perf_counter() + STEP >= end
+            if latest == data:
+                try:
+                    before()
+                    os.replace(temporary, path)
+                    return
+                except PermissionError as error:
+                    refused = error
+            elif not last:
+                try:
+                    _fill(temporary, latest)
+                    data, refused = latest, None
+                except PermissionError as error:
+                    data, refused = None, error
+            if last:
+                raise refused or TimeoutError(f"{path.name} keeps changing")
             time.sleep(STEP)
-        os.replace(temporary, path)
     except BaseException:
         Path(temporary).unlink()
         raise

@@ -33,3 +33,7 @@ pt = "O YouTube não achou nenhum vídeo com esse texto."
 ["download.failed"]
 en = "The download failed ({detail}). Check the link or try another video."
 pt = "O download falhou. Verifique o link ou tente outro vídeo."
+
+["download.not_counted"]
+en = "The download didn't start: Ritmelli couldn't write to the computer's disk. Free some space if it's full, then try again or reopen Ritmelli."
+pt = "O download não começou: o Ritmelli não conseguiu gravar no disco do computador. Libere espaço se ele estiver cheio e tente novamente ou reabra o Ritmelli."

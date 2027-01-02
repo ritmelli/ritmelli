@@ -25,6 +25,7 @@ from ritmelli.features.queue.on_deck_ended import deck_ended
 from ritmelli.features.queue.on_deck_started import deck_started
 from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_resolved import resolved
+from ritmelli.features.queue.ops.keep_trying_test import SAVED_AND_GONE
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.skip import Skip, Stopped
@@ -52,6 +53,7 @@ MINE = Entry(
 )
 SHELF = Entry("q1", "shelf:r1", "Record", 200.0)
 ANOTHER = Entry("q1", "youtube:ccccccccccc", "Another", similar=True, seed_title="Old")
+ALIKE = replace(ANOTHER, ref=MINE.ref)
 LOAD = Resolve(MINE.ref, lane="deck.load")
 FOUND = Resolved(LOAD, "memory:mine", "bbbbbbbbbbb", 200.0)
 PLAN = Plan(True, 180, 0, 8, 1, 0, 0, 0, 6, 6, 0, 1, 6, None, None, None, None)
@@ -223,8 +225,10 @@ def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> No
     assert _waits(_held(plays))
     dropped = deck_ended(plays, DeckEnded(load, 99, 50.0)).state
     assert _waits(dropped)
-    for items in ((), (ANOTHER,)):
-        queued = dropped.put(replace(dropped[QueueState], items=items))
+    again = deck_ended(_plays(ANOTHER), DeckEnded(load, 99, 50.0)).state
+    tried = (dropped, ()), (dropped, (ANOTHER,)), (dropped, (ALIKE,)), (again, (ALIKE,))
+    for lost, items in tried:
+        queued = lost.put(replace(lost[QueueState], items=items))
         assert _waits(resolve_failed(queued, ResolveFailed(LOAD, "timed out")).state)
     assert _waits(resolved(dropped, FOUND).state)
     assert _waits(deck_ended(plays, DeckEnded(load, 99, 200.0)).state)
@@ -283,8 +287,9 @@ def test_a_skip_forgets_a_dropped_stream_and_a_second_one_keeps_what_loads() -> 
     assert _keeps(_held(refused))
     assert _keeps(_next_to(ANOTHER))
     assert _keeps(_next_to(SHELF))
-    went = went_on(State().put(QueueState((MINE,))))
-    assert went and _keeps(went.state)
+    for turn in (MINE, ANOTHER):
+        went = went_on(State().put(QueueState((turn,))))
+        assert went and all(map(_keeps, (went.state, *SAVED_AND_GONE)))
     more = first.state.put(replace(left, items=(Entry("q2", "mock:two", "Two"),)))
     assert run(more, Skip()).reply_on == Resolve("mock:two", lane="deck.load")
     alone = replace(queue, items=())

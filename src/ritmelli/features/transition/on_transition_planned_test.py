@@ -7,6 +7,7 @@ from ritmelli.audio.effects import (
     PrepareTransition,
     TransitionPlanned,
 )
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_transition_planned import transition_planned
@@ -43,3 +44,11 @@ def test_a_plan_that_comes_after_the_transition_left_planning_is_dropped() -> No
     finding = TransitionState(stage="finding", qid="q2")
     state = State().put(QueueState(items=(TWO,))).put(finding)
     assert transition_planned(state, PLANNED) == Outcome(state, effects=DROPPED)
+
+
+def test_a_plan_that_comes_while_a_cut_song_asks_for_its_stream_arms_nothing() -> None:
+    queue = QueueState(items=(TWO,), retrying="mock:one", retries=1)
+    resumed = State().put(queue).put(PLANNING)
+    assert transition_planned(resumed, PLANNED).effects == (ArmTransition("q2"),)
+    asks = resumed.put(PlaybackState(starting=True))
+    assert transition_planned(asks, PLANNED) == Outcome(asks)
