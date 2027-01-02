@@ -77,15 +77,15 @@ class DeleteAudio(Effect):
 class EndUndo(Effect):
     """The file of a deleted record goes now, or as the sound or an analysis lets go of
     it. One let go of before this waits as <name>.undo, which no download takes, and the
-    next start deletes it there too. It does not wait if the disk refuses that name or a
-    file of the person has it."""
+    next start ends that too. A record back on the shelf with no file gets it instead.
+    It does not wait if the disk refuses that name or a file of the person has it."""
 
     record: str
 
 
 @dataclass(frozen=True)
 class AudioReleased(Effect):
-    """The sound let go of stream; a record deleted in use goes now."""
+    """The sound let go of stream, so a DeleteAudio that waited for it goes on."""
 
     stream: str
 

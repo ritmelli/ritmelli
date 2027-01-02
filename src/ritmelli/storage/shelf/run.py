@@ -189,11 +189,13 @@ def count_start(shown: tuple[Record, ...], /) -> None:
 
 
 def _delete(now: Opened, path: Path, date: int | None, /) -> None:
-    kept = now.cited | _names(now.shelf.records)
-    if not (ntpath.normcase(path.name) in kept or deletions.replaced(path, date)):
+    name, kept = ntpath.normcase(path.name), now.cited | _names(now.shelf.records)
+    if not (name in kept or deletions.replaced(path, date)):
         if path in now.undo and (waits := deletions.keep_for_undo(path)):
             now.undo[waits] = now.undo.pop(path)
         else:
+            if name.removesuffix(deletions.UNDO) in kept:
+                deletions.undo(path)
             path.unlink(missing_ok=True)
     deletions.end(path)
 
@@ -211,7 +213,8 @@ def _undo(now: Opened, effect: SaveShelf, /) -> None:
     back = {each.id for each in effect.shelf} - {each.record for each in effect.files}
     for waits, record in now.undo.items():
         if record in back and waits.stem == now.files[record]:
-            deletions.undo(waits)
+            with suppress(OSError):
+                deletions.undo(waits)
 
 
 def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:

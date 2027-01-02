@@ -3,6 +3,7 @@ from dataclasses import replace
 from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.library.delete import Delete
 from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.tuning import UNDO
 from ritmelli.features.playback.state import PlaybackState, QuickSound, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
@@ -30,7 +31,7 @@ START = State().put(LIBRARY).put(DECK).put(QUEUE)
 
 
 def undo(record: str) -> Wait:
-    return Wait(60.0, lane=f"library.deleted:{record}")
+    return Wait(UNDO, lane=f"library.deleted:{record}")
 
 
 def test_the_deck_holds_the_file_of_its_record_and_an_empty_deck_does_not() -> None:
@@ -55,7 +56,7 @@ def test_the_deck_holds_the_file_of_its_record_and_an_empty_deck_does_not() -> N
     )
 
 
-def test_a_record_on_top_waits_for_the_sound_and_one_off_both_goes_at_once() -> None:
+def test_a_record_on_top_waits_for_the_sound_and_one_off_both_does_not() -> None:
     left = replace(
         QUEUE, items=(SECOND,), built_order=("q2",), history=(Track("shelf:r1", "One"),)
     )

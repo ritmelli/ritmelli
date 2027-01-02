@@ -11,6 +11,7 @@ from ritmelli.storage.effects import (
     AudioFound,
     AudioMissing,
     DeleteAudio,
+    EndUndo,
     FindAudio,
     SaveShelf,
 )
@@ -79,12 +80,13 @@ def test_a_new_record_takes_only_a_bare_file_name_and_its_file_goes_once_it_left
     run.save_shelf(SaveShelf(()), events.append)
     for _ in range(2):
         run.delete_audio(DeleteAudio("fixture0001", in_use=False), events.append)
+    run.end_undo(EndUndo("fixture0001"), events.append)
 
     assert str(refused.value) == (
         rf"AudioFile(fixture0001): sub\fixture0001.webm is not a bare file name in {here}."
     )
     assert after_refused == before
-    assert not (here / "fixture0001.webm").exists()
+    assert [each.name for each in here.iterdir()] == ["shelf.json"]
 
 
 def test_the_file_of_an_imported_record_stays_while_the_old_file_lists_it_in_any_case(

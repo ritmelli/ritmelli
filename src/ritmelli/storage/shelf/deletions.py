@@ -79,9 +79,9 @@ def replaced(audio: Path, date: int | None, /) -> bool:
 
 def keep_for_undo(audio: Path, /) -> Path | None:
     """The file takes a name that no download gives, and this returns it. A later start
-    that finds it there deletes it. None leaves the file where it was: it is gone, the
-    disk refuses, or the person has a file of that name or beside it, as <name>.deleted.
-    """
+    that finds it there ends that, as EndUndo does. None leaves the file where it was:
+    it is gone, the disk refuses, or the person has a file of that name or beside it, as
+    <name>.deleted."""
     waits, kept = audio.with_name(f"{audio.name}{UNDO}"), None
     with suppress(OSError):
         date, before = audio.stat().st_mtime_ns, _date(waits)
@@ -94,10 +94,11 @@ def keep_for_undo(audio: Path, /) -> Path | None:
 
 
 def undo(waits: Path, /) -> None:
-    """The file takes its own name again, unless a file is there. Its deletion goes on:
-    a later start ends it, with the file only if the disk never had its record back."""
+    """The file takes its own name again, unless a file is there, and this raises if the
+    disk refuses. Its deletion goes on: a later start ends it, with the file only if the
+    disk never had its record back."""
     audio = waits.with_suffix("")
-    with suppress(OSError):
+    with suppress(FileNotFoundError):
         if not audio.exists():
             _note(audio, waits.stat().st_mtime_ns)
             waits.replace(audio)

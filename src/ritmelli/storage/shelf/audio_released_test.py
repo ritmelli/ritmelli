@@ -37,7 +37,8 @@ def test_a_record_deleted_in_use_goes_at_the_release_of_its_own_stream_once(
     run.audio_released(AudioReleased(str(audio.with_name("b.webm"))), events.append)
     kept = audio.exists()
     run.audio_released(AudioReleased(str(audio).upper()), events.append)
-    gone = not audio.exists()
+    run.end_undo(EndUndo("fixture0001"), events.append)
+    gone = files(tmp_path) == set()
     audio.write_text("fixture0001.webm")
     run.audio_released(AudioReleased(str(audio).upper()), events.append)
 
