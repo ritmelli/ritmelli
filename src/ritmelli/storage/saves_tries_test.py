@@ -106,7 +106,10 @@ def test_a_settings_save_ends_by_the_clock_and_a_save_of_the_shelf_by_its_tries(
     monkeypatch.setattr(Path, "read_text", read)
     monkeypatch.setattr(os, "fsync", synced)
     monkeypatch.setattr(os, "replace", held)
-    for jump, end in ((last_try, last_try), (last_try - 0.001, last_try + 0.016)):
+    for jump, end in (
+        (last_try, last_try),
+        (last_try - 0.001, last_try + disk.STEP + 0.006),
+    ):
         now, late = -0.014, jump
         with pytest.raises(PermissionError, match="held by another program"):
             save("mix.volume", 0.5, [])

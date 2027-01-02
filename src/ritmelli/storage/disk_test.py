@@ -73,7 +73,7 @@ def test_a_swap_refused_99_times_goes_through_on_the_100th(
         replace(source, destination)
 
     monkeypatch.setattr(os, "replace", held)
-    monkeypatch.setattr(disk.time, "sleep", list[float]().append)
+    monkeypatch.setattr(disk.time, "sleep", float)
     disk.write(target, {"phones": []})
     assert disk.read(target) == {"phones": []}
 
