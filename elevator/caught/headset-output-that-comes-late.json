@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/devices/on_devices_opened_no_headphones_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T09:12:34+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "uv run pytest -n4", "time": "2027-01-02T09:15:44+00:00", "tool": "pytest"},
+    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2027-01-02T09:18:12+00:00", "tool": "python tools/proof/prove.py"}
+  ],
+  "fingerprint": "d4134dd728cec1a04f5554b2e0dfb88dcfcf98a45e2f473bd1f1f0b38b477af4"
+}
