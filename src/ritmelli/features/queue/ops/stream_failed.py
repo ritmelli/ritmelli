@@ -19,7 +19,8 @@ from ritmelli.ports.clock.effects import Wait
 
 
 def saving(state: State, ref: str, /) -> bool:
-    downloads = state[LibraryState].downloads
+    """Whether the deck can wait for a file: one with no known end may never come."""
+    downloads = (e for e in state[LibraryState].downloads if e.kind != "endless")
     return any(each.id == ref and each.status == "running" for each in downloads)
 
 
