@@ -64,7 +64,12 @@ class DeleteAudio(Effect):
     unless the shelf or the library of v0.7.0 lists it, or it lost the date that the
     delete gave it, as with another file put over it. One still there as the app closes
     goes at a later start, unless one of those holds, its deletion was not noted beside
-    it, or a save after the delete asked for its record or a link that gives no id."""
+    it, or a save after the delete asked for its record or a link that gives no id.
+
+    That save keeps the file only until the disk has the record on the shelf again with
+    another file, which is there. For a record on the shelf, only the files it had
+    before go. Once the disk has the shelf, a file that no FindAudio gave does not wait
+    for the sound when another one of the record was given."""
 
     record: str
     in_use: bool

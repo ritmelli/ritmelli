@@ -64,6 +64,12 @@ def cancel(audio: Path, /) -> None:
             os.utime(audio, (IN_2001, IN_2001))
 
 
+def resume(audio: Path, date: int | None, /) -> None:
+    """A later start ends the deletion again, if the file still has its date."""
+    if audio.stat().st_mtime_ns == date and not _beside(audio).exists():
+        disk.write(_beside(audio), {"deleted": date})
+
+
 def replaced(audio: Path, date: int | None, /) -> bool:
     """A file of another date is not the one that was deleted."""
     return date is not None and audio.exists() and audio.stat().st_mtime_ns != date

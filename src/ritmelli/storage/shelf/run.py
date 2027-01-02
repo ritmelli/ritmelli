@@ -38,6 +38,8 @@ class Opened:
     undeletable: str | None
     pending: dict[str, Path]
     dates: dict[Path, int | None]
+    left_by: dict[Path, str]
+    given: dict[str, set[Path]]
 
 
 memory: list[Opened] = []
@@ -150,7 +152,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     files, cited = _files(shelf.records), _names(old)
     saves = Saves[object](here / NAME, None)
     undeletable = shelf.blocked or note
-    memory[:] = [Opened(here, saves, shelf, files, cited, undeletable, {}, {})]
+    memory[:] = [Opened(here, saves, shelf, files, cited, undeletable, {}, {}, {}, {})]
     saves.kept = tuple(records), {**files}, left()
     for audio, date in deletions.left(here):
         _try_delete(memory[0], audio, date)
@@ -187,6 +189,7 @@ def _delete(now: Opened, path: Path, date: int | None, /) -> None:
     if not (ntpath.normcase(path.name) in kept or deletions.replaced(path, date)):
         path.unlink(missing_ok=True)
     deletions.end(path)
+    now.left_by.pop(path, None)
 
 
 def _try_delete(now: Opened, path: Path, date: int | None, /) -> None:
@@ -203,6 +206,7 @@ def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:
     for record, name in _files(now.shelf.records).items():
         if record not in kept and (audio := _audio(now.here, name)):
             now.dates[audio] = deletions.begin(audio)
+            now.left_by[audio] = record
 
 
 def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
@@ -217,6 +221,23 @@ def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
 def _found(now: Opened, record: str, /) -> Path | None:
     path = _audio(now.here, _files(now.shelf.records).get(record))
     return path if path and path.is_file() else None
+
+
+def _outgrown(now: Opened, record: str, /) -> list[Path]:
+    """The files that the record had as it was deleted, once the disk has the shelf with
+    it and another file, which is there. Until then one of them may be the only copy.
+    Without the date of its delete, nothing tells one from a file put over it."""
+    if now.undeletable or now.saves.unsaved or not (new := _found(now, record)):
+        return []
+    older = [each for each, by in now.left_by.items() if by == record and each != new]
+    return [each for each in older if now.dates[each] is not None]
+
+
+def _resume_deletions(now: Opened, /) -> None:
+    for record in {*now.left_by.values()}:
+        with suppress(OSError):
+            for audio in _outgrown(now, record):
+                deletions.resume(audio, now.dates[audio])
 
 
 @runs(SaveShelf, rail="storage")
@@ -242,6 +263,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
     whole = disk.encoded(data)
     now.saves.write(lambda: whole, lambda: gets, emit)
+    _resume_deletions(now)
     for each in copies:
         _try_delete(now, now.here / each.name, None)
 
@@ -250,6 +272,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
 def find_audio(effect: FindAudio, emit: Emit, /) -> None:
     now = _opened()
     if path := _found(now, effect.record):
+        now.given.setdefault(effect.record, set()).add(path)
         emit(AudioFound(effect, str(path)))
     else:
         emit(AudioMissing(effect))
@@ -258,12 +281,20 @@ def find_audio(effect: FindAudio, emit: Emit, /) -> None:
 @runs(DeleteAudio, rail="storage")
 def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
     now = _opened()
+    if effect.record in _files(now.shelf.records):
+        for audio in _outgrown(now, effect.record):
+            if effect.in_use:
+                now.pending[ntpath.normcase(audio)] = audio
+            else:
+                _try_delete(now, audio, now.dates[audio])
+        return
     if now.undeletable:
         raise RuntimeError(f"no audio file is deleted in this run: {now.undeletable}")
     path = _audio(now.here, now.files.get(effect.record))
     if path is None:
         return
-    if effect.in_use:
+    given = now.given.get(effect.record, {path})
+    if effect.in_use and (now.saves.unsaved or path in given):
         now.pending[ntpath.normcase(path)] = path
     else:
         _delete(now, path, now.dates.get(path))
