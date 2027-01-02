@@ -28,6 +28,7 @@ PLACES = (
     "lint/command_scenarios_across_files.py",
     "lint/table_column_with_one_value.py",
     "lint/default_every_call_overrides.py",
+    "lint/fake_refuses_a_call_by_its_position.py",
 )
 LAYOUT = "check_layout.py"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -38,6 +39,7 @@ NAMED = 'TASK = "Planted task"\n'
 FOUR_COPIES = "def test_it():\n    assert X == 1\n" * 4
 WAITS = "subprocess.run([])\n"
 ROWS = "for a, b in ((1, 2), (1, 3)): ...\n"
+OPENS = "opens = [DEFAULT, OSError]\n"
 PLAY = "class Play(Command): ...\n"
 FOUR_PLAYS = "def test_it():\n    run(Play())\n" * 4
 COPIED = (
@@ -101,6 +103,7 @@ FOUND = {
     ],
     "table_column_with_one_value": ["src/b/size_check.py"],
     "default_every_call_overrides": [],
+    "fake_refuses_a_call_by_its_position": ["src/b/size_check.py"],
     "check_layout": [
         f"src/{p}: pytest skips {name}."
         " Name the file *_check.py, or rename the function."
@@ -154,6 +157,7 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         commands,
         columns,
         overrides,
+        refusals,
     ) = (runpy.run_path(str(tmp_path / "tools" / p)) for p in PLACES)
     with pytest.raises(SystemExit):
         runpy.run_path(str(tmp_path / "tools" / LAYOUT))
@@ -197,6 +201,9 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
             p for p in tests if columns["check"](Path(p), ast.parse(ROWS), "")
         ],
         "default_every_call_overrides": overrides["FOUND"],
+        "fake_refuses_a_call_by_its_position": [
+            p for p in tests if refusals["check"](Path(p), ast.parse(OPENS), "")
+        ],
         "check_layout": laid_out,
     } == FOUND
 

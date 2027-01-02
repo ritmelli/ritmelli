@@ -20,8 +20,8 @@ reader_lost = {type = "bool", default = "False"}
 reader_reopens = {type = "int", default = "0"}
 list_read = {type = "bool", default = "False"}
 list_reopens = {type = "int", default = "0"}
-mic_setup_for = {type = "tuple[str, ...]", default = "()"}
-mics_waiting = {type = "tuple[str, ...]", default = "()"}
+mic_setup_for = {type = "tuple[str, ...]", default = "()", unseen = true}
+mics_waiting = {type = "tuple[str, ...]", default = "()", unseen = true}
 silent_checked = {type = "bool", default = "False"}
 silent_warned = {type = "tuple[str, ...]", default = "()"}
 choosing = {type = "str | None", default = "None"}
