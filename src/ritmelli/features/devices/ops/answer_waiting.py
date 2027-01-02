@@ -29,6 +29,13 @@ def answer_waiting(
     effects: list[RunMicSetup] = []
     for name in waiting:
         if is_listed(name, setups):
+            error = state[PlaybackState].error
+            if (
+                error is not None
+                and error.key.startswith("devices.mic_")
+                and error.params["name"] == devices.active_mic
+            ):
+                continue
             warning = message(__name__, "devices.mic_not_ready", name=name)
             state = errored(state, warning)
         elif (pending := pending_setup(name)[0]) not in setups:

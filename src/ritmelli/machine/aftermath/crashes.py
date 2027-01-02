@@ -222,7 +222,7 @@ def crashes(opening: Opening, bookmark: Json, /) -> Json | Retry:
             raise
         return Retry(window.save(), error)
     for logged, process, opens, exception, pid, _ in named:
-        diagnostics.crash(process, None, opens=opens, exception=exception, pid=pid)
+        diagnostics.crash(process, opens=opens, exception=exception, pid=pid)
         last = [logged.record, logged.at]
     if len(named) == len(told) < MOST:
         return _bookmark(newest.record, newest.at)
