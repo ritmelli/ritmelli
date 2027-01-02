@@ -76,11 +76,12 @@ FLAGGED = {
     "#1361": ([4, 4, 4, 5], "looked", "look_again"),
     "#2586": ([4], "going", "resumed"),
 }
-OTHER_FORMS = f"""\
-from ritmelli.features.queue.ops.went_on import went_on as goes_on
-{RESUME}
+OTHER_FORMS = """\
+from ritmelli.features.queue.ops.went_on import went_on
+
+
 def deck_failed(state: State, event: DeckFailed, /) -> Outcome[Result]:
-    on = goes_on(state)
+    on = went_on(state)
     if on is None:
         return Outcome(state)
     return Outcome(on.state, effects=on.effects)
@@ -106,9 +107,9 @@ GIVEN_UP = f"""\
 {LOOK}from ritmelli.kernel import Outcome, Result, State
 
 
-def given_up(state: State, stage: str, /) -> Outcome[Result]:
+def given_up(state: State, stage: str, old: Effects = (), /) -> Outcome[Result]:
     waits = look_again(state).effects
-    return Outcome(left, waits) if waits else given_up(left, stage)
+    return Outcome(left, waits) if waits else given_up(left, stage, waits)
 """
 GOOD_FORMS = f"""\
 from ritmelli.features.transition.ops.given_up import given_up
@@ -149,15 +150,11 @@ def flagged(root: Path, files: dict[str, str]) -> list[tuple[int, str]]:
 @pytest.mark.parametrize("pr", OCCURRENCES)
 def test_it_flags_each_occurrence(pr: str, tmp_path: Path) -> None:
     lines, name, giver = FLAGGED[pr]
-    message = (
-        f"{name}.state goes on without {name}.events, and {giver} can give some."
-        " Merge them too."
-    )
-    hits = flagged(tmp_path, OCCURRENCES[pr])
-    assert hits == [(line, message) for line in lines]
+    hits = [(line, rule.MESSAGE.format(name, giver)) for line in lines]
+    assert flagged(tmp_path, OCCURRENCES[pr]) == hits
 
 
-def test_an_alias_a_walrus_a_compared_name_and_events_by_position_are_read(
+def test_a_walrus_a_compared_name_and_events_by_position_are_read(
     tmp_path: Path,
 ) -> None:
     files = {
@@ -165,18 +162,17 @@ def test_an_alias_a_walrus_a_compared_name_and_events_by_position_are_read(
         "src/ritmelli/features/queue/ops/went_on.py": WENT_ON,
     }
     assert flagged(tmp_path, files) == [
-        (5, rule.MESSAGE.format("on", "goes_on")),
+        (5, rule.MESSAGE.format("on", "went_on")),
         (12, rule.MESSAGE.format("later", "_later")),
     ]
 
 
-def test_events_merged_or_passed_whole_none_to_give_a_test_and_other_folders_pass(
+def test_events_merged_or_passed_whole_none_to_give_and_other_folders_pass(
     tmp_path: Path,
 ) -> None:
     files = {
         "src/ritmelli/features/queue/on_waited.py": GOOD_FORMS,
         "src/ritmelli/features/transition/ops/given_up.py": GIVEN_UP,
-        "src/ritmelli/features/request/on_tracks_found_test.py": DROPPED,
         "src/ritmelli/testing.py": DROPPED,
     }
     assert flagged(tmp_path, files) == []

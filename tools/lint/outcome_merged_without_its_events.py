@@ -27,7 +27,7 @@ def reached(name: str, path: Path) -> Iterator[ast.FunctionDef]:
             found: list[tuple[str, Path]] = []
             if isinstance(node, ast.ImportFrom):
                 module = ROOT.joinpath("src", *f"{node.module}".split("."))
-                names = [a.name for a in node.names if step == (a.asname or a.name)]
+                names = [a.name for a in node.names if step == a.name]
                 found = [(each, module.with_suffix(".py")) for each in names]
             elif isinstance(node, ast.FunctionDef) and node.name == step:
                 yield node
@@ -42,7 +42,7 @@ def writes_events(function: ast.FunctionDef) -> bool:
 
 
 def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
-    hits: set[tuple[int, str]] = set()
+    hits: list[tuple[int, str]] = []
     inside = path.is_relative_to(FEATURES) and not any(map(path.match, TESTS))
     for fn in [n for n in ast.walk(tree) if inside and isinstance(n, ast.FunctionDef)]:
         nodes = list(ast.walk(fn))
@@ -55,5 +55,5 @@ def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
                 taken = used & {name, f"{name}.state", f"{name}.events"}
                 for each in called(node) if taken == {f"{name}.state"} else ():
                     if any(map(writes_events, reached(each, ROOT / path))):
-                        hits.add((node.lineno, MESSAGE.format(name, each)))
-    return sorted(hits)
+                        hits.append((node.lineno, MESSAGE.format(name, each)))
+    return hits

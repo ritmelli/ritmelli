@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from ritmelli.features.autoplay.on_album_track_failed_test import ON_DECK
+from ritmelli.features.autoplay.on_album_track_failed_test import DECK, ON_DECK
 from ritmelli.features.autoplay.on_album_track_found import swap_for_album_track
 from ritmelli.features.autoplay.on_album_track_found_test import (
     ALBUM,
@@ -17,7 +17,7 @@ from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack, Vid
 from ritmelli.features.library.ops.rows_to_keep_test import FULL, LISTED
 from ritmelli.features.library.state import AnalysisAsked, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.state import QueueState
+from ritmelli.features.queue.state import QueueState, SimilarOrderedAfterEnd
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrackFound, FindAlbumTrack, Hit, Similar
@@ -79,7 +79,8 @@ def test_past_the_limit_a_clip_whose_album_track_is_left_out_keeps_its_row(
     assert done.effects == (SaveAlbumTracks(looked_up),)
 
 
-def test_the_transition_is_told_before_the_record_on_the_deck_is_asked() -> None:
-    start = ON_DECK.put(QueueState(items=(VIDEO,))).put(AutoplayState(settled=True))
-    events = (NextChanged(), AnalysisAsked(RECORD))
+def test_the_queue_of_an_ended_deck_is_told_before_its_record_is_asked() -> None:
+    autoplay = AutoplayState(found=(Similar(ASKED.hit, "video"),), settled=True)
+    start = ON_DECK.put(replace(DECK, status="ended")).put(autoplay)
+    events = (NextChanged(), SimilarOrderedAfterEnd(), AnalysisAsked(RECORD))
     assert swap_for_album_track(start, found(COVER)).events == events

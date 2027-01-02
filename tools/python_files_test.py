@@ -69,7 +69,7 @@ PLANTED = {
     "src/b/size_check.py": "from size import size\n\n\ndef test_size():\n    size(2)\n",
     "src/c/one_test.py": COPIED,
     "src/d/two_test.py": COPIED,
-    "src/ritmelli/features/deck/play_check.py": FOUR_PLAYS,
+    "src/ritmelli/features/deck/play_check.py": FOUR_PLAYS + MERGED,
     "src/ritmelli/features/deck/play_test.py": MERGED,
     "src/ritmelli/machine/installed.py": NAMED,
     "src/ritmelli/storage/legacy/folder.py": "",
