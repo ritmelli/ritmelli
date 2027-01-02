@@ -1,3 +1,4 @@
+import { SESSION_OVER } from "./no_reply.js";
 import { NOTICE } from "./pieces/overlay.js";
 import { pressUnderFinger } from "./pieces/press.js";
 import { refract } from "./pieces/refraction.js";
@@ -55,9 +56,13 @@ function show(text, refused, action) {
   }, refused ? REFUSED_MS : action ? ACTION_MS : DONE_MS);
 }
 
-/** @param {Message} error */
+/**
+ * Shows a refusal, but not that of a command that began in a session that is over: the person sent nothing to the
+ * session of now.
+ * @param {Message} error
+ */
 export function notice(error) {
-  show(said(error), true);
+  if (error.key !== SESSION_OVER) show(said(error), true);
 }
 
 /**

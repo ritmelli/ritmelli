@@ -1,5 +1,5 @@
 import pytest
-from ui_mirror_test import ran
+from ui_mirror_test import PAGE, ran
 
 pytestmark = pytest.mark.timeout(20)
 PRESSES = """
@@ -126,3 +126,80 @@ for (role of ["pc", "public"]) {
 """
     )
     assert told == [[24, []], [1, []], [1, []]]
+
+
+def test_what_began_before_a_session_ended_sends_nothing_and_waits_for_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unmarked, marked = "() => null", '() => ({ content: "http://link/" })'
+    monkeypatch.setattr("ui_mirror_test.PAGE", PAGE.replace(unmarked, marked))
+    told = ran(
+        PRESSES
+        + """
+const went = [];
+let [wire, replies] = [];
+globalThis.WebSocket = class {
+  static OPEN = 1;
+  readyState = 1;
+  constructor() { wire = this; }
+  addEventListener(name, fn) { if (name === "message") this.tell = (given) => fn({ data: stringify(given) }); }
+  close() {}
+  send(text) {
+    const { id, name } = JSON.parse(text);
+    const reply = () => this.tell({ type: "reply", id, ok: true });
+    if (went.push(name) === 1) replies = reply;
+    else reply();
+  }
+};
+const ends = (on = wire) => on.tell({ type: "status", is: "no_session" });
+const begins = () => {
+  wire.tell({ type: "status", is: "on" });
+  wire.tell({ type: "state", rev: 5, state: {} });
+  down(two);
+};
+const back = async () => { show(false); show(true); await pass(1); };
+const ways = {
+  async "another session"() { ends(); begins(); },
+  async "one hidden in between"() { ends(); await back(); begins(); },
+  async "one that ended out of view"() { show(false); ends(); await back(); begins(); },
+  async "one that ended on the way back"() { show(false); show(true); ends(); await pass(1); begins(); },
+  async "one whose end comes late"(before) { await back(); begins(); ends(before); },
+  async "a return into view"() { await back(); begins(); },
+  async "a refused pass"() { status = 401; await back(); down(two); },
+};
+await pass(1);
+begins();
+does("keydown", again);
+const early = sends();
+replies();
+say("a key held since another page", await early, went.splice(0));
+for (const [name, happens] of Object.entries(ways)) {
+  const first = [];
+  down(one);
+  sends().then((key) => first.push(key));
+  await happens(wire);
+  await settled();
+  first.push("the reply comes");
+  replies();
+  await settled();
+  up(one);
+  const held = await sends();
+  does("keydown", { ...again, code: "KeyA" });
+  const unseen = await sends();
+  up(two);
+  say(name, first, held, unseen, await sends(), went.splice(0), mirror.outage);
+}
+"""
+    )
+    over, before, comes = "session_over", "send.no_reply", "the reply comes"
+    ended, new = [[over, comes], over], ["done", ["skip", "skip"], None]
+    assert told == [
+        ["a key held since another page", "done", ["skip"]],
+        ["another session", *ended, over, *new],
+        ["one hidden in between", *ended, over, *new],
+        ["one that ended out of view", *ended, before, *new],
+        ["one that ended on the way back", *ended, before, *new],
+        ["one whose end comes late", *ended, over, *new],
+        ["a return into view", [comes, "done"], *[before] * 2, *new],
+        ["a refused pass", *ended, over, before, ["skip"], "not_known"],
+    ]

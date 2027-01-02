@@ -17,12 +17,15 @@ import { answers, open } from "./transport.js";
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
  * - mirror.outage: why the page is not live, null while it is. "link" says that online is false. Only the page link
  *   brings the others: "host_away", the computer that plays the music does not answer; "no_session"; and "not_known",
- *   the link no longer knows who opened the page. The last two also empty the state.
+ *   the link no longer knows who opened the page. The last two also empty the state. On a page with no state, the
+ *   first two last until one comes: the card gives the focus back as it closes, and the page under it shows by then.
  * - mirror.subscribe(fn): fn runs after each change of any of these. It does not run as the view changes the next two,
  *   so read them at the moment of the act, as send does.
  * - mirror.current: false on a page back in view until its first new state, as the one it shows is of before. It stays
  *   true on the page of the pc, which keeps its connection out of view, and on a page with no state yet.
- * - mirror.returns: how many times that first new state came, so what began at another count is of before.
+ * - mirror.returns: how many times that first new state came or a session ended, so what began at another count is of
+ *   before.
+ * - mirror.ended: the count of returns as the last session ended, so what began below it is of a session that is over.
  * - mirror.away: true while a page that has a state is out of view: it lets its connection go, so nothing tells it what
  *   is on the deck. It stays false on the page of the pc, and on a page with no state yet.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
@@ -90,6 +93,7 @@ let online = true;
 let outage = null;
 let current = true;
 let returns = 0;
+let ended = 0;
 /** @type {Readonly<Meter> | null} */
 let meter = null;
 let tries = 0;
@@ -112,6 +116,7 @@ export const mirror = Object.freeze({
   get outage() { return online || outage === "not_known" ? outage : "link"; },
   get current() { return current; },
   get returns() { return returns; },
+  get ended() { return ended; },
   get away() { return document.hidden && !keeps(); },
   get meter() { return meter; },
   /** @param {() => void} fn */
@@ -179,12 +184,19 @@ function lost() {
   tries += 1;
 }
 
+/** Empties the state as a session ends. A press that began in it sends nothing to the next one, nor does its timer. */
+function ends() {
+  [state, rev, meter] = [Object.freeze({}), -1, null];
+  returns += 1;
+  ended = returns;
+}
+
 function refused() {
   clearTimeout(silentTimer);
   silentTimer = 0;
   letGo();
   outage = "not_known";
-  [state, rev, meter] = [Object.freeze({}), -1, null];
+  ends();
   tell();
 }
 
@@ -206,11 +218,25 @@ const page = {
   reached,
   lost,
   refused,
-  /** @param {"on" | "host_away" | "no_session"} is */
+  /**
+   * As a session ends, the card of "host_away" closes before the one of "no_session" opens. So it gives the focus back
+   * to a row of the queue while the row is there, and the queue passes it on.
+   * @param {"on" | "host_away" | "no_session"} is
+   */
   status(is) {
-    outage = is === "on" ? null : is;
-    if (is === "no_session") [state, rev] = [Object.freeze({}), -1];
+    if (is === "no_session") {
+      page.status("on");
+      ends();
+    }
+    if (is !== "on") outage = is;
+    else if (rev >= 0) outage = null;
     reached();
+  },
+  /** A session ended on a connection of before. What began before the state of now, or with none yet, is of it. */
+  over() {
+    if (mirror.away || !current) returns += 1;
+    ended = returns;
+    tell();
   },
   /** @param {{role: Role, commands: readonly (keyof Commands)[], run?: string}} given */
   caps(given) {
@@ -226,6 +252,7 @@ const page = {
     state = Object.freeze(Object.fromEntries(seen));
     if (!current) returns += 1;
     current = true;
+    outage = null;
     tell();
     if (mirror.away) letGo();
   },

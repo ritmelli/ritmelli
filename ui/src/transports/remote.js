@@ -48,10 +48,11 @@ export async function answers() {
  * Opens the connection that writes the mirror, and returns what closes it. The page takes the remote role at once, with
  * the commands of the connection before, so it draws with no link and keeps its controls while it connects again. The
  * connection is lost when it closes, when its first message takes GREETING_MS, and after SILENCE_MS with no other.
- * Once closed it writes nothing more, and gives up a pass still on its way: a browser opens at most six connections to
+ * Once closed it writes no state, and gives up a pass still on its way: a browser opens at most six connections to
  * one address, so six passes asked on a network that died would hold the next one back. Its socket stays for LINGER_MS,
  * and then until each command has its reply: a page just out of view still sends the last volume of a drag, and hears
- * of the song it asked for.
+ * of the song it asked for. It also tells the page that the session ended: one back in view may find the next session
+ * on, and hear of no end.
  * @param {Page} page
  */
 export function open(page) {
@@ -117,6 +118,7 @@ export function open(page) {
   function take(event) {
     const given = frozen(event);
     if (given.type === "reply") answer(given.id, given);
+    if (closed && given.is === "no_session") page.over();
     if (closed) return;
     listen(SILENCE_MS);
     if (given.type === "caps") {

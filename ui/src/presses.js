@@ -3,7 +3,9 @@
  * showed as it began, and what it does can come much later: as the finger lifts, as a held key repeats, from a timer or
  * after a reply. A page back in view shows the state of before until its first new one, so `send` lets a command go
  * only when its press is of now: a press on Pause that began on the old state could start a song that is paused by now.
- * - ofNow(): whether no first new state of a return into view has come since the press that acts now began.
+ * - ofNow(): whether no first new state of a return into view has come, and no session ended, since the press that acts
+ *   now began.
+ * - ofEnded(): whether a session ended since then.
  * - ofPress(fn): fn for a timer or a reply. It runs as a part of the press that asks for it, whatever is pressed
  *   meanwhile.
  * - alone(fn): runs fn as what the page does by itself, which no press before it holds back.
@@ -36,12 +38,12 @@ let lifted = 0;
 let live = false;
 
 /**
- * A press that the page did not see begin, such as a key held since another tab, counts as older than the first return.
+ * A press that the page did not see begin, such as a key held since another tab, counts as older than the last return.
  * What the browser makes of an event of a press, such as the click of a key, comes before any timer: `live` until then.
  * @param {number | string} id
  */
 function goesOn(id) {
-  press = begun.get(id) ?? 0;
+  press = begun.get(id) ?? Math.max(0, mirror.returns - 1);
   last = id;
   live = true;
   setTimeout(() => {
@@ -128,6 +130,10 @@ hear("close", ({ target }) => {
 
 export function ofNow() {
   return press === mirror.returns;
+}
+
+export function ofEnded() {
+  return press < mirror.ended;
 }
 
 /**
