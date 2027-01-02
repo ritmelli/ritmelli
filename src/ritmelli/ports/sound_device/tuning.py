@@ -10,6 +10,11 @@ HEADPHONES_AGAIN_S = Constant(
     "s",
     why="Another program can hold the headphones for hours, and each open is refused.",
 )
+LET_GO_S = Constant(
+    0.15,
+    "s",
+    why="The filter of the old microphone lets go of the voice effect in its next block, and the news that nobody reads waits for a turn of PUMP_HZ.",
+)
 MODEL_THREADS = Constant(
     2, "threads", why="The downbeat model shares the CPU with a game on the same PC."
 )

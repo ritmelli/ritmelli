@@ -10,7 +10,7 @@ import pytest
 from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.mock import meter
-from ritmelli.diagnostics.journal import journal, windows
+from ritmelli.diagnostics.journal import journal
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.ports.sound_device.start_test import until
 from ritmelli.reports import allowlist, compose, listener, post, start
@@ -109,7 +109,8 @@ def test_only_after_a_yes_an_error_opens_a_report_with_what_the_app_knows(
 def test_what_a_person_asks_for_notes_the_last_errors_and_has_no_code_after_a_no(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    now_runs = WrittenBy(BUILT.version, BUILT.commit, windows() or "")
+    monkeypatch.setattr(start, "windows", lambda: None)
+    now_runs = WrittenBy(BUILT.version, BUILT.commit, "")
 
     def noted() -> list[str]:
         return [record["code"] for record, by in gathered().noted if by == now_runs]
