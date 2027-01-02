@@ -2,7 +2,8 @@
   "caught": [
     {"file": "src/ritmelli/features/devices/on_devices_opened_no_headphones_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T09:12:34+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "uv run pytest -n4", "time": "2027-01-02T09:15:44+00:00", "tool": "pytest"},
-    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2027-01-02T09:18:12+00:00", "tool": "python tools/proof/prove.py"}
+    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2027-01-02T09:18:12+00:00", "tool": "python tools/proof/prove.py"},
+    {"file": "src/ritmelli/features/devices/ops/answer_waiting.py", "rule": "reportOptionalMemberAccess", "time": "2027-01-02T09:42:58+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "5bf59ae473f532d0ee0b97d1d016b93b6ae7cad1148db8fa3e4dd6370de52193"
+  "fingerprint": "00e5e3ec1cc822fe1d6b3f8fe81169ab7e175696d837d2ae83ba5dbe990cb802"
 }
