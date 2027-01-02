@@ -5,12 +5,11 @@ import urllib.request
 from collections.abc import Callable, Generator, Iterator, Sequence
 from fnmatch import fnmatchcase
 from itertools import count
-from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
 from xdist.scheduler import EachScheduling
-from xdist.workermanage import WorkerController, parse_tx_spec_config
+from xdist.workermanage import WorkerController
 
 PROGRAMS = (
     "ritmelli.machine.tasks.run",
@@ -30,69 +29,101 @@ OPENS_A_PROCESS = (
     " needs, measured."
 )
 NEIGHBORS = 32
-PLACES: dict[Path, int] = {}
+SEEN: list[str] = []
+NOT_IN_BOTH = (
+    "Only one of two processes found this file, so a test may not have run."
+    " Run pytest again."
+)
+LEFT = "It did not run: its process died, and the next one did not find it."
 
 
 class EachItsPart(EachScheduling):
+    def add_node(self, node: WorkerController) -> None:
+        super().add_node(node)
+        if self.collection_is_completed:
+            self._started.append(node)
+
     def add_node_collection(
         self,
         node: WorkerController,
         collection: Sequence[str],
         group_names: Sequence[str | None] | None = None,
     ) -> None:
-        replaces_one_that_died = self.collection_is_completed
+        for dead, left in self._removed2pending.items():
+            if dead.gateway.spec == node.gateway.spec:
+                names = [self.node2collection[dead][index] for index in left]
+                found = [name for name in names if name in collection]
+                left[:] = map(collection.index, found)
+                self.node2collection[dead] = list(collection)
+                for name in sorted({*names} - {*found}):
+                    fail(self.config, name, LEFT)
         super().add_node_collection(node, collection, group_names)
         self.node2collection[node] = list(collection)
-        if replaces_one_that_died and not self.node2pending[node]:
-            self._started.append(node)
+        if self.node2pending[node]:
+            self._started.remove(node)
         tests = {each for held in self.node2collection.values() for each in held}
         session(self.config).testscollected = len(tests)
+
+    def remove_node(self, node: WorkerController) -> str | None:
+        if not self.collection_is_completed:
+            self.node2collection.pop(node, None)
+        return super().remove_node(node)
 
 
 def session(config: pytest.Config) -> Any:
     return config.pluginmanager.get_plugin("session")
 
 
+def fail(config: pytest.Config, name: str, why: str) -> None:
+    report = pytest.CollectReport(name, "failed", why, [])
+    config.hook.pytest_collectreport(report=report)
+
+
 def pytest_configure(config: pytest.Config) -> None:
     every_file = config.args_source is pytest.Config.ArgsSource.TESTPATHS
-    wants_fewer = config.getoption("lf", False) or config.getoption("maxfail")
-    if config.getoption("dist", "no") == "load" and every_file and not wants_fewer:
-        workers = enumerate(parse_tx_spec_config(config))
+    fewer = any(config.getoption(name, None) for name in ("lf", "stepwise", "maxfail"))
+    load = config.getoption("numprocesses") and config.getoption("dist") == "load"
+    if load and every_file and not fewer:
+        workers = enumerate(config.option.tx)
         config.option.tx = [f"{worker}//part={part}" for part, worker in workers]
         config.option.dist = "each"
 
 
-@pytest.hookimpl(optionalhook=True)
 def pytest_configure_node(node: WorkerController) -> None:
     node.workerinput["part"] = node.gateway.spec.part
 
 
-@pytest.hookimpl(optionalhook=True)
 def pytest_xdist_make_scheduler(
     config: pytest.Config, log: object
 ) -> EachScheduling | None:
     return EachItsPart(config, log) if config.getoption("dist") == "each" else None
 
 
-@pytest.hookimpl(optionalhook=True)
 def pytest_testnodedown(node: WorkerController, error: object | None) -> None:
     if error:
         session(node.config).testsfailed += 1
+        return
+    files: list[str] = node.workeroutput["files"]
+    SEEN[:] = SEEN or files
+    for file in sorted({*SEEN} ^ {*files}):
+        fail(node.config, file, NOT_IN_BOTH)
 
 
 @pytest.hookimpl(wrapper=True)
 def pytest_collect_file(
-    file_path: Path, parent: pytest.Collector
+    parent: pytest.Collector,
 ) -> Generator[None, list[pytest.Collector], list[pytest.Collector]]:
     found = yield
     worker: dict[str, Any] = getattr(parent.config, "workerinput", {})
     if not found or worker.get("part") is None:
         return found
-    block = PLACES.setdefault(file_path, len(PLACES)) // NEIGHBORS
+    block = len(SEEN) // NEIGHBORS
+    SEEN.append(found[0].nodeid)
     return found if block % worker["workercount"] == int(worker["part"]) else []
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    getattr(session.config, "workeroutput", {})["files"] = SEEN
     if exitstatus == pytest.ExitCode.NO_TESTS_COLLECTED:
         session.exitstatus = pytest.ExitCode.OK
 
