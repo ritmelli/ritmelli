@@ -218,11 +218,18 @@ const page = {
   reached,
   lost,
   refused,
-  /** @param {"on" | "host_away" | "no_session"} is */
+  /**
+   * As a session ends, the card of "host_away" closes before the one of "no_session" opens. So it gives the focus back
+   * to a row of the queue while the row is there, and the queue passes it on.
+   * @param {"on" | "host_away" | "no_session"} is
+   */
   status(is) {
+    if (is === "no_session") {
+      page.status("on");
+      ends();
+    }
     if (is !== "on") outage = is;
     else if (rev >= 0) outage = null;
-    if (is === "no_session") ends();
     reached();
   },
   /** A session ended on a connection of before. What began before the state of now, or with none yet, is of it. */

@@ -161,21 +161,18 @@ const back = async () => { show(false); show(true); await pass(1); };
 const ways = {
   async "another session"() { ends(); begins(); },
   async "one hidden in between"() { ends(); await back(); begins(); },
-  async "one that ended out of view"(before) {
-    await back();
-    begins();
-    show(false);
-    ends(before);
-    await back();
-    begins();
-  },
+  async "one that ended out of view"() { show(false); ends(); await back(); begins(); },
   async "one that ended on the way back"() { show(false); show(true); ends(); await pass(1); begins(); },
   async "one whose end comes late"(before) { await back(); begins(); ends(before); },
   async "a return into view"() { await back(); begins(); },
-  async "a refused pass"(before) { status = 401; await back(); ends(before); down(two); },
+  async "a refused pass"() { status = 401; await back(); down(two); },
 };
 await pass(1);
 begins();
+does("keydown", again);
+const early = sends();
+replies();
+say("a key held since another page", await early, went.splice(0));
 for (const [name, happens] of Object.entries(ways)) {
   const first = [];
   down(one);
@@ -197,6 +194,7 @@ for (const [name, happens] of Object.entries(ways)) {
     over, before, comes = "session_over", "send.no_reply", "the reply comes"
     ended, new = [[over, comes], over], ["done", ["skip", "skip"], None]
     assert told == [
+        ["a key held since another page", "done", ["skip"]],
         ["another session", *ended, over, *new],
         ["one hidden in between", *ended, over, *new],
         ["one that ended out of view", *ended, before, *new],
