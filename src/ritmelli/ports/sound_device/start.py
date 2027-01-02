@@ -90,9 +90,10 @@ class FilterInUse:
             time.sleep(LET_GO_S)
         self.target = target
         sound.use(device, target)
-        lost = same and self._answer_lost()
+        alone = isinstance(device, NoMicrophone)
+        lost = same and not alone and self._answer_lost()
         with self._telling:
-            self._closed = isinstance(device, NoMicrophone)
+            self._closed = alone
             if lost and self._rate is not None:
                 self._tell(self._rate)
             self._tell(ReadersChanged(0 if self._closed else self._readers))
