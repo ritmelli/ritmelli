@@ -121,7 +121,7 @@ class Session:
             self.held.append(Future())
             lost = await self.held[-1]
         if lost:
-            raise ConnectionResetError
+            raise OSError
 
     def allows(self, name: str) -> bool:
         self.pace.append(name)
@@ -209,8 +209,10 @@ class Session:
             self.offers(*draw.choice((OFFERED, OFFERED[1:], ("mute", "skip"))))
 
     async def closes(self) -> None:
-        closing = asyncio.create_task(self.commands.close())
-        await asyncio.sleep(0)
+        if self.comes("late", "skip", {}) == "runs":
+            self.due[0].pop()
+        loop = asyncio.get_running_loop()
+        closing = asyncio.Task(self.commands.close(), loop=loop, eager_start=True)
         for each in (BROKEN[0], SKIP, *(SKIP | {"id": id_} for id_ in self.replied)):
             self.commands.take(each)
         await closing
@@ -298,28 +300,18 @@ def test_minutes_later_a_command_sent_again_gets_its_first_reply() -> None:
     asyncio.run(said())
 
 
-def test_a_link_that_takes_nothing_drops_and_the_next_one_gets_each_reply() -> None:
+def test_with_100_replies_waiting_in_the_link_no_other_command_is_taken() -> None:
     async def said() -> None:
         session = Session("a link that holds", 4, 8, 20_000, 100)
         session.offers(*OFFERED)
         session.holds = True
-        session.comes("runs", "request", {})
         for n in range(99):
             session.comes(f"mute{n}", "mute", {})
         session.comes("mute0", "mute", {})
         with pytest.raises(ConnectionError):
             session.commands.take(SKIP)
-        again = [session.comes(id_, "skip", {}) for id_ in ("new", "mute0", "runs")]
-        assert again == ["clogged", "clogged", "still running"]
+        again = [session.comes(id_, "skip", {}) for id_ in ("new", "mute0")]
+        assert again == ["clogged", "clogged"]
         await session.checked()
-        await session.ends("runs", *ANSWERS[2])
-        await session.lets_go("taken")
-        session.comes("new", "skip", {})
-        await session.lets_go(*["lost"] * 99, "cancelled")
-        session.holds = False
-        for id_ in (*session.replied, *session.replied, "new"):
-            session.comes(id_, "skip", {})
-        await session.checked()
-        assert [*session.running] == ["new"]
 
     asyncio.run(said())

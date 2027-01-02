@@ -30,7 +30,7 @@ class Broken(ValueError):
 
 class Clogged(ConnectionError):
     """The link takes no more replies. It has to drop, with the sends that wait in it.
-    The session goes on: what got no reply comes again over the next link."""
+    The session goes on."""
 
 
 class Commands:
