@@ -48,6 +48,7 @@ next_qid = {type = "int", default = "0"}
 seed = {type = "int", default = "0"}
 retrying = {type = "str | None", default = "None"}
 retries = {type = "int", default = "0"}
+failed = {type = "int", default = "0", unseen = true}
 waiting = {type = "Waiting | None", default = "None"}
 
 [type.Entry]
