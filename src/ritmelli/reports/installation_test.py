@@ -1,7 +1,9 @@
 import json
+import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -55,6 +57,22 @@ def test_a_no_leaves_no_code_and_neither_does_a_draw_the_disk_refuses(
     installation.forget()
     assert not installation.may(YES, "3")
     assert (tmp_path / "installation.json").read_bytes() == b""
+
+
+def test_a_forgotten_code_left_the_disk_once_its_file_is_empty_deleted_or_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    emptying, deleting = (os, "truncate"), (Path, "unlink")
+    for refused in ((emptying, deleting), (emptying,), (deleting,), (), ()):
+        installation = Installation(tmp_path)
+        if refused:
+            installation.draw()
+        with monkeypatch.context() as held:
+            for owner, name in refused:
+                held.setattr(owner, name, Mock(side_effect=PermissionError))
+            left = installation.forget()
+        assert installation.id is None
+        assert left == (Installation(tmp_path).id is None) == (len(refused) < 2)
 
 
 def test_a_crooked_file_reads_as_no_code(tmp_path: Path) -> None:

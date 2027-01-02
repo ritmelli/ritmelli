@@ -98,11 +98,16 @@ class Sender:
     def take_back_code(self) -> None:
         """Runs for a no, before its choice is saved. Without the code, the reports that
         carry it can no longer leave. They go from the disk on the next turn of the
-        thread that sends, or at the close. Run late, this finds the code of the next
-        yes, which stays."""
+        thread that sends, or at the close. While another program has the file of the
+        code, this tries again, and then takes those reports instead. Run late, this
+        finds the code of the next yes, which stays."""
         with self._drawing:
             if self._drawn_for.ended < self._choice.ended:
-                self._installation.forget()
+                for _ in range(int(disk.TRIES)):
+                    if self._installation.forget():
+                        return
+                    sleep(disk.STEP)
+                self._spool.clear()
 
     def wake(self) -> None:
         """For a new report or another choice of the person. A wait after a failure

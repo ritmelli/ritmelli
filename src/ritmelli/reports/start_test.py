@@ -148,6 +148,7 @@ def test_what_cannot_be_read_at_the_start_stops_the_sending_and_not_the_taking_b
         with monkeypatch.context() as at_the_start:
             at_the_start.setattr(module, name, Mock(side_effect=error))
             app = App(folder, YES)
+        assert app.sender and run.taking_back == [app.sender.take_back_code]
         assert names(Spool(folder)) == ["own"]
         app.choose(False, True)
         assert until(lambda at=app.code, old=code: at.id not in (None, old))

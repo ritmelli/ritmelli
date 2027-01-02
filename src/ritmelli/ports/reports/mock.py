@@ -26,7 +26,6 @@ EXAMPLE = """{
 ids = count()
 frozen: list[ReportFrozen] = []
 kept: dict[str, ListedReport] = {}
-taken_back: list[TakeBackCode] = []
 
 
 @runs(FreezeReport, rail="general")
@@ -48,8 +47,8 @@ def keep_report(effect: KeepReport, emit: Emit, /) -> None:
 
 
 @runs(TakeBackCode, rail="storage")
-def take_back_code(effect: TakeBackCode, _emit: Emit, /) -> None:
-    taken_back.append(effect)
+def take_back_code(_effect: TakeBackCode, _emit: Emit, /) -> None:
+    pass
 
 
 @runs(ReadReports, rail="general")

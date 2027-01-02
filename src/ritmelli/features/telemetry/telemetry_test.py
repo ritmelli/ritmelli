@@ -7,18 +7,24 @@ from ritmelli.ports.reports.effects import TakeBackCode
 from ritmelli.storage.effects import SaveSettings
 from ritmelli.testing import run, sent
 
+YES, NO = (TelemetryState(choice, "2") for choice in ("on", "off"))
+
 
 @pytest.mark.parametrize(
-    ("command", "saved", "first"),
+    ("before", "command", "saved", "first"),
     [
-        (Telemetry(on=True, text="1"), TelemetryState("on", "1"), ()),
-        (sent(Telemetry), TelemetryState("off", None), (TakeBackCode(),)),
+        (YES, Telemetry(on=True, text="1"), TelemetryState("on", "1"), ()),
+        (NO, sent(Telemetry), TelemetryState("off", None), (TakeBackCode(),)),
+        (TelemetryState(), Telemetry(on=False, text="2"), NO, (TakeBackCode(),)),
     ],
 )
 def test_the_choice_holds_and_is_saved_with_the_version_of_the_text_the_person_read(
-    command: Telemetry, saved: TelemetryState, first: tuple[Effect, ...]
+    before: TelemetryState,
+    command: Telemetry,
+    saved: TelemetryState,
+    first: tuple[Effect, ...],
 ) -> None:
-    assert run(TelemetryState("on", "2"), command) == Outcome(
+    assert run(before, command) == Outcome(
         State().put(saved),
         effects=(
             *first,

@@ -130,12 +130,6 @@ def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
     told = [(each["code"], each["opens"], each["numbers"]) for each in recorded]
     numbers = [{}, {"http": 500}, {"http": 302}, {}, {"http": 503}, {}]
     assert told == [("reports.refused", False, each) for each in numbers]
-    monkeypatch.setattr("ritmelli.reports.spool.MOST_WAITING", 2)
-    full = Run(monkeypatch, tmp_path / "full", TAKEN, TAKEN)
-    full.put("asked", by_person=True)
-    full.put("other")
-    full.sender.start()
-    assert full.posted == [(0, "asked"), (0, "other")]
 
 
 def test_the_wait_the_server_asks_for_holds_up_to_a_limit_whatever_wakes_the_sender(

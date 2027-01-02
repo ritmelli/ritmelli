@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from queue import SimpleQueue
+from time import sleep
 from timeit import timeit
 from unittest.mock import Mock
 
@@ -15,7 +16,7 @@ import pytest
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel import Emit, Role, State
 from ritmelli.kernel.codec import Json
-from ritmelli.kernel.effect import Executor, executors
+from ritmelli.kernel.effect import Executor
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.ports.sound_device.start_test import until
 from ritmelli.reports import sender, start
@@ -27,7 +28,8 @@ from ritmelli.reports.report_test import REPORT
 from ritmelli.reports.sender import Sender
 from ritmelli.reports.sender_test import NO, TAKEN, Run
 from ritmelli.reports.spool import Spool
-from ritmelli.reports.spool_test import names
+from ritmelli.reports.spool_test import names, refuse
+from ritmelli.reports.start_test import REAL
 from ritmelli.storage.effects import SaveSettings
 
 ANOTHER_NO = TelemetryState("off", "3")
@@ -68,11 +70,26 @@ def left(folder: Path) -> tuple[str | None, list[str]]:
     return Installation(folder).id, waiting
 
 
+def occupied(patch: pytest.MonkeyPatch, file: Path, seconds: float) -> None:
+    """Another program has the file. It can never be deleted, and it can be emptied once
+    the sender rested so long between its tries."""
+    truncate, rested = os.truncate, list[float]()
+
+    def truncated(path: Path, size: int) -> None:
+        if sum(rested) < seconds:
+            raise PermissionError
+        truncate(path, size)
+
+    patch.setattr(sender, "sleep", rested.append)
+    patch.setattr(os, "truncate", truncated)
+    refuse(patch, "unlink", file)
+
+
 def test_no_choice_is_saved_with_the_code_of_before_a_no_and_a_close_takes_the_rest(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     saves, all_saved = list[tuple[Json, str | None]](), threading.Event()
-    truncate, real = os.truncate, executors("run", ("ritmelli.ports.reports",))
+    truncate = os.truncate
 
     def save(effect: SaveSettings, _emit: Emit, /) -> None:
         saves.append((effect.value, Installation(tmp_path).id))
@@ -83,8 +100,9 @@ def test_no_choice_is_saved_with_the_code_of_before_a_no_and_a_close_takes_the_r
         all_saved.wait(0.3)
         truncate(path, size)
 
-    found = {**real, SaveSettings: Executor(SaveSettings, "storage", save)}
+    found = {**REAL, SaveSettings: Executor(SaveSettings, "storage", save)}
     keeper = Keeper(registry_with_contract()[0], found, State().put(YES))
+    keeper.subscribe(lambda _: sleep(0.05))
     keeper.start()
     with held(tmp_path, partial(start.start, keeper)) as (app, *_):
         monkeypatch.setattr(os, "truncate", truncated)
@@ -97,15 +115,28 @@ def test_no_choice_is_saved_with_the_code_of_before_a_no_and_a_close_takes_the_r
     assert saves == [(each, None) for each in ("off", "3", "on", "3")]
 
 
-@pytest.mark.parametrize("then", [(), (YES,)])
+def test_a_no_tries_again_to_erase_the_code_and_then_takes_what_carries_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for seconds in (0.5, 2):
+        folder = tmp_path / str(seconds)
+        with held(folder) as (app, saved, _), monkeypatch.context() as taken:
+            code = saved.id
+            occupied(taken, folder / "installation.json", seconds)
+            for each in (NO, YES):
+                app.follow(each)
+            app.take_back_code()
+            assert left(folder) == ((None, WAITING) if seconds < 1 else (code, []))
+
+
 def test_what_left_keeps_its_copy_on_a_full_disk_and_what_a_no_ends_never_leaves(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, then: tuple[TelemetryState, ...]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder, died = tmp_path / "reports", tmp_path / "died"
     full_disk = Mock(side_effect=OSError(28, "No space left on device"))
     with held(folder) as (app, _, let_go):
         waited = (folder / "waiting" / "first.json").read_bytes()
-        for each in (NO, *then):
+        for each in (NO, YES):
             app.follow(each)
         app.take_back_code()
         assert left(folder) == (None, WAITING)
