@@ -166,10 +166,9 @@ def test_with_no_certificates_the_reports_of_the_run_wait_for_the_next_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     Installation(tmp_path).draw(lambda: True)
-    with monkeypatch.context() as broken:
-        broken.setattr(post, "tls", Mock(side_effect=OSError))
-        with app(tmp_path):
-            pass
+    monkeypatch.setattr(post, "tls", Mock(side_effect=(OSError, None)))
+    with app(tmp_path):
+        pass
     assert (opened(tmp_path), arrived()) == (["a.early", "ritmelli-reports"], [])
     Answering.reply = b"HTTP/1.1 200 OK\r\n\r\n"
     with app(tmp_path):

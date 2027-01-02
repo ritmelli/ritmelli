@@ -39,8 +39,8 @@ def ready(
     """Called before the sound, since it reads the certificates. While the usage text
     does not say that the reports go out, and from the source, no yes draws a code, and
     it gives None when there is no folder to take one back from. A folder it cannot look
-    at may have one. The journal already tells a file of the build that cannot be
-    read. What the listener makes with no certificates waits for the next run."""
+    at may have one. A file of the build that fails only in this reading is not told.
+    What the listener makes with no certificates waits for the next run."""
     server: Server | None = None
     built: Build | None = None
     with suppress(OSError, ValueError):
