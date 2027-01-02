@@ -35,7 +35,7 @@ def answer_waiting(
     )
     for name in waiting:
         if is_listed(name, setups):
-            if mic_open_said:
+            if mic_open_said and name != mic_open:
                 continue
             warning = message(__name__, "devices.mic_not_ready", name=name)
             state = errored(state, warning)

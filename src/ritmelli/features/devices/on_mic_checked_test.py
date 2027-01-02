@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.features.devices import on_device_list_waiting_test as waiting
@@ -74,5 +76,18 @@ def test_a_setup_stays_pending_when_another_mic_takes_its_place() -> None:
     told = mic_checked(
         devices_opened(ended.state, opened).state, MicChecked(USB, False)
     )
-    other = mic_setup_ended(told.state, MicSetupEnded(RunMicSetup(HEADSET), "busy"))
-    assert waiting.said(other.state) == ("devices.mic_not_ready", {"name": USB})
+    failed = MicSetupEnded(RunMicSetup(HEADSET), "busy")
+    other = mic_setup_ended(told.state, failed).state
+    assert waiting.said(other) == ("devices.mic_not_ready", {"name": USB})
+    crossed = replace(other[DevicesState], mics_waiting=("Desk",))
+    back = mic_checked(other.put(crossed), MicChecked(USB, False))
+    assert back.effects == (RunMicSetup("Desk"),)
+    assert waiting.said(back.state) == ("devices.mic_not_ready", {"name": USB})
+    desk = devices_opened(back.state, replace(opened, mic="Desk")).state
+    preparing = Message("devices.mic_setup_running", {"name": "Desk"}, "Preparing")
+    running = desk.put(PlaybackState(error=preparing))
+    kept = mic_setup_ended(running, failed).state
+    assert kept[PlaybackState] == running[PlaybackState]
+    headset = devices_opened(other, replace(opened, mic=HEADSET)).state
+    last = mic_checked(headset, MicChecked(HEADSET, False)).state
+    assert waiting.said(last) == ("devices.mic_not_ready", {"name": HEADSET})

@@ -37,6 +37,7 @@ USB = Message(
 )
 CAM = {"name": "Cam", "given": "Usb"}
 NO_BUDS = {"name": "Buds"}
+PHONES = {"name": "Buds", "given": "Phones"}
 BOTH = ("devices.missing_both", {"name": "Cam", "given": "Buds", "used": USB})
 
 
@@ -93,14 +94,21 @@ def test_an_open_with_a_newer_one_on_its_way_brings_no_message_to_the_deck() -> 
     settled = devices_opened(back, BUDS).state
     again = devices_opened(_moved_twice(settled), OPENED).state
     assert w.said(back) == w.said(again) == ("devices.missing_mic", CAM)
-    in_use = _moved_twice(settled)
-    assert w.said(in_use) == ("devices.missing_mic", CAM)
-    assert w.said(devices_failed(in_use, BUSY).state) is None
-    other = in_use.put(w.PREPARING[PlaybackState])
-    kept = devices_failed(other, BUSY).state
-    assert kept[PlaybackState] == other[PlaybackState]
     gone = devices_opened(w.LISTED.put(MISSING), replace(RETRIED, mic="Cam")).state
     away = devices_opened(_moved_twice(gone), OPENED).state
     assert w.said(gone) == w.said(away) == ("devices.missing_headphones_none", NO_BUDS)
+    phones = replace(OPENED, headphones="Phones")
+    given = devices_opened(
+        w.LISTED.put(MISSING), replace(RETRIED, mic="Cam", headphones="Phones")
+    ).state
+    follows = devices_opened(_moved_twice(given), phones).state
+    assert w.said(given) == w.said(follows) == ("devices.missing_headphones", PHONES)
+    for named in settled, missing, gone, given:
+        in_use = _moved_twice(named)
+        assert w.said(in_use) == w.said(named) is not None
+        assert w.said(devices_failed(in_use, BUSY).state) is None
+    other = _moved_twice(given).put(w.PREPARING[PlaybackState])
+    kept = devices_failed(other, BUSY).state
+    assert kept[PlaybackState] == other[PlaybackState]
     here = devices_opened(_moved_twice(gone, "Buds", BUDS.of), BUDS).state
     assert w.said(here) is None
