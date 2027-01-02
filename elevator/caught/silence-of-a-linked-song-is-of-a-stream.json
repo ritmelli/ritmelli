@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/health/origin_fields.py", "rule": "W505", "time": "2027-01-02T09:36:59+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/health/report_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T09:38:35+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "6caf7e8ba174198c4aee5365303ff86eaef9260b58909660b4b5ca93911623d7"
+}
