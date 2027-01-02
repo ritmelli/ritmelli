@@ -269,6 +269,8 @@ def survivors(
     if (output := failure(root, tests)) is not None:
         sys.stderr.buffer.write(output)
         return [shown(f"{path}: the tests the check runs for it fail with no change")]
+    imports = re.compile(rf"(?m)^(from|import) .*\b{Path(path).stem}\b")
+    tests.sort(key=lambda test: not imports.search(test.read_text("utf-8")))
     found: list[str] = []
     for function, parent, field, node in sites(ast.parse(source), "<module>"):
         made = [
