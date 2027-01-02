@@ -108,7 +108,12 @@ dialog.glass-floating button.glass-key, #shutdown .choices button {
 }
 dialog.glass-floating button.glass-key { color: var(--text); transition: background 140ms ease; }
 @media (hover: hover) { dialog.glass-floating button.glass-key:hover { background: rgb(255 255 255 / 20%); color: white; } }
-dialog.glass-floating .close svg { width: 17px; height: 17px; stroke-width: 2; }
+dialog.glass-floating .close svg, #session .close svg { width: 17px; height: 17px; stroke-width: 2; }
+/* An alert has its title over its line. */
+:is(#unsaved, #session) strong { display: block; font-size: 15px; font-weight: 500; line-height: 19px; color: white; }
+:is(#youtube_down, #unsaved, #session) p > span {
+  display: block; margin-top: 1px; font-size: 13.5px; line-height: 17px; color: rgb(247 248 255 / 85%);
+}
 /* The pill of Try again in the alert of the approved prototype, on a download and on a page of results that failed, and
    the keys of the alert of a session. */
 :is(#shelf, #search .more) .retry, #session :is(.mic, .end) {

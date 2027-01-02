@@ -17,7 +17,9 @@ const control = (target) => (target instanceof Element ? target.closest("button,
  * The offer of a session: a dialog that opens by itself with the link of one, and asks whether to join. Only Join
  * accepts, and every other way out declines. The focus starts on the title and goes back to it with each press, so a
  * key typed as the window comes forward, or after a press that did not count, answers nothing. A click of a pointer
- * counts only when its press began on the same control while the dialog asked the same thing.
+ * counts only when its press began on the same control while the dialog asked the same thing. As the dialog closes, the
+ * focus goes back to what had it, but after Join never to a key of the alert of a session, which would now act on the
+ * session just joined: it goes to the search pill.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -56,6 +58,8 @@ export function mount(root, { send, mirror, t }) {
     ask = null;
     answered = id;
     dialog.close();
+    const held = join && document.activeElement?.closest("#session");
+    if (held) /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"))?.focus();
     const reply = await (join ? send("accept_session", { invite, voice, lookup_id: id }) : send("decline_session", { lookup_id: id }));
     if (reply.ok || answered !== id) return;
     answered = null;

@@ -182,12 +182,11 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * dialog. The heights of the dock and of the open queue go to --dock-height and --queue-height, the last also as the
  * queue opens: the notice rises above the dock and the open queue. The height of a notice of one line, its key within
  * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
- * the top. The alert of a session sits first. In a wide window while the text of the hero shows, the one of YouTube
- * down lies over it, where it is measured here, and the hero makes room for it. In a compact window or while that text
- * is hidden, it sits above the hero. So it does in a window up to 780 px high under a second warning or the alert of a
- * session: over the hero, the open queue would cover its keys.
- * The lowest bottom of the two in the column, where they lie before the column scrolls, goes to --alert-bottom, for
- * the room the open queue leaves under them too. The height by which the hero, measured with nothing
+ * the top. The alert of a session sits above the one of YouTube down. In a wide window while the text of the hero
+ * shows, the one of YouTube down lies over it, where it is measured here, and the hero makes room for it. In a compact
+ * window or while that text is hidden, it sits above the hero. So it does in a window up to 780 px high under a second
+ * warning or the alert of a session: over the hero, the open queue would cover its keys.
+ * The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
  * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
  * height, with the error of the deck whole, passes the side of the cover going out, all the covers can give up, the
@@ -219,8 +218,8 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * records sat in the shelf are noted as the state changes, before the pieces draw it, since the change can shorten the
  * column and clamp its scroll first, and show or hide the title row of the shelf. Any other measure starts from where
  * they show now, which the anchoring has kept already, so it puts back only what it moves itself and adds nothing to
- * the anchoring. Then the measure writes --alert-bottom, the lowest bottom of the warning and the two alerts, so the
- * open queue leaves the same room under each.
+ * the anchoring. Then the measure writes --alert-bottom, the lowest bottom of the warning and the two alerts where they
+ * lie before the column scrolls, so the open queue leaves the same room under each.
  * The alert of changes not saved lies over the dock, counts in its height, and stays live under the open search.
  * @param {HTMLElement} root
  * @param {Tools} tools

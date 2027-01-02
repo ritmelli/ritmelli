@@ -4,6 +4,7 @@ import { apart } from "../apart.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
 import { moved } from "../second_press.js";
+import { seen } from "../seen.js";
 import { guardTaps } from "../taps.js";
 
 /** @import { SessionCurrent } from "../../contract.js" */
@@ -17,10 +18,10 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * voice gets there, since with no microphone sent the voice still goes in the call, with the music; the phone says only
  * that, in a shorter text. For a role that may send session_voice, a key sends the microphone where this version can,
  * and stops it as long as it goes. A session that ended by itself leaves the reason, for the roles that see it, until
- * the person closes it or the state drops it. A click or a tap leaves the focus where it was: on the key of the
- * microphone, an Enter typed after Join in the offer of another session would send it there. When the alert hides with
- * the focus that a Tab gave it, the focus goes to the search pill of the desk. What sits under the alert moves as it
- * comes and goes, so the second tap of a finger does nothing then, and a tap that began elsewhere presses no key of it.
+ * the person closes it or the state drops it. A click or a tap leaves the focus where it was. When the key that a Tab
+ * gave the focus leaves, the focus goes to the key in its place, or with the alert gone to the search pill of the desk.
+ * End and the close button move what sits under the alert, so the second tap of a finger on them does nothing, and a
+ * tap that began elsewhere before the alert came presses no key of it.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -52,14 +53,13 @@ export function mount(root, { send, mirror, t }) {
   function draw() {
     const { current, ended, voice_ready: ready } = mirror.state.session ?? {};
     if (!ended) closed = false;
-    const held = root.contains(document.activeElement);
-    const hidden = !current && (!ended || closed);
-    if (root.hidden !== hidden) moved();
-    root.hidden = hidden;
-    if (held && hidden) /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"))?.focus();
+    const held = root.contains(document.activeElement) ? document.activeElement : null;
+    root.hidden = !current && (!ended || closed);
     mic.hidden = !current || !mirror.caps.includes("session_voice") || !(ready || current.voice);
     end.hidden = !current;
     close.hidden = Boolean(current);
+    const next = root.hidden ? document.querySelector("#search .pill") : current ? end : close;
+    if (held && !seen(held)) /** @type {HTMLElement | null} */ (next)?.focus();
     if (current) {
       write(title, t("session.title", { place: apart(current.place) }));
       write(line, going(current));
@@ -72,8 +72,12 @@ export function mount(root, { send, mirror, t }) {
 
   root.addEventListener("mousedown", (event) => event.preventDefault());
   mic.addEventListener("click", () => told(send("session_voice", { on: !mirror.state.session?.current?.voice })));
-  end.addEventListener("click", () => told(send("end_session", {})));
+  end.addEventListener("click", () => {
+    moved();
+    told(send("end_session", {}));
+  });
   close.addEventListener("click", () => {
+    moved();
     closed = true;
     draw();
   });

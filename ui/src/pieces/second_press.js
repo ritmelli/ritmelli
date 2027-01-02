@@ -7,13 +7,13 @@ const NEAR_FINGER_PX = 20;
 
 /** @type {PointerEvent | null} */
 let last = null;
-/** Whether the page moved, as `turns` counts, in the run of quick presses on one spot that the last press goes on. */
+/** Whether `turns` went up in the run of quick presses on one spot that the last press goes on. */
 let stray = false;
 /** Whether the last press does nothing. */
 let lost = false;
 /**
- * How many times a dialog opened or closed, or an alert that moves the page came or left: by now, by the last press,
- * and by when the last key went down.
+ * How many times a dialog opened or closed, or a press took an alert away: by now, by the last press, and by when the
+ * last key went down.
  */
 let turns = 0;
 let atPress = 0;
@@ -38,7 +38,7 @@ let under = [];
  */
 let kept = null;
 
-/** Counts an alert that comes or leaves, and with it moves what sits under a finger. */
+/** Counts a press that takes an alert away, and with it moves what sits under the finger. */
 export function moved() {
   turns += 1;
 }
@@ -116,12 +116,12 @@ addEventListener("beforetoggle", ({ target, newState }) => {
 }, true);
 
 new MutationObserver((changes) => {
-  if (changes.some(({ target }) => target instanceof HTMLDialogElement)) moved();
+  if (changes.some(({ target }) => target instanceof HTMLDialogElement)) turns += 1;
 }).observe(document, { subtree: true, attributeFilter: ["open"] });
 /**
  * A press is lost when it goes on a run of quick presses on one spot, of any pointer, in which a dialog opened or
- * closed, or an alert moved the page: the person aimed it at what the spot showed before. The browser counts no presses
- * of a finger in time, so the run goes by the time and the distance here.
+ * closed, or a press took an alert away: the person aimed it at what the spot showed before. The browser counts no
+ * presses of a finger in time, so the run goes by the time and the distance here.
  */
 addEventListener("pointerdown", (event) => {
   stray = goesOn(event) && (stray || atPress !== turns);
@@ -154,7 +154,8 @@ for (const name of ["pointerup", "pointercancel"]) addEventListener(name, () => 
 }, true);
 addEventListener("mousedown", check, true);
 addEventListener("click", check, true);
-// The repeats of a held key act on what had the focus as it went down, not on what a dialog or an alert gives it then.
+// The repeats of a held key act on what had the focus as it went down, not on what a dialog that opens or closes, or
+// an alert that leaves, gives it.
 addEventListener("keydown", (event) => {
   if (!event.repeat) atKey = turns;
   else if (atKey !== turns) stop(event);
