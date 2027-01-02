@@ -8,7 +8,7 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
-from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
+from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import (
@@ -101,7 +101,10 @@ def test_a_song_that_fits_the_tempo_goes_first_once_the_one_looked_up_fails() ->
     on_air = PlaybackState(replace(ONE, tempo=Tempo(120.0, 120.0)), "playing")
     autoplay = AutoplayState(found=(Similar(hit, "video"),), analyzed=fits)
     state = _finding(SIMILAR).put(on_air).put(autoplay)
-    asked = (NextChanged(), AlbumTracksAsked((FindAlbumTrack(hit, "video"),)))
+    lookup = replace(LOOKUP, ref=AFTER.ref, similar=True, on_air=ONE.ref)
+    asked = AlbumTracksAsked((FindAlbumTrack(hit, "video"),))
     left = resolve_failed(state, OFFLINE)
     assert left.state[QueueState].items == (AFTER, SIMILAR)
-    assert (left.effects, left.events) == ((), asked)
+    finding = TransitionState(stage="finding", qid=AFTER.qid, burst="asked")
+    assert left.state[TransitionState] == finding
+    assert (left.effects, left.events) == ((lookup,), (asked,))
