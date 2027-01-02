@@ -1,6 +1,6 @@
 /* From 700 px wide, two panes as tall as the window, where the queue scrolls alone. Below, one column, and the page
-   scrolls. Whoever serves the page may set --inset-top and the other three to the room to keep clear at each side;
-   without them, the page keeps clear of the notch and the home bar. */
+   scrolls. A small window holds the player alone. Whoever serves the page may set --inset-top and the other three to the
+   room to keep clear at each side; without them, the page keeps clear of the notch and the home bar. */
 [data-role="remote"] {
   --home-bar: var(--inset-bottom, env(safe-area-inset-bottom));
   --top: max(16px, var(--inset-top, env(safe-area-inset-top)));
@@ -12,8 +12,9 @@
   display: grid; grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); column-gap: 16px; height: 100dvh;
   padding: var(--top) var(--right) var(--bottom) var(--left); scrollbar-color: rgb(255 255 255 / 14%) transparent;
 }
-/* A notice lies over the cover, so it covers no key of a page that is not scrolled. Over a key of one that is, it keeps
-   the press, as layouts/remote.js has it take the click: no mouse or finger presses a key that nobody sees. */
+/* A notice lies over the cover, so it covers no key of a page that is not scrolled, unless the window has no room for
+   both. Over a key it keeps the press, as layouts/remote.js has it take the click: no mouse or finger presses a key that
+   nobody sees. */
 #notice { inset: var(--top) 50% auto var(--left); }
 /* A control that the keyboard reaches stops below a notice, and not behind it. The room is four lines of its text, which
    a title of 100 characters takes on a page 320px wide, its paddings and its borders. A press does not get this room:
@@ -46,10 +47,11 @@
   #pane-player { height: calc(100dvh - var(--top) - var(--home-bar)); margin-bottom: 16px; }
   #pane-queue > #queue { overflow-y: visible; }
 }
-/* A small window holds the player alone, in all the room between the margins and up to the 460px of above less the
-   volume, and the name small-player makes it give up what does not fit. The pane clips nothing, so the focus ring of the
-   transport, at its edge here, shows whole. The keyboard may leave the page of a phone this low, and the field would go
-   away under the person who types in it: so on a touch screen only a window narrower than any phone is small. */
+/* A small window holds the player alone, in all the room between the margins and up to 414px tall, the sum of above
+   without the volume, and the name small-player makes it give up what does not fit. The pane clips nothing, so the
+   focus ring of the transport, at its edge here, shows whole. The keyboard may leave the page of a phone this low, and
+   the field would go away under the person who types in it: so on a touch screen only a window narrower than any phone
+   is small. */
 @media (max-height: 259.98px) and (not (pointer: coarse)), (max-width: 279.98px) {
   #mix, #pane-queue { display: none; }
   #pane-player {
