@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/features/library/on_downloaded_deck_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T18:13:14+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "93a44293614a68ed1ec76d50bc226d1c1a02885eeb383f1cffb3e60695958ece"
+  "fingerprint": "73d7aaf24c601ad9f0a2c1bab0202c86733f681e63d6516d4119bd69e1354adb"
 }
