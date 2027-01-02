@@ -90,9 +90,9 @@ On Windows, some tests load DLLs that have to be built first: "Set up and run th
 gives the two builds.
 
 On a branch, after the last change, run `uv run python tools/check.py` from the root of the clone. It runs each step of
-`.github/workflows/check.yml` that is one `uv` line. When all of them pass, it writes `elevator/caught/<branch>.json`,
-with each `/` of the branch as `-`. Commit that file with the PR: the Caught step of the Budget check fails when the
-PR lacks it, or when a file of the PR changed after that run.
+`.github/workflows/check.yml` that is one `uv` line. When all of them pass and no file changed meanwhile, it writes
+`elevator/caught/<branch>.json`, with each `/` of the branch as `-`. Commit that file with the PR: the Caught step of
+the Budget check fails when the PR lacks it, or when a file of the PR changed after that run.
 
 The title is `feat(features): <what the command does now>` or `fix(features): <what is true after the fix>`, with
 `audio,features` as the scope when `audio/` changes too: lower case after `: `, no period, at most 100 characters.

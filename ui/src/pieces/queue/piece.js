@@ -372,7 +372,6 @@ export function mount(root, { send, mirror, t }) {
     handle.addEventListener("pointercancel", dropped, { signal: done.signal });
   });
   clear.addEventListener("click", () => {
-    asked.returnValue = "";
     openModal(asked, () => (upHead.hidden ? autoplay : clear));
   });
   asked.addEventListener("close", () => {
