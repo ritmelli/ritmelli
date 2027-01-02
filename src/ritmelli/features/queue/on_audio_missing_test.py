@@ -7,6 +7,7 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_audio_missing import audio_missing
 from ritmelli.features.queue.on_deck_failed import deck_failed
 from ritmelli.features.queue.on_deck_failed_test import FORBIDDEN, STOPPED
+from ritmelli.features.queue.on_position_read_test import ONE
 from ritmelli.features.queue.ops.advance_test import Q1
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import DeckChanged
@@ -19,7 +20,6 @@ TWO = Record("R2", "Two", 180.0, "AbcdefghijK", None, None, "2026-01-01")
 LINKED = replace(TWO, youtube_id="two.mp3~ea8baab0")
 URL = "https://example.com/two.mp3"
 LINK = f"youtube:{URL}"
-ONE = Track("mock:one", "One")
 BROUGHT = Download(LINK, "download", "", "done", 1.0, None, "R2", False, 0.0)
 
 

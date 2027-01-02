@@ -2,7 +2,8 @@
   "caught": [
     {"file": "src/ritmelli/features/queue/on_audio_missing.py", "rule": "uv run ruff format --check", "time": "2027-01-02T07:39:41+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/features/queue/on_audio_missing.py", "rule": "reportReturnType", "time": "2027-01-02T07:40:39+00:00", "tool": "pyright"},
-    {"file": "", "rule": "uv run lint-imports", "time": "2027-01-02T07:40:39+00:00", "tool": "lint-imports"}
+    {"file": "", "rule": "uv run lint-imports", "time": "2027-01-02T07:40:39+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/features/queue/ops/no_audio.py", "rule": "W505", "time": "2027-01-02T09:05:47+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "fcd6f9bfe3f9bae8964d88b5c1bbfb436bb84e7d633753f2c67e9370199ea3ff"
+  "fingerprint": "8242b6c4bf60599b3aeb0fc407ea377c1415214e59907099b2888aba3c438eac"
 }

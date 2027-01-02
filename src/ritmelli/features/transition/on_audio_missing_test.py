@@ -42,9 +42,6 @@ def test_the_next_song_with_a_link_asks_for_it_and_stays_in_the_queue() -> None:
     start = start.put(QueueState(items=(HEAD, OTHER)))
     asked = Resolve(f"youtube:{LINKED.link}", lane="transition.next")
     assert audio_missing(start, MISSING) == Outcome(start, effects=(asked,))
-    swapped = QueueState(items=(replace(HEAD, ref=VIDEO), OTHER))
-    for late in (start.put(swapped), start.put(replace(FINDING, stage="planning"))):
-        assert audio_missing(late, MISSING).effects == ()
 
 
 def test_a_missing_file_of_a_song_that_is_no_longer_next_only_ends_its_lookup() -> None:

@@ -25,7 +25,8 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     source, _, video = hit.ref.partition(":")
     youtube_id = video if source == "youtube" else None
     target = event.of.ref.partition(":")[2]
-    link = target if "://" in target and not VIDEO.fullmatch(video) else None
+    by_link = "://" in target and not event.of.endless
+    link = target if by_link and not VIDEO.fullmatch(video) else None
     new = Record(
         video,
         hit.title,

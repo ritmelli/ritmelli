@@ -2,12 +2,12 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.library.on_analysis_failed_test import AGAIN
 from ritmelli.features.library.on_audio_missing import audio_missing
 from ritmelli.features.library.on_resolved import resolved
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.kernel import Effect, Outcome, State
 from ritmelli.ports.analysis.effects import AnalyzeTrack
-from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Resolve, Resolved
 from ritmelli.storage.effects import AudioMissing, DeleteAudio, FindAudio
 
@@ -19,7 +19,7 @@ MISSING = AudioMissing(FindAudio("r1", lane="library.analyze"))
 @pytest.mark.parametrize(
     ("shelf", "effect"),
     [
-        ((ONE,), Wait(600.0, lane="library.failed:r1")),
+        ((ONE,), AGAIN),
         ((), DeleteAudio("r1", in_use=False)),
     ],
 )
@@ -49,6 +49,5 @@ def test_a_missing_file_with_a_link_is_measured_by_the_stream_of_that_song() -> 
     same = resolved(start, Resolved(resolve, "https://s", "r1"))
     assert same == Outcome(start, effects=(analyze,))
     failed = State().put(LibraryState((linked,), analyzed=("r1",)))
-    again = Wait(600.0, lane="library.failed:r1")
     other = resolved(start, Resolved(resolve, "https://s", "other"))
-    assert other == Outcome(failed, effects=(again,))
+    assert other == Outcome(failed, effects=(AGAIN,))

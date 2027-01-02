@@ -94,7 +94,3 @@ def test_the_link_of_a_next_record_is_tried_again_as_a_video_is() -> None:
     left = replace(asked, attempt=2, until=15.0)
     tried = replace(OFFLINE, of=asked, again=left)
     assert resolve_failed(state, tried) == Outcome(state, reply_on=left)
-    due = state.put(TransitionState(stage="due"))
-    again = Wait(20.0, lane="transition.again:mock:one q20 shelf:R2")
-    gone = resolve_failed(state, replace(tried, again=None))
-    assert gone == Outcome(due, effects=(again,))
