@@ -163,3 +163,4 @@ addEventListener("keydown", (event) => {
   if (!event.repeat) atKey.set(event.code, turns);
   else if ((atKey.get(event.code) ?? turns) !== turns) stop(event);
 }, true);
+addEventListener("keyup", ({ code }) => atKey.delete(code), true);

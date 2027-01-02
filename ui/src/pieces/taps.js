@@ -12,21 +12,21 @@ export function control(target) {
 /**
  * Stops the click of a tap that began on a different item or control of `root`, as a list can move before release. Match
  * by the item, which `attribute` names, and by action, the first class of the control, so a redraw of the same item keeps
- * its tap. With no `attribute`, as in a dialog, whose controls stay the same, match by the control itself. WebKit reports a
- * tap as a mouse click, so remember which pointer lifted; a mouse can click before pointerup while another of its buttons
- * is down.
+ * its tap. A dialog draws only its items again, and two of its other keys can share that class, so each of those goes by
+ * itself. WebKit reports a tap as a mouse click, so remember which pointer lifted; a mouse can click before pointerup
+ * while another of its buttons is down.
  * A real mouse needs no check where each item has buttons of its own, as its click needs the same one at both ends. With
  * `mouse` its press is checked too, for buttons that stay in place and take another item.
  * @param {HTMLElement} root
- * @param {string} [attribute]
+ * @param {string} attribute
  * @param {boolean} [mouse]
  */
 export function guardTaps(root, attribute, mouse = false) {
   /** @param {EventTarget | null} target */
   const named = (target) => {
     const [at, button] = [target instanceof Element ? target : null, control(target)];
-    if (!attribute) return { item: null, button };
-    return { item: at?.closest(`[${attribute}]`)?.getAttribute(attribute), button: button?.classList[0] };
+    const item = at?.closest(`[${attribute}]`)?.getAttribute(attribute);
+    return { item, button: item || !(root instanceof HTMLDialogElement) ? button?.classList[0] : button };
   };
   /** @type {Map<number, {event: PointerEvent, on: ReturnType<typeof named>}>} */
   const taps = new Map();

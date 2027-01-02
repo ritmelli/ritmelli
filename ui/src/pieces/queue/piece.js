@@ -200,6 +200,8 @@ export function mount(root, { send, mirror, t }) {
   const entries = () => [...list.querySelectorAll("li[data-qid]")];
   let last = "";
   let dragging = false;
+  /** The entry that the person moved, which the next draw follows to its place. No other draw scrolls the list. */
+  let carried = "";
   let rows = /** @type {ReturnType<typeof row>[]} */ ([]);
   let press = new PointerEvent("pointerdown");
   let before = press;
@@ -255,12 +257,12 @@ export function mount(root, { send, mirror, t }) {
     showSimilarHead();
     // With the focus in the list, the browser scrolls it as its rows leave.
     box.scrollTop = scrollTop;
+    const followed = carried;
+    carried = "";
     if (!held) return;
     const now = entries();
-    const same = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`);
-    const back = same ?? now[Math.min(at, now.length - 1)];
-    // The list follows a row that moved. The one in the place of a row that left stays under the pointer.
-    const how = { preventScroll: !same };
+    const back = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`) ?? now[Math.min(at, now.length - 1)];
+    const how = { preventScroll: back?.getAttribute("data-qid") !== followed };
     back?.querySelector("button")?.focus(how);
     const again = back?.querySelector(control) ?? back?.querySelector("button")
       ?? (autoplayLabel.hidden ? Object.assign(heading, { tabIndex: -1 }) : autoplay);
@@ -283,7 +285,8 @@ export function mount(root, { send, mirror, t }) {
     return at.pointerType !== "touch" || (near(at.clientX - left - width / 2) && near(at.clientY - top - height / 2));
   };
   const move = async (/** @type {HTMLElement} */ li, /** @type {number} */ to) => {
-    if (!(await told(send("move", { qid: String(li.dataset.qid), to })))) redraw();
+    carried = String(li.dataset.qid);
+    if (!(await told(send("move", { qid: carried, to })))) redraw();
   };
 
   guardTaps(root, "data-qid");

@@ -4,8 +4,8 @@ const RESUME_PAST_SECONDS = 5;
 const RESUME_LEFT_SECONDS = 10;
 
 /**
- * Whether a record stopped far enough from its start, and from its end when its length is known, to go on from there, as
- * v0.7.0 offered it.
+ * Whether a record stopped far enough from its start, and from its end when its length is known, to go on from there. The
+ * limits are those of the Continue listening row of v0.7.0, which left out a record of unknown length.
  * @param {LibraryRecord} record
  */
 export function canResume({ last_position: at, duration }) {

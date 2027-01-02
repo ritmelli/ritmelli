@@ -159,7 +159,7 @@ function watch(dialog) {
     const control = typeof from === "function" ? from() : from;
     if (at === document.body || dialog.contains(at)) control?.focus();
   });
-  guardTaps(dialog);
+  guardTaps(dialog, "data-id");
   /** @param {Opener} opener */
   const open = (opener) => {
     from = opener;
