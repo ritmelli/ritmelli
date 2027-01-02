@@ -22,7 +22,9 @@ from ritmelli.ports.sound_device.effects import (
     OpenDevices,
 )
 
-LISTED = replace(EMPTY, list_reopens=1, mics_waiting=("Usb",), **asdict(HEADSET))
+LISTED = replace(
+    EMPTY, list_reopens=1, reader_lost=True, mics_waiting=("Usb",), **asdict(HEADSET)
+)
 MIC_OPEN = replace(LISTED, active_mic="Mic")
 ALONE = OpenDevices("default", None)
 NO_PARAMS = dict[str, object]()
@@ -39,6 +41,7 @@ def test_when_the_default_headphones_refuse_the_mic_opens_alone_and_the_deck_say
     closed = refused.state[DevicesState]
     assert (closed.active_mic, closed.mics_waiting[0]) == (None, OPENING)
     opened = devices_opened(refused.state, DevicesOpened(ALONE, "Mic", None))
+    assert opened.state[DevicesState].reader_lost
     assert w.said(opened.state) == HEADPHONES_REFUSED
     assert opened.effects == (ENDED.of,)
     again = waited(opened.state, ENDED)

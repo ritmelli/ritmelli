@@ -65,7 +65,8 @@ def _headphones_again(state: State, /) -> tuple[Effect, ...]:
 def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     devices, asked = state[DevicesState], event.of
     opened = replace(devices, active_mic=event.mic, active_headphones=event.headphones)
-    if asked.lane not in ("devices.reader_reopen", "devices.retry"):
+    refused = asked.headphones is None and headphones_unopened(state.put(opened))
+    if not refused and asked.lane not in ("devices.reader_reopen", "devices.retry"):
         opened = replace(opened, reader_lost=False, reader_reopens=0)
     mic, headphones = asked.mic, asked.headphones or ""
     if asked.lane == "devices.choose_mic":
@@ -75,10 +76,12 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     elif asked.lane != "devices.choose":
         opened = track_open(opened, asked)
         earlier = superseded(opened, asked)
-        after = state.put(opened)
-        refused = asked.headphones is None and headphones_unopened(after)
         told = warned(
-            after, event.mic, event.headphones, earlier=earlier, refused=refused
+            state.put(opened),
+            event.mic,
+            event.headphones,
+            earlier=earlier,
+            refused=refused,
         )
         reader_turn = asked.lane == "devices.reader_reopen"
         return Outcome(told, () if reader_turn else _headphones_again(told))

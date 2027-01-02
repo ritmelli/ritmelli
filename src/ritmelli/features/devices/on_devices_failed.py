@@ -40,6 +40,10 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
         devices = failed[DevicesState]
         retry = devices.reader_lost and devices.reader_reopens < READER_REOPENS
         return answer_waiting(failed, finished=not retry)
+    mic_alone = unopened(state).state
+    if _mic_opens_alone(mic_alone, event.of):
+        asked = mic_alone.put(track_open(mic_alone[DevicesState]))
+        return Outcome(asked, effects=(OpenDevices(event.of.mic, None),))
     devices = replace(state[DevicesState], reader_lost=False, reader_reopens=0)
     if devices.choosing is not None and event.of.lane == devices.choosing:
         devices = replace(track_open(devices), choosing=None, list_reopens=0)
@@ -49,9 +53,6 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
             refused = Rejected("devices.not_opened", detail=event.reason)
             back = () if devices.choosing else (wanted(state),)
             return Outcome(closed.state, effects=back, rejected=refused)
-        case _ if _mic_opens_alone(closed.state, event.of):
-            asked = closed.state.put(track_open(closed.state[DevicesState]))
-            return Outcome(asked, effects=(OpenDevices(event.of.mic, None),))
         case _:
             if superseded(devices, event.of):
                 told = _without_the_devices_in_use(closed.state)
