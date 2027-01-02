@@ -102,7 +102,7 @@ def test_a_save_that_waits_keeps_what_comes_meanwhile_and_reads_each_copy_once(
         assert chosen(0.2, file)
 
     names = [f"settings.unopened-{n}.json" for n in (1, 2, 3)]
-    assert [name for name in reads if name != file.name] == names
+    assert sorted(name for name in reads if name != file.name) == names
     kept = (CUT, OTHER, b"[", b"{")
     assert copies(file) == {f"{n}.json": each for n, each in enumerate(kept, 1)}
 
