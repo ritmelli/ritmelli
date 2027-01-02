@@ -21,12 +21,14 @@ CREATE_SUSPENDED = 0x4
 NATIVE = 0xC0000000
 RAISED = 70
 EXIT_S = 1.0
-VOICE_CHANGER = "voice_changer"
+OUTLIVES_THE_APP: dict[str, LiteralString] = {
+    "--voice-changer": "voice_changer",
+    "--session": "session",
+}
 PROCESS_OF: dict[str, LiteralString] = {
     "--source": "source",
     "--analyze": "analysis",
-    "--voice-changer": VOICE_CHANGER,
-    "--session": "session",
+    **OUTLIVES_THE_APP,
 }
 Cause = Literal["app", "late", "frozen", "gone"]
 
@@ -69,6 +71,11 @@ def broke(code: int) -> bool:
     Linux gives as a negative number, or RAISED, the code kept for an error that none of
     its code caught."""
     return code < 0 or code >= NATIVE or code == RAISED
+
+
+def broke_by_itself(code: int, limit: dict[str, float]) -> bool:
+    """Whether a child broke and no time limit ended it, which is worth a report."""
+    return broke(code) and not limit
 
 
 class Child:
@@ -144,8 +151,9 @@ def _open(
 def _open_with_programs(
     argv: Sequence[str], priority: int, alone: bool
 ) -> tuple[subprocess.Popen[bytes], Child]:
-    """The voice changer is alone: it runs no program and gets no job, so with the app
-    gone it gives the microphone its voice back before it ends. No other child stays
+    """A child of OUTLIVES_THE_APP is alone: it runs no program and gets no job, so with
+    the app gone it settles before it ends. The voice changer gives the microphone its
+    voice back, and a session tells the relay that the app left. No other child stays
     suspended: one that does not get to run is ended, and its open fails."""
     flags = priority if alone else priority | CREATE_SUSPENDED
     process = _open(argv, subprocess.PIPE, flags, group=0)
@@ -182,7 +190,7 @@ def _tell_end(
     fault = dump.fault(code)
     diagnostics.child(
         process,
-        opens=broke(code) and not limit and fault is None,
+        opens=broke_by_itself(code, limit) and fault is None,
         seconds=seconds,
         exit=code,
         pid=child.pid,
@@ -203,7 +211,8 @@ def _listen(
     name: LiteralString | None = next(
         (PROCESS_OF[arg] for arg in argv if arg in PROCESS_OF), None
     )
-    process, child = _open_with_programs(argv, priority, name == VOICE_CHANGER)
+    alone = name in OUTLIVES_THE_APP.values()
+    process, child = _open_with_programs(argv, priority, alone)
     dump = Dump()
     errors = cast(IO[bytes], process.stderr)
 

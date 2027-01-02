@@ -16,4 +16,18 @@ role = "phone"
 command = "previous"
 args = {}
 reply = {ok = true, data = {did = "previous"}}
-state = {"queue.items" = [{qid = "q0", ref = "mock:two", similar = true, seed_title = "One"}]}
+state = {"queue.items" = [{qid = "q0", ref = "mock:two", similar = true, pinned = true, seed_title = "One"}]}
+
+[[step]]
+role = "phone"
+command = "enqueue"
+args = {youtube_id = "abcdefghijk", title = "Added"}
+reply = {ok = true, data = {position = 2, playing = false}}
+state = {"queue.items" = [{qid = "q0"}, {title = "Added"}]}
+
+[[step]]
+role = "phone"
+command = "play_now"
+args = {youtube_id = "zyxwvutsrqp", title = "Chosen"}
+reply = {ok = true}
+state = {"playback.track" = {title = "Chosen"}, "queue.items" = [{qid = "q0", similar = true}, {title = "Added"}, {seed_title = "Chosen"}, {seed_title = "Chosen"}, {seed_title = "Chosen"}, {seed_title = "Chosen"}]}

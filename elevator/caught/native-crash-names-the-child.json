@@ -1,0 +1,16 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/machine/aftermath/crashes_test.py", "rule": "uv run ruff format --check", "time": "2026-12-30T15:03:02+00:00", "tool": "ruff format"},
+    {"file": "", "rule": "Windows", "time": "2026-12-30T15:04:18+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/machine/aftermath/crashed_child_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T15:07:13+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/machine/aftermath/crashed_child_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-30T15:34:44+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/aftermath/crashed_child_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-30T15:34:44+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/aftermath/crashed_child_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-30T15:34:44+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/aftermath/crashed_child_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-30T15:34:44+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/transports/run_downloads_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T15:36:38+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/storage/saves_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T15:36:38+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/machine/aftermath/crashed_child_test.py", "rule": "I001", "time": "2026-12-30T15:45:00+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/machine/aftermath/crashed_child_test.py", "rule": "uv run ruff format --check", "time": "2026-12-30T15:45:00+00:00", "tool": "ruff format"}
+  ],
+  "fingerprint": "84e53e048db63d22efb8e3df7789c9d166baf97b1feb6cd46101dfacaacc70e8"
+}
