@@ -56,7 +56,6 @@ export function mount(root, { send, mirror, t }) {
 
   dialog.addEventListener("close", async () => {
     const answer = dialog.returnValue;
-    dialog.returnValue = "";
     if (!answer) return;
     const reply = await send("telemetry", { on: answer === "yes", text: t("usage.version") });
     if (!reply.ok) notice({ key: SAVE_FAILED, params: { reason: reply.error }, text: SAVE_FAILED });

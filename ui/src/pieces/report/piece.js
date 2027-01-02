@@ -74,7 +74,6 @@ export function mount(root, { send, t }) {
     id = report.id;
     all.textContent = JSON.stringify(JSON.parse(report.text), null, 2);
     details.open = false;
-    dialog.returnValue = "";
     openModal(dialog, open);
   });
   dialog.addEventListener("close", async () => {

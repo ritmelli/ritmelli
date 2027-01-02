@@ -193,8 +193,9 @@
 #hero .go { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #FAFAFF; color: #1C222E; }
 #hero .go svg { width: 18px; height: 18px; margin-left: 2px; }
 /* While the alert of YouTube down and the text of the hero both show, the layout marks the hero with data-room
-   and writes the alert height in --hero-room, except in a wide window up to 780 px high under a second
-   warning: there the alert sits above the hero. In a wide window the text keeps that height and the gap the approved
+   and writes the alert height in --hero-room, except in a wide window up to 780 px high under a second warning
+   or the alert of a session: there the one of YouTube down sits above the hero.
+   In a wide window the text keeps that height and the gap the approved
    prototype keeps under its alert above it, and ends at the foot of the cover where it fits beside the cover. Where it
    does not, the hero grows by what does not fit, and the cover sits in the middle of the taller row, so the text ends
    under its foot and what lies over the text starts above its top. The artist moves beside its tempo, as with the
