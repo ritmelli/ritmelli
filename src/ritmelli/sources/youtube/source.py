@@ -60,6 +60,7 @@ def _download(request: Mapping[str, Any], progress: Progress) -> object:
         Path(request["folder"]),
         progress,
         temporary=request.get("temporary") is True,
+        endless=request.get("endless") is True,
     )
 
 

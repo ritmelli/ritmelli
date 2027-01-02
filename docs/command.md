@@ -51,8 +51,9 @@ The Budget's Plan step fails each file outside its kind but `elevator/caught/`. 
 The Proof step of the Check, `uv run python tools/proof/prove.py`, runs each proof script in an app of its own, in
 `--mock`, and prints `PASS <file> step <n>` or `FAIL <file> step <n>: <why>`. Each line of the standard error of
 the app that starts with `Traceback (most recent call last)` prints `FAIL <file>: the app logged a traceback`. In
-`--mock` a `ref` resolves, but `mock:refuse` fails to resolve and `mock:broken` fails on the deck. A proof script
-holds a seed and steps:
+`--mock` a `ref` resolves, but `mock:refuse` fails to resolve and `mock:broken` fails on the deck. `mock:live-stream`,
+which the text `v=live-stream` finds, has no end: it plays, and its download runs only for a save, and never ends. A
+proof script holds a seed and steps:
 
 ```toml
 [seed.queue]

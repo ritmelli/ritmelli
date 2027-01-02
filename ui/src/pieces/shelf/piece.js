@@ -463,7 +463,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
    */
   function showMenu(id, point, more = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`)) {
     const current = shelf.find((each) => each.id === id);
-    if (!current || !(more instanceof HTMLButtonElement)) return;
+    if (!current || !(more instanceof HTMLButtonElement) || document.querySelector("dialog[open]")) return;
     if (!point && opener === more && menu.matches(":popover-open")) return menu.hidePopover();
     opener?.setAttribute("aria-expanded", "false");
     menu.hidePopover();
