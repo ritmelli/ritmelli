@@ -49,7 +49,7 @@ h1, h2, h3, p { margin: 0; }
 kbd { font: inherit; }
 
 /* The corners of a notice hold at the radius that rounds the ends of two lines: in a taller one, ends that kept growing
-   would cut the first and the last letter. */
+   would cut the first letter of its first line and of its last. */
 #notice {
   position: fixed; left: 0; right: 0; bottom: 22px; z-index: 40; width: fit-content; margin-inline: auto;
   max-width: calc(100vw - 32px); border-radius: 28px; font-size: .9375rem;

@@ -45,6 +45,6 @@
 
 @media (max-width: 999.98px) {
   .desk > .top { padding: 4px calc(8px + var(--window-controls-width, 0px)) 0 24px; }
-  .desk #search .pill { flex: 1 1 120px; min-width: min-content; max-width: 248px; margin-inline: 10px 0; }
+  .desk #search .pill { min-width: min-content; max-width: 248px; margin-inline: 10px 0; }
   .desk .top-right { flex: none; margin-left: auto; padding-left: 0; }
 }

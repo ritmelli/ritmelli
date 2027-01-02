@@ -190,10 +190,11 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * the room the open queue leaves under it too. The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
  * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
- * height, with the error of the deck whole, passes the side of the cover going out, all the covers can give up, the
- * hero is marked with data-short, which keeps the error under the live heading to one line, and measured again. The
- * hero takes the mark off when the error takes a new text, and a text of more lines makes it grow. In the compact
- * window the strip of the tabs, right under the hero, can reach the dock, which lies over it.
+ * height, with the error of the deck whole, passes the side of the cover going out, all the covers can give up, or
+ * passes the dock at all while no tracks cross, the hero is marked with data-short, which keeps the error to one line,
+ * and measured again. The hero takes the mark off when the error takes a new text, and a text of more lines makes it
+ * grow. A warning over the hero or over the dock that comes or goes moves one of them, so it is measured then too. In
+ * the compact window the strip of the tabs, right under the hero, can reach the dock, which lies over it.
  * The top holds the name Ritmelli, the search pill, and the capsule of the
  * devices and the phone, a glass fixed to the window whose two keys show their icon with the sheen and keep their name
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
@@ -342,12 +343,12 @@ export function mount(root, tools) {
     places.hero.removeAttribute("data-short");
     const room = bottom.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
     const short = () => Math.max(0, places.hero.getBoundingClientRect().height - room);
-    places.hero.toggleAttribute("data-short", short() > outgoingCover.offsetWidth);
+    places.hero.toggleAttribute("data-short", short() > (places.hero.hasAttribute("data-live") ? outgoingCover.offsetWidth : 0));
     places.hero.style.setProperty("--live-short", `${short()}px`);
     lay();
   };
   const placed = new ResizeObserver(layAlert);
-  for (const each of [alert, places.hero, column]) placed.observe(each);
+  for (const each of [alert, places.hero, column, unread, bottom]) placed.observe(each);
   const shown = new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && layAlert());
   for (const each of [places.hero, alert]) shown.observe(each, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
   pressUnderFinger(root, PRESSABLE);
