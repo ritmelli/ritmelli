@@ -1,6 +1,8 @@
+from dataclasses import replace
+
 from ritmelli.audio.effects import LoadDeck
 from ritmelli.features.playback.ops.play_stream import play_stream
-from ritmelli.features.playback.ops.waveform_key import waveform_key
+from ritmelli.features.playback.ops.waveform_key import keep_waveform, waveform_key
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
@@ -19,6 +21,7 @@ def test_a_downloaded_recommendation_keeps_the_waveform_under_the_visor_key() ->
     load = played.reply_on
     assert isinstance(load, LoadDeck)
     assert load.keep_waveform and load.tag == waveform_key(played.state, ref)
+    assert keep_waveform(replace(found, of=Resolve(ref, stream_error="403")))
 
 
 def test_the_deck_track_gives_its_youtube_video_id_for_a_link() -> None:

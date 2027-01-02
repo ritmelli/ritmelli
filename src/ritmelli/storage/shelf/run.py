@@ -19,7 +19,7 @@ from ritmelli.storage.effects import (
 from ritmelli.storage.legacy import library
 from ritmelli.storage.legacy.folder import LIBRARY
 from ritmelli.storage.saves import Saves
-from ritmelli.storage.shelf import file
+from ritmelli.storage.shelf import deletions, file
 from ritmelli.storage.shelf.file import Shelf
 
 NAME = "shelf.json"
@@ -37,6 +37,7 @@ class Opened:
     cited: set[str]
     undeletable: str | None
     pending: dict[str, Path]
+    dates: dict[Path, int | None]
 
 
 memory: list[Opened] = []
@@ -148,8 +149,11 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
     saves = Saves[object](here / NAME, None)
-    memory[:] = [Opened(here, saves, shelf, files, cited, shelf.blocked or note, {})]
+    undeletable = shelf.blocked or note
+    memory[:] = [Opened(here, saves, shelf, files, cited, undeletable, {}, {})]
     saves.kept = tuple(records), {**files}, left()
+    for audio, date in deletions.left(here):
+        _try_delete(memory[0], audio, date)
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
 
@@ -178,18 +182,36 @@ def count_start(shown: tuple[Record, ...], /) -> None:
     now.saves.kept = shown, _files(shelf.records), left(file.STARTS)
 
 
-def _delete(now: Opened, path: Path, /) -> None:
-    if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records):
+def _delete(now: Opened, path: Path, date: int | None, /) -> None:
+    kept = now.cited | _names(now.shelf.records)
+    if not (ntpath.normcase(path.name) in kept or deletions.replaced(path, date)):
         path.unlink(missing_ok=True)
+    deletions.end(path)
 
 
-def _delete_copy(now: Opened, copy: Path, /) -> None:
-    """A copy that the disk refuses to delete stays, and nothing fails."""
+def _try_delete(now: Opened, path: Path, date: int | None, /) -> None:
+    """A file that the disk refuses to delete stays, and nothing fails."""
     aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
-    waits = ntpath.normcase(copy) in now.pending
-    if not (now.undeletable or waits or ntpath.normcase(copy.name) in aside):
+    waits = ntpath.normcase(path) in now.pending
+    if not (now.undeletable or waits or ntpath.normcase(path.name) in aside):
         with suppress(OSError):
-            _delete(now, copy)
+            _delete(now, path, date)
+
+
+def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:
+    kept = {record.id for record in shelf}
+    for record, name in _files(now.shelf.records).items():
+        if record not in kept and (audio := _audio(now.here, name)):
+            now.dates[audio] = deletions.begin(audio)
+
+
+def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
+    """The download takes the file of its song that is there. A ref that is a link does
+    not say which file that is, so each one stays."""
+    for each in asked:
+        for audio in deletions.named(now.here):
+            if "://" in each.ref or each.ref == f"youtube:{audio.stem}":
+                deletions.cancel(audio)
 
 
 def _found(now: Opened, record: str, /) -> Path | None:
@@ -213,13 +235,15 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     new = {e.record: {"file": e.name} for e in effect.files if e not in copies}
     rows = [asdict(record) | new.get(record.id, {}) for record in effect.shelf]
     asked = [asdict(each) for each in effect.asked]
+    _begin_deletions(now, effect.shelf)
+    _keep_asked(now, effect.asked)
     now.shelf, data = file.written(now.shelf, rows, now.files, asked, effect.ended)
     now.files |= _files(now.shelf.records)
     gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
     whole = disk.encoded(data)
-    now.saves.write(lambda: whole, gets, emit)
+    now.saves.write(lambda: whole, lambda: gets, emit)
     for each in copies:
-        _delete_copy(now, now.here / each.name)
+        _try_delete(now, now.here / each.name, None)
 
 
 @runs(FindAudio, rail="storage")
@@ -242,7 +266,7 @@ def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
     if effect.in_use:
         now.pending[ntpath.normcase(path)] = path
     else:
-        _delete(now, path)
+        _delete(now, path, now.dates.get(path))
 
 
 @runs(AudioReleased, rail="storage")
@@ -250,4 +274,4 @@ def audio_released(effect: AudioReleased, _emit: Emit, /) -> None:
     now = _opened()
     path = now.pending.pop(ntpath.normcase(effect.stream), None)
     if path:
-        _delete(now, path)
+        _delete(now, path, now.dates.get(path))

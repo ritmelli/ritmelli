@@ -57,9 +57,10 @@ def test_a_change_during_the_overlap_waits_for_the_end_of_the_splice() -> None:
 def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
     head = Entry("q1", "youtube:abcdefghijk", "One", similar=True)
     start = State().put(QueueState(items=(head,))).put(TransitionState(stage="due"))
-    now = Track("youtube:aaaaaaaaaaa", "Now", similar=True)
+    now = Track("youtube:https://youtu.be/aaaaaaaaaaa", "Now", video="aaaaaaaaaaa")
     found = next_changed(start.put(PlaybackState(now, "playing")), NextChanged())
-    lookup = Resolve(head.ref, lane="transition.next", similar=True, on_air=now.ref)
+    on_air = "youtube:aaaaaaaaaaa"
+    lookup = Resolve(head.ref, lane="transition.next", similar=True, on_air=on_air)
     assert found.effects == (lookup, quiet())
     assert next_changed(start, NextChanged()).effects == (
         Resolve(head.ref, lane="transition.next", similar=True),
