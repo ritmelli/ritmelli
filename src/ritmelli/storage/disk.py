@@ -75,13 +75,13 @@ def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
     runs again right before each swap. While it gives other bytes, they are written
     first. The time of both counts in the wait for a swap that is refused."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    data: bytes | PermissionError = made()
+    data: bytes | None = made()
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
     )
     try:
         _fill(handle, data)
-        spent = 0.0
+        spent, refused = 0.0, None
         for tried in count(1):
             began = time.perf_counter()
             latest = made()
@@ -91,21 +91,18 @@ def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
                 try:
                     os.replace(temporary, path)
                     return
-                except PermissionError:
-                    if last:
-                        raise
-            elif last and isinstance(data, PermissionError):
-                raise data
-            elif last:
-                raise TimeoutError(f"{path.name} keeps changing")
-            else:
+                except PermissionError as error:
+                    refused = error
+            elif not last:
                 began = time.perf_counter()
                 try:
                     _fill(temporary, latest)
-                    data = latest
-                except PermissionError as refused:
-                    data = refused
+                    data, refused = latest, None
+                except PermissionError as error:
+                    data, refused = None, error
                 spent += time.perf_counter() - began
+            if last:
+                raise refused or TimeoutError(f"{path.name} keeps changing")
             time.sleep(STEP)
     except BaseException:
         Path(temporary).unlink()

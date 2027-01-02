@@ -1,5 +1,6 @@
 import json
 import os
+from itertools import count
 from pathlib import Path
 
 import pytest
@@ -19,12 +20,13 @@ def put(file: Path, values: dict[str, Json], /) -> None:
 
 @pytest.fixture
 def file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The settings of a run that opened them, where no wait takes time."""
+    """The settings of a run that opened them, where nothing takes time."""
     settings = tmp_path / SETTINGS
     settings.parent.mkdir()
     put(settings, {"mix.volume": 0.4})
     load((*FILES,), tmp_path)
     monkeypatch.setattr(disk.time, "sleep", list[float]().append)
+    monkeypatch.setattr(disk.time, "perf_counter", lambda: 0.0)
     return settings
 
 
@@ -32,12 +34,13 @@ def test_the_last_file_a_failed_save_reads_tells_whether_its_choice_is_unsaved(
     file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def put_back(*_: object) -> None:
-        put(file, {"mix.volume": 0.4})
+        put(file, {**theirs, "mix.new": next(new)})
         refuse()
 
     monkeypatch.setattr(os, "replace", put_back)
-    turned: list[Event] = []
-    for chosen in (0.35, 0.4):
+    turned, new = list[Event](), count()
+    for chosen, level in ((0.35, True), (0.4, False)):
+        theirs: dict[str, Json] = {"mix.volume": 0.4, "mix.auto_level": level}
         put(file, {"mix.volume": 0.35})
         with pytest.raises(PermissionError, match="held by another program"):
             save("mix.volume", chosen, turned)
@@ -139,7 +142,6 @@ def test_a_rewrite_refused_to_the_end_or_out_of_room_fails_the_save_with_its_own
             raise error
 
     monkeypatch.setattr(os, "fsync", changed_once_then_failed)
-    monkeypatch.setattr(disk.time, "perf_counter", lambda: 0.0)
     with pytest.raises(type(error), match="The write failed"):
         save("mix.volume", 0.35, [])
     assert len(synced) == writes
