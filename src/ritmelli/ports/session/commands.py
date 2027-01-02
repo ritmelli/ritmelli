@@ -2,6 +2,7 @@
 server. After a drop the server sends again, with the same id, what got no reply."""
 
 import asyncio
+import json
 import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextlib import suppress
@@ -11,6 +12,7 @@ import aiohttp
 
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant
+from ritmelli.ports.session.cut import TEXT_MESSAGE_BYTES, with_cut_texts
 from ritmelli.ports.session.relink import LOST_S
 
 REQUESTS_AT_ONCE = Constant(4, "requests", why="Each one waits for a search.")
@@ -109,7 +111,9 @@ class Commands:
         return {"ok": False, "rev": self._rev(), "error": {"key": key, "params": {}}}
 
     def _answer(self, id_: str, shown: Mapping[str, object]) -> None:
-        self._kept[id_] = {"type": "reply", "id": id_, **shown}
+        whole = {"type": "reply", "id": id_, **shown}
+        fits = len(json.dumps(whole)) < TEXT_MESSAGE_BYTES
+        self._kept[id_] = whole if fits else _cut(whole)
         asyncio.get_running_loop().call_later(KEPT_S, self._kept.pop, id_)
         self._tell(self._kept[id_])
 
@@ -141,3 +145,11 @@ def _shown(answer: Mapping[str, Any]) -> dict[str, object]:
     error = answer["error"]
     title = {name: each for name, each in error["params"].items() if name == "title"}
     return {**said, "error": {"key": error["key"], "params": title}}
+
+
+def _cut(reply: Mapping[str, Any]) -> dict[str, object]:
+    """A title is always at the first level of the data or of the params."""
+    if reply["ok"]:
+        return {**reply, "data": with_cut_texts(reply["data"])}
+    error = reply["error"]
+    return {**reply, "error": {**error, "params": with_cut_texts(error["params"])}}

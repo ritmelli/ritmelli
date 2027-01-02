@@ -100,7 +100,8 @@ def test_a_file_of_the_person_that_ends_in_deleted_is_neither_written_nor_delete
 ) -> None:
     theirs = tmp_path / "library" / f"{NAME}.deleted"
     run.opened(tmp_path, State())
-    for content in ("audio", "7"):
+    nearly = ('{"deleted": true}', '{"deleted": 7, "title": "kept"}')
+    for content in ("audio", "7", *nearly):
         for set_aside in (False, True):
             download(tmp_path, NAME)
             theirs.write_text(content)

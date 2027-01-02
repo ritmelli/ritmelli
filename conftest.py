@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import types
@@ -6,6 +7,7 @@ from collections.abc import Callable, Generator, Iterator, Sequence
 from fnmatch import fnmatchcase
 from itertools import count
 from typing import Any, NoReturn
+from unittest.mock import Mock
 
 import pytest
 from xdist.scheduler import EachScheduling
@@ -126,6 +128,12 @@ def pytest_collect_file(
     return found if block % worker["workercount"] == int(worker["part"]) else []
 
 
+def pytest_configure() -> None:
+    """With CI set, pytest writes the whole difference of a failure, which can take
+    longer than the timeout of pytest.ini and leave only a Timeout to read."""
+    os.environ["CI"] = ""
+
+
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     getattr(session.config, "workeroutput", {})["files"] = SEEN
     if exitstatus == pytest.ExitCode.NO_TESTS_COLLECTED:
@@ -179,6 +187,17 @@ def no_real_effect(
 @pytest.fixture(autouse=True)
 def no_proxy_of_the_pc(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(urllib.request, "getproxies", dict)
+    monkeypatch.setattr(urllib.request, "proxy_bypass", Mock(return_value=False))
+
+
+@pytest.fixture(autouse=True)
+def no_unread_error(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
+    """asyncio only logs the error of a task or a future that nobody reads."""
+    yield
+    for when in ("setup", "call", "teardown"):
+        for record in caplog.get_records(when):
+            if "exception was never retrieved" in record.getMessage():
+                pytest.fail(record.getMessage())
 
 
 @pytest.fixture(autouse=True)
