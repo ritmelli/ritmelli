@@ -11,12 +11,10 @@ from ritmelli.features.queue.on_deck_failed import deck_failed
 from ritmelli.features.queue.on_deck_failed_test import RUNNING
 from ritmelli.features.queue.on_download_lost import download_lost
 from ritmelli.features.queue.on_resolved import resolved
-from ritmelli.features.queue.ops.keep_trying_test import MINE, SHELF
 from ritmelli.features.queue.ops.near_end import STREAM_DROPPED
 from ritmelli.features.queue.state import DownloadLost, QueueState
 from ritmelli.kernel import Outcome, State, message
 from ritmelli.sources.effects import Resolve, Resolved
-from ritmelli.storage.effects import FindAudio
 
 TRACK = Track("youtube:9DO79KC_qoE", "Two", 213.0, similar=True)
 STREAM = LoadDeck(
@@ -84,16 +82,3 @@ def test_a_drop_reopens_the_prepared_file_at_the_last_position() -> None:
     )
     assert saved.state[QueueState].retrying == TRACK.ref
     assert deck_failed(saved.state, FILE).rejected is not None
-
-
-def test_a_saved_song_cut_early_is_asked_again_and_ends_where_its_file_does() -> None:
-    playing = PlaybackState(Track("shelf:r1", "Saved", 200.0), "playing")
-    again = deck_ended(SHELF.put(playing), DeckEnded(STREAM, 9, 150.0))
-    assert again.effects == (FindAudio("r1", lane="deck.load"),)
-    sent = again.state.put(replace(again.state[PlaybackState], load_sent=True))
-    over = replace(playing, status="ended", anchor=sent[PlaybackState].anchor)
-    assert deck_failed(sent, FILE) == Outcome(SHELF.put(over), events=again.events)
-    never = sent.put(QueueState())
-    assert deck_failed(sent, DENIED).rejected and deck_failed(never, FILE).rejected
-    more = sent.put(replace(sent[QueueState], items=(MINE,)))
-    assert deck_failed(more, FILE).state[QueueState].items == ()

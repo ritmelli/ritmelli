@@ -76,6 +76,6 @@ def test_a_record_asks_for_its_link_and_one_deleted_as_it_waits_gives_way() -> N
     went = audio_missing(gone, MISSING).state
     assert (went[PlaybackState].track, went[QueueState]) == (ONE, QueueState())
     paused = gone.put(replace(deck, status="paused"))
-    for each in (paused, gone.put(kept)):
+    for each in (paused, gone.put(kept), gone.put(kept).put(PlaybackState())):
         left = audio_missing(each, MISSING).state
         assert (left[PlaybackState].track, left[QueueState]) == (None, kept)

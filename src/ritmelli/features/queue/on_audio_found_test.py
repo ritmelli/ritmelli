@@ -1,9 +1,13 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import LoadDeck
+from ritmelli.audio.effects import DeckEnded, LoadDeck
 from ritmelli.features.library.state import LibraryState
+from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.on_audio_found import audio_found
 from ritmelli.features.queue.on_audio_missing import audio_missing
+from ritmelli.features.queue.on_deck_ended import deck_ended
+from ritmelli.features.queue.on_deck_failed import deck_failed
+from ritmelli.features.queue.on_deck_stream_test import DENIED, FILE, STREAM
 from ritmelli.features.queue.ops import keep_trying_test as offline
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.keep_trying import LOOKUP, keep_trying
@@ -41,7 +45,22 @@ def test_offline_a_song_with_a_link_takes_the_deck_once_its_file_is_found() -> N
 
 def test_offline_the_next_song_with_a_link_waits_and_the_queue_stays_in_order() -> None:
     items = (offline.SAVED, offline.SECOND, offline.MINE)
-    went = went_on(offline.SHELF.put(offline.LOADING).put(QueueState(items=items)))
+    start = offline.SHELF.put(offline.LOADING).put(QueueState(items=items))
+    went, found = went_on(start), went_on(start, offline.SAVED.qid)
+    assert found and found.state[QueueState].waiting is None
     tried = went and keep_trying(went.state, offline.DOWN)
     assert tried and tried.state[QueueState].items == items[1:]
     assert tried.effects[:-1] == offline.AGAIN
+
+
+def test_a_saved_song_cut_early_is_asked_again_and_ends_where_its_file_does() -> None:
+    playing = PlaybackState(Track("shelf:r1", "Saved", 200.0), "playing")
+    cut = deck_ended(offline.SHELF.put(playing), DeckEnded(STREAM, 9, 150.0))
+    assert cut.effects == (FindAudio("r1", lane="deck.load"),)
+    sent = cut.state.put(replace(cut.state[PlaybackState], load_sent=True))
+    end = replace(playing, status="ended", anchor=sent[PlaybackState].anchor)
+    assert deck_failed(sent, FILE) == Outcome(offline.SHELF.put(end), events=cut.events)
+    never = sent.put(QueueState())
+    assert deck_failed(sent, DENIED).rejected and deck_failed(never, FILE).rejected
+    more = sent.put(replace(sent[QueueState], items=(offline.MINE,)))
+    assert deck_failed(more, FILE).state[QueueState].items == ()
