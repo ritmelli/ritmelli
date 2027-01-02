@@ -76,7 +76,8 @@ class FakeGh:
     def graphql(self, query: str, **variables: str) -> dict[str, Any]:
         """The search still gives an issue whose label left, as GitHub does for a while,
         and not yet the ones in unsearched. A number that is not in pulls is no PR: its
-        address gives null. GitHub refuses a variable no field uses."""
+        address gives null. GitHub refuses a variable no field uses, and a field of an
+        address with no type."""
         for name, value in variables.items():
             assert query.count(f"${name}") > 1
             query = query.replace(f"${name}", value)
@@ -100,6 +101,7 @@ class FakeGh:
         hits = [i for i in seen if i["title"].startswith(title)]
         address, number = fields["resource"][""].rsplit("/", 1)
         assert address == "(url: https://github.com/an-owner/a-repo/pull"
+        assert "PullRequest" in fields["resource"]
         number = number.rstrip(")")
         pull = {"mergedAt": self.pulls[number]} if number in self.pulls else None
         found = {"repository": repository, "search": hits, "resource": pull}

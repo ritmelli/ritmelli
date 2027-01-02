@@ -37,7 +37,7 @@ STALE = "::error::a file changed after the last run of tools/check.py, or that r
 BEFORE = f"::notice::the merge base has no tools/check.py: {CAUGHT}/ is checked once main is merged in"
 DETACHED = f"HEAD is detached, so no branch names {CAUGHT}/<branch>.json: switch to the branch of the PR and run again"
 MERGING = "a merge is open: commit it, then run tools/check.py"
-CHANGED = "a file changed while the steps ran, so they may not have passed on the files of now: run tools/check.py again"
+CHANGED = "changed while the steps ran: {}. The steps may not have passed on the files of now: run tools/check.py again"
 
 
 def git(root: Path, *args: str) -> str:
@@ -207,7 +207,8 @@ def main(root: Path) -> int:
         print(DETACHED)
         return 1
     common = root / git(root, "rev-parse", "--git-common-dir").strip()
-    digest = fingerprint(worktree(root))
+    files = worktree(root)
+    digest = fingerprint(files)
     failed = False
     for step in STEP.findall((root / ".github/workflows/check.yml").read_text("utf-8")):
         print(f"$ {step}", flush=True)
@@ -220,8 +221,8 @@ def main(root: Path) -> int:
     print(LEFT)
     if failed:
         return 1
-    if fingerprint(worktree(root)) != digest:
-        print(CHANGED)
+    if changed := {path for path, _ in files.items() ^ worktree(root).items()}:
+        print(CHANGED.format(", ".join(sorted(changed))))
         return 1
     noted(common, branch, digest, [])
     path = root / kept(branch)

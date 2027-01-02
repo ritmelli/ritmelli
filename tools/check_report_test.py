@@ -79,13 +79,15 @@ def test_a_file_saved_while_a_step_runs_fails_a_green_run_that_then_writes_nothi
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     forked(tmp_path, "- run: uv run pytest\n")
+    saved = [f"{n}.py" for n in "abcdef"]
 
     def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
-        planted(root, {"a.py": "saved while the step ran\n"})
+        planted(root, dict.fromkeys(saved, "saved while the step ran\n"))
         return CompletedProcess(command, 0, b"")
 
     monkeypatch.setattr(check, "echoed", echoed)
     ended = (check.main(tmp_path), capsys.readouterr().out)
-    assert ended == (1, f"$ uv run pytest\n{check.LEFT}\n{check.CHANGED}\n")
+    told = check.CHANGED.format(", ".join(saved))
+    assert ended == (1, f"$ uv run pytest\n{check.LEFT}\n{told}\n")
     written = (tmp_path / ".git" / check.RECORD, tmp_path / check.kept("feature/x"))
     assert [path.exists() for path in written] == [False, False]

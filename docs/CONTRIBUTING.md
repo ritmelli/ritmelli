@@ -68,8 +68,8 @@ file, and the fingerprint (below) of the files as the run started, left empty wh
 A tool with no rule names, such as pytest, gives the step as the rule; a broken contract gives no file. That folder
 never goes to GitHub.
 A green run adds a line there too, with the branch, the time and the fingerprint of the files. When every step passes
-but a file changed meanwhile, the steps may not have passed on the files of now: the run is not green, and it says so,
-writes nothing and exits with 1.
+but a file changed meanwhile, the steps may not have passed on the files of now: the run is not green, and it names the
+file, writes nothing and exits with 1.
 `elevator/caught/<branch>.json` leaves out each catch that a later green run of the same files followed: those files
 failed and then passed, so the failure came from outside them, such as a test past its time limit on a loaded machine.
 A catch stays when the only green runs of its files came before it, as after a merge of `main` that changed no file of
@@ -357,7 +357,7 @@ label.
 An agent:
 
 - records each finding that reproduced, under the name that exists when the problem is the same, with `--found-in`
-  the point of the cycle that found it;
+  the point of the cycle that found it, but an old occurrence of a closed issue as step 7 below says;
 - opens no PR for an issue with `promote`, adds no label `no-lint` and writes no line in REVIEW.md, until the owner
   asks for that issue;
 - writes in the body of the PR for that issue that the owner asked for it.
