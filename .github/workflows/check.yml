@@ -11,7 +11,7 @@ jobs:
   check:
     name: Check
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 20 || 8 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -44,6 +44,7 @@ jobs:
         run: uv run python tools/proof/prove.py
       - name: Mutation of the files only Linux runs
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        timeout-minutes: 12
         run: |
           uv run python tools/mutation/mutate.py HEAD^1 --linux-only
       - name: The ring layout under g++
