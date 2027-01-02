@@ -24,14 +24,30 @@ class Unreadable:
     reason: str
 
 
-def read(path: Path, /) -> Json | Unreadable | None:
+type Content = bytes | Unreadable | None
+
+
+def contents(path: Path, /) -> Content:
     try:
-        data: Json = json.loads(path.read_text(encoding="utf-8"))
+        return path.read_bytes()
     except FileNotFoundError:
         return None
-    except (OSError, ValueError) as error:
+    except OSError as error:
+        return Unreadable(str(error))
+
+
+def parsed(content: Content, /) -> Json | Unreadable | None:
+    if not isinstance(content, bytes):
+        return content
+    try:
+        data: Json = json.loads(content.decode().replace("\r\n", "\n"))
+    except ValueError as error:
         return Unreadable(str(error))
     return Unreadable("its JSON is null") if data is None else data
+
+
+def read(path: Path, /) -> Json | Unreadable | None:
+    return parsed(contents(path))
 
 
 def versioned(
@@ -71,11 +87,18 @@ def _fill(file: int | str, data: bytes, /) -> None:
         os.fsync(opened.fileno())
 
 
-def rewrite(path: Path, made: Callable[[], bytes], wait: float, /) -> None:
+def rewrite(
+    path: Path,
+    made: Callable[[], bytes],
+    wait: float,
+    before: Callable[[], object] = lambda: None,
+    /,
+) -> None:
     """made gives the bytes to write, from the file at path when they depend on it. It
     runs again right before each swap. While it gives other bytes, they are written
     first. The tries end at TRIES, or once wait seconds passed since the first write. No
-    rewrite starts after that, and a file that is ready still gets a last swap."""
+    rewrite starts after that, and a file that is ready still gets a last swap. Each try
+    of the swap calls before first, and a PermissionError there refuses the try too."""
     path.parent.mkdir(parents=True, exist_ok=True)
     data: bytes | None = made()
     handle, temporary = tempfile.mkstemp(
@@ -89,6 +112,7 @@ def rewrite(path: Path, made: Callable[[], bytes], wait: float, /) -> None:
             last = tried == TRIES or time.perf_counter() + STEP >= end
             if latest == data:
                 try:
+                    before()
                     os.replace(temporary, path)
                     return
                 except PermissionError as error:

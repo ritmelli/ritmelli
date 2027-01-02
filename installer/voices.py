@@ -1,9 +1,12 @@
 import hashlib
 import re
 import sys
+import time
 import urllib.request
 from collections.abc import Callable
+from http.client import HTTPException
 from pathlib import Path
+from urllib.error import HTTPError
 
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.voice_changer.voice_manifest import (
@@ -14,6 +17,8 @@ from ritmelli.ports.voice_changer.voice_manifest import (
 
 LICENSE = "LICENSE.md"
 SIZE = re.compile(r"[0-9]+")
+WAITS_S = (5.0, 15.0)
+SILENT_S = 60.0
 
 
 def downloads_url(manifest: VoiceManifest) -> str:
@@ -75,9 +80,28 @@ def plain(markdown: str) -> str:
     )
 
 
-def fetched(url: str) -> bytes:
-    with urllib.request.urlopen(url) as response:
+def may_pass(error: OSError | HTTPException) -> bool:
+    if isinstance(error, HTTPError):
+        return error.code >= 500 or error.code == 429
+    return True
+
+
+def answer(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=SILENT_S) as response:
         return response.read()
+
+
+def fetched(url: str) -> bytes:
+    """The rules of Baixa, in msys2.ps1: what may pass on its own is asked again."""
+    for wait in WAITS_S:
+        try:
+            return answer(url)
+        except (OSError, HTTPException) as error:
+            if not may_pass(error):
+                raise
+            print(f"{error!r}. Trying again in {wait:.0f} s...")
+        time.sleep(wait)
+    return answer(url)
 
 
 def main(folder: Path) -> None:
