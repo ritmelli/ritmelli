@@ -87,9 +87,11 @@
 
 /* A dialog of glass rises into place over a veil. It keeps the edge and the inset of its tier, and never scrolls: the
    layer of its refraction passes its box by 1 px, which would scroll it by 1 px with a bar in WebView2, so a dialog
-   whose content can pass the screen scrolls in a box of its own. */
+   whose content can pass the screen scrolls in a box of its own. Its limits are the ones of the browser, in the units
+   of the window: with the percentages of the browser, Chrome can leave that box with no bar once the window shrinks. */
 dialog.glass-floating {
-  overflow: visible; padding: 20px 22px; border-radius: var(--radius-dialog); transition: var(--glass-rise);
+  overflow: visible; max-width: calc(100vw - 6px - 2em); max-height: calc(100dvh - 6px - 2em); padding: 20px 22px;
+  border-radius: var(--radius-dialog); transition: var(--glass-rise);
 }
 @starting-style { dialog.glass-floating[open] { opacity: 0; translate: 0 2%; scale: .96; } }
 /* Before Chrome 122, Firefox 120 and Safari 17.4 a ::backdrop inherits nothing, not even from :root, so the veil is
@@ -108,14 +110,20 @@ dialog.glass-floating button.glass-key, #shutdown .choices button {
 }
 dialog.glass-floating button.glass-key { color: var(--text); transition: background 140ms ease; }
 @media (hover: hover) { dialog.glass-floating button.glass-key:hover { background: rgb(255 255 255 / 20%); color: white; } }
-dialog.glass-floating .close svg { width: 17px; height: 17px; stroke-width: 2; }
-/* The pill of Try again in the alert of the approved prototype, on a download and on a page of results that failed. */
-:is(#shelf, #search .more) .retry {
+dialog.glass-floating .close svg, #session .close svg { width: 17px; height: 17px; stroke-width: 2; }
+/* An alert has its title over its line. */
+:is(#unsaved, #session) strong { display: block; font-size: 15px; font-weight: 500; line-height: 19px; color: white; }
+:is(#youtube_down, #unsaved, #session) p > span {
+  display: block; margin-top: 1px; font-size: 13.5px; line-height: 17px; color: rgb(247 248 255 / 85%);
+}
+/* The pill of Try again in the alert of the approved prototype, on a download and on a page of results that failed, and
+   the keys of the alert of a session. */
+:is(#shelf, #search .more) .retry, #session :is(.mic, .end) {
   min-height: 36px; padding: 0 14px 2px; border: 1px solid #FFFFFF31; border-radius: 999px; color: var(--text);
   background: linear-gradient(165deg, #FFFFFF30, #FFFFFF15); box-shadow: inset 0 1px #FFFFFF22, 0 2px 5px #00000011;
   font-size: 13.5px; font-weight: 500;
 }
-@media (hover: hover) and (pointer: fine) { :is(#shelf, #search .more) .retry:hover { background: #FFFFFF35; } }
+@media (hover: hover) and (pointer: fine) { :is(#shelf, #search .more) .retry:hover, #session .mic:hover { background: #FFFFFF35; } }
 /* The compact dialog of glass, which asks or says one thing in a title and a text, as the approved prototype asks
    before Ritmelli shuts down. */
 dialog.glass-floating.compact { width: min(420px, 100vw - 32px); max-width: none; outline: none; }
@@ -130,9 +138,7 @@ dialog.glass-floating:not(.compact) > form > h2, dialog.glass-floating:not(.comp
 /* A dialog that opens on its title shows no ring there. */
 dialog.glass-floating h2:focus { outline: none; }
 /* A dialog of glass with a box that scrolls where the window is too short for it, while the rest stays in view. The box
-   keeps room for the focus ring around its controls. The limits of the dialog are the ones of the browser, in the units
-   of the window: with the percentages of the browser, Chrome can leave the box with no bar once the window shrinks. */
-dialog.scrolls { max-width: calc(100vw - 6px - 2em); max-height: calc(100dvh - 6px - 2em); }
+   keeps room for the focus ring around its controls. */
 dialog.scrolls[open], dialog.scrolls > form { display: flex; flex-direction: column; }
 dialog.scrolls > form { min-height: 0; }
 dialog.scrolls > .scroll, dialog.scrolls > form > .scroll {

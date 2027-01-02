@@ -1,6 +1,7 @@
 """Choose the microphone, the headphones or both. The sound opens again, and both are
 saved. Only a device the call names must be connected. When it does not open, the call
-refuses and the devices from before come back.
+refuses and the devices from before come back. The default microphone of a PC with none
+is the exception.
 See the POST /api/devices in `server.py:2323-2336` of `v0.7.0` and
 `engine.py:1628-1649` of `v0.7.0`.
 """

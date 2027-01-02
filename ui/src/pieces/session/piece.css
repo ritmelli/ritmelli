@@ -1,0 +1,23 @@
+/* The keys of the alert of a session go under its text where the glass is too narrow for one row, but on the phone,
+   where End is alone. Other people write the place, which can take many lines, so the corners round as those of a
+   compact dialog, by --radius-dialog, where round ends would cut into the text. While a session is on, the line keeps
+   the height of its longest text, two lines on the desk and on a narrow phone, so a connection that drops and comes back
+   moves nothing under the alert. */
+#session {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 10px 10px 10px 15px;
+  border-radius: var(--radius-dialog);
+}
+#session > p { flex: 1 1 330px; overflow-wrap: anywhere; }
+.desk #session:has(.end:not([hidden])) p > span { min-height: 34px; }
+#session .keys { display: flex; gap: 9px; margin-left: auto; }
+#session .end { border-color: var(--ruby-edge); background: var(--ruby-fill); }
+#session .close {
+  display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none;
+}
+@media (hover: hover) {
+  #session .end:hover { background: var(--ruby-edge); }
+  #session .close:hover { background: rgb(255 255 255 / 20%); }
+}
+[data-role="phone"] #session { flex-wrap: nowrap; }
+[data-role="phone"] #session .end { min-height: 44px; }
+@media (max-width: 389.98px) { [data-role="phone"] #session p > span { min-height: 34px; } }
