@@ -1,5 +1,11 @@
 # Agents
 
+Ritmelli plays music and sound effects through the microphone of a Windows PC, in any game or voice call, and changes the voice live.
+The person using it is in the middle of a match or a call, with friends listening.
+So the sound does not stop, a muted voice never gets out, and nothing asks for their attention.
+A good change is one that person notices because something now works, or does not notice at all.
+Between two ways that work, take the one with less to learn.
+
 Before you write anything, say which kind of change it is: one entry of kinds.toml.
 The first line of the PR body is `Kind: <name>`.
 Every file the PR changes, except its file in `elevator/caught/`, must match one of that kind's paths.
