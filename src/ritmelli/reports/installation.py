@@ -60,13 +60,19 @@ class Installation:
             disk.write(self._path, {"id": code.id, "since": code.since.timestamp()})
             self._code = code
 
-    def forget(self) -> None:
-        """The code of now is gone at once, also when the disk refuses to delete it."""
+    def forget(self) -> bool:
+        """The code of now is gone at once, also when the disk refuses to delete it. It
+        gives whether the code left the disk too."""
         self._code = None
-        with suppress(OSError):
+        try:
             os.truncate(self._path, 0)
+            left = True
+        except OSError as error:
+            left = isinstance(error, FileNotFoundError)
         with suppress(OSError):
             self._path.unlink()
+            left = True
+        return left
 
     def may(self, telemetry: TelemetryState, shown: str | None, /) -> bool:
         """Whether a report may leave with nobody asking for it. shown is the version of

@@ -50,6 +50,13 @@ class ReportRefused(Event):
 
 
 @dataclass(frozen=True)
+class TakeBackCode(Effect):
+    """The installation code of before a no leaves the disk, or else the reports that
+    carry it, with no answer. Sent before the SaveSettings of that no, it ends before
+    they start: one thread runs them all."""
+
+
+@dataclass(frozen=True)
 class ReadReports(Effect):
     pass
 

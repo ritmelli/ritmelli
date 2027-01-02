@@ -11,6 +11,7 @@ from ritmelli.ports.reports.effects import (
     ReportKept,
     ReportRefused,
     ReportsRead,
+    TakeBackCode,
 )
 
 AT = "2026-01-01T00:00:00+00:00"
@@ -43,6 +44,11 @@ def keep_report(effect: KeepReport, emit: Emit, /) -> None:
     text = json.dumps({**json.loads(frozen[-1].text), "said": effect.said})
     kept[effect.id] = ListedReport(effect.id, AT, False, text)
     emit(ReportKept(effect))
+
+
+@runs(TakeBackCode, rail="storage")
+def take_back_code(_effect: TakeBackCode, _emit: Emit, /) -> None:
+    pass
 
 
 @runs(ReadReports, rail="general")

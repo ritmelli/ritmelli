@@ -14,6 +14,7 @@ from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine.build import Build
+from ritmelli.ports.reports import run
 from ritmelli.ports.sound_device.start_test import until
 from ritmelli.reports import post, sender, start
 from ritmelli.reports.consent import started
@@ -29,7 +30,8 @@ from ritmelli.storage import disk
 
 BUILT = Build("0.900.1", "c0", "test")
 NOWHERE = "http://0123abcd@127.0.0.1:9/4512"
-MOCKS = executors("mock", EFFECT_PACKAGES)
+REAL = executors("run", ("ritmelli.ports.reports",))
+EXECUTORS = executors("mock", EFFECT_PACKAGES) | REAL
 
 
 class App:
@@ -39,7 +41,7 @@ class App:
         self, folder: Path, telemetry: TelemetryState, shown: str | None = "3", /
     ) -> None:
         state = State().put(telemetry)
-        self.keeper = Keeper(registry_with_contract()[0], MOCKS, state)
+        self.keeper = Keeper(registry_with_contract()[0], EXECUTORS, state)
         self.code, self.shown = Installation(folder), shown
         self.beside = start.ready(self.keeper, self.code, shown, folder)
         self.sender = self.beside and self.beside.sender
@@ -147,6 +149,7 @@ def test_what_cannot_be_read_at_the_start_stops_the_sending_and_not_the_taking_b
         with monkeypatch.context() as at_the_start:
             at_the_start.setattr(module, name, Mock(side_effect=error))
             app = App(folder, YES)
+        assert app.sender and run.taking_back == [app.sender.take_back_code]
         assert names(Spool(folder)) == ["own"]
         app.choose(False, True)
         assert until(lambda at=app.code, old=code: at.id not in (None, old))
@@ -208,3 +211,6 @@ def test_the_sender_has_the_saved_choice_before_it_follows_the_state() -> None:
     calls = [name for name, *_ in beside.mock_calls]
     assert calls.index("sender.start") < calls.index("keeper.subscribe")
     assert calls[-2:] == ["sender.stop", "listener.limits.close"]
+    assert run.taking_back == [beside.sender.take_back_code]
+    start.start(beside.keeper, None)
+    assert run.taking_back == []

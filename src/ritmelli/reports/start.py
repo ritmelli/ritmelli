@@ -13,6 +13,7 @@ from ritmelli.diagnostics.journal import windows
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine.build import Build, build
+from ritmelli.ports.reports import run
 from ritmelli.reports import allowlist
 from ritmelli.reports.compose import Context, Reports, WrittenBy
 from ritmelli.reports.consent import sends
@@ -77,6 +78,7 @@ def ready(
 def start(keeper: Keeper, beside: Beside | None, /) -> Callable[[], None]:
     """Gives what stops it, to call once the keeper stopped. Called before the page can
     send another choice, and while the journal is open: only then can one listen."""
+    run.taking_back[:] = [] if beside is None else [beside.sender.take_back_code]
     if beside is None:
         return lambda: None
     sender, listener = beside
