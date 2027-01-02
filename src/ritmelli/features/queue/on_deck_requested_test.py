@@ -36,7 +36,9 @@ def test_a_requested_song_waits_for_its_download_and_keeps_why_its_stream_failed
     assert deck_failed(waiting, broken).reply_on == whole
 
 
-def test_a_song_waits_for_its_own_save() -> None:
-    save = replace(RUNNING, id=LINK)
+def test_a_song_waits_for_its_own_save_but_for_no_endless_one() -> None:
+    save = replace(RUNNING, id=LINK, kind="save")
     waits = deck_failed(DECK.put(LibraryState(downloads=(save,))), DENIED)
     assert waits.result == NowPlaying(LINK, SONG.title) and waits.reply_on is None
+    endless = LibraryState(downloads=(replace(save, kind="endless"),))
+    assert deck_failed(DECK.put(endless), DENIED).reply_on == BACKUP

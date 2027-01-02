@@ -13,13 +13,13 @@ LINK = "https://example.com/two"
 
 
 def _downloading(ref: str, label: str, /) -> State:
-    download = Download(ref, "download", label, "running", 0.0, None, None, False, 0.0)
+    download = Download(ref, "save", label, "running", 0.0, None, None, False, 0.0)
     return START.put(LibraryState(shelf=(ONE,), downloads=(download,)))
 
 
 def test_an_id_or_a_link_downloads_once_and_a_video_on_the_shelf_does_not() -> None:
     saving = _downloading(TWO, "Two")
-    saved = SaveShelf((ONE,), asked=(Asked(TWO, "Two"),))
+    saved = SaveShelf((ONE,), asked=(Asked(TWO, "Two", save=True),))
     assert run(START, Save(youtube_id=" bbbbbbbbbbb ", title="Two")) == Outcome(
         saving, effects=(saved, DownloadAudio(TWO, TWO))
     )
@@ -32,7 +32,7 @@ def test_an_id_or_a_link_downloads_once_and_a_video_on_the_shelf_does_not() -> N
 
 def test_another_link_downloads_as_itself_and_any_other_text_searches_first() -> None:
     ref = f"youtube:{LINK}"
-    saved = SaveShelf((ONE,), asked=(Asked(ref, LINK),))
+    saved = SaveShelf((ONE,), asked=(Asked(ref, LINK, save=True),))
     assert run(START, Save(url=LINK)) == Outcome(
         _downloading(ref, LINK), effects=(saved, DownloadAudio(ref, ref))
     )
