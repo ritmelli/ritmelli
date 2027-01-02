@@ -18,8 +18,8 @@ from ritmelli.reports.installation import Installation
 from ritmelli.reports.limits import Limits
 from ritmelli.reports.spool import PAUSE
 
-MOST_STEPS = Constant(
-    300, "steps", why="Equal ones become one before a report takes its last 30."
+STEPS_READ = Constant(
+    300, "steps", why="Equal ones become one before a report takes the last of them."
 )
 
 
@@ -47,14 +47,13 @@ class Listener:
                     self.wake()
 
     def gather(self) -> Context:
-        """What the app knows now. With no yes it has no code of the installation, also
-        while the sender did not take it back yet. Reads a copy of what is noted: the
-        journal may hand another record meanwhile."""
+        """What the app knows now. With no yes it has no code, also while the sender did
+        not take it back yet. It reads a copy of `noted`: the journal may add to it."""
         return Context(
             written_by=self.now,
             text=self.shown,
             installation=self.installation.id if self._may() else None,
-            steps=recent(int(MOST_STEPS)),
+            steps=recent(int(STEPS_READ)),
             state=self.keeper.snapshot().state,
             meter=meter(),
             counted=diagnostics.counted(),

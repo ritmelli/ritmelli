@@ -2,7 +2,6 @@ import json
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from time import sleep
 from typing import LiteralString
 from unittest.mock import Mock
 
@@ -11,10 +10,11 @@ import pytest
 from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.mock import meter
-from ritmelli.diagnostics.journal import journal
+from ritmelli.diagnostics.journal import journal, windows
 from ritmelli.features.telemetry.state import TelemetryState
+from ritmelli.ports.sound_device.start_test import until
 from ritmelli.reports import allowlist, compose, listener, post, start
-from ritmelli.reports.compose import Context
+from ritmelli.reports.compose import Context, WrittenBy
 from ritmelli.reports.compose_test import waiting
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.installation_test import YES
@@ -56,8 +56,7 @@ def wrong(*codes: LiteralString) -> None:
         diagnostics.health(code, opens=True)
     before = diagnostics.counted().get("a.done")
     diagnostics.reason("a.done")
-    while diagnostics.counted().get("a.done") == before:
-        sleep(0.001)
+    assert until(lambda: diagnostics.counted().get("a.done") != before)
 
 
 def gathered() -> Context:
@@ -85,11 +84,9 @@ def test_only_after_a_yes_an_error_opens_a_report_with_what_the_app_knows(
         made = [each.name for each in tmp_path.iterdir()]
         assert (made, rested) == (["logs"], [])
         now.choose(True)
-        while now.code.id is None:
-            sleep(0.001)
+        assert until(lambda: now.code.id is not None)
         wrong("a.wrong")
-        while not arrived():
-            sleep(0.001)
+        assert until(lambda: arrived() != [])
         outline = Outline.of(now.keeper.snapshot().state, METER)
         assert rested == [PAUSE, PAUSE]
         wrong("a.wrong")
@@ -105,15 +102,17 @@ def test_only_after_a_yes_an_error_opens_a_report_with_what_the_app_knows(
         "counted": {"a.done": {"times": 2, "numbers": {}}},
     }
     steps = [(each["name"], each["times"]) for each in report["steps"]]
-    assert (opened(tmp_path), steps) == (["a.wrong"], [("skip", 300)])
+    assert (opened(tmp_path), steps) == (["a.wrong"], [("skip", listener.STEPS_READ)])
     assert seen(tmp_path) == {"a.wrong": 2}
 
 
 def test_what_a_person_asks_for_notes_the_last_errors_and_has_no_code_after_a_no(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    now_runs = WrittenBy(BUILT.version, BUILT.commit, windows() or "")
+
     def noted() -> list[str]:
-        return [record["code"] for record, _ in gathered().noted]
+        return [record["code"] for record, by in gathered().noted if by == now_runs]
 
     Installation(tmp_path).draw(lambda: True)
     monkeypatch.setattr(Installation, "forget", Mock())
@@ -125,21 +124,26 @@ def test_what_a_person_asks_for_notes_the_last_errors_and_has_no_code_after_a_no
         assert noted() == ["a.early", "a.a", "a.b", "a.c", "a.d"]
         wrong("a.e")
         assert noted() == ["a.a", "a.b", "a.c", "a.d", "a.e"]
+        [(reports, gather)] = start.attached
+        draft = reports.draft(gather())
+        assert draft and reports.keep(draft, "") == "kept"
     with app(tmp_path, shown="4"):
         assert gathered().installation is None
-    with app(tmp_path, shown="2"):
-        assert start.attached == []
-    assert seen(tmp_path) == {"a.early": 1}
+    assert seen(tmp_path) == {"a.early": 1, draft["id"]: 1}
+    with app(tmp_path / "no answer", TelemetryState(), "4"):
+        assert (gathered().text, noted()) == ("4", ["a.early"])
 
 
 def test_the_tables_are_made_before_the_start_and_the_sender_shares_its_spool(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    declared, fields = (getattr(allowlist, n) for n in ("_declared", "_fields_of"))
+    declared.cache_clear()
+    fields.cache_clear()
     monkeypatch.setattr(start, "Spool", spool := Mock())
-    monkeypatch.setattr(allowlist, "_fields_of", fields := Mock())
     monkeypatch.setattr(allowlist, "fnmatchcase", fits := Mock(return_value=False))
     start.ready(Mock(), Installation(tmp_path), "3", tmp_path)
-    assert {"volume", "LoadDeck"} <= {each.args[0] for each in fields.mock_calls}
+    assert fields.cache_info().currsize == len(declared()[0])
     codes = {each.args[1] for each in fits.mock_calls}
     assert codes == {*" ".join(allowlist.NUMBERS).split()}
     assert spool.call_count == 1
@@ -169,26 +173,24 @@ def test_with_no_certificates_the_reports_of_the_run_wait_for_the_next_one(
     assert (opened(tmp_path), arrived()) == (["a.early", "ritmelli-reports"], [])
     Answering.reply = b"HTTP/1.1 200 OK\r\n\r\n"
     with app(tmp_path):
-        while len(arrived()) < 2:
-            sleep(0.001)
+        assert until(lambda: len(arrived()) == 2)
 
 
 def test_a_report_with_a_code_that_a_no_took_back_goes_from_the_disk_and_never_leaves(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    with app(tmp_path, TelemetryState()) as now:
-        now.choose(True)
-        while (code := now.code.id) is None:
-            sleep(0.001)
+    def answered() -> Meter:
+        now.choose(False, True)
+        assert until(lambda: now.code.id not in (None, code))
+        return METER
 
-        def answered() -> Meter:
-            now.choose(False, True)
-            while now.code.id in (None, code):
-                sleep(0.001)
-            return METER
-
-        monkeypatch.setattr(listener, "meter", answered)
-        wrong("a.wrong")
-        while waiting(tmp_path):
-            sleep(0.001)
-    assert (seen(tmp_path), arrived()) == ({"a.wrong": 1}, [])
+    monkeypatch.setattr(post, "tls", Mock(side_effect=(None, OSError)))
+    monkeypatch.setattr(listener, "meter", answered)
+    for root in (tmp_path / "read", tmp_path / "unread"):
+        with app(root, TelemetryState()) as now:
+            now.choose(True)
+            assert until(lambda at=now.code: at.id is not None)
+            code = now.code.id
+            wrong("a.wrong")
+            assert until(lambda at=root: waiting(at) == [])
+        assert (seen(root), arrived()) == ({"a.wrong": 1}, [])
