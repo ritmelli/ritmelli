@@ -231,7 +231,6 @@ class Sound:
         self._preparing: Prepare | None = None
         self._answered: Prepare | None = None
         self._next: tuple[int, Prepare] | None = None
-        self._taken: int | None = None
         self._armed: StartTransition | None = None
         self._threads = [
             Thread(target=body, name=f"ritmelli-{name}", daemon=True)
@@ -336,7 +335,7 @@ class Sound:
         kept = feeder.kept()
         if kept is None or kept.generation != generation:
             return False
-        self._taken, self._next = generation, None
+        feeder.taken, self._next = generation, None
         feeder.cue(generation, kept.seconds)
         self.halt(1 - deck)
         return True
@@ -350,7 +349,7 @@ class Sound:
             self._let_go(*planned)
 
     def _let_go(self, deck: int, prepare: Prepare) -> None:
-        if prepare[0].generation != self._taken:
+        if prepare[0].generation != self._feeders[deck].taken:
             self.halt(deck)
 
     def remember(self, key: str, lufs: float) -> None:

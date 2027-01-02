@@ -262,6 +262,7 @@ class Feeder:
         self._swaps: dict[int, tuple[str, float]] = {}
         self._saved: int | None = None
         self._started_over: str | None = None
+        self.taken: int | None = None
         self._measures = measures
         self._bending = Lock()
 
@@ -400,7 +401,8 @@ class Feeder:
 
     def _again(self, reading: Reading) -> Feed:
         if reading.dropped:
-            self._started_over = reading.feed.stream
+            if reading.feed.generation != self.taken:
+                self._started_over = reading.feed.stream
             reading.measuring.stop(reading.whole)
             reading.measuring.aim()
         return reading.feed

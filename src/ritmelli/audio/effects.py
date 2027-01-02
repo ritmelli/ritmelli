@@ -31,7 +31,7 @@ class LoadDeck(Effect):
     So does a failed download, with repeat on too. After a SwapStream both hand over.
     With PREPARED as `stream`, the track of the last PrepareTransition plays with no
     plan, from what the sound holds of it on, with the `retry_before` it was prepared
-    with. DeckFailed says that it holds nothing."""
+    with, also once repeat started it over. DeckFailed says that it holds nothing."""
 
     stream: str
     start: float

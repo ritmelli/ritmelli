@@ -33,6 +33,13 @@ class Heard(Sound):
             self._mixer.render()
         return told.of(Ended)
 
+    def start_over(self, tapes: dict[str, Tape], b: Gate) -> Gate:
+        again = tapes["https://b"] = Gate(music(*[0.5] * 100, *[0.125] * 50), 0)
+        self.set_repeat(1, True)
+        assert b.allow(151) and again.allow(1)
+        self.set_repeat(1, False)
+        return again
+
     def kept(self) -> Kept | None:
         return self._feeders[self._mixer.on_air].kept()
 
@@ -41,9 +48,9 @@ class Heard(Sound):
         return on_air is not None and on_air.cut
 
 
-@mark.parametrize("before,ends", ((1.5, [1.5]), (1.51, [])))
+@mark.parametrize("before,ends,passes", ((1.5, [1.5], 1), (1.51, [], 1), (1.51, [], 2)))
 def test_after_a_cut_the_next_track_plays_what_was_read_and_mixes_only_when_whole(
-    text: str, monkeypatch: MonkeyPatch, before: float, ends: list[float]
+    text: str, monkeypatch: MonkeyPatch, before: float, ends: list[float], passes: int
 ) -> None:
     told, advance = Told(), a_to_b_test.manual_playback(monkeypatch)
     polls, part = Polls(monkeypatch, told), Gate(music(*[0.25] * 50), 0, OSError())
@@ -70,15 +77,15 @@ def test_after_a_cut_the_next_track_plays_what_was_read_and_mixes_only_when_whol
         sound.drop()
         advance(1)
         assert polls.rested(3) and told.wait(Released, 3)
+        b = sound.start_over(tapes, b) if passes == 2 else b
         tapes["c"] = Tape(music(*[0.25] * 99), None)
         sound.prepare(next_track(6, "c"), (None, None), told)
         assert polls.quiet() and not b.closed.is_set() and b.allow(151)
-        if not ends:
-            with polls:
-                assert polls.wait_for(lambda: sound.kept() is None, 1)
+        with polls:
+            assert ends or polls.wait_for(lambda: sound.kept() is None, 1)
         assert told.wait(Planned) if ends else polls.quiet()
         sound.drop()
-        assert sound.hear(150) == [0.5] * 100 + [0.125] * 50
+        assert sound.hear(150 * passes) == ([0.5] * 100 + [0.125] * 50) * passes
         over = [(each.token, each.seconds) for each in sound.play_out(told, 2)]
         assert sound.cut() == (not ends)
     starts = [(each.token, each.seconds) for each in told.of(Started)]
@@ -115,23 +122,18 @@ def test_a_plan_that_ends_once_its_track_is_on_air_leaves_it_playing(
         assert sound.hear(300) == [0.5] * 300
 
 
-@mark.parametrize("waits", (False, True))
-def test_what_a_cut_stream_read_is_kept_only_for_a_next_track_that_still_waits(
-    monkeypatch: MonkeyPatch, waits: bool
+def test_what_a_cut_stream_read_is_not_kept_from_the_moment_it_stops(
+    monkeypatch: MonkeyPatch,
 ) -> None:
-    deck, kept = Deck(250), list[bool]()
+    deck, kept = Deck(250), list[Kept | None]()
     feeder = Feeder(deck, opener(Tape(tone(1.0, 0.5), OSError())), 250, 250, {})
 
     def measured(_: Loudness) -> None:
-        kept.append(feeder.kept() is not None)
+        kept.append(feeder.kept())
 
     monkeypatch.setattr(Loudness, "lufs", measured)
-    feed = Feed(1, "https://a", 0.0, True, False, retry_before=2.0)
     deck.switch(1, 0.0)
-    if waits:
-        feeder.prepare(feed, 200)
-    else:
-        feeder.ask(feed)
-        feeder.keep(1)
+    feeder.ask(Feed(1, "https://a", 0.0, True, False, retry_before=2.0))
+    feeder.keep(1)
     feeder.run(lambda: not kept)
-    assert kept == [waits]
+    assert kept == [None]
