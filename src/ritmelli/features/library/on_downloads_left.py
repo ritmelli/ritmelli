@@ -18,7 +18,7 @@ def downloads_left(state: State, event: DownloadsLeft, /) -> Outcome[Result]:
     ended = tuple(e for e in refs if shelved(state, e.removeprefix("youtube:")))
     left = [each for each in event.downloads if each.ref not in ended]
     for each in left:
-        state = running(state, each.ref, each.label)
+        state = running(state, each.ref, each.label, each.save)
     saved = (SaveShelf(shelf, ended=ended),) if ended else ()
     if event.counted:
         sent = (DownloadAudio(each.ref, each.ref) for each in left)
