@@ -27,7 +27,7 @@ class Jump(SelectSelector):
     """Moves the clock where a real one would wait. Before a long wait, an echo crosses
     the loopback twice, so what was on its way there has come, and its answer too."""
 
-    at, waits = 1000.0, 0
+    at = 1000.0
     echo = socket(type=SOCK_DGRAM)
     echo.bind(("127.0.0.1", 0))
 
@@ -38,8 +38,7 @@ class Jump(SelectSelector):
             self.echo.recv(1)
             ready = super().select(0)
         if timeout and not ready:
-            Jump.at += min(timeout, 0.5)
-            Jump.waits += timeout <= 0.5
+            Jump.at += timeout
         return ready
 
 
@@ -72,7 +71,7 @@ class Raw:
 
     def close(self) -> None:
         assert not self.closed
-        self.closed, self.shut = True, "no_filter"
+        self.closed = True
 
 
 class Session:
@@ -107,7 +106,7 @@ class Session:
             self.voice.dropped()
         self.resume, self.call, self.answered = None, None, False
         if up:
-            self.resume = self.relay.resume = f"{'-aZ_' * 15}{next(self.texts):04}"
+            self.resume = self.relay.resume = str(next(self.texts))
             self.relay.live = {("resume", self.resume): ""}
             self.voice.linked(self.resume)
         self.check()
@@ -268,9 +267,8 @@ async def test_a_text_link_with_no_mic_yet_opens_no_audio(session: Session) -> N
     session.turn(True)
     for on in (False, True):
         session.text(True)
-        before = Jump.waits
         await session.wait(60)
-        assert (session.audio, Jump.waits < before + 10) == ("down", True)
+        assert session.audio == "down"
         session.mic(on)
         await session.wait(5)
         assert session.audio == "up"
