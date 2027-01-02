@@ -34,22 +34,23 @@ BY_LINK = ("shelf", "save", "fail", "delete", "close")
 
 
 class Runs:
-    """The app opened again and again. left has the label and starts of each song, file
-    has them as last written, and waiting the songs of a start that was not counted."""
+    """The app opened again and again. left has the label of each song, whether a person
+    asked to save it, and its starts. file has them as last written, and waiting the
+    songs of a start that was not counted."""
 
     def __init__(self, folder: Path, live: list[DownloadAudio], /) -> None:
         self.folder, self.live = folder, live
-        self.left: dict[str, tuple[str, int]] = {}
+        self.left: dict[str, tuple[str, bool, int]] = {}
         self.running: list[str] = []
         self.waiting: list[str] = []
         self.shelf: list[str] = []
-        self.file: list[tuple[str, str, int]] = []
+        self.file: list[tuple[str, str, bool, int]] = []
         self.keeper = self.opened(full=False)
 
     def opened(self, *, full: bool) -> Keeper:
         self.live.clear()
         now, left = 0 if full else 1, self.left.items()
-        self.left = {song: (name, n + now) for song, (name, n) in left if n < STARTS}
+        self.left = {e: (tag, ask, n + now) for e, (tag, ask, n) in left if n < STARTS}
         self.running, self.waiting = ([], [*self.left]) if full else ([*self.left], [])
         if self.running:
             self.written()
@@ -68,12 +69,13 @@ class Runs:
         name = f"{command} of {given}"
         args = {"url" if "/" in given else "youtube_id": given, "title": name}
         self.keeper.submit(command, args, Role.PC, "").result()
+        saved = command == "save" or (song in self.running and self.left[song][1])
         if song in self.running:
-            self.left[song] = (self.left[song][0], 0)
+            self.left[song] = (self.left[song][0], saved, 0)
         elif song not in self.shelf:
             self.running.append(song)
             self.waiting = [each for each in self.waiting if each != song]
-            self.left[song] = (name, 0)
+            self.left[song] = (name, saved, 0)
         else:
             return
         self.written()

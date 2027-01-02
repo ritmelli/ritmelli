@@ -2,7 +2,7 @@
 download ends. A video given by its id or link that is on the shelf already, or one
 already downloading, does not download again. Any other text saves the first hit of a
 search. While the shelf file did not open, a save refuses. As the POST /api/library
-without play in `server.py:2055-2073` of `v0.7.0`."""
+without play in `server.py:2055-2073` of `v0.7.0`. A live stream records to its end."""
 
 from dataclasses import dataclass
 
@@ -35,5 +35,5 @@ class Save(Command):
         if video is None and not target.startswith(("http://", "https://")):
             return Outcome(state, reply_on=SearchTracks(target, 1, 0, tag="save"))
         ref = f"youtube:{video or target}"
-        state, effects = download(state, ref, self.title or target)
+        state, effects = download(state, ref, self.title or target, True)
         return Outcome(state, effects=effects)

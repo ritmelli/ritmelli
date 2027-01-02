@@ -55,10 +55,11 @@ def test_a_deck_loading_a_video_that_still_downloads_waits_for_its_file_paused_o
     "download",
     (replace(RUNNING, status="done"), replace(RUNNING, id="youtube:ccccccccccc")),
 )
-def test_a_deck_with_no_download_of_its_video_running_says_why(
+def test_a_deck_with_no_download_of_its_video_to_wait_for_says_why(
     download: Download,
 ) -> None:
-    library = State().put(LibraryState(downloads=(download,)))
+    recording = replace(RUNNING, kind="endless")
+    library = State().put(LibraryState(downloads=(download, recording)))
     why = {"title": "Two", "detail": "403"}
     error = Message("queue.play_failed", why, 'Couldn\'t play "Two" (403).')
     assert deck_failed(library.put(LOADING), FORBIDDEN) == Outcome(
