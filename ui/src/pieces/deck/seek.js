@@ -15,11 +15,12 @@ const KEY_ROOM_S = 0.5;
  * The bar of the time of the deck and the clock of its elapsed time. The bar follows the second of the deck. A drag
  * moves the clock at once and seeks on release, a key moves it and seeks at once, and both hold the bar until the
  * track, its deckStatus, its starting flag or its anchor changes, or SETTLE_MS after the change event that ends them.
- * A drag also ends SETTLE_MS after its pointer lifts or is canceled: Chrome gives no change to a thumb that is back on
- * the second it had before the drag or at the last change. A change after the hold ended, or on a bar out of sight,
- * seeks nothing: Chrome gives one to a bar that turns off or hides during a drag. A touch takes the thumb only within
- * FINGER_PX of its middle, and the input of a touch elsewhere ends a hold and puts the bar and the clock back on the
- * second of the deck. Call tick from the draw of the caller, once the bar has its max.
+ * A drag also ends SETTLE_MS after its pointer lifts or the bar hides under it: Chrome gives no change to a thumb that
+ * is back on the second it had before the drag or at the last change. It ends at once when the browser cancels the
+ * pointer, as of a finger that scrolls the page. A change after the hold ended, or on a bar out of sight, seeks
+ * nothing: Chrome gives one to a bar that turns off or hides during a drag, and to a finger that scrolled. A touch
+ * takes the thumb only within FINGER_PX of its middle, and the input of a touch elsewhere ends a hold and puts the bar
+ * and the clock back on the second of the deck. Call tick from the draw of the caller, once the bar has its max.
  * @param {HTMLInputElement} bar
  * @param {HTMLElement} elapsed
  * @param {Tools} tools
@@ -76,7 +77,10 @@ export function seekBar(bar, elapsed, { send, mirror, t }) {
   bar.addEventListener("pointerdown", (event) => {
     grabbed = event.pointerType !== "touch" || near(event.clientX);
   });
-  for (const type of ["pointerup", "pointercancel"]) bar.addEventListener(type, release);
+  for (const type of ["pointerup", "lostpointercapture"]) bar.addEventListener(type, release);
+  bar.addEventListener("pointercancel", () => {
+    dragging = false;
+  });
   bar.addEventListener("keydown", (event) => {
     grabbed = true;
     const step = KEY_STEPS_S.get(event.key);
