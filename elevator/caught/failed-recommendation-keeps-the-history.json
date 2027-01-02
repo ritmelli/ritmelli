@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/features/queue/skip_test.py", "rule": "uv run python tools/check_layout.py", "time": "2026-12-30T17:30:23+00:00", "tool": "python tools/check_layout.py"},
     {"file": "src/ritmelli/features/queue/skip_test.py", "rule": "PLR0915", "time": "2026-12-30T17:39:16+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "81fdbcb44e2eca223a1b24adb849bb10a1f9e5a321092307b52e401a7aa9f3b5"
+  "fingerprint": "5ea71f907ece1df001d39e25e85aff711c34b11c7892e0041d6d7d685be0f7ab"
 }
