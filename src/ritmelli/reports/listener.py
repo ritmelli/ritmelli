@@ -68,8 +68,8 @@ class Listener:
                     self.reports.open(record, before.known(self.gather()))
 
     def hear(self, record: Raw, /) -> None:
-        """The sound runs between two records. A yes of a run before this one is older
-        than the crash that ended the last of them."""
+        """The sound runs between two records. The crash that ended the run before is
+        newer than any yes from before this run."""
         before = self.before
         ended = before if before and before.crashed(record) else None
         self.noted.append((record, ended.by if ended else self.now))
