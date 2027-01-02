@@ -39,6 +39,13 @@ reply = {ok = true}
 state = {"playback.track" = {thumb = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg"}}
 
 [[step]]
+role = "phone"
+command = "play_now"
+args = {url = "https://www.youtube.com/live/mockvideo01?si=x"}
+reply = {ok = true}
+state = {"playback.track" = {ref = "shelf:r1"}}
+
+[[step]]
 role = "pc"
 command = "play_now"
 args = {url = "https://www.facebook.com/watch/?v=1234567890123456"}

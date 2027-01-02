@@ -101,11 +101,12 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     old: Json = {"vol": 0.0, "volume_auto": False}
     disk.write(tmp_path / "library/config.json", old)
     disk.write(tmp_path / SETTINGS, {"version": 1, "values": {"mix.volume": False}})
-    row: Json = {"id": "r1", "title": "One", "added": "2000"}
+    row: Json = {"id": "r1", "title": "One", "added": "2000", "file": "one.webm"}
     last: Json = {"ref": "a", "label": "A", "starts": 2}
     held: Json = {"version": 1, "records": [row], "imported": [], "downloads": [last]}
     disk.write(tmp_path / SHELF, held)
     load((*FILES,), tmp_path)
+    shelf.count_start((ONE,))
     monkeypatch.setattr(disk, "rewrite", full)
     monkeypatch.setattr(Path, "read_text", refuse)
     turned: list[Event] = []
