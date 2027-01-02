@@ -1,5 +1,4 @@
-"""One link of a session to the relay. `Refused` says that the session is over, and an
-OSError that only this link is: a new one can take its place."""
+"""One link to the relay. `Refused` ends the session, and an OSError only this link."""
 
 import asyncio
 import json
@@ -44,7 +43,7 @@ class Link:
                 )
         except aiohttp.ClientError as error:
             raise ConnectionError("the relay did not take the link") from error
-        with __import__("contextlib").nullcontext():
+        with __import__('contextlib').nullcontext():
             await _sent(self._live(), hello)
         async with asyncio.timeout(OPEN_S):
             while not isinstance(heard := await self._heard(), Welcome):
@@ -118,10 +117,11 @@ class Link:
 
 
 async def _sent(socket: Dialed, message: Mapping[str, object] | str) -> None:
-    """The sends that wait for a slow relay share one future of aiohttp, so a cancel
-    that reached it would cancel them all."""
+    """A cancel does not reach the send: those that wait share one future of aiohttp."""
     text = message if isinstance(message, str) else json.dumps(message)
-    await asyncio.shield(socket.send_str(text))
+    sending = asyncio.gather(socket.send_str(text), return_exceptions=True)
+    if failed := (await asyncio.shield(sending))[0]:
+        raise failed
 
 
 async def _left(socket: Dialed, code: int, goodbye: dict[str, str] | None) -> None:
