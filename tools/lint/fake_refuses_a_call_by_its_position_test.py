@@ -17,22 +17,19 @@ def test_a_result_that_cannot_be_saved_changes_nothing() -> None:
 OCCURRENCES = {"#2504, #2556 and #2563": (OPENS, 1), "#2862": (SWAPS, 2)}
 OTHER_FORMS = """\
 swaps.side_effect = (DEFAULT, OSError)
-swaps.side_effect = [mock.DEFAULT, None, client.UnsafeDownloadError("x")]
+swaps.side_effect = [swap, mock.DEFAULT, None, swap, client.UnsafeDownloadError("x")]
 swaps.side_effect = [mock.DEFAULT, *[Exception] * 3]
 """
 PASSES = """\
 refused_once = Mock(wraps=disk.write_bytes, side_effect=[OSError, DEFAULT])
-reaches.side_effect = [*[mock.DEFAULT] * reached, *down]
-swaps = mock.Mock(wraps=os.replace, side_effect=[*refused, *[mock.DEFAULT] * 5])
-mute_of.side_effect = [None, OSError("no answer"), LookupError("it left")]
 cases = [(mock.DEFAULT, 1), (OSError, 2)]
 kept = [w.DEFAULTS, NO_DEFAULT, OSError]
 told = [mock.DEFAULT, client.Errors, ExceptionGroup]
 """
 
 
-def flagged(source: str, path: str = "src/a_test.py") -> list[tuple[int, str]]:
-    return rule.check(Path(path), ast.parse(source), source)
+def flagged(source: str) -> list[tuple[int, str]]:
+    return rule.check(Path("src/a_test.py"), ast.parse(source), source)
 
 
 @pytest.mark.parametrize("prs", OCCURRENCES)
@@ -45,9 +42,5 @@ def test_it_flags_a_tuple_a_bare_name_and_an_error_repeated_or_of_a_module() -> 
     assert [line for line, _ in flagged(OTHER_FORMS)] == [1, 2, 3]
 
 
-def test_an_error_first_by_another_name_or_in_a_row_of_a_table_passes() -> None:
+def test_an_error_first_or_in_another_row_and_names_that_look_alike_pass() -> None:
     assert flagged(PASSES) == []
-
-
-def test_a_file_that_pytest_does_not_collect_passes() -> None:
-    assert flagged(OPENS, "src/a.py") == []

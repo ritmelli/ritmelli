@@ -74,8 +74,7 @@ def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_read
     torn = [b"[]", b'{"fault": {}}', b'{"fault": 5}']
     waits = opened(tmp_path, refused, refused, *torn, wrong, b"", wrong)
     assert (waits, turns) == ([20, *[600] * 8], [None] * 8)
-    only = {"updater": readers.readers["updater"]}
-    monkeypatch.setattr(start, "readers", only)
+    monkeypatch.delitem(readers.readers, "odd")
     file = tmp_path / "atualizacao" / run_state.NAME
     refusals = [PermissionError(13, "x")]
 
