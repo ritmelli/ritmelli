@@ -84,7 +84,7 @@ def fail(config: pytest.Config, name: str, why: str) -> None:
     config.hook.pytest_collectreport(report=report)
 
 
-def pytest_configure(config: pytest.Config) -> None:
+def deal_the_files(config: pytest.Config) -> None:
     every_file = config.args_source is pytest.Config.ArgsSource.TESTPATHS
     fewer = any(config.getoption(name, None) for name in FEWER)
     load = config.getoption("numprocesses") and config.getoption("dist") == "load"
@@ -128,10 +128,11 @@ def pytest_collect_file(
     return found if block % worker["workercount"] == int(worker["part"]) else []
 
 
-def pytest_configure() -> None:
+def pytest_configure(config: pytest.Config) -> None:
     """With CI set, pytest writes the whole difference of a failure, which can take
     longer than the timeout of pytest.ini and leave only a Timeout to read."""
     os.environ["CI"] = ""
+    deal_the_files(config)
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
