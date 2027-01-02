@@ -78,8 +78,7 @@ class Raw(RawVoice):
         return tuple(blocks)
 
     @override
-    def close(self) -> None:
-        self.look = None
+    def close(self) -> None: ...
 
     def level(self) -> int:
         return (8192 + 128 * (self.voices % 64)) * (-1) ** self.voices
@@ -224,6 +223,9 @@ def test_each_time_the_server_turns_the_microphone_off_gives_a_part() -> None:
     raw.at += 3
     assert raw.due() == [PART, PART, time_frame(0)]
     assert set(tags(raw.hear(0.9))) == {b"TIME", b"PCM "}
+    raw.microphone.owe_part()
+    raw.owed += 1
+    assert set(tags(raw.hear(1))) == {b"PART", b"TIME"}
     raw.off()
     raw.allow(True)
     raw.hear(0.9, asks=False)
