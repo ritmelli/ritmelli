@@ -189,7 +189,7 @@ def test_a_cancel_takes_along_neither_the_end_nor_what_others_say() -> None:
         wire.pause_writing()
         reading = asyncio.create_task(anext(link.messages()))
         long = token_hex(300_000)
-        gone, stays = [asyncio.create_task(link.say(long)) for _ in "12"]
+        gone, *stay = [asyncio.create_task(link.say(long)) for _ in "123"]
         with frozen():
             ending = asyncio.create_task(link.end("host_left"))
             assert (await socket.receive()).data == long
@@ -200,12 +200,12 @@ def test_a_cancel_takes_along_neither_the_end_nor_what_others_say() -> None:
             await asyncio.wait((gone,))
             over = await asyncio.gather(reading, link.say(CAPS), return_exceptions=True)
             assert [*map(type, over)] == [ConnectionError] * 2
-            heard = [(await socket.receive()).data for _ in "12"]
-            assert heard == [long, json.dumps(FROM_PC["the app closed"])]
+            heard = [(await socket.receive()).data for _ in "123"]
+            assert heard == [long, long, json.dumps(FROM_PC["the app closed"])]
             await lasts(ending, 0.6, 0.6, 0.6)
             assert (await socket.receive()).data == 1000
-            await asyncio.gather(closing, asyncio.wait((stays,)))
-        assert [m.cancelled() for m in (gone, ending, stays)] == [True, True, False]
+            await asyncio.gather(closing, asyncio.gather(*stay, return_exceptions=True))
+        assert [m for m in (gone, ending, *stay) if m.cancelled()] == [gone, ending]
 
     played(ByHand, said)
 
