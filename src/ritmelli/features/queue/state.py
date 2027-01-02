@@ -46,6 +46,7 @@ class QueueState:
     seed: int = 0
     retrying: str | None = None
     retries: int = 0
+    failed: int = unseen(0)
     waiting: Waiting | None = None
 
 
