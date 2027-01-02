@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/reports/start_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T17:38:38+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "3a8c81f0345cd653f9fc1e11fa1da31518373088aa4e17c0733a6c10aae6c5d0"
+  "fingerprint": "666217bd205a0e180410827cb61f844773fdefdba0bcc52fec57a68dc7c700a1"
 }

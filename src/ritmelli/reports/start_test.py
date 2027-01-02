@@ -151,6 +151,12 @@ def test_what_cannot_be_read_at_the_start_stops_the_sending_and_not_the_taking_b
         assert until(lambda at=app.code, old=code: at.id not in (None, old))
         app.close()
         assert names(Spool(folder)) == [] and Installation(folder).id != code
+        for saved in (TelemetryState(), TelemetryState("on", "2")):
+            put(folder, "own", code)
+            with monkeypatch.context() as at_the_start:
+                at_the_start.setattr(module, name, Mock(side_effect=error))
+                App(folder, saved).close()
+            assert names(Spool(folder)) == [] and Installation(folder).id is None
     told = [(each["where"], each["fault"]["type"]) for each in recorded]
     assert (told, arrived()) == ([(sender.NAME, "SSLError")], [])
 
