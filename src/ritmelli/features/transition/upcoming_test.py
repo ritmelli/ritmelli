@@ -30,9 +30,11 @@ def test_the_recommendation_can_arrive_before_or_after_playback_starts() -> None
     started = deck_changed(PLAYING, MOVED)
     assert started.effects == (MARKED.of, EARLY)
     assert started.state[TransitionState] == WAITING
-    waiting = PLAYING.put(WAITING)
+    link = replace(ONE, ref="youtube:https://youtu.be/abcdefghijk", video="abcdefghijk")
+    waiting = PLAYING.put(WAITING).put(PlaybackState(link, "playing"))
+    early = replace(EARLY, on_air="youtube:abcdefghijk")
     assert next_changed(waiting, NextChanged()) == Outcome(
-        waiting.put(replace(WAITING, burst="asked")), effects=(EARLY, quiet())
+        waiting.put(replace(WAITING, burst="asked")), effects=(early, quiet())
     )
 
 
