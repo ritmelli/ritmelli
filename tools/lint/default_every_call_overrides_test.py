@@ -28,12 +28,12 @@ CASES = {
         "src/failed.py": "from ops.keep_trying import keep_trying as f\nf(s, r, down)",
     },
 }
-OMITTED = {
-    "#2124": "src/mic_check.py:1: only the tests omit done of after_restart.",
-    "#2731": "src/disk.py:1: only the tests omit tries of rewrite.",
-    "a method": "src/installation.py:2: only the tests omit may of draw.",
-    "#3121": "src/standby.py:1: only the tests omit unsaved of audio.",
-    "#3168": "src/keep_trying.py:1: only the tests omit down of keep_trying.",
+GIVEN = {
+    "#2124": ("src/mic_check.py:1", "done of after_restart"),
+    "#2731": ("src/disk.py:1", "tries of rewrite"),
+    "a method": ("src/installation.py:2", "may of draw"),
+    "#3121": ("src/standby.py:1", "unsaved of audio"),
+    "#3168": ("src/keep_trying.py:1", "down of keep_trying"),
 }
 CALLED = {
     "src/calls.py": "async def f(m, /, n=1): ...\ndef g(n=1): ...\nf(1, 2)",
@@ -42,9 +42,10 @@ CALLED = {
     "src/tape.py": "class Tape(Thread):\n  def join(self, n=1): ...\n''.join(names)",
 }
 MAY_OMIT = {
-    "src/call.py": "import calls\ncalls.f(1)",
+    "tools/call.py": "import calls\ncalls.f(1)",
     "src/value.py": "from calls import f\npartial(f, 1)",
-    "src/star.py": "from calls import f\nf(1, *rest)",
+    "src/target.py": "import calls\npartial(calls.f, 1)",
+    "installer/star.py": "from calls import f\nf(1, *rest)",
     "src/package/__init__.py": "from calls import f as f",
     "src/package/calls.py": "def f(m): ...",
     "installer/e2e/build.ps1": "python -c 'import calls; calls.f(1)'",
@@ -63,8 +64,10 @@ def found(root: Path, files: dict[str, str]) -> list[str]:
 
 @pytest.mark.parametrize("pr", CASES)
 def test_each_occurrence_fails_at_its_function(pr: str, tmp_path: Path) -> None:
-    fix = " Drop its default, and pass it in the tests."
-    assert found(tmp_path, CASES[pr]) == [OMITTED[pr] + fix]
+    where, given = GIVEN[pr]
+    said = f"{where}: every call outside the tests gives {given}."
+    fix = " Drop its default, and fix any test."
+    assert found(tmp_path, CASES[pr]) == [said + fix]
 
 
 def test_one_use_that_may_omit_it_keeps_the_default(tmp_path: Path) -> None:
