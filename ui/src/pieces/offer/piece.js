@@ -1,5 +1,6 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
+import { apart } from "../apart.js";
 import { openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
 import { control } from "../taps.js";
@@ -10,18 +11,15 @@ import { control } from "../taps.js";
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.meta.url).href }));
 
-/**
- * Keeps a name that reads from right to left from turning the text around it.
- * @param {string | null} name
- */
-const apart = (name) => `\u2068${name}\u2069`;
 
 /**
  * The offer of a session: a dialog that opens by itself with the link of one, and asks whether to join. Only Join
  * accepts, and every other way out declines. The focus starts on the title and goes back to it with each press, so a
  * key typed as the window comes forward, or after a press that did not count, answers nothing. A click of a pointer
  * counts only when its press began on the same control while the dialog asked the same thing. It is away while the app
- * shuts down, as the card that says so would lie under it.
+ * shuts down, as the card that says so would lie under it. As the dialog closes, the focus goes back to what had it, but
+ * after Join never to a key of the alert of a session, which would now act on the session just joined: it goes to the
+ * search pill.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -60,6 +58,8 @@ export function mount(root, { send, mirror, t }) {
     ask = null;
     answered = id;
     dialog.close();
+    const held = join && document.activeElement?.closest("#session");
+    if (held) /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"))?.focus();
     const reply = await (join ? send("accept_session", { invite, voice, lookup_id: id }) : send("decline_session", { lookup_id: id }));
     if (reply.ok || answered !== id) return;
     answered = null;

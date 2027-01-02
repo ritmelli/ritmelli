@@ -7,11 +7,14 @@ const NEAR_FINGER_PX = 20;
 
 /** @type {PointerEvent | null} */
 let last = null;
-/** Whether what lay under the run of quick presses on one spot that the last press goes on left it. */
+/** Whether the run of quick presses on one spot that the last press goes on lost what it was aimed at. */
 let stray = false;
 /** Whether the last press does nothing. */
 let lost = false;
-/** How many times a dialog, the search of the desk or a pane of the phone opened or closed: by now and by the last press. */
+/**
+ * How many times a dialog, the search of the desk or a pane of the phone opened or closed, or `moved` counted a press:
+ * by now and by the last press.
+ */
 let turns = 0;
 let atPress = 0;
 /**
@@ -38,6 +41,11 @@ let under = [];
  * @type {{control: HTMLInputElement, value: string} | null}
  */
 let kept = null;
+
+/** Counts a press on a key that can move what sits under it, as on the alert of a session, also when nothing moves. */
+export function moved() {
+  turns += 1;
+}
 
 /**
  * Stops the second press of a double click when the first one took away what it pressed, such as a result that closes
@@ -121,9 +129,9 @@ document.addEventListener("ritmelli:pane", () => {
 });
 /**
  * A press is lost when it goes on a run of quick presses on one spot, of any pointer, in which a dialog or the search
- * of the desk opened or closed, or a pane of the phone took away what was pressed: the person aimed it at what the spot
- * showed before. The browser counts no presses of a finger in time, so the run goes by the time and the distance here.
- * Only the main button makes a run: the Back button of a mouse can be what closed the dialog.
+ * of the desk opened or closed, a pane of the phone took away what was pressed, or `moved` counted a press: the person
+ * aimed it at what the spot showed before. The browser counts no presses of a finger in time, so the run goes by the
+ * time and the distance here. Only the main button makes a run: the Back button of a mouse can be what closed the dialog.
  */
 addEventListener("pointerdown", (event) => {
   if (!event.button) {
@@ -158,7 +166,8 @@ for (const name of ["pointerup", "pointercancel"]) addEventListener(name, () => 
 }, true);
 addEventListener("mousedown", check, true);
 addEventListener("click", check, true);
-// The repeats of a held key act on what had the focus as it went down, not on what opened or closed since gives it.
+// The repeats of a held key act on what had the focus as it went down, and on nothing once something opened or closed
+// or `moved` counted its press: the focus can be on something else by then.
 addEventListener("keydown", (event) => {
   if (!event.repeat) atKey.set(event.code, turns);
   else if ((atKey.get(event.code) ?? turns) !== turns) stop(event);
