@@ -1,6 +1,6 @@
 """Record a review finding as a GitHub issue.
 
-A second PR adds the label promote, unless the issue is archived.
+A second PR adds the label promote, unless the issue stays closed.
 """
 
 import argparse
@@ -28,16 +28,17 @@ LABELS = {
     "promote": ("0e8a16", "In two PRs: waits for the owner's triage"),
     "rule-missed": ("b60205", "Its lint rule let it through"),
 }
-FIELDS = "number title url state stateReason labels(first: 100) {nodes {name}}"
+FIELDS = "number title url state stateReason closedAt labels(first: 100) {nodes {name}}"
 TEXTS = "body comments(first: 100) {pageInfo {hasNextPage} nodes {body}}"
 PAGE = 'labels: ["finding"], first: 100, orderBy: {field: CREATED_AT, direction: DESC}'
-FIND = f"""query($owner: String!, $repo: String!, $search: String!) {{
+FIND = f"""query($owner: String!, $repo: String!, $search: String!, $pull: URI!) {{
   search(query: $search, type: ISSUE, first: 100) {{
     pageInfo {{hasNextPage}} nodes {{... on Issue {{{FIELDS} {TEXTS}}}}}
   }}
   repository(owner: $owner, name: $repo, followRenames: false) {{
     viewerPermission issues({PAGE}) {{nodes {{{FIELDS}}}}}
   }}
+  resource(url: $pull) {{... on PullRequest {{mergedAt}}}}
 }}"""
 LIST = f"""query($owner: String!, $repo: String!, $after: String) {{
   repository(owner: $owner, name: $repo) {{issues({PAGE}, after: $after) {{
@@ -70,6 +71,7 @@ class Issue:
     url: str
     open: bool
     archived: bool
+    closed: str
     labels: frozenset[str]
     prs: frozenset[int]
     occurrences: tuple[str, ...]
@@ -202,9 +204,10 @@ def note(args: argparse.Namespace) -> str:
     return f"<!-- occurrence {machine} -->\n{where}\n\n{fence}\n{text}\n{fence}\n"
 
 
-def ask(gh: Callable[..., str], query: str, variable: str) -> dict[str, Any]:
-    repo = ("-F", "owner={owner}", "-F", "repo={repo}")
-    found = gh("api", "graphql", "-f", f"query={query}", *repo, "-F", variable)
+def ask(gh: Callable[..., str], query: str, *variables: str) -> dict[str, Any]:
+    given = ("owner={owner}", "repo={repo}", *variables)
+    fields = [part for variable in given for part in ("-F", variable)]
+    found = gh("api", "graphql", "-f", f"query={query}", *fields)
     return json.loads(found)["data"]
 
 
@@ -228,20 +231,25 @@ def read(gh: Callable[..., str], item: dict[str, Any], whole: bool = True) -> Is
     prs = frozenset(int(pr) for text in texts for pr, _ in OCCURRENCE.findall(text))
     found = tuple(text[m.start() :] for text in texts if (m := OCCURRENCE.search(text)))
     labels = frozenset(label["name"] for label in item["labels"]["nodes"])
-    archived = item["state"] == "CLOSED" and item["stateReason"] != "COMPLETED"
+    state, closed = item["state"], item["closedAt"] or ""
+    archived = state == "CLOSED" and item["stateReason"] != "COMPLETED"
     return Issue(
-        number, title, url, item["state"] == "OPEN", archived, labels, prs, found
+        number, title, url, state == "OPEN", archived, closed, labels, prs, found
     )
 
 
-def find(gh: Callable[..., str], name: str) -> tuple[dict[str, Any], list[Issue]]:
-    """The repository, with its newest findings and what the account may do in it, and
-    the issues with the title, lowest number first.
+def find(
+    gh: Callable[..., str], name: str, pr: int
+) -> tuple[dict[str, Any], str | None, list[Issue]]:
+    """The repository, with its newest findings and what the account may do in it, when
+    the PR was merged, and the issues with the title, lowest number first.
 
     The search sees a new issue, or a label that left, only a while later: the newest
     findings come in the same call, and the labels an issue has now count. A search with
     more results than it gave can leave the title out, so then the whole list is read.
     Under an old name of the repository the search is empty, so there the call fails.
+    The PR comes by its address, which gives null for a number that is no PR here, such
+    as an issue: a lookup by number fails the whole call.
 
     GitHub lists a new issue only seconds later, so two records of a new name can
     each create one. The lowest number is the finding; the others are its twins.
@@ -251,7 +259,8 @@ def find(gh: Callable[..., str], name: str) -> tuple[dict[str, Any], list[Issue]
     """
     title = f"finding: {name}"
     terms = f'repo:{{owner}}/{{repo}} is:issue label:finding in:title "{title}"'
-    data = ask(gh, FIND, f"search={terms}")
+    address = f"https://github.com/{{owner}}/{{repo}}/pull/{pr}"
+    data = ask(gh, FIND, f"search={terms}", f"pull={address}")
     repository, search = data["repository"], data["search"]
     capped = search["pageInfo"]["hasNextPage"]
     newest = repository["issues"]["nodes"]
@@ -263,7 +272,9 @@ def find(gh: Callable[..., str], name: str) -> tuple[dict[str, Any], list[Issue]
     }
     promoted = [{"name": "promote"} in i["labels"]["nodes"] for i in same.values()]
     whole = promoted != [True]
-    return repository, [read(gh, same[number], whole) for number in sorted(same)]
+    merged = data["resource"] and data["resource"]["mergedAt"]
+    issues = [read(gh, same[number], whole) for number in sorted(same)]
+    return repository, merged, issues
 
 
 def table(gh: Callable[..., str]) -> list[str]:
@@ -286,7 +297,9 @@ def table(gh: Callable[..., str]) -> list[str]:
     return lines or ["no findings yet"]
 
 
-def plan(name: str, pr: int, occurrence: str, issues: list[Issue]) -> list[Step]:
+def plan(
+    name: str, pr: int, merged: str | None, occurrence: str, issues: list[Issue]
+) -> list[Step]:
     title = f"finding: {name}"
     if not issues:
         create = ["issue", "create", "--title", title, "--label", "finding"]
@@ -294,7 +307,8 @@ def plan(name: str, pr: int, occurrence: str, issues: list[Issue]) -> list[Step]
     issue, *twins = issues
     number = issue.number
     steps: list[Step] = []
-    back = not issue.open and not issue.archived
+    missed = not merged or merged > issue.closed
+    back = not issue.open and not issue.archived and missed
     if back:
         steps.append((f"reopen issue #{number}", ["issue", "reopen", number]))
     comment = ["issue", "comment", number, "--body", occurrence]
@@ -315,7 +329,7 @@ def plan(name: str, pr: int, occurrence: str, issues: list[Issue]) -> list[Step]
         steps.append((f"close issue #{other}", close))
         steps.append((f"remove label finding from issue #{other}", unlabel))
     prs = {pr, *(n for each in issues for n in each.prs)}
-    due = {"rule-missed": back, "promote": len(prs) >= 2 and not issue.archived}
+    due = {"rule-missed": back, "promote": len(prs) >= 2 and (issue.open or back)}
     for label, now in due.items():
         if now and label not in issue.labels:
             edit = ["issue", "edit", number, "--add-label", label]
@@ -337,8 +351,8 @@ def main(argv: list[str], gh: Callable[..., str] = run_gh) -> int:
         print(*table(gh), sep="\n")
         return 0
     occurrence = note(args)
-    repository, issues = find(gh, args.name)
-    steps = plan(args.name, args.pr, occurrence, issues)
+    repository, merged, issues = find(gh, args.name, args.pr)
+    steps = plan(args.name, args.pr, merged, occurrence, issues)
     role = repository["viewerPermission"]
     labels = LABELS if role is None or not repository["issues"]["nodes"] else {}
     if args.dry_run:

@@ -31,6 +31,7 @@ def answered(value: Any, part: dict[str, Any]) -> Any:
     """Only the fields that part of a query asks for, and its page of each list."""
     if isinstance(value, dict):
         whole = cast(dict[str, Any], value)
+        part = part.get("PullRequest", part)
         return {key: answered(whole[key], part[key]) for key in whole if key in part}
     if not isinstance(value, list):
         return value
@@ -66,6 +67,7 @@ class FakeGh:
         self.issue: dict[str, Any] = {}
         self.issues: list[dict[str, Any]] = []
         self.unsearched: set[int] = set()
+        self.pulls: dict[str, str | None] = {}
         self.permission: str | None = "WRITE"
         self.refuses_writes = False
         self.renamed = False
@@ -73,7 +75,8 @@ class FakeGh:
 
     def graphql(self, query: str, **variables: str) -> dict[str, Any]:
         """The search still gives an issue whose label left, as GitHub does for a while,
-        and not yet the ones in unsearched. GitHub refuses a variable no field uses."""
+        and not yet the ones in unsearched. A number that is not in pulls is no PR: its
+        address gives null. GitHub refuses a variable no field uses."""
         for name, value in variables.items():
             assert query.count(f"${name}") > 1
             query = query.replace(f"${name}", value)
@@ -95,7 +98,12 @@ class FakeGh:
         assert "type: ISSUE" in fields["search"][""]
         seen = [i for i in newest if i["number"] not in self.unsearched]
         hits = [i for i in seen if i["title"].startswith(title)]
-        return answered({"repository": repository, "search": hits}, fields)
+        address, number = fields["resource"][""].rsplit("/", 1)
+        assert address == "(url: https://github.com/an-owner/a-repo/pull"
+        number = number.rstrip(")")
+        pull = {"mergedAt": self.pulls[number]} if number in self.pulls else None
+        found = {"repository": repository, "search": hits, "resource": pull}
+        return answered(found, fields)
 
     def __call__(self, *args: str) -> str:
         self.calls.append(" ".join(args[:2]))
@@ -115,6 +123,7 @@ class FakeGh:
                 "number": number,
                 "state": "open",
                 "reason": None,
+                "closedAt": None,
                 "comments": [],
             }
             self.issue |= {"title": arg["--title"], "body": arg["--body"]}

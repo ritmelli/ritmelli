@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 from datetime import UTC, datetime
+from itertools import batched
 from operator import itemgetter
 from pathlib import Path
 from subprocess import CompletedProcess
@@ -36,6 +37,7 @@ STALE = "::error::a file changed after the last run of tools/check.py, or that r
 BEFORE = f"::notice::the merge base has no tools/check.py: {CAUGHT}/ is checked once main is merged in"
 DETACHED = f"HEAD is detached, so no branch names {CAUGHT}/<branch>.json: switch to the branch of the PR and run again"
 MERGING = "a merge is open: commit it, then run tools/check.py"
+CHANGED = "a file changed while the steps ran, so they may not have passed on the files of now: run tools/check.py again"
 
 
 def git(root: Path, *args: str) -> str:
@@ -169,7 +171,7 @@ def worktree(root: Path) -> dict[str, str]:
     return dict.fromkeys(changed, DELETED) | {path: next(blobs) for path in present}
 
 
-def written(path: Path, common: Path, branch: str, files: dict[str, str]) -> str:
+def written(path: Path, common: Path, branch: str, digest: str) -> str:
     held: list[dict[str, str]] = (
         json.loads(path.read_text("utf-8"))["caught"] if path.exists() else []
     )
@@ -192,7 +194,6 @@ def written(path: Path, common: Path, branch: str, files: dict[str, str]) -> str
         key = (row["tool"], row["rule"], row["file"])
         first[key] = min(first.get(key, row), row, key=itemgetter("time"))
     rows = ",".join(f"\n    {json.dumps(r, sort_keys=True)}" for r in first.values())
-    digest = fingerprint(files)
     return f'{{\n  "caught": [{rows}\n  ],\n  "fingerprint": "{digest}"\n}}\n'
 
 
@@ -219,13 +220,20 @@ def main(root: Path) -> int:
     print(LEFT)
     if failed:
         return 1
-    files = worktree(root)
-    if fingerprint(files) == digest:
-        noted(common, branch, digest, [])
+    if fingerprint(worktree(root)) != digest:
+        print(CHANGED)
+        return 1
+    noted(common, branch, digest, [])
     path = root / kept(branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(written(path, common, branch, files), "utf-8", newline="\n")
+    path.write_text(written(path, common, branch, digest), "utf-8", newline="\n")
     return 0
+
+
+def between(root: Path, fork: str, head: str) -> dict[str, str]:
+    diff = ["diff", "--raw", "-z", "--no-abbrev", "--no-renames", fork, head]
+    raw = git(root, *diff, *PR_FILES).split("\0")[:-1]
+    return {path: meta.split()[3] for meta, path in batched(raw, 2)}
 
 
 def verify(root: Path, base: str, head: str, branch: str) -> int:
@@ -237,11 +245,9 @@ def verify(root: Path, base: str, head: str, branch: str) -> int:
     if shown.returncode:
         print(MISSING.format(kept(branch)))
         return 1
-    diff = ["diff", "--raw", "-z", "--no-abbrev", "--no-renames", fork, head]
-    raw = git(root, *diff, *PR_FILES).split("\0")
-    pairs = zip(raw[::2], raw[1::2], strict=False)
-    files = {path: meta.split()[3] for meta, path in pairs}
-    if json.loads(shown.stdout)["fingerprint"] != fingerprint(files):
+    forks = (fork, git(root, "merge-base", "origin/main", head).strip())
+    prints = {fingerprint(between(root, start, head)) for start in forks}
+    if json.loads(shown.stdout)["fingerprint"] not in prints:
         print(STALE)
         return 1
     return 0
