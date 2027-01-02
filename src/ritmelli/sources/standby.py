@@ -151,6 +151,10 @@ def _pending(
     wanted: Callable[[], bool | None] | None = None,
 ) -> Pending | None:
     with lock:
+        requested = effect.stream_error is not None and not effect.similar
+        if requested and (old := kept.get(effect.ref)) and old.answer.done():
+            if isinstance(old.answer.result(), children.SourceFailed):
+                kept.pop(effect.ref).folder.cleanup()
         if wanted is not None and wanted() is False:
             return None
         if retrying:
@@ -158,14 +162,9 @@ def _pending(
             return previous if previous and not previous.served else None
         if effect.on_air in kept:
             kept.move_to_end(effect.on_air)
-        requested = effect.stream_error is not None and not effect.similar
         if effect.stream_error is not None and not requested:
             return kept.get(effect.ref)
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
-        if saved and requested and saved.answer.done():
-            if isinstance(saved.answer.result(), children.SourceFailed):
-                saved.folder.cleanup()
-                saved = None
         pending = saved or _download(target, timeout)
         if saved and effect.lane == "deck.load":
             pending = Pending(saved.folder, saved.answer, saved.ready, saved.life)

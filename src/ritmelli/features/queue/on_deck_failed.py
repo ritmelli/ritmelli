@@ -11,10 +11,10 @@ from ritmelli.sources.effects import Resolve
 
 def _backup(state: State, event: DeckFailed, /) -> Resolve | None:
     """The temporary download that takes the place of a stream with no audio. Attempt 1
-    plays its growing file. From the middle of a song, or once that file, the only
-    stream that is not http, gave nothing, attempt 2 waits for the whole one and still
-    says why the stream failed. The download of a live video, which has no duration,
-    would be refused."""
+    of a requested song plays its growing file. From the middle of the song, or once
+    that file, the only stream that is not http, gave nothing, attempt 2 waits for the
+    whole one and still says why the stream failed. A recommendation always asks with
+    attempt 1. A live video has no duration, and its download would be refused."""
     deck = state[PlaybackState]
     track = deck.track
     if track is None or not track.ref.startswith("youtube:") or not event.of.streaming:

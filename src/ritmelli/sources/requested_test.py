@@ -117,11 +117,8 @@ def test_a_skip_ends_the_wait_and_the_download_goes_on_until_three_newer_ones(
 ) -> None:
     calls = delayed(monkeypatch)
     keeper = Recording(discover(ritmelli.features), {}, DECK)
-    before = keeper.snapshot()
-    now = Mock(return_value=before)
-    monkeypatch.setattr(keeper, "snapshot", now)
-    left = before._replace(state=State())
-    meanwhile(monkeypatch, lambda _: now.configure_mock(return_value=left))
+    left = Mock(return_value=keeper.snapshot()._replace(state=State()))
+    meanwhile(monkeypatch, lambda _: monkeypatch.setattr(keeper, "snapshot", left))
     run.resolve(SONG, keeper.post)
     assert keeper.posted == [REFUSED] and recorded == []
     assert children.clock() == standby.RECHECK
@@ -132,17 +129,17 @@ def test_a_skip_ends_the_wait_and_the_download_goes_on_until_three_newer_ones(
 
 
 @pytest.mark.parametrize("after", (SAVING, REPLACED))
-def test_a_save_or_a_newer_request_just_before_it_starts_leaves_no_download(
+def test_a_save_or_a_newer_request_just_before_it_starts_leaves_no_second_download(
     monkeypatch: pytest.MonkeyPatch, after: State
 ) -> None:
     calls = delayed(monkeypatch)
     keeper = Recording(discover(ritmelli.features), {}, DECK)
-    before = keeper.snapshot()
-    now = Mock(return_value=before)
-    monkeypatch.setattr(keeper, "snapshot", now)
+    meanwhile(monkeypatch, lambda _: first_audio(calls[0]))
+    run.resolve(SONG, keeper.post)
+    calls.pop()[-1](children.SourceFailed("interrupted"))
+    now = Mock(return_value=keeper.snapshot()._replace(state=after))
     lock = MagicMock()
-    turned = before._replace(state=after)
-    lock.__enter__.side_effect = lambda: now.configure_mock(return_value=turned)
+    lock.__enter__.side_effect = lambda: monkeypatch.setattr(keeper, "snapshot", now)
     monkeypatch.setattr(standby, "lock", lock)
     run.resolve(SONG, keeper.post)
-    assert keeper.posted == [REFUSED] and calls == []
+    assert keeper.posted[1:] == [REFUSED] and calls == []
