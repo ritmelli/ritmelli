@@ -1,5 +1,3 @@
-import runpy
-import shutil
 from pathlib import Path
 
 import line_copied_between_scripts as rule
@@ -97,12 +95,36 @@ STATED = {
     "src/ritmelli/testing_test.py": (26, ['VOLUME = """', *FIELDS, '"""']),
 }
 STARTED = "    threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()"
-FROZEN = [
-    '    monkeypatch.setattr(sys, "frozen", True, raising=False)',
-    '    monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))',
-    '    monkeypatch.setattr(protected_folder, "unprotected_reason", lambda: None)',
+AUDIO = "src/ritmelli/audio"
+ONNX = "src/ritmelli/ports/onnx"
+PREPARE = [
+    "def prepare(",
+    "    self,",
+    "    feed: Feed,",
+    "    lufs: tuple[float | None, float | None],",
+    "    done: Callable[[Planned | Plan], None],",
+    "    before: float | None = None,",
+    ") -> None:",
 ]
-FIXTURE = "def {}(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[object]:"
+OPEN = [
+    "def _open(",
+    "    path: Path, chosen: onnxruntime.SessionOptions, providers: list[str]",
+    ") -> onnxruntime.InferenceSession:",
+]
+OPENED = [
+    "    onnxruntime.disable_telemetry_events()",
+    "    return onnxruntime.InferenceSession(path, chosen, providers=providers)",
+]
+FAKES = {
+    "#2270": {
+        f"{AUDIO}/run_deck_cases_test.py": (74, [*PREPARE, "    done(PLANNED)"]),
+        f"{AUDIO}/sound.py": (300, [*PREPARE, "    self._planning.notify()"]),
+    },
+    "#2794": {
+        f"{ONNX}/session.py": (28, [*OPEN, *OPENED]),
+        f"{ONNX}/session_test.py": (64, [*OPEN, "    return Opened(providers)"]),
+    },
+}
 
 
 @pytest.mark.parametrize("pr", OCCURRENCES)
@@ -126,15 +148,13 @@ def test_a_copy_of_80_characters_fails(tmp_path: Path) -> None:
     assert plant(tmp_path, files) == [rule.MESSAGE.format(*places)]
 
 
-def test_only_the_frozen_copy_of_app_test_and_mic_setup_test_passes(
-    tmp_path: Path,
-) -> None:
-    alone = ("src/ritmelli/app_test.py", "src/ritmelli/machine/mic_setup_test.py")
-    later = [FIXTURE.format("frozen"), *FROZEN, "", "", FIXTURE.format("pc"), *FROZEN]
-    files = {alone[0]: (29, later), alone[1]: (53, [FIXTURE.format("pc"), *FROZEN])}
-    plant(tmp_path, files)
-    (lint := tmp_path / "tools" / "lint").mkdir(parents=True)
-    shutil.copy(rule.ROOT / "pytest.ini", tmp_path)
-    places = (f"{alone[0]}:35-38", f"{alone[1]}:53-56")
-    found = runpy.run_path(str(shutil.copy(rule.__file__, lint)))["FOUND"]
+def test_a_fake_repeats_a_signature_of_the_app_and_not_its_body(tmp_path: Path) -> None:
+    for pr, files in FAKES.items():
+        assert plant(tmp_path / pr, files) == []
+    body = {f"{ONNX}/session_test.py": (64, [*OPEN, *OPENED])}
+    places = (f"{ONNX}/session.py:31-32", f"{ONNX}/session_test.py:67-68")
+    found = plant(tmp_path / "body", FAKES["#2794"] | body)
     assert found == [rule.MESSAGE.format(*places)]
+    app = {f"{AUDIO}/{name}.py": (300, PREPARE) for name in ("run", "sound")}
+    places = (f"{AUDIO}/run.py:303-305", f"{AUDIO}/sound.py:303-305")
+    assert plant(tmp_path / "app", app) == [rule.MESSAGE.format(*places)]

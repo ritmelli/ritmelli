@@ -5,6 +5,7 @@ import urllib.request
 from collections.abc import Callable, Iterator
 from fnmatch import fnmatchcase
 from itertools import count
+from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
@@ -92,6 +93,15 @@ def fresh_mocks() -> None:
                 kept.clear()
             elif isinstance(kept, count):
                 setattr(mock, name, count(1))
+
+
+@pytest.fixture
+def frozen_exe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The installed exe in tmp_path, its folder passing the rule."""
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
+    reason = "ritmelli.machine.protected_folder.unprotected_reason"
+    monkeypatch.setattr(reason, lambda: None)
 
 
 @pytest.fixture

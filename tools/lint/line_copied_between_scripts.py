@@ -10,7 +10,6 @@ FOLDERS = (".github", "filter", "installer", "src", "tools")
 SUFFIXES = (".ps1", ".yml", ".sh", ".bat", ".iss")
 TRIVIAL = r".{0,25}$|#Requires |\$\w+Preference = "
 SKIPPED = {".py": r"|import |from \S+ import |@", ".yml": r"|(- )?[\w-]+:( |$)"}
-LEFT_ALONE = "src/ritmelli/app_test.py:30-32 repeats src/ritmelli/machine/mic_setup_test.py:54-56."
 SMALLEST_COPY = 80
 MESSAGE = "{} repeats {}. Keep one copy, in a place both files use."
 
@@ -22,6 +21,7 @@ def script(path: Path) -> list[str]:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             for n in range(node.lineno - 1, node.end_lineno or 0):
                 kept[n] = not node.name.startswith("test")
+                lines[n] = lines[n].upper() if n + 1 < node.body[0].lineno else lines[n]
     trivial = re.compile(TRIVIAL + SKIPPED.get(path.suffix, ""))
     return [t if kept[n] and not trivial.match(t) else "" for n, t in enumerate(lines)]
 
@@ -53,7 +53,7 @@ def copies(texts: dict[str, list[str]]) -> abc.Iterator[str]:
             yield MESSAGE.format(span(a, counted, 0), span(b, counted, j - i))
 
 
-FOUND = sorted(m for m in set(copies(scripts(ROOT))) if not m.startswith(LEFT_ALONE))
+FOUND = [*dict.fromkeys(copies(scripts(ROOT)))]
 
 
 def check(path: Path, _tree: ast.Module, _source: str) -> list[tuple[int, str]]:
