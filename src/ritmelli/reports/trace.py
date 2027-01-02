@@ -27,7 +27,8 @@ TYPES_OF_A_CHILD = frozenset(
         " CertificateVerifyError ProxyError RequestError TransportError"
         " YTMusicServerError YTMusicUserError ChunkedEncodingError ConnectTimeout"
         " ConnectTimeoutError MaxRetryError NameResolutionError NewConnectionError"
-        " ProtocolError ReadTimeout ReadTimeoutError"
+        " ProtocolError ReadTimeout ReadTimeoutError NoStreamDuration Broken Clogged"
+        " NotRemote"
     ).split()
 )
 
