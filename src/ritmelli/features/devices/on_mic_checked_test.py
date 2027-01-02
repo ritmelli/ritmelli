@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.features.devices import on_device_list_waiting_test as waiting
@@ -71,8 +73,26 @@ def test_a_setup_stays_pending_when_another_mic_takes_its_place() -> None:
     assert not again.effects
     assert waiting.said(again.state) == ("devices.mic_not_ready", {"name": USB.upper()})
     opened = waiting.sound.DevicesOpened(waiting.DEFAULTS, USB, None)
-    told = mic_checked(
-        devices_opened(ended.state, opened).state, MicChecked(USB, False)
-    )
-    other = mic_setup_ended(told.state, MicSetupEnded(RunMicSetup(HEADSET), "busy"))
-    assert waiting.said(other.state) == ("devices.mic_not_ready", {"name": USB})
+
+    def in_use(before: State, mic: str) -> State:
+        open_now = devices_opened(before, replace(opened, mic=mic)).state
+        return mic_checked(open_now, MicChecked(mic, False)).state
+
+    def failed(before: State, mic: str) -> tuple[str, object] | None:
+        ended = mic_setup_ended(before, MicSetupEnded(RunMicSetup(mic), "busy"))
+        return waiting.said(ended.state)
+
+    headset_running = ("devices.mic_setup_running", {"name": HEADSET})
+    usb_not_ready = ("devices.mic_not_ready", {"name": USB})
+    assert failed(in_use(state, HEADSET), USB) == headset_running
+    assert failed(in_use(ended.state, USB), HEADSET) == usb_not_ready
+    assert failed(in_use(state, USB), "Desk") == (usb_not_ready[0], {"name": "Desk"})
+    told = in_use(ended.state, USB)
+    both = replace(told[DevicesState], mic_setup_for=(USB, HEADSET))
+    crossed = told.put(replace(both, mics_waiting=(HEADSET, "Desk")))
+    back = mic_checked(crossed, MicChecked(USB, False))
+    assert back.effects == (RunMicSetup("Desk"),)
+    assert waiting.said(back.state) == usb_not_ready
+    first = replace(both, mic_setup_for=(HEADSET,), mics_waiting=(USB, HEADSET))
+    usb_running = ("devices.mic_setup_running", {"name": USB})
+    assert failed(told.put(first), "Desk") == usb_running
