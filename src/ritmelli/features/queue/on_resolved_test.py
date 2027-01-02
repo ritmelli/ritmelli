@@ -1,7 +1,9 @@
 from dataclasses import replace
 
 from ritmelli.audio.effects import LoadDeck
+from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.on_audio_missing_test import LINKED, URL
 from ritmelli.features.queue.on_position_read_test import ONE
 from ritmelli.features.queue.on_resolved import resolved
 from ritmelli.features.queue.ops.advance_test import Q1
@@ -10,7 +12,8 @@ from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Resolve, Resolved
 
 ASKED = Resolve("youtube:https://example.com/two.mp3", lane="deck.load")
-SAVED = PlaybackState(Track("shelf:R2", "Two", 180.0), "loading", anchor=Anchor(0, 9.0))
+TWO = Track("shelf:R2", "Two", 180.0)
+SAVED = PlaybackState(TWO, "loading", anchor=Anchor(0, 9.0))
 
 
 def test_the_resolved_stream_loads_the_deck_in_the_same_lane() -> None:
@@ -24,14 +27,21 @@ def test_the_resolved_stream_loads_the_deck_in_the_same_lane() -> None:
 
 
 def test_the_link_of_a_record_plays_it_under_its_ref_and_never_another_song() -> None:
-    state = State().put(SAVED).put(QueueState(retrying="shelf:R2", retries=1))
+    shelf = LibraryState(shelf=(replace(LINKED, link=URL),))
+    cut = QueueState(retrying="shelf:R2", retries=1)
+    state = State().put(shelf).put(SAVED).put(cut)
     done = resolved(state, Resolved(ASKED, "https://a", "R2"))
-    assert done.state == state.put(replace(SAVED, load_sent=True))
+    told = state.put(replace(SAVED, load_sent=True))
+    load = LoadDeck("https://a", 9.0, False, None, "youtube:R2", lane="deck.load")
+    assert done == Outcome(told, reply_on=replace(load, retry_before=175.0))
     done = resolved(state, Resolved(ASKED, "https://b", "other"))
     assert done.rejected == Rejected("queue.audio_missing", title="Two")
     assert done.state[PlaybackState].track is None and done.reply_on is None
-    assert done.state[QueueState] == QueueState()
+    assert done.state[QueueState] == QueueState(history=(TWO,))
     assert resolved(done.state, Resolved(ASKED, "https://a")).state == done.state
-    queued = QueueState(items=(Q1,), retrying="shelf:R2", retries=1)
-    went = resolved(state.put(queued), Resolved(ASKED, "https://b", "other")).state
-    assert went[PlaybackState].track == ONE and went[QueueState].items == ()
+    queued = state.put(replace(cut, items=(Q1,)))
+    paused = queued.put(replace(SAVED, status="paused"))
+    for start, track, items in ((queued, ONE, ()), (paused, None, (Q1,))):
+        went = resolved(start, Resolved(ASKED, "https://b", "other")).state
+        assert went[PlaybackState].track == track
+        assert went[QueueState] == QueueState(items, history=(TWO,))
