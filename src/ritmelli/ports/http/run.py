@@ -7,9 +7,8 @@ from urllib.error import HTTPError
 import certifi
 
 from ritmelli.kernel import Constant, Emit, runs
-from ritmelli.ports.http.effects import Get, GetFailed, Got, Post, Posted, PostFailed
+from ritmelli.ports.http.effects import Get, GetFailed, Got
 
-TIMEOUT = Constant(10.0, "s", why="A post that hangs holds the general rail.")
 GET_TIMEOUT = Constant(
     3.0,
     "s",
@@ -22,18 +21,6 @@ def tls() -> ssl.SSLContext:
     context = ssl.create_default_context()
     context.load_verify_locations(cafile=certifi.where())
     return context
-
-
-@runs(Post, rail="general")
-def post(effect: Post, emit: Emit, /) -> None:
-    request = urllib.request.Request(effect.url, data=effect.body)
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT, context=tls()) as reply:
-            status: int = reply.status
-    except (OSError, http.client.HTTPException) as error:
-        emit(PostFailed(effect, str(error)))
-    else:
-        emit(Posted(effect, status))
 
 
 def _ask(effect: Get, /) -> Got | GetFailed:

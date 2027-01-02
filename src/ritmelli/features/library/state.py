@@ -79,7 +79,7 @@ class LibraryState:
     analyzing: str | None = None
     loudness: tuple[VideoLoudness, ...] = unseen(())
     youtube_down: bool = shown(False, to={Role.PHONE})
-    channels_asked: tuple[str, ...] = ()
+    channels_asked: tuple[str, ...] = unseen(())
     removed: tuple[Removed, ...] = unseen(())
 
 
