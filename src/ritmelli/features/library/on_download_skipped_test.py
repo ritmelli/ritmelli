@@ -3,25 +3,40 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.features.library.on_download_failed_test import START, THREE, TWO
-from ritmelli.features.library.on_download_skipped import NO_FILE, download_skipped
+from ritmelli.features.library.on_download_skipped import download_skipped
+from ritmelli.features.library.on_downloads_left_test import HERE
 from ritmelli.features.library.ops.download import download
 from ritmelli.features.library.state import Download, DownloadAsked, LibraryState
-from ritmelli.features.queue.state import DownloadLost
-from ritmelli.kernel import Outcome, State
+from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.state import DeckAsked
+from ritmelli.kernel import Event, Outcome, State
 from ritmelli.sources.effects import DownloadAudio, DownloadSkipped
 from ritmelli.storage.effects import SaveShelf
 
 SENT = DownloadAudio(TWO, TWO)
-LOST = DownloadLost(TWO, NO_FILE)
 SAVED = SaveShelf((), asked=(DownloadAsked(TWO, "Two", save=True),))
 RECORDING = Download(TWO, "endless", "Two", "running", 0.0, None, None, False, 0.0)
+LIVE = Track(TWO, "Two")
+LEFT = PlaybackState(LIVE, "paused", repeat=True, anchor=Anchor(0, 9.0), starting=True)
+OPENING = replace(LEFT, status="loading")
 
 
-def test_a_live_stream_that_only_plays_ends_with_no_record_and_no_error() -> None:
-    [two, three] = START[LibraryState].downloads
-    ended = LibraryState(downloads=(replace(two, status="done"), three))
-    assert download_skipped(START, DownloadSkipped(SENT)) == Outcome(
-        State().put(ended), effects=(SaveShelf((), ended=(TWO,)),), events=(LOST,)
+@pytest.mark.parametrize(
+    ("deck", "asked"),
+    (
+        (LEFT, (DeckAsked(LIVE, 9.0, True, paused=True),)),
+        (OPENING, (DeckAsked(LIVE, 9.0, True),)),
+        (replace(LEFT, track=Track(THREE.id, "Three")), ()),
+    ),
+)
+def test_a_live_stream_that_only_plays_leaves_no_record_and_a_deck_left_to_it_asks(
+    deck: PlaybackState, asked: tuple[Event, ...]
+) -> None:
+    start = START.put(replace(START[LibraryState], shelf=(HERE,))).put(deck)
+    after = start.put(LibraryState(shelf=(HERE,), downloads=(THREE,)))
+    saved = SaveShelf((HERE,), ended=(TWO,))
+    assert download_skipped(start, DownloadSkipped(SENT)) == Outcome(
+        after, effects=(saved,), events=asked
     )
 
 
@@ -29,25 +44,22 @@ def test_a_live_stream_that_only_plays_ends_with_no_record_and_no_error() -> Non
 def test_a_live_stream_that_a_person_asked_to_save_records_also_when_it_plays(
     saves: tuple[bool, ...],
 ) -> None:
-    state = State().put(LibraryState(downloads=(THREE,)))
+    state = State().put(LibraryState(downloads=(THREE,))).put(OPENING)
     for save in saves:
         state, _ = download(state, TWO, "Two", save)
-    after = State().put(LibraryState(downloads=(THREE, RECORDING)))
+    after = state.put(LibraryState(downloads=(THREE, RECORDING)))
     assert download_skipped(state, DownloadSkipped(SENT)) == Outcome(
-        after, effects=(replace(SENT, endless=True),), events=(LOST,)
+        after, effects=(replace(SENT, endless=True),)
     )
     for save in saves:
         assert download(after, TWO, "Again", save) == (after, (SAVED,))
 
 
-@pytest.mark.parametrize("ended", (False, True))
-def test_a_play_keeps_the_ask_of_a_save_that_failed_and_not_of_one_that_ended(
-    ended: bool,
-) -> None:
-    job = replace(RECORDING, status="done" if ended else "error")
-    state = State().put(LibraryState(downloads=(job,)))
-    asked = SaveShelf((), asked=(DownloadAsked(TWO, "Again", save=not ended),))
-    kind = "download" if ended else "save"
-    again = replace(RECORDING, kind=kind, label="Again")
+def test_a_play_keeps_no_ask_of_a_save_that_failed_or_ended() -> None:
+    asked = SaveShelf((), asked=(DownloadAsked(TWO, "Again"),))
+    again = replace(RECORDING, kind="download", label="Again")
     after = State().put(LibraryState(downloads=(again,)))
-    assert download(state, TWO, "Again") == (after, (asked, SENT))
+    for status in ("error", "done"):
+        job = replace(RECORDING, status=status)
+        state = State().put(LibraryState(downloads=(job,)))
+        assert download(state, TWO, "Again") == (after, (asked, SENT))

@@ -23,13 +23,13 @@ def download(
     if shelved(state, ref.removeprefix("youtube:")):
         return state, ()
     library = state[LibraryState]
-    runs = {e.id: e.label for e in library.downloads if e.status == "running"}
-    left = {e.id: e.kind for e in library.downloads if e.status != "done"}
-    kind = left.get(ref, "download")
-    kind = "save" if save and kind == "download" else kind
-    asked = DownloadAsked(ref, runs.get(ref, label), kind != "download")
+    runs = {e.id: e for e in library.downloads if e.status == "running"}
+    if ref not in runs:
+        saved = SaveShelf(library.shelf, asked=(DownloadAsked(ref, label, save),))
+        return running(state, ref, label, save), (saved, DownloadAudio(ref, ref))
+    job = runs[ref]
+    after = replace(job, kind="save") if save and job.kind == "download" else job
+    asked = DownloadAsked(ref, job.label, after.kind != "download")
+    jobs = tuple(after if each is job else each for each in library.downloads)
     saved = SaveShelf(library.shelf, asked=(asked,))
-    if ref in runs:
-        jobs = (replace(e, kind=kind) if e.id == ref else e for e in library.downloads)
-        return state.put(replace(library, downloads=tuple(jobs))), (saved,)
-    return running(state, ref, label, asked.save), (saved, DownloadAudio(ref, ref))
+    return state.put(replace(library, downloads=jobs)), (saved,)

@@ -6,7 +6,6 @@ from typing import Any, cast
 
 from yt_dlp.networking import Request
 from yt_dlp.postprocessor.common import PostProcessor
-from yt_dlp.utils.networking import HTTPHeaderDict
 
 from ritmelli.sources.youtube import address, attested, client, failures, ids
 
@@ -34,16 +33,11 @@ class EndlessPP(PostProcessor):
 
     skipped = False
 
-    def __init__(self, ydl: Any) -> None:
-        super().__init__()
-        self.ydl = ydl
-
     def run(self, information: Any) -> tuple[list[str], Any]:
-        ydl, live = self.ydl, information.get("is_live")
+        ydl, live = cast(Any, self)._downloader, information.get("is_live")
         ends = ydl.params.get("endless") or (information.get("duration") and not live)
         if not (ends or live) and information["protocol"] in ("http", "https"):
-            whole = {"Accept-Encoding": "identity"}
-            headers = HTTPHeaderDict(whole, information.get("http_headers"))
+            headers = {"Accept-Encoding": "identity"} | information["http_headers"]
             with ydl.urlopen(Request(information["url"], headers=headers)) as answer:
                 ends = "Content-Length" in answer.headers
         self.skipped = ydl.params["skip_download"] = not ends
@@ -57,7 +51,7 @@ def _refused(error: Exception) -> bool:
 def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
     ydl = client.YoutubeDL(cast(Any, chosen | more))
     ydl.add_post_processor(IdOfLinkPP(url), when="pre_process")
-    end = EndlessPP(ydl)
+    end = EndlessPP()
     ydl.add_post_processor(end, when="before_dl")
     info: Any = ydl.extract_info(url, download=True)
     if info.get("entries"):
@@ -81,7 +75,7 @@ def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
         if _refused(error):
             attested.forget(visitor)
         raise
-    return file, kept | {"channel": client.channel_of(kept["id"])}
+    return file, kept | {"channel": client.channel_of(kept["id"]) if file else None}
 
 
 def _save(url: str, chosen: dict[str, Any], temporary: bool) -> Saved:

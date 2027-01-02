@@ -69,7 +69,7 @@ class Runs:
         name = f"{command} of {given}"
         args = {"url" if "/" in given else "youtube_id": given, "title": name}
         self.keeper.submit(command, args, Role.PC, "").result()
-        saved = command == "save" or (song in self.left and self.left[song][1])
+        saved = command == "save" or (song in self.running and self.left[song][1])
         if song in self.running:
             self.left[song] = (self.left[song][0], saved, 0)
         elif song not in self.shelf:

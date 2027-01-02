@@ -3,7 +3,7 @@ role = "phone"
 command = "play_now"
 args = {query = "v=live-stream"}
 reply = {ok = true}
-state = {"playback.track" = {ref = "mock:live-stream"}, "playback.status" = "playing", "library.downloads" = [{id = "mock:live-stream", status = "done"}], "library.shelf" = []}
+state = {"playback.track" = {ref = "mock:live-stream"}, "playback.status" = "playing", "library.downloads" = [], "library.shelf" = []}
 
 [[step]]
 role = "pc"
