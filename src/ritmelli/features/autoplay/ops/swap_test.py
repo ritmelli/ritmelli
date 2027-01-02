@@ -87,3 +87,11 @@ def test_a_clip_leaves_when_its_album_track_is_the_song_the_deck_still_loads() -
     start = State().put(looked_up).put(deck)
     queue = start.put(QueueState(items=(FOUND, OTHER)))
     assert swap(queue, FOUND.ref, song) == start.put(QueueState(items=(OTHER,)))
+
+
+def test_the_clip_on_the_deck_leaves_out_the_names_of_each_album_track() -> None:
+    later = replace(TRACK, ref="youtube:Later", title="Song Title")
+    known = AutoplayState(looked_up=(VideoAlbumTrack(TRACK.ref, later),))
+    deck = State().put(PlaybackState(Track(FOUND.ref, "Clip"), "playing")).put(known)
+    heard = swap(deck, FOUND.ref, TRACK)[AutoplayState].left_out_songs
+    assert {"a song", "song title"} <= {*heard}

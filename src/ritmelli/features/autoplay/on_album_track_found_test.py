@@ -24,10 +24,11 @@ TITLE = "Artist - Song (Official Video)"
 THUMB = "https://i.ytimg.com/vi/clip0000001/mqdefault.jpg"
 COVER = "https://lh3.googleusercontent.com/album=w544-h544"
 ALBUM = "youtube:album000001"
-CHOSEN = Entry("q1", CLIP, TITLE, 275.0, "ArtistVEVO", THUMB)
+CHOSEN = Entry("q1", "youtube:mine0000001", "Mine", 275.0, "Singer", THUMB)
 OTHER = Entry("q2", "youtube:other000001", "Other", 200.0, "Channel", similar=True)
 TEMPO = Tempo(120.0, None)
-VIDEO = replace(CHOSEN, qid="q3", similar=True, kind="video", tempo=TEMPO)
+CLIPPED = Entry("q3", CLIP, TITLE, 275.0, "ArtistVEVO", THUMB)
+VIDEO = replace(CLIPPED, similar=True, kind="video", tempo=TEMPO)
 LAST = Entry("q4", "youtube:last0000001", "Last", 200.0, "Channel", similar=True)
 QUEUE = QueueState(items=(CHOSEN, OTHER, VIDEO, LAST), next_qid=5)
 ASKED = FindAlbumTrack(Hit(CLIP, TITLE, 275.0, "ArtistVEVO", THUMB), "video")

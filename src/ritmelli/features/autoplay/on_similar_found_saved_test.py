@@ -35,8 +35,9 @@ TRACK = effects.AlbumTrack(ALBUM, "One", "Artist", None, 200.0)
 GUEST = replace(TRACK, ref="youtube:album000002", artist="Artist, Guest")
 ANSWER = AlbumTrackFound(FindAlbumTrack(MIX.hit, None), TRACK)
 THIRD = Similar(replace(MIX.hit, ref="youtube:third000001", channel="Artist"), "song")
-UPLOAD = Similar(replace(THIRD.hit, channel="Artist - Topic"), None)
+UPLOAD = Similar(replace(THIRD.hit, channel="Artist Topic"), None)
 MATCH = replace(ANSWER, of=FindAlbumTrack(UPLOAD.hit, None))
+DUO = replace(MATCH, track=replace(GUEST, artist="Duo"))
 DIRECT = replace(MATCH, track=replace(TRACK, ref=FOUND.ref))
 SAME = replace(MATCH, track=replace(TRACK, ref="youtube:album000003"))
 EMPTY = SAVED.put(QueueState())
@@ -140,7 +141,7 @@ def test_previous_and_pins_keep_their_recording_in_either_reply_order() -> None:
     known = reply(radio(moved, 2, THIRD), ANSWER)
     assert known[QueueState].items == radio(known, 3, THIRD)[QueueState].items == (pin,)
     offer = radio(known, 3, UPLOAD)
-    saved, other = reply(offer, replace(MATCH, track=GUEST))[QueueState].items
+    saved, other = reply(offer, DUO)[QueueState].items
     assert (saved, other.ref) == (pin, GUEST.ref)
     assert other.qid == offer[QueueState].items[1].qid
     copy = Similar(replace(OTHER.hit, ref=ALBUM), "song")
@@ -149,9 +150,8 @@ def test_previous_and_pins_keep_their_recording_in_either_reply_order() -> None:
 
 
 def test_remove_and_clear_follow_cached_matches_beyond_the_first_album() -> None:
-    chosen = replace(CHOSEN, ref=GUEST.ref)
-    base = radio(CACHED.put(QueueState((chosen,), next_qid=2)), 1, UPLOAD, OTHER)
-    assert reply(base, MATCH)[QueueState].items == (chosen, base[QueueState].items[2])
+    base = radio(CACHED.put(QueueState(played=(GUEST.ref,))), 1, UPLOAD, OTHER)
+    assert reply(base, MATCH)[QueueState].items == base[QueueState].items[1:]
     upload = Similar(replace(THIRD.hit, channel=GUEST.artist), "song")
     first = radio(CACHED, 1, Similar(replace(upload.hit, ref=OTHER.hit.ref), "song"))
     gone = refuse_with_songs(first.put(QueueState()), first[QueueState].items)

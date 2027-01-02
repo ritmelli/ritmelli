@@ -1,0 +1,19 @@
+[seed.library]
+shelf = [{id = "aBcD234-x_Y", title = "Clip of one", duration = 180.0, youtube_id = "aBcD234-x_Y", thumb = "", channel = "", added = "2000-01-01T00:00:00"}]
+
+[seed.queue]
+items = [{qid = "q1", ref = "shelf:aBcD234-x_Y", title = "Clip of one", similar = true}]
+
+[seed.autoplay]
+looked_up = [{ref = "youtube:aBcD234-x_Y", track = {ref = "mock:one", title = "One", artist = "Mock", cover = "", duration = 180.0}}]
+found = [
+    {kind = "song", hit = {ref = "mock:one", title = "One", duration = 180.0, channel = "Mock", thumb = ""}},
+    {kind = "song", hit = {ref = "mock:two", title = "Two", duration = 180.0, channel = "Mock", thumb = ""}},
+]
+
+[[step]]
+role = "phone"
+command = "delete"
+args = {id = "aBcD234-x_Y"}
+reply = {ok = true}
+state = {"library.shelf" = [], "queue.items" = [{ref = "mock:two"}], "autoplay.refused" = ["youtube:aBcD234-x_Y", "mock:one"]}

@@ -1,0 +1,27 @@
+[seed.playback]
+track = {ref = "youtube:aaaaaaaaaaa", title = "Velvet", channel = "Mock, Guest"}
+
+[seed.queue]
+next_qid = 3
+items = [
+    {qid = "q1", ref = "youtube:bbbbbbbbbbb", title = "Mock - Marble (Official Video)"},
+    {qid = "q2", ref = "youtube:ccccccccccc", title = "Copper", channel = "Mock, Guest", similar = true, pinned = true},
+]
+
+[seed.autoplay]
+found = [
+    {kind = "video", hit = {ref = "mock:clip-velvet", title = "Velvet", duration = 180.0, channel = "Velvet Records", thumb = ""}},
+    {kind = "video", hit = {ref = "mock:clip-marble", title = "Marble", duration = 180.0, channel = "Marble Records", thumb = ""}},
+    {kind = "video", hit = {ref = "mock:clip-copper", title = "Copper", duration = 180.0, channel = "Copper Records", thumb = ""}},
+    {kind = "song", hit = {ref = "mock:one", title = "One", duration = 180.0, channel = "Ann", thumb = ""}},
+    {kind = "song", hit = {ref = "mock:two", title = "Two", duration = 180.0, channel = "Ann", thumb = ""}},
+    {kind = "song", hit = {ref = "mock:three", title = "Three", duration = 180.0, channel = "Ann", thumb = ""}},
+    {kind = "song", hit = {ref = "mock:four", title = "Four", duration = 180.0, channel = "Ann", thumb = ""}},
+]
+
+[[step]]
+role = "pc"
+command = "autoplay"
+args = {on = true}
+reply = {ok = true}
+state = {"queue.items" = [{qid = "q1"}, {qid = "q2"}, {ref = "mock:one"}, {ref = "mock:two"}, {ref = "mock:three"}, {ref = "mock:four"}]}
