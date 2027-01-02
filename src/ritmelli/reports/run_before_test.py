@@ -121,6 +121,7 @@ def test_a_crash_needs_a_yes_older_than_this_run_and_what_others_left_one_older_
         assert [each["version"] for each in told] == [each.version for each in by]
         assert [not each["counted"] for each in told] == [each is OLDER for each in by]
     root = tmp_path / "asked now"
+    ran(root, OLDER)
     with app(root, TelemetryState()) as now:
         now.choose(True)
         assert until(lambda: now.code.id is not None)
