@@ -2,6 +2,8 @@ from dataclasses import dataclass
 
 from ritmelli.kernel import Effect, Event
 
+NO_MICROPHONE = "Windows has no microphone that is not a virtual cable."
+
 
 @dataclass(frozen=True)
 class OpenDevices(Effect):
@@ -14,10 +16,11 @@ class OpenDevices(Effect):
 
 @dataclass(frozen=True)
 class DevicesOpened(Event):
-    """The names of the devices that opened."""
+    """The names of the devices that opened. With no microphone to
+    open, mic is None and the headphones opened alone."""
 
     of: OpenDevices
-    mic: str
+    mic: str | None
     headphones: str | None
 
 
@@ -31,7 +34,7 @@ class DevicesFailed(Event):
 
 @dataclass(frozen=True)
 class DevicesOpenedAtStart(Event, feature="devices"):
-    mic: str
+    mic: str | None
     headphones: str | None
 
 

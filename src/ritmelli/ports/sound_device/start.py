@@ -106,8 +106,12 @@ def _active_mic() -> str | None:
     return None if _opened is None else _opened.mic
 
 
-def _open(sd: Any, mic: str, headphones: str | None) -> tuple[Opened, int]:
+def _open(
+    sd: Any, in_use: FilterInUse, mic: str, headphones: str | None
+) -> tuple[Opened, int]:
     opened = open_devices(sd, mic, headphones, int(MIC_MAX))
+    if opened.mic is None:
+        return opened, in_use.target
     try:
         return opened, target_of_mic(opened.mic)
     except Exception:
@@ -115,7 +119,9 @@ def _open(sd: Any, mic: str, headphones: str | None) -> tuple[Opened, int]:
         raise
 
 
-def report_filter(post: Emit, mic: str, target: int) -> None:
+def report_filter(post: Emit, mic: str | None, target: int) -> None:
+    if mic is None:
+        return
     filtered = target != 0
     print(f"microphone {mic!a}: filter ready: {filtered}")
     post(MicChecked(mic, filtered))
@@ -169,13 +175,13 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     import sounddevice as sd
 
     try:
-        opened, target = _open(sd, setup.mic, setup.headphones)
+        opened, target = _open(sd, in_use, setup.mic, setup.headphones)
     except Exception as error:
         diagnostics.fault(error, "devices_at_start")
         post(DevicesNotOpened(str(error)))
     else:
         _opened, in_use.target = opened, target
-        sound.use(opened.device, target)
+        sound.use(opened.port, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
     loudness = FileLoudness(setup.ffmpeg)
@@ -220,9 +226,9 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     import sounddevice as sd
 
     rescan(sd)
-    opened, target = _open(sd, mic, headphones)
+    opened, target = _open(sd, in_use, mic, headphones)
     _opened = opened
-    in_use.open(sound, opened.device, target)
+    in_use.open(sound, opened.port, target)
     return opened, target
 
 

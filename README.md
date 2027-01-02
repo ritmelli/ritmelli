@@ -174,7 +174,8 @@ Ritmelli stops responding, the filter goes back to your plain voice within one s
   mobile data or a guest network, and Ritmelli must be open on the computer. If it still doesn't open, check that no
   antivirus is blocking Ritmelli on the computer.
 - **My microphone or headphones are unplugged.** Ritmelli uses the Windows default until they come back. If the
-  default recording device is a virtual cable, it uses the first physical microphone.
+  default recording device is a virtual cable, it uses the first physical microphone. With no microphone connected,
+  the music plays only for you.
 - **Where are my files?** Downloaded audio, the shelf and your settings are in `%LOCALAPPDATA%\Ritmelli\library`, and
   the logs are in `%LOCALAPPDATA%\Ritmelli\logs` (paste the path into the File Explorer address bar).
 - **I had Vitrola installed.** Ritmelli was called Vitrola up to version 0.4.1. When `%LOCALAPPDATA%\Ritmelli` doesn't

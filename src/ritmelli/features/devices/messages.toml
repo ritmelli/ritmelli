@@ -18,6 +18,10 @@ pt = "O microfone \"{name}\" não ficou pronto para o Ritmelli, e a música não
 en = "Couldn't find the microphone \"{name}\"; using \"{given}\" until it's reconnected."
 pt = "O microfone \"{name}\" não foi encontrado; \"{given}\" será usado até que ele seja reconectado."
 
+["devices.missing_mic_none"]
+en = "No microphone found: only you hear the music until you connect one."
+pt = "Nenhum microfone foi encontrado: só você ouve a música até conectar um."
+
 ["devices.missing_headphones"]
 en = "Couldn't find the headphones \"{name}\"; using \"{given}\" until they're reconnected."
 pt = "O fone \"{name}\" não foi encontrado; \"{given}\" será usado até que ele seja reconectado."
