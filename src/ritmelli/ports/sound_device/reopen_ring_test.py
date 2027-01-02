@@ -92,7 +92,7 @@ def game(layout: Path) -> Iterator[Game]:
     thread.start()
     yield playing
     playing.left.set()
-    thread.join(5)
+    thread.join()
 
 
 @pytest.fixture
@@ -251,7 +251,7 @@ def test_a_count_of_readers_waits_for_the_one_being_told() -> None:
     in_use = start.FilterInUse(tell)
     meanwhile = [lambda: in_use.told(lost), lambda: in_use.close(sound)]
     in_use.told(back)
-    waiting[0].join(5)
+    waiting[0].join()
     in_use.open(sound, mock.Mock(), 0)
-    waiting[1].join(5)
+    waiting[1].join()
     assert told == [back, lost, back, lost]

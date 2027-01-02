@@ -60,6 +60,9 @@ Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "license-en.tx
 Name: "pt"; MessagesFile: "pt-BR.isl"; InfoBeforeFile: "license-pt.txt"; LicenseFile: "{#App}\..\voices-license.txt"
 
 [Messages]
+; Inno shows this one text for an old Windows, for a 32-bit one and for an ARM processor
+pt.WindowsVersionNotSupported=O Ritmelli precisa do Windows 10 ou 11 de 64 bits em um PC com processador Intel ou AMD. Ele não funciona em processadores ARM, como o Snapdragon.
+en.WindowsVersionNotSupported=Ritmelli needs 64-bit Windows 10 or 11 on a PC with an Intel or AMD processor. It does not run on ARM processors, such as Snapdragon.
 ; the license page (InfoBefore) says it is the license and needs no accepting; the Ready page
 ; warns that the sound may cut out (Inno hides Welcome: DisableWelcomePage defaults to yes)
 pt.WizardInfoBefore=Licença
