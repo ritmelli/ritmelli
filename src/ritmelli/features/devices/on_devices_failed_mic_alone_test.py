@@ -22,7 +22,8 @@ from ritmelli.ports.sound_device.effects import (
     OpenDevices,
 )
 
-MIC_OPEN = replace(EMPTY, active_mic="Mic", list_reopens=1, **asdict(HEADSET))
+LISTED = replace(EMPTY, list_reopens=1, mics_waiting=("Usb",), **asdict(HEADSET))
+MIC_OPEN = replace(LISTED, active_mic="Mic")
 ALONE = OpenDevices("default", None)
 NO_PARAMS = dict[str, object]()
 HEADPHONES_REFUSED = ("devices.unopened_headphones", NO_PARAMS)
@@ -35,7 +36,8 @@ def test_when_the_default_headphones_refuse_the_mic_opens_alone_and_the_deck_say
     before = track_open(MIC_OPEN) if asked.lane is None else MIC_OPEN
     refused = devices_failed(State().put(before), DevicesFailed(asked, "busy"))
     assert refused.effects == (ALONE,)
-    assert refused.state[DevicesState].active_mic is None
+    closed = refused.state[DevicesState]
+    assert (closed.active_mic, closed.mics_waiting[0]) == (None, OPENING)
     opened = devices_opened(refused.state, DevicesOpened(ALONE, "Mic", None))
     assert w.said(opened.state) == HEADPHONES_REFUSED
     assert opened.effects == (ENDED.of,)
@@ -56,7 +58,7 @@ def test_when_the_default_headphones_refuse_the_mic_opens_alone_and_the_deck_say
         replace(MIC_OPEN, chosen_headphones="Phones"),
         replace(MIC_OPEN, inputs=("Cable Out",), default_input="Cable Out"),
         replace(MIC_OPEN, choosing="devices.choose_mic"),
-        replace(MIC_OPEN, mics_waiting=("Usb", f"{OPENING}devices.reader_reopen")),
+        replace(MIC_OPEN, mics_waiting=(f"{OPENING}devices.reader_reopen",)),
     ],
 )
 def test_the_mic_opens_alone_for_no_other_refusal_and_over_no_newer_open(

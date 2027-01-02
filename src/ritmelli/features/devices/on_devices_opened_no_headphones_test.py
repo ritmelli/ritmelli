@@ -9,6 +9,7 @@ from ritmelli.features.devices.on_waited import waited
 from ritmelli.features.devices.on_waited_test import ENDED
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import LIST_TRIES
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.sound_device.effects import (
     DeviceListChanged,
@@ -63,6 +64,7 @@ def test_an_open_with_no_default_headphones_to_find_is_not_tried_again(
     asked = OpenDevices("default", headphones or None)
     opened = devices_opened(State().put(devices), DevicesOpened(asked, "Mic", None))
     assert opened.effects == ()
+    assert "unopened_headphones" not in str(opened.state[PlaybackState].error)
 
 
 def test_a_choice_of_the_default_that_finds_no_headphones_is_tried_again() -> None:
@@ -72,7 +74,8 @@ def test_a_choice_of_the_default_that_finds_no_headphones_is_tried_again() -> No
     without = devices_opened(chose.state, DevicesOpened(chose.reply_on, "Mic", None))
     assert without.effects[2:] == (ENDED.of,)
     turn = replace(ASKED, lane="devices.reader_reopen")
-    lost = replace(without.state[DevicesState], reader_lost=True, reader_reopens=1)
-    for asked, waits in (turn, ()), (RETRY, (ENDED.of,)):
-        answer = devices_opened(State().put(lost), DevicesOpened(asked, "Mic", None))
-        assert answer == Outcome(State().put(lost), waits)
+    devices = replace(without.state[DevicesState], reader_lost=True, reader_reopens=1)
+    lost = State().put(devices)
+    by_reader = devices_opened(lost, DevicesOpened(turn, "Mic", None))
+    by_retry = devices_opened(lost, DevicesOpened(RETRY, "Mic", None))
+    assert (by_reader, by_retry) == (Outcome(lost), Outcome(lost, (ENDED.of,)))

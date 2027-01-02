@@ -44,6 +44,8 @@ def test_the_deck_says_which_chosen_device_is_missing_and_what_opened_instead(
 def test_the_setup_of_the_open_mic_is_said_until_it_ends() -> None:
     gone = DevicesState("Gone", mic_setup_for=("Mic",))
     preparing = mic_checked(State().put(gone), MicChecked("Usb", False)).state
+    covered = preparing.put(PlaybackState())
+    assert warned(covered, "Usb", None) != covered
     for refused in (False, True):
         assert warned(preparing, "Usb", None, refused=refused) == preparing
         error = warned(preparing, "Mic", None, refused=refused)[PlaybackState].error
