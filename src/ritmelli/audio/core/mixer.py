@@ -366,7 +366,8 @@ class Mixer:
         self._outbox.append(cut)
 
     def _take_over(self, deck: int) -> None:
-        if self._splicing is not None:
+        on_air = self._loaded[self.on_air]
+        if self._splicing is not None or on_air is None or on_air.over:
             self._loaded[self.on_air] = None
             self.on_air = deck
         self._cut()
