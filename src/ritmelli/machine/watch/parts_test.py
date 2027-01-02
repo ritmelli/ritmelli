@@ -107,7 +107,7 @@ def test_a_connection_held_by_a_request_is_told_and_one_that_ended_or_closed_is_
     left.set()
     see_once_it_answered(6.0)
     loop.call_soon_threadsafe(loop.stop)
-    thread.join(1)
+    thread.join()
     for now in (71.0, 72.0, 73.0):
         part.see(now)
     loop.close()
