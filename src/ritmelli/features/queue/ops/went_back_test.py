@@ -1,7 +1,10 @@
 from dataclasses import fields, replace
 
+from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
+from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.went_back import WentBack, went_back
 from ritmelli.features.queue.state import Entry, QueueState
@@ -44,13 +47,25 @@ def test_a_pasted_link_goes_back_to_the_queue_with_the_video_its_stream_gave() -
     assert went_back(start, False).state[QueueState].items == (back,)
 
 
-def test_a_similar_track_goes_back_to_the_queue_with_its_similar_mark() -> None:
+def test_a_similar_track_goes_back_to_the_queue_similar_and_moved() -> None:
     similar = PlaybackState(
         Track("mock:two", "Two", similar=True, seed_title="One"), "playing"
     )
     start = State().put(QueueState(history=(ONE,))).put(similar)
-    back = Entry("q0", "mock:two", "Two", similar=True, seed_title="One")
+    back = Entry("q0", "mock:two", "Two", similar=True, pinned=True, seed_title="One")
     assert went_back(start, False).state[QueueState].items == (back,)
+
+
+def test_a_similar_track_off_the_beat_that_went_back_stays_first_in_the_queue() -> None:
+    items = tuple(Entry(f"s{n}", f"mock:{n}", "", similar=True) for n in range(5))
+    slow = replace(ONE, tempo=Tempo(100.0, 100.0))
+    similar = PlaybackState(Track("mock:two", "Two", similar=True), "playing")
+    start = State().put(QueueState(items=items, history=(slow,))).put(similar)
+    off_beat = AutoplayState(analyzed=(VideoTempo("mock:two", Tempo(140.0, 140.0)),))
+    filled = order_by_tempo(went_back(start.put(off_beat), False).state).state
+    added, _ = place(filled, Entry("q9", "mock:nine", "Nine"), False)
+    left = [each.qid for each in added[QueueState].items]
+    assert left == ["q0", "q9", "s0", "s1", "s2", "s3"]
 
 
 def test_previous_and_the_deck_keep_each_field_both_track_and_entry_hold() -> None:
