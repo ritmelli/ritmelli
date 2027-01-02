@@ -29,6 +29,7 @@ PLACES = (
     "lint/table_column_with_one_value.py",
     "lint/fake_refuses_a_call_by_its_position.py",
     "lint/test_ignores_a_join_that_ran_out.py",
+    "lint/outcome_merged_without_its_events.py",
 )
 LAYOUT = "check_layout.py"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -43,6 +44,15 @@ OPENS = "opens = [DEFAULT, OSError]\n"
 JOINS = "def test_it():\n    thread.join(5)\n"
 PLAY = "class Play(Command): ...\n"
 FOUR_PLAYS = "def test_it():\n    run(Play())\n" * 4
+MERGED = """\
+def ended(state):
+    on = went_on(state)
+    return Outcome(on.state)
+
+
+def went_on(state):
+    return Outcome(state, events=(DeckChanged(),))
+"""
 COPIED = (
     "def test_the_copy_holds_the_same_scenario():\n"
     "    assert sorted({'third': 3, 'first': 1}) == ['first', 'third']\n"
@@ -61,7 +71,8 @@ PLANTED = {
     "src/b/size_check.py": "from size import size\n\n\ndef test_size():\n    size(2)\n",
     "src/c/one_test.py": COPIED,
     "src/d/two_test.py": COPIED,
-    "src/ritmelli/features/deck/play_check.py": FOUR_PLAYS,
+    "src/ritmelli/features/deck/play_check.py": FOUR_PLAYS + MERGED,
+    "src/ritmelli/features/deck/play_test.py": MERGED,
     "src/ritmelli/machine/installed.py": NAMED,
     "src/ritmelli/storage/legacy/folder.py": "",
     "tools/lint/reads_check.py": READS,
@@ -74,6 +85,7 @@ FOUND = {
         "src/b/size.py",
         "src/c/one_test.py",
         "src/d/two_test.py",
+        "src/ritmelli/features/deck/play_test.py",
         "src/ritmelli/machine/installed.py",
     ],
     "mutate.survivors": [
@@ -105,6 +117,7 @@ FOUND = {
     "table_column_with_one_value": ["src/b/size_check.py"],
     "fake_refuses_a_call_by_its_position": ["src/b/size_check.py"],
     "test_ignores_a_join_that_ran_out": ["src/b/size_check.py"],
+    "outcome_merged_without_its_events": ["src/ritmelli/features/deck/play_test.py"],
     "check_layout": [
         f"src/{p}: pytest skips {name}."
         " Name the file *_check.py, or rename the function."
@@ -159,6 +172,7 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         columns,
         refusals,
         joins,
+        merges,
     ) = (runpy.run_path(str(tmp_path / "tools" / p)) for p in PLACES)
     with pytest.raises(SystemExit):
         runpy.run_path(str(tmp_path / "tools" / LAYOUT))
@@ -206,6 +220,9 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         ],
         "test_ignores_a_join_that_ran_out": [
             p for p in tests if joins["check"](Path(p), ast.parse(JOINS), "")
+        ],
+        "outcome_merged_without_its_events": [
+            p for p in DECK if merges["check"](Path(p), ast.parse(MERGED), "")
         ],
         "check_layout": laid_out,
     } == FOUND
