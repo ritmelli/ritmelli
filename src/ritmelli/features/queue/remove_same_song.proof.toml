@@ -1,0 +1,16 @@
+[seed.queue]
+items = [{qid = "q1", ref = "mock:one", title = "One", channel = "Ann", similar = true}]
+
+[seed.autoplay]
+found = [
+    {kind = "song", hit = {ref = "mock:three", title = "One", duration = 180.0, channel = "Ann - Topic", thumb = ""}},
+    {kind = "song", hit = {ref = "mock:four", title = "One", duration = 180.0, channel = "Ann, Bea", thumb = ""}},
+    {kind = "song", hit = {ref = "mock:two", title = "Two", duration = 180.0, channel = "Ann", thumb = ""}},
+]
+
+[[step]]
+role = "phone"
+command = "remove"
+args = {qid = "q1"}
+reply = {ok = true}
+state = {"queue.items" = [{ref = "mock:two"}]}

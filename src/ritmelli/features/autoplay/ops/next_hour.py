@@ -1,5 +1,11 @@
 from ritmelli.features.autoplay.ops.left_out import known_songs, left_out
-from ritmelli.features.autoplay.ops.songs import held_songs, song_keys
+from ritmelli.features.autoplay.ops.songs import (
+    by_artist,
+    held_items,
+    held_songs,
+    held_video,
+    song_keys,
+)
 from ritmelli.features.autoplay.ops.swap import swapped
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.ops.with_album_tracks import linked, lookups, matches
@@ -53,12 +59,15 @@ def left_to_add(state: State, /) -> list[Entry]:
     queued = {video_of(state, each.ref) for each in state[QueueState].items}
     for video in (protected & out) | (queued & saved):
         held.update(song_keys(matches(known, video).values()))
+    here = linked(known, {held_video(state, each) for each in held_items(state)})
+    named = by_artist(each for each in known.values() if each and each.ref in here)
     mix = {r.hit.ref for r in state[AutoplayState].found if r.kind is None}
     for video, entry in _listed(state, known, linked(known, out), mix & protected):
         if video not in protected:
             entry = swapped(state, entry, known.get(video))
-        keys = song_keys(matches(known, entry.ref).values(), entry)
-        if held.isdisjoint(keys):
+        rows = matches(known, entry.ref).values()
+        keys = song_keys(rows, entry)
+        if held.isdisjoint(keys) and named.isdisjoint(by_artist(rows, entry)):
             free.append(entry)
             held.update(keys)
     return free

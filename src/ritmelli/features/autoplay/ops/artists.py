@@ -9,6 +9,10 @@ SEPARATOR = re.compile(
 )
 
 
+def without_topic(channel: str, /) -> str:
+    return re.sub(r"\s-\stopic$", "", channel.strip(), flags=re.IGNORECASE)
+
+
 def _folded(text: str, /) -> str:
     return unicodedata.normalize("NFKD", text.lower())
 
@@ -24,7 +28,7 @@ def artists(item: Entry | Track, /) -> frozenset[str]:
     names += re.findall(r"\s(?:feat\.|ft\.|featuring)\s+([^(\[]+)", title)
     found: set[str] = set()
     for name in names:
-        bare = re.sub(r"[(\[].*?[)\]]", " ", re.sub(r"\s-\stopic$", "", name.strip()))
+        bare = re.sub(r"[(\[].*?[)\]]", " ", without_topic(name))
         for each in SEPARATOR.split(bare):
             word = re.sub(r"vevo$", "", re.sub(r"[^a-z0-9]", "", each))
             if len(word) >= 2:

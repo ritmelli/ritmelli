@@ -77,7 +77,11 @@ class Delete(Command):
         off_shelf = forget(counted.put(replace(library, shelf=shelf)), ref)
         kept = _forget_video(off_shelf, video_of(state, ref), state)
         handed = _tempo_to_video(kept, record)
-        ordered = order_by_tempo(handed.state)
+        kept = {each.qid for each in handed.state[QueueState].items}
+        gone = [each for each in state[QueueState].items if each.qid not in kept]
+        similar = tuple(each for each in gone if each.similar)
+        out = refuse(handed.state, similar) if similar else handed.state
+        ordered = order_by_tempo(out)
         left = ordered.state
         saved = (SaveShelf(shelf), *handed.effects)
         deleted = DeleteAudio(self.id, in_use(state, ref))
@@ -87,10 +91,6 @@ class Delete(Command):
             loudness = loudness_for(left, video, record.lufs)
             left = left.put(replace(left[LibraryState], loudness=loudness))
             effects = (*effects, SaveLoudness(loudness))
-        kept = {each.qid for each in handed.state[QueueState].items}
-        gone = [each for each in state[QueueState].items if each.qid not in kept]
-        similar = tuple(each for each in gone if each.similar)
-        left = refuse(left, similar) if similar else left
         asked = (SimilarAsked(),) if similar else ()
         events = (*next_changed(state, left), TempoAsked(), *asked)
         events = (*events, *ask_album_tracks(ordered))

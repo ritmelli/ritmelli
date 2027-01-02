@@ -39,7 +39,7 @@ def test_the_list_drops_the_video_of_a_deleted_record_only_when_it_was_queued() 
 @pytest.mark.parametrize(
     ("record", "events", "refused"),
     [
-        ("r2", (TempoAsked(), SimilarAsked()), (VIDEO,)),
+        ("r2", (TempoAsked(), SimilarAsked()), (VIDEO, "youtube:album000001")),
         ("r1", (NextChanged(), TempoAsked()), ()),
     ],
 )
@@ -50,5 +50,9 @@ def test_a_similar_entry_that_leaves_with_its_record_stays_out_and_asks_to_fill_
     gone = Entry("q1", VIDEO, "Gone", 200.0, similar=True)
     stays = Entry("q2", "youtube:stay0000001", "Stays", 200.0, similar=True)
     queue = QueueState(items=(mine, gone, stays))
-    done = run(SHELF.put(queue), Delete(record))
+    album = AlbumTrack("youtube:album000001", "Album", None, None, 200.0)
+    found = (Similar(Hit(album.ref, "Album", 200.0, None, None), "song"),)
+    listed = AutoplayState(found=found, looked_up=(VideoAlbumTrack(VIDEO, album),))
+    done = run(SHELF.put(listed).put(queue), Delete(record))
     assert (done.events, done.state[AutoplayState].refused) == (events, refused)
+    assert album.ref not in {each.ref for each in done.state[QueueState].items}
