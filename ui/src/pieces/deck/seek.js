@@ -15,12 +15,13 @@ const KEY_ROOM_S = 0.5;
  * The bar of the time of the deck and the clock of its elapsed time. The bar follows the second of the deck. A drag
  * moves the clock at once and seeks on release, a key moves it and seeks at once, and both hold the bar until the
  * track, its deckStatus, its starting flag or its anchor changes, or SETTLE_MS after the change event that ends them.
- * A drag also ends SETTLE_MS after its pointer lifts or the bar hides under it: Chrome gives no change to a thumb that
- * is back on the second it had before the drag or at the last change. It ends at once when the browser cancels the
- * pointer, as of a finger that scrolls the page. A change after the hold ended, or on a bar out of sight, seeks
- * nothing: Chrome gives one to a bar that turns off or hides during a drag, and to a finger that scrolled. A touch
- * takes the thumb only within FINGER_PX of its middle, and the input of a touch elsewhere ends a hold and puts the bar
- * and the clock back on the second of the deck. Call tick from the draw of the caller, once the bar has its max.
+ * A drag also ends SETTLE_MS after its pointer lifts or the bar loses its capture, as when the bar loses its box under
+ * a mouse: Chrome gives no change to a thumb that is back on the second it had before the drag or at the last change.
+ * It ends at once when the browser cancels the pointer, as of a finger that scrolls the page. A change after the hold
+ * ended, or on a bar out of sight, seeks nothing: Chrome gives one to a bar that turns off or hides during a drag, and
+ * to a finger that scrolled. A touch takes the thumb only within FINGER_PX of its middle, and the input of a touch
+ * elsewhere ends a hold and puts the bar and the clock back on the second of the deck. Call tick from the draw of the
+ * caller, once the bar has its max.
  * @param {HTMLInputElement} bar
  * @param {HTMLElement} elapsed
  * @param {Tools} tools
