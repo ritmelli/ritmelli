@@ -19,9 +19,10 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * that, in a shorter text. For a role that may send session_voice, a key sends the microphone where this version can,
  * and stops it as long as it goes. A session that ended by itself leaves the reason, for the roles that see it, until
  * the person closes it or the state drops it. A click or a tap leaves the focus where it was. When the key that a Tab
- * gave the focus leaves, the focus goes to the key in its place, or with the alert gone to the search pill of the desk.
- * End and the close button move what sits under the alert, so the second tap of a finger on them does nothing, and a
- * tap that began elsewhere before the alert came presses no key of it.
+ * gave the focus leaves, the focus goes to the search pill of the desk, or to the close button when that one comes:
+ * never to End, where a second Enter would end the session. A press on a key of the alert can move what sits under it,
+ * so the second tap of a finger does nothing and a held key acts once. A tap that began elsewhere before the alert came
+ * presses no key of it.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -58,7 +59,7 @@ export function mount(root, { send, mirror, t }) {
     mic.hidden = !current || !mirror.caps.includes("session_voice") || !(ready || current.voice);
     end.hidden = !current;
     close.hidden = Boolean(current);
-    const next = root.hidden ? document.querySelector("#search .pill") : current ? end : close;
+    const next = root.hidden || current ? document.querySelector("#search .pill") : close;
     if (held && !seen(held)) /** @type {HTMLElement | null} */ (next)?.focus();
     if (current) {
       write(title, t("session.title", { place: apart(current.place) }));
@@ -71,7 +72,10 @@ export function mount(root, { send, mirror, t }) {
   }
 
   root.addEventListener("mousedown", (event) => event.preventDefault());
-  mic.addEventListener("click", () => told(send("session_voice", { on: !mirror.state.session?.current?.voice })));
+  mic.addEventListener("click", () => {
+    moved();
+    told(send("session_voice", { on: !mirror.state.session?.current?.voice }));
+  });
   end.addEventListener("click", () => {
     moved();
     told(send("end_session", {}));
