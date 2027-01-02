@@ -231,7 +231,7 @@ class Sound:
         self._preparing: Prepare | None = None
         self._answered: Prepare | None = None
         self._next: tuple[int, Prepare] | None = None
-        self._taken: int | None = None
+        self._taken: dict[int, float] = {}
         self._armed: StartTransition | None = None
         self._threads = [
             Thread(target=body, name=f"ritmelli-{name}", daemon=True)
@@ -331,12 +331,12 @@ class Sound:
         self._feeders[start.in_deck].cue(start.in_generation, start.in_seconds)
         self.send(start)
 
-    def play_prepared(self, deck: int, generation: int) -> bool:
+    def play_prepared(self, deck: int, generation: int, before: float) -> bool:
         feeder = self._feeders[deck]
         kept = feeder.kept()
         if kept is None or kept.generation != generation:
             return False
-        self._taken, self._next = generation, None
+        self._taken, self._next = {generation: before}, None
         feeder.cue(generation, kept.seconds)
         self.halt(1 - deck)
         return True
@@ -350,7 +350,7 @@ class Sound:
             self._let_go(*planned)
 
     def _let_go(self, deck: int, prepare: Prepare) -> None:
-        if prepare[0].generation != self._taken:
+        if prepare[0].generation not in self._taken:
             self.halt(deck)
 
     def remember(self, key: str, lufs: float) -> None:
@@ -539,7 +539,10 @@ class Sound:
         return self._running() and self._preparing is prepare
 
     def _both(self, out: int, into: int) -> tuple[Kept, Kept] | None:
-        a, b = self._feeders[out].kept(), self._feeders[into].kept()
+        a, b, taken = self._feeders[out].kept(), self._feeders[into].kept(), self._taken
+        if a and a.ended and second(a, len(a.blocks)) < taken.get(a.generation, 0.0):
+            self._decks[out].cut_generation = a.generation
+            return None
         return (
             (a, b)
             if a is not None and a.ended and b is not None and self._enough(a, b)

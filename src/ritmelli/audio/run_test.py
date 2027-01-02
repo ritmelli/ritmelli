@@ -91,8 +91,8 @@ class Recorded:
     def arm(self, start: StartTransition) -> None:
         self.calls.append(start)
 
-    def play_prepared(self, deck: int, generation: int) -> bool:
-        self.calls.append(("prepared", deck, generation))
+    def play_prepared(self, deck: int, generation: int, before: float) -> bool:
+        self.calls.append(("prepared", deck, generation, before))
         return self.holds
 
     def drop(self) -> None:

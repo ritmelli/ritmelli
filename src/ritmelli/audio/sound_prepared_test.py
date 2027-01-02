@@ -30,9 +30,14 @@ class Heard(Sound):
             self._mixer.render()
         return told.of(Ended)
 
+    def cut(self) -> bool:
+        on_air = self._mixer.loaded(self._mixer.on_air)
+        return on_air is not None and on_air.cut
 
-def test_after_a_cut_the_next_track_plays_from_what_was_read_and_goes_on(
-    text: str, monkeypatch: MonkeyPatch
+
+@mark.parametrize("before,ends", ((1.5, [1.5]), (1.51, [])))
+def test_after_a_cut_the_next_track_plays_what_was_read_and_mixes_only_when_whole(
+    text: str, monkeypatch: MonkeyPatch, before: float, ends: list[float]
 ) -> None:
     told, advance = Told(), a_to_b_test.manual_playback(monkeypatch)
     polls, part = Polls(monkeypatch, told), Gate(music(*[0.25] * 50), 0, OSError())
@@ -47,27 +52,29 @@ def test_after_a_cut_the_next_track_plays_from_what_was_read_and_goes_on(
         sound.send(Load(3, 0, 3, 60))
         advance(1)
         sound.prepare(next_track(4, "b"), (None, None), told)
-        assert polls.quiet() and not sound.play_prepared(1, 4)
+        assert polls.quiet() and not sound.play_prepared(1, 4, before)
         assert b.allow(100)
         wait_for_kept(monkeypatch, lambda kept: len(kept.blocks) == 100)
         assert part.allow(51) and sound.hear(50) == [0.25] * 50
         assert sound.play_out(told, 1)[0].seconds == 60.5
-        assert not sound.play_prepared(1, 5) and polls.quiet()
-        assert sound.play_prepared(1, 4)
+        assert not sound.play_prepared(1, 5, before) and polls.quiet()
+        assert sound.play_prepared(1, 4, before)
         sound.send(Load(5, 1, 4, 0.0))
         sound.drop()
         advance(1)
         assert polls.rested(3) and told.wait(Released, 3)
-        assert not b.closed.is_set() and b.allow(151)
         tapes["c"] = Tape(music(*[0.25] * 99), None)
         sound.prepare(next_track(6, "c"), (None, None), told)
-        assert [each.file_end for each in told.wait(Planned)] == [1.5]
+        assert polls.quiet() and not b.closed.is_set() and b.allow(151)
+        assert told.wait(Planned) if ends else polls.quiet()
         sound.drop()
         assert sound.hear(150) == [0.5] * 100 + [0.125] * 50
-        ends = [(each.token, each.seconds) for each in sound.play_out(told, 2)]
+        over = [(each.token, each.seconds) for each in sound.play_out(told, 2)]
+        assert sound.cut() == (not ends)
     starts = [(each.token, each.seconds) for each in told.of(Started)]
     assert starts[-2:] == [(3, 60.0), (5, 0.0)]
-    assert ends == [(3, 60.5), (5, 1.5)]
+    assert over == [(3, 60.5), (5, 1.5)]
+    assert [each.file_end for each in told.of(Planned)] == ends
 
 
 @mark.parametrize("dropped", (True, False))
@@ -82,15 +89,15 @@ def test_a_plan_that_ends_once_its_track_is_on_air_leaves_it_playing(
         assert isinstance(sound, Heard) and polls.rested(1)
 
         def meanwhile(*given: Any) -> Planned | Plan:
-            assert sound.play_out(told, 1) and sound.play_prepared(1, 4)
+            assert sound.play_out(told, 1) and sound.play_prepared(1, 4, 0.0)
             sound.send(Load(5, 1, 4, 0.0))
             if dropped:
                 sound.drop()
             return plan(*given)
 
         monkeypatch.setattr("ritmelli.audio.sound.plan", meanwhile)
-        sound.feed(0, Feed(3, "https://a", 60, False, False))
-        sound.send(Load(3, 0, 3, 60))
+        sound.feed(0, Feed(3, "https://a", 0, False, False))
+        sound.send(Load(3, 0, 3, 0))
         advance(1)
         sound.prepare(next_track(4, "b"), (None, None), told)
         assert polls.rested(2)

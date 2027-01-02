@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.audio.effects import PREPARED, DeckFailed, DeckStarted, LoadDeck
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.state import LibraryState, VideoLoudness
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.on_deck_failed import deck_failed
 from ritmelli.features.queue.on_deck_failed_test import MOVED
@@ -18,6 +19,7 @@ from ritmelli.features.queue.ops.keep_trying_test import (
     SAVED,
     SIMILAR,
 )
+from ritmelli.features.queue.ops.retire import HISTORY
 from ritmelli.features.queue.ops.retry import retry
 from ritmelli.features.queue.ops.stream_failed_test import DROPPED, LOADING, VIDEO
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
@@ -28,7 +30,11 @@ from ritmelli.storage.effects import FindAudio
 READ = TransitionState(stage="planning")
 ARMED = TransitionState(stage="armed")
 FOUND = AutoplayState(last_similar="youtube:before00001", found_of=VIDEO)
-LINKED = replace(MINE, video="linked00001")
+LINKED = replace(MINE, video="linked00001", duration=100.0)
+HEARD = replace(SIMILAR, video="heard000001", duration=100.0)
+LOUD = LibraryState(
+    loudness=tuple(VideoLoudness(r, -9.0) for r in ("youtube:linked00001", HEARD.ref))
+)
 UNPINNED = replace(SIMILAR, qid="q5", ref="youtube:similar0002")
 SHELF = (FindAudio("r1", lane="deck.load"),)
 
@@ -36,7 +42,7 @@ SHELF = (FindAudio("r1", lane="deck.load"),)
 def dropped(*items: Entry) -> State:
     order = tuple(each.qid for each in items)
     queue = replace(RETRYING, items=items, shuffle=True, built_order=order)
-    return State().put(FOUND).put(LOADING).put(READ).put(queue)
+    return State().put(FOUND).put(LOADING).put(READ).put(LOUD).put(queue)
 
 
 def failed(start: State, stream: str = PREPARED) -> Outcome[Result]:
@@ -51,14 +57,15 @@ def test_a_cut_keeps_what_was_read_of_the_next_song_while_the_stream_is_asked() 
     assert read and armed and (read.events, armed.events) == ((), MOVED)
 
 
-@pytest.mark.parametrize(
-    ("head", "video"), ((LINKED, "youtube:linked00001"), (SIMILAR, SIMILAR.ref))
-)
+@pytest.mark.parametrize("head", (LINKED, HEARD))
 def test_what_was_read_of_the_next_song_plays_first_and_the_queue_follows_its_start(
-    head: Entry, video: str
+    head: Entry,
 ) -> None:
+    video = f"youtube:{head.video}"
     tried = keep_trying(dropped(head, SAVED, UNPINNED), DOWN)
-    read = LoadDeck(PREPARED, 0.0, False, None, video, lane="deck.load")
+    read = LoadDeck(
+        PREPARED, 0.0, False, -9.0, video, retry_before=95.0, lane="deck.load"
+    )
     assert tried and (tried.effects, tried.events) == ((read,), MOVED)
     deck, order = tried.state[PlaybackState], (SAVED.qid, UNPINNED.qid)
     assert deck.track and (deck.track.ref, deck.load_sent) == (head.ref, True)
@@ -76,8 +83,9 @@ def test_what_was_read_of_the_next_song_plays_first_and_the_queue_follows_its_st
 
 def test_a_next_song_that_gives_no_audio_goes_back_with_the_queue_as_it_was() -> None:
     for head in (MINE, replace(MINE, ref=VIDEO)):
-        start = dropped(head, UNPINNED)
-        waiting = Waiting(DROPPED, 200.0, 1)
+        queue = dropped(head, UNPINNED)[QueueState]
+        full = replace(queue, history=(DROPPED,) * int(HISTORY), played=(VIDEO,))
+        start, waiting = dropped().put(full), Waiting(DROPPED, 200.0, 1)
         waits = replace(start[QueueState], retrying=None, retries=0, waiting=waiting)
         assert failed(start) == Outcome(start.put(waits), effects=AGAIN, events=MOVED)
     assert failed(dropped(SIMILAR, SAVED)).effects == SHELF

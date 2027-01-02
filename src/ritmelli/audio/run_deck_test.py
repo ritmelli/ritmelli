@@ -139,7 +139,8 @@ def test_with_deck_1_on_air_each_executor_reaches_deck_1_and_its_feeder() -> Non
 def test_a_prepared_load_plays_the_next_deck_only_when_the_sound_holds_it() -> None:
     sound, posted = attached()
     quiet, loud, late = (
-        LoadDeck(PREPARED, 0.0, False, None, tag, lane="deck.load") for tag in "abc"
+        LoadDeck(PREPARED, 0.0, False, lufs, tag, retry_before=95.0, lane="deck.load")
+        for lufs, tag in ((None, "a"), (-20.0, "b"), (None, "c"))
     )
     stream = LoadDeck("https://b", 0.0, False, None, "youtube:b")
     run.load_deck(LoadDeck("https://a", 0.0, False, None), posted.append)
@@ -155,16 +156,16 @@ def test_a_prepared_load_plays_the_next_deck_only_when_the_sound_holds_it() -> N
     run.load_deck(late, posted.append)
     run.seek_deck(SeekDeck(30.0), posted.append)
     assert sound.calls == [
-        ("prepared", 1, 2),
+        ("prepared", 1, 2, 95.0),
         Load(token=2, deck=1, generation=2, seconds=0.0),
         Loop(on=False),
         (Feed(3, "c.webm", 0.0, False, False), (None, -20.0)),
-        ("prepared", 0, 3),
+        ("prepared", 0, 3, 95.0),
         Load(token=3, deck=0, generation=3, seconds=0.0),
         Loop(on=False),
         DeckGain(deck=0, db=9.0),
-        ("prepared", 1, 3),
-        Feed(generation=4, stream="c.webm", seconds=30.0, measure=False, repeat=False),
+        ("prepared", 1, 3, 95.0),
+        Feed(4, "c.webm", 30.0, False, False, retry_before=95.0),
         Jump(token=4, deck=0, generation=4, seconds=30.0),
     ]
     refused = DeckFailed(late, "no audio of the next track was read")

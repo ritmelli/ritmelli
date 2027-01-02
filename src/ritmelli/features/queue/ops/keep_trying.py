@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import PREPARED, LoadDeck
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.ops.lufs_of import lufs_of
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.loads_another import loads_another
@@ -9,6 +10,8 @@ from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
+from ritmelli.features.queue.ops.retry import retry_before
+from ritmelli.features.queue.ops.track_of import track_of
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
@@ -70,9 +73,13 @@ def _prepared(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     read = state[TransitionState].stage == "planning" and not paused
     if not (read and (tried := _instead(state, waiting))):
         return None
-    head = state[QueueState].items[0]
-    video = video_of(state, head.ref, head.video)
-    plays = LoadDeck(PREPARED, 0.0, False, None, video, lane="deck.load")
+    track = track_of(state, state[QueueState].items[0])
+    video = video_of(state, track.ref, track.video)
+    lufs = lufs_of(state, track.ref, video)
+    before = retry_before(track, tried.state[QueueState].retries)
+    plays = LoadDeck(
+        PREPARED, 0.0, False, lufs, video, retry_before=before, lane="deck.load"
+    )
     deck = replace(tried.state[PlaybackState], load_sent=True)
     return replace(tried, state=tried.state.put(deck), effects=(plays,))
 
