@@ -41,19 +41,19 @@ jobs:
           failed=0
           # the pc window has no title bar, but keeps the left, right and bottom borders Windows gives it at 96 dpi
           smallest=$(uv run python -c "from ritmelli.ports.window.run import SMALLEST; width, height = SMALLEST; border = 8; print(f'{width - 2 * border}x{height - border}')")
+          lang=en-US
           shoot() {
             echo "$1 $2 $3"
             # the wait lets the color changes of the page end, so no picture shows a key halfway between two colors
-            uv run python tools/shot.py --seed "ui/shots/$1.json" --role "$2" --size "$3" --wait 1000 "${@:4}" --out "shots/$1-$2-$3.png" || failed=1
+            uv run python tools/shot.py --seed "ui/shots/$1.json" --role "$2" --size "$3" --lang "$lang" --wait 1000 "${@:4}" --out "shots/$1-$2-$3-$lang.png" || failed=1
           }
           for size in 1366x768 1920x1080 "999x${smallest#*x}" "$smallest"; do
             for seed in desk readme alerts; do shoot "$seed" pc "$size"; done
           done
           for size in 1366x768 1920x1080; do shoot crossing pc "$size" --expect '#hero[data-live]'; done
           # in a window this low the hero takes height off its two covers, so its visor ends above the dock: fits does not see the dock over it
-          for size in "999x${smallest#*x}" "$smallest"; do
-            shoot crossing pc "$size" --expect '#hero[data-live][style*="--live-short: "]:not([style*="--live-short: 0px"])'
-          done
+          low=(--expect '#hero[data-live][style*="--live-short: "]:not([style*="--live-short: 0px"])')
+          for size in "999x${smallest#*x}" "$smallest"; do shoot crossing pc "$size" "${low[@]}"; done
           for size in 1366x768 1920x1080 390x844; do
             for seed in phone readme alerts; do shoot "$seed" phone "$size"; done
             shoot crossing phone "$size" --expect '#player[data-crossing]'
@@ -64,6 +64,13 @@ jobs:
           for size in 320x180 180x320; do shoot remote hosted "$size" "${parts[0]}" "${parts[1]}" --expect-style '#mix:display=none' --expect-style '#pane-queue:display=none'; done
           # with the alert of YouTube hidden, the warning of the unread shelf lies over the hero, of these sizes only at this one
           shoot unread pc 1920x1080 --expect '#hero[data-alert]'
+          # Portuguese takes more room than English, so the smallest pages are the first where its text does not fit
+          echo "the smallest pages in Portuguese"
+          lang=pt-BR
+          for seed in desk alerts; do shoot "$seed" pc "$smallest"; done
+          shoot crossing pc "$smallest" "${low[@]}"
+          for seed in phone alerts; do shoot "$seed" phone 390x844; done
+          shoot crossing phone 390x844 --expect '#player[data-crossing]'
           exit "$failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}

@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import io
 import json
 import queue
 import runpy
@@ -92,11 +93,17 @@ def roll(names: str, room: int, holds: int) -> str:
     return f'<div {names} style="width: {room}px; border: 3px solid">{inside}</div>'
 
 
+def worded(place: str, tag: str = "button", inside: str = "b") -> str:
+    box = "position: fixed; left: 50px; top: 50px; width: 50px; height: 50px"
+    text = f'<{inside} style="position: absolute; {place}">Key</{inside.split()[0]}>'
+    return f'<{tag} style="{box}; padding: 0; border: 0"> {text} </{tag.split()[0]}>'
+
+
 @pytest.mark.timeout(10)
 def test_a_shot_in_an_open_browser_starts_only_its_mock_and_closes_its_own_context(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(shot, "READY", 0.2)
+    monkeypatch.setattr(shot, "LOAD", 0.2)
     monkeypatch.setitem(shot_test.RESULTS, "Target.createBrowserContext", CONTEXT)
     argv = options(tmp_path, "1x1")
     code, made, asked = shoot(monkeypatch, {READY: ...}, argv, None, shared=True)
@@ -145,20 +152,22 @@ def test_a_browser_and_a_mock_that_print_nothing_are_ended_after_the_wait_for_a_
 
 @pytest.mark.timeout(10)
 def test_open_prints_the_address_of_its_browser_and_ends_it_when_its_input_ends(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    written = io.BytesIO()
     made = started(monkeypatch, LISTENS, None)
     read: list[tuple[str, bool]] = []
 
     def ended() -> str:
-        read.append((capsys.readouterr().out, made[0][1].poll() is None))
+        read.append((written.getvalue().decode().strip(), made[0][1].poll() is None))
         return ""
 
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(written))
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(read=ended))
     monkeypatch.setattr(sys, "argv", [str(TOOL), "--open"])
     runpy.run_path(str(TOOL), run_name="__main__")
     killed = made[0][1].returncode != 0
-    assert (read, killed) == ([("ws://127.0.0.1:9/x\n", True)], True)
+    assert (read, killed) == ([("ws://127.0.0.1:9/x", True)], True)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Edge")
@@ -183,6 +192,8 @@ def test_fits_reads_a_real_page_and_names_the_control_and_the_box_it_cuts(
 ) -> None:
     monkeypatch.setattr(shot, "MOCK", (sys.executable, "-c", ECHO))
     monkeypatch.setitem(shot.STEPS, "--page", filled)
+    sheet = '<div style="width: 380px; height: 99px"></div>'
+    lines = f'<div class=column style="height: 50px">{sheet}</div>'
     whole = [
         sized(391, 845),
         at(0, 390, "button class=slides"),
@@ -201,6 +212,12 @@ def test_fits_reads_a_real_page_and_names_the_control_and_the_box_it_cuts(
         roll('class="column unseen"', 300, 350),
         roll("class=strip", 300, 350),
         roll("", 300, 350),
+        worded("left: -1px"),
+        worded("right: -1px"),
+        worded("left: -9px", "label", "b class=clip"),
+        worded("left: -9px", "button class=unseen"),
+        worded("left: -9px", "p"),
+        lines,
     ]
     level = held("faint", at(-1.25, 99, "input id=Level type=range"))
     pane = roll('id=Pane class="Pill Lit On"', 250, 252)
@@ -210,6 +227,8 @@ def test_fits_reads_a_real_page_and_names_the_control_and_the_box_it_cuts(
     link = at(-2, 9, 'a class=strip href="#"')
     ask = at(-2, 9, "dialog id=Ask open")
     past, narrow = "goes past the screen", "is narrower than what it holds"
+    small = "is smaller than its text"
+    key = f"button#Key.Lit {small}"
     shots = [
         ("phone", "390x844", "".join(whole), ""),
         ("phone", "390x844", sized(390, 846), f"p#Page {past}"),
@@ -244,6 +263,13 @@ def test_fits_reads_a_real_page_and_names_the_control_and_the_box_it_cuts(
             f"div.Pill.Lit {past}",
         ),
         ("pc", "390x844", ask + at(9, 392), f"dialog#Ask {past}"),
+        ("pc", "390x844", worded("right: -2px", "button id=Key class=Lit"), key),
+        (
+            "pc",
+            "390x844",
+            lines + worded("top: -30px", "label"),
+            f"div.column {narrow}, label {small}",
+        ),
     ]
     with opened() as (site, address):
         for role, size, html, wrong in shots:

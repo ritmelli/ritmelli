@@ -8,6 +8,7 @@ import shot
 import shot_test
 from shot_test import (
     FITS,
+    LANGUAGE,
     MISSING,
     NO_MISSING,
     READY,
@@ -21,14 +22,16 @@ SERVED = """import http.server, json, sys, threading
 class Heard(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
-        with open(sys.argv[-1] + ".sent", "ab") as sent:
-            sent.write(self.path.encode() + b" " + body + b"\\n")
+        token = self.headers.get("X-Ritmelli-Remote", "no token")
+        told = f"{self.path} {body.decode()} {token} {len(self.headers.get('X-Ritmelli-Id', ''))}\\n"
+        with open(sys.argv[-1] + ".sent", "a") as sent:
+            sent.write(told)
         self.send_response(200)
         self.end_headers()
 here = http.server.HTTPServer(("127.0.0.1", 0), Heard)
 threading.Thread(target=here.serve_forever, daemon=True).start()
 phone = f"http://127.0.0.1:{here.server_port}"
-print(json.dumps({"pc": "http://127.0.0.1:1", "phone": phone}), flush=True)
+print(json.dumps({"pc": phone + "/pc", "phone": phone, "remote": "token"}), flush=True)
 sys.stdin.read()"""
 PHONE = {
     READY: True,
@@ -38,13 +41,14 @@ PHONE = {
 SAID = """PASS browser
 PASS ready
 PASS --send phone volume {"level": 0.5}
+PASS --send remote skip {}
 PASS --offline
 PASS fits 390x844
 PASS texts
 """
 NOTICE = "#notice=Downloading to the shelf."
 REFUSED = """tools/shot.py: no --seed
-tools/shot.py: unknown option --lang=pt-BR
+tools/shot.py: unknown option --theme
 tools/shot.py: no --seed, no --role, no --size
 tools/shot.py: unknown option --seed=seed.json
 tools/shot.py: no value for --seed
@@ -77,8 +81,9 @@ tested.t("effect.robo.short");
 const ariaMissing = tested.t("bar.effect_on", { name: tested.t("effect.none.name") });
 const textMissing = tested.t("bar.hidden_text");
 const titleMissing = tested.t("deck.missing_title");
+const valueMissing = tested.t("deck.missing_value");
 document.body.textContent = `${same} ${textMissing}`;
-nodes = [make({ "aria-label": ariaMissing }), make({ title: titleMissing })];
+nodes = [make({ "aria-label": ariaMissing }), make({ title: titleMissing }), make({ "aria-valuetext": valueMissing })];
 const found = eval(missingCode);
 console.log(JSON.stringify({ appOut, found }));
 """
@@ -89,12 +94,21 @@ def test_send_posts_the_command_with_its_body_to_the_port_of_its_role(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(shot_test, "MOCK", SERVED)
-    steps = ["--send", "phone", "volume", '{"level": 0.5}', "--offline"]
-    argv = options(tmp_path, "390x844") + steps
-    code, _, _ = shoot(monkeypatch, PHONE, argv, None)
+    phone = ["--send", "phone", "volume", '{"level": 0.5}']
+    remote = ["--send", "remote", "skip", "{}"]
+    page = ["--offline", "--role", "phone", "--lang", "pt-BR"]
+    argv = options(tmp_path, "390x844") + phone + remote + page
+    code, _, asked = shoot(monkeypatch, PHONE, argv, None)
     assert (code, capsys.readouterr().out) == (0, SAID)
     posted = (tmp_path / "seed.json.sent").read_text("utf-8")
-    assert posted == '/api/command/volume {"level": 0.5}\n'
+    assert posted.splitlines() == [
+        '/api/command/volume {"level": 0.5} no token 0',
+        "/pc/api/command/skip {} token 32",
+    ]
+    assert asked[3:5] == [
+        ("Emulation.setScrollbarsHidden", {"hidden": True}, "s"),
+        (LANGUAGE, {"userAgent": "", "acceptLanguage": "pt-BR"}, "s"),
+    ]
 
 
 @pytest.mark.timeout(10)
@@ -121,7 +135,7 @@ def test_a_missing_option_or_an_unknown_one_exits_with_2_and_starts_nothing(
     given = options(tmp_path, "1366x768")
     rest = given[2:]
     seeds = [["--seed=seed.json", *rest], ["--seed", *rest], [*rest, "--seed"]]
-    argvs = [[*rest, "--expect", "#search"], [*given, "--lang=pt-BR"], [], *seeds]
+    argvs = [[*rest, "--expect", "#search"], [*given, "--theme"], [], *seeds]
     codes = [asyncio.run(shot.shoot(argv)) for argv in argvs]
     said = capsys.readouterr()
     assert (codes, said.out, said.err, made) == ([2] * 6, "", REFUSED, [])
@@ -162,5 +176,10 @@ def test_texts_notes_missing_keys_only_when_tracked_and_flags_text_aria_and_titl
     seen = json.loads(ran.stdout)
     assert seen == {
         "appOut": ["Robot", "effect.none.name"],
-        "found": ["effect.none.name", "bar.hidden_text", "deck.missing_title"],
+        "found": [
+            "effect.none.name",
+            "bar.hidden_text",
+            "deck.missing_title",
+            "deck.missing_value",
+        ],
     }

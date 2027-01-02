@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 from collections.abc import Generator, Mapping
 from pathlib import Path
 from subprocess import DEVNULL, PIPE
@@ -19,23 +20,19 @@ from typing import IO, Any, cast
 
 import aiohttp
 
+from ritmelli.ports.session.local_app import REMOTE, REQUEST_ID
 from ritmelli.transports.screen import PAGE
 
 READY = 10.0
+LOAD = 30.0
 START = 60.0
 EXPECT = 5.0
 DESK = 900
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 MOCK = (sys.executable, "-m", "ritmelli.app", "--mock", "--seed")
-FLAGS = (
-    "--headless=new",
-    "--remote-debugging-port=0",
-    "--lang=en-US",
-    "--hide-scrollbars",
-    "about:blank",
-)
+FLAGS = ("--headless=new", "--remote-debugging-port=0", "about:blank")
 NEEDED = ("--seed", "--role", "--size")
-OPTIONS = (*NEEDED, "--out", "--browser")
+OPTIONS = (*NEEDED, "--out", "--browser", "--lang")
 TAKES = {"--touch": 0, "--offline": 0, "--send": 3}
 LISTENING = b"DevTools listening on "
 PAIR = re.compile(r"((?:[^=\[]|\[[^\]]*\])*)=(.*)")
@@ -53,6 +50,7 @@ KEYS = {
 SCREEN = {"deviceScaleFactor": 1, "mobile": False}
 LATER = "new Promise((done) => setTimeout(done, 50)).then(() => {})"
 WAIT = "new Promise((done) => setTimeout(done, {}))"
+MATCHES = "(query) => matchMedia(query).matches"
 LOADED = "() => document.body?.dataset.ready === '1'"
 SEEN = """(selector, text) => {
   const element = document.querySelector(selector);
@@ -94,18 +92,25 @@ FITS = """() => {
   for (const each of document.getAnimations()) if (each.effect.getComputedTiming().endTime !== Infinity) each.finish();
   const all = [...document.querySelectorAll("body, body *")].map((each) => [each, each.getBoundingClientRect()]);
   const [past] = all.find(([, box]) => box.right + scrollX > innerWidth + 1) ?? all.find(([, box]) => box.bottom + scrollY > innerHeight + 1) ?? [];
-  const top = [...document.querySelectorAll("dialog[open], :popover-open")].find((each) => {
-    const box = each.getBoundingClientRect();
-    return box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1;
-  });
+  const beyond = (box, { left, top, right, bottom }) => box.left < left - 1 || box.top < top - 1 || box.right > right + 1 || box.bottom > bottom + 1;
+  const screen = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const top = [...document.querySelectorAll("dialog[open], :popover-open")].find((each) => beyond(each.getBoundingClientRect(), screen));
   const name = (each) => each ? each.localName + (each.id && "#" + each.id) : "";
   const shown = (each) => each.checkVisibility({ visibilityProperty: true });
   const scrolls = (each, axis) => ["auto", "scroll"].includes(getComputedStyle(each)[axis]);
   const sideways = (each) => each && ((scrolls(each, "overflowX") && !scrolls(each, "overflowY")) || sideways(each.parentElement));
   const lost = all.find(([each, box]) => (box.left < -1 || box.right > innerWidth + 1) && each.matches("button, input, select, textarea, a[href], [tabindex]") && shown(each) && !sideways(each.parentElement));
   const tight = all.find(([each]) => each.scrollWidth > each.clientWidth + 1 && scrolls(each, "overflowY") && shown(each));
+  const key = (each) => each && (each.matches("button, label") ? each : getComputedStyle(each).overflowX === "visible" ? key(each.parentElement) : null);
+  const spills = (each, box) => box && shown(each) && [...each.childNodes].some((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const text = range.getBoundingClientRect();
+    return node.nodeType === Node.TEXT_NODE && text.width > 0 && beyond(text, box);
+  });
+  const spilled = all.find(([each]) => spills(each, key(each)?.getBoundingClientRect()));
   const named = ([each]) => [name(each), ...each.classList].join(".");
-  const cut = [lost && `${named(lost)} goes past the screen`, tight && `${named(tight)} is narrower than what it holds`].filter(Boolean).join(", ");
+  const cut = [lost && `${named(lost)} goes past the screen`, tight && `${named(tight)} is narrower than what it holds`, spilled && `${named([key(spilled[0])])} is smaller than its text`].filter(Boolean).join(", ");
   const page = document.documentElement;
   return { width: page.scrollWidth, height: page.scrollHeight, past: name(past), top: name(top), cut };
 }"""
@@ -118,6 +123,7 @@ MISSING = f"""() => {{
     ...[...document.querySelectorAll("body, body *")].flatMap((each) => [
       each.getAttribute("aria-label"),
       each.getAttribute("title"),
+      each.getAttribute("aria-valuetext"),
     ]),
   ];
   return missing.filter((key) => shown.some((text) => text?.includes(key)));
@@ -166,6 +172,7 @@ class Tab:
         self.context: dict[str, str] = {}
         self.ids = itertools.count()
         self.touch = False
+        self.features: dict[str, str] = {}
 
     async def call(
         self, method: str, args: Mapping[str, object], /, seconds: float = READY
@@ -234,8 +241,15 @@ class Tab:
         return found
 
     async def sent(self, role: str, name: str, args: str, /) -> bool:
-        url = f"{self.ports[role]}/api/command/{name}"
-        async with aiohttp.ClientSession() as http, http.post(url, data=args) as reply:
+        remote = role == "remote"
+        url = f"{self.ports['pc' if remote else role]}/api/command/{name}"
+        headers = (
+            {REMOTE: self.ports[role], REQUEST_ID: uuid.uuid4().hex} if remote else {}
+        )
+        async with (
+            aiohttp.ClientSession(headers=headers) as http,
+            http.post(url, data=args) as reply,
+        ):
             return reply.ok
 
     async def offline(self) -> bool:
@@ -243,14 +257,15 @@ class Tab:
         return await asyncio.to_thread(self.mock.wait, READY) == 0
 
     async def waited(self, ms: str, /) -> bool:
-        await self.value(WAIT.format(int(ms)))
+        await self.value(WAIT.format(int(ms)), READY + int(ms) / 1000)
         return True
 
     async def media(self, value: str, /) -> bool:
         name, wanted = split(value)
-        features = [{"name": name, "value": wanted}]
+        self.features[name] = wanted
+        features = [{"name": n, "value": v} for n, v in self.features.items()]
         await self.call("Emulation.setEmulatedMedia", {"features": features})
-        return True
+        return bool(await self.value(called(MATCHES, f"({name}: {wanted})")))
 
     async def expect(self, value: str, /) -> bool:
         return await self.until(EXPECT, called(SEEN, *split(value)))
@@ -271,10 +286,14 @@ class Tab:
         self.session = {"sessionId": attached["sessionId"]}
         metrics = {"width": width, "height": height, **SCREEN}
         await self.call("Emulation.setDeviceMetricsOverride", metrics)
+        hidden = {"hidden": given["--role"] != "pc"}
+        await self.call("Emulation.setScrollbarsHidden", hidden)
+        language = {"userAgent": "", "acceptLanguage": given.get("--lang", "en-US")}
+        await self.call("Emulation.setUserAgentOverride", language)
         await self.call("Page.enable", {})
         await self.call("Page.addScriptToEvaluateOnNewDocument", {"source": TRACK})
         await self.call("Page.navigate", {"url": url})
-        if not said(await self.until(READY, called(LOADED)), "ready"):
+        if not said(await self.until(LOAD, called(LOADED)), "ready"):
             return 1
         passed = [
             said(await STEPS[word](self, *values), " ".join([word, *values]))
@@ -350,7 +369,7 @@ def printed(
 @contextlib.contextmanager
 def opened() -> Generator[str]:
     with (
-        tempfile.TemporaryDirectory() as profile,
+        tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile,
         subprocess.Popen(browser(profile), stdout=DEVNULL, stderr=PIPE) as edge,
     ):
         try:
@@ -364,7 +383,9 @@ def opened() -> Generator[str]:
 
 
 async def shoot(argv: list[str], /) -> int:
-    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8")
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(
+        encoding="utf-8", line_buffering=True
+    )
     pairs = parsed(argv)
     misreads = [line for line in itertools.starmap(misread, pairs) if line]
     wrong = misreads[:1] or [f"no {word}" for word in NEEDED if word not in dict(pairs)]
@@ -401,5 +422,5 @@ if __name__ == "__main__":
     if sys.argv[1:] != ["--open"]:
         sys.exit(asyncio.run(shoot(sys.argv[1:])))
     with opened() as address:
-        print(address)
+        print(address, flush=True)
         sys.stdin.read()
