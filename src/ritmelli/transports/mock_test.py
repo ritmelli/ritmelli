@@ -12,6 +12,7 @@ import pytest
 
 from ritmelli.diagnostics.journal import FILE
 from ritmelli.features.pairing.ops.hashed import hashed
+from ritmelli.features.voice.ops.options import options
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import mock
 from ritmelli.transports.http_local import COOKIE, REMOTE
@@ -188,7 +189,7 @@ def test_data_opens_the_folder_of_the_base_under_the_seed_and_starts_again_with_
     shelf = [each["id"] for each in first["library"]["shelf"]]
     assert shelf == ["fixture0001", "fixture0002"]
     assert [first["mix"]["volume"], again["mix"]["volume"]] == [0.2, 0.3]
-    assert len(first["voice"]["effects"]) == 12
+    assert len(first["voice"]["effects"]) == len(options())
     assert capsys.readouterr().err.splitlines() == [NOTE, NOTE]
 
 

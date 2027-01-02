@@ -7,7 +7,7 @@ from typing import Any, cast
 from yt_dlp.networking import Request
 from yt_dlp.postprocessor.common import PostProcessor
 
-from ritmelli.sources.youtube import address, attested, client, failures, ids
+from ritmelli.sources.youtube import address, client, failures, ids
 
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 
@@ -77,7 +77,7 @@ def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
     except Exception as error:
         failures.reason(error, "download", fast=True, attested=trusted, recovered=False)
         if _refused(error):
-            attested.forget(visitor)
+            address.refuse(visitor, trusted)
         raise
     return file, kept | {"channel": client.channel_of(kept["id"]) if file else None}
 
