@@ -3,7 +3,6 @@ import os
 import tempfile
 import time
 from collections.abc import Callable, Mapping
-from contextlib import suppress
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
@@ -76,7 +75,7 @@ def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
     runs again right before each swap. While it gives other bytes, they are written
     first. The time of both counts in the wait for a swap that is refused."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    data: bytes | None = made()
+    data: bytes | PermissionError = made()
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
     )
@@ -95,13 +94,17 @@ def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
                 except PermissionError:
                     if last:
                         raise
+            elif last and isinstance(data, PermissionError):
+                raise data
             elif last:
                 raise TimeoutError(f"{path.name} keeps changing")
             else:
-                began, data = time.perf_counter(), None
-                with suppress(PermissionError):
+                began = time.perf_counter()
+                try:
                     _fill(temporary, latest)
                     data = latest
+                except PermissionError as refused:
+                    data = refused
                 spent += time.perf_counter() - began
             time.sleep(STEP)
     except BaseException:

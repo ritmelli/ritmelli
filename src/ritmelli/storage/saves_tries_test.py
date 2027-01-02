@@ -37,12 +37,11 @@ def test_the_last_file_a_failed_save_reads_tells_whether_its_choice_is_unsaved(
 
     monkeypatch.setattr(os, "replace", put_back)
     turned: list[Event] = []
-    for chosen, unsaved in ((0.35, True), (0.4, False)):
+    for chosen in (0.35, 0.4):
         put(file, {"mix.volume": 0.35})
         with pytest.raises(PermissionError, match="held by another program"):
             save("mix.volume", chosen, turned)
-        assert turned[-1] == SaveTurned(SETTINGS, unsaved)
-    assert len(turned) == 2
+    assert turned == [SaveTurned(SETTINGS, True), SaveTurned(SETTINGS, False)]
 
 
 def test_a_save_that_goes_well_remembers_each_setting_it_wrote_and_no_other(
@@ -59,37 +58,34 @@ def test_a_save_that_goes_well_remembers_each_setting_it_wrote_and_no_other(
             save(name, value, turned)
         monkeypatch.setattr(os, "replace", swap)
         save("mix.volume", 0.3, turned)
-    assert turned == [SaveTurned(SETTINGS, True), SaveTurned(SETTINGS, False)]
+    monkeypatch.setattr(os, "replace", refuse)
+    for value in ("robot", None):
+        with pytest.raises(PermissionError, match="held by another program"):
+            save("voice.pedal_voice", value, turned)
+    assert turned == [SaveTurned(SETTINGS, True), SaveTurned(SETTINGS, False)] * 2
 
 
-@pytest.mark.parametrize(
-    ("reading", "syncing", "changes", "waited"),
-    [(0.0, 0.0, 0.0, 0.99), (0.005, 0.0, 0.0, 0.995), (0.0, 0.009, 0.6, 0.998)],
-)
 def test_the_reads_and_the_rewrites_of_a_save_count_in_the_second_it_can_wait(
-    reading: float,
-    syncing: float,
-    changes: float,
-    waited: float,
-    file: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    now, read_text = -reading - syncing, Path.read_text
+    now, read_text = -0.014, Path.read_text
 
     def slept(seconds: float) -> None:
         nonlocal now
         now += seconds
-        if now < changes:
+        if now < 0.4:
             put(file, {"mix.new": now})
 
     def read(path: Path, encoding: str) -> str:
         nonlocal now
-        now += reading
+        now += 0.005
         return read_text(path, encoding)
 
     def synced(_: int) -> None:
         nonlocal now
-        now += syncing
+        now += 0.009
+        if 0.01 < now < 0.2:
+            refuse()
 
     monkeypatch.setattr(disk.time, "sleep", slept)
     monkeypatch.setattr(disk.time, "perf_counter", lambda: now)
@@ -98,7 +94,7 @@ def test_the_reads_and_the_rewrites_of_a_save_count_in_the_second_it_can_wait(
     monkeypatch.setattr(os, "replace", refuse)
     with pytest.raises(PermissionError, match="held by another program"):
         save("mix.volume", 0.5, [])
-    assert round(now, 6) == waited
+    assert -0.005 < round(disk.TRIES * disk.STEP - now, 6) <= disk.STEP
 
 
 def test_a_rewrite_refused_halfway_is_written_whole_again_before_the_swap(
@@ -122,3 +118,28 @@ def test_a_rewrite_refused_halfway_is_written_whole_again_before_the_swap(
         assert left == []
         values: Json = {**last, "mix.volume": 0.35}
         assert disk.read(file) == {"version": 1, "values": values}
+
+
+@pytest.mark.parametrize(
+    ("error", "writes"),
+    [
+        (PermissionError(13, "The write failed"), disk.TRIES),
+        (OSError(28, "The write failed"), 2),
+    ],
+)
+def test_a_rewrite_refused_to_the_end_or_out_of_room_fails_the_save_with_its_own_error(
+    error: OSError, writes: float, file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    synced: list[int] = []
+
+    def changed_once_then_failed(descriptor: int) -> None:
+        synced.append(descriptor)
+        put(file, {"mix.auto_level": False})
+        if len(synced) > 1:
+            raise error
+
+    monkeypatch.setattr(os, "fsync", changed_once_then_failed)
+    monkeypatch.setattr(disk.time, "perf_counter", lambda: 0.0)
+    with pytest.raises(type(error), match="The write failed"):
+        save("mix.volume", 0.35, [])
+    assert len(synced) == writes

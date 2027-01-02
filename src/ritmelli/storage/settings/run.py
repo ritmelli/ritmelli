@@ -156,12 +156,13 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     now.values[effect.name] = effect.value
     chosen = _taken(now.fields, now.values)
     written: dict[str, Json] = {}
+    seen: dict[str, Json] | None = None
 
     def merged() -> bytes:
-        nonlocal written
+        nonlocal seen, written
         found, _, unread = _read(now.saves.path)
-        if unread is None:
-            now.saves.kept = now.first | _taken(now.fields, found)
+        if unread is None and found != seen:
+            seen, now.saves.kept = found, now.first | _taken(now.fields, found)
         written = {**found, **now.values}
         return disk.encoded({"version": VERSION, "values": written, **now.unknown})
 
