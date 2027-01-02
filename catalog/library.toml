@@ -30,6 +30,10 @@ args.text = {type = "str"}
 args.count = {type = "int", default = "8"}
 args.start = {type = "int", default = "0"}
 
+[command.stop_download]
+roles = ["pc", "phone"]
+args.id = {type = "str"}
+
 [slice]
 shelf = {type = "tuple[Record, ...]", default = "()", shown = ["phone"]}
 downloads = {type = "tuple[Download, ...]", default = "()", shown = ["phone"]}
