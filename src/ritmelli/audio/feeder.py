@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 from ritmelli import diagnostics
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.mixer import Decoded
+from ritmelli.audio.effects import NO_AUDIO
 from ritmelli.audio.growing import Growing, streaming
 from ritmelli.audio.loudness.meter import Loudness, gain_db
 from ritmelli.audio.messages import BLOCK, CHANNELS, RATE, Released
@@ -403,7 +404,7 @@ class Feeder:
         limit = self._stream_ahead if live else self._ahead
         accumulator = None
         frames = 0
-        reason = "the decoder gave no audio"
+        reason = NO_AUDIO
         whole = feed.seconds == 0
         try:
             while (

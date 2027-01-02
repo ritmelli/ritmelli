@@ -7,6 +7,7 @@ from ritmelli.audio.messages import ByApp
 from ritmelli.kernel import Effect, Event
 
 NO_FILTER = -1
+NO_AUDIO = "the decoder gave no audio"
 
 
 @dataclass(frozen=True)

@@ -2,22 +2,16 @@ from dataclasses import replace
 
 from pytest import mark
 
-from ritmelli.features.playback.state import Anchor, PlaybackState
+from ritmelli.audio.effects import NO_AUDIO, DeckFailed, LoadDeck
+from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.on_deck_ended_test import Q1
 from ritmelli.features.queue.on_deck_failed import deck_failed
-from ritmelli.features.queue.on_deck_failed_test import (
-    FORBIDDEN,
-    LOADING,
-    MOVED,
-    STOPPED,
-    TWO,
-)
-from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.queue.tuning import FIRST_WAIT
+from ritmelli.features.queue.on_deck_failed_test import LOADING, MOVED, STOPPED, TWO
+from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Effect, Message, Outcome, State
-from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Resolve
 
-SILENT = "the decoder gave no audio"
+SILENT = DeckFailed(LoadDeck("https://two", 95.3, True, None), NO_AUDIO)
 CUT = replace(
     LOADING,
     error=Message("devices.silent", {"name": "C920"}, "C920 is silent."),
@@ -25,32 +19,32 @@ CUT = replace(
     anchor=Anchor(0, 95.3),
     load_sent=True,
 )
-RETRYING = QueueState((Entry("q1", "mock:one", "One"),), retrying=TWO, retries=1)
+RETRYING = QueueState((Q1,), retrying=TWO, retries=1)
 NEXT = Resolve("mock:one", lane="deck.load")
 
 
-@mark.parametrize("deck", (CUT, replace(CUT, status="paused")))
+@mark.parametrize("similar,status", ((False, "loading"), (True, "paused")))
 def test_with_repeat_on_a_retry_that_finds_no_sound_starts_the_song_over(
-    deck: PlaybackState,
+    similar: bool, status: str
 ) -> None:
+    deck = replace(CUT, track=Track(TWO, "Two", similar=similar), status=status)
     start = State().put(RETRYING).put(deck)
     over = start.put(replace(deck, anchor=Anchor(0, 0.0), load_sent=False))
-    assert deck_failed(start, replace(FORBIDDEN, reason=SILENT)) == Outcome(
-        over, effects=(Resolve(TWO, lane="deck.load"),), events=MOVED
-    )
+    again = Resolve(TWO, lane="deck.load", similar=similar)
+    assert deck_failed(start, SILENT) == Outcome(over, effects=(again,), events=MOVED)
 
 
 @mark.parametrize(
     "deck,retrying,reason,effect",
     (
-        (replace(CUT, anchor=Anchor(0, 0.0)), TWO, SILENT, NEXT),
-        (replace(CUT, repeat=False), TWO, SILENT, NEXT),
-        (CUT, None, SILENT, *STOPPED),
-        (CUT, TWO, "timed out", Wait(FIRST_WAIT, lane="deck.load")),
+        (replace(CUT, anchor=Anchor(0, 0.0)), TWO, NO_AUDIO, NEXT),
+        (replace(CUT, repeat=False), TWO, NO_AUDIO, NEXT),
+        (CUT, None, NO_AUDIO, *STOPPED),
+        (CUT, TWO, "ffmpeg did not exit with code 0: 8", NEXT),
     ),
 )
-def test_a_song_silent_from_0_off_repeat_not_retried_or_offline_never_starts_over(
+def test_a_song_silent_from_0_off_repeat_not_retried_or_refused_never_starts_over(
     deck: PlaybackState, retrying: str | None, reason: str, effect: Effect
 ) -> None:
     start = State().put(replace(RETRYING, retrying=retrying)).put(deck)
-    assert deck_failed(start, replace(FORBIDDEN, reason=reason)).effects == (effect,)
+    assert deck_failed(start, replace(SILENT, reason=reason)).effects == (effect,)
