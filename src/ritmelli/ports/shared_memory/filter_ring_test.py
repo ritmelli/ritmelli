@@ -1,6 +1,5 @@
 import mmap
 import sys
-import uuid
 from dataclasses import replace
 from unittest import mock
 
@@ -11,6 +10,7 @@ from numpy.typing import NDArray
 from ritmelli.audio.ring import Layout
 from ritmelli.audio.ring_test import text as text
 from ritmelli.ports.shared_memory import filter_ring, run
+from ritmelli.ports.shared_memory.run_test import unique
 
 TARGET = 25684882
 
@@ -97,7 +97,7 @@ def test_an_effect_is_unanswered_until_a_filter_answers_it(
 def test_the_answer_is_read_from_a_real_map_that_the_sound_holds_open(
     text: str,
 ) -> None:
-    layout = replace(Layout.parse(text), map=f"ritmelli-test-{uuid.uuid4().hex}")
+    layout = replace(Layout.parse(text), map=unique())
     with mmap.mmap(-1, layout.size, tagname=layout.map):
         held = run.open_existing(layout.map, layout.size)
         assert held is not None
