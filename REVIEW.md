@@ -22,7 +22,7 @@ This file says when a review stops. Where another review rule disagrees, this fi
 - A pattern that no written rule names is not a finding of the PR: the review lists it apart, with file:line, the command that shows it and its output, and the author records each one that reproduces with `tools/finding.py record --kind pattern`, with no fix in the PR. That kind refuses a name of "Findings no lint rule catches".
 - The fix for a finding changes a scenario of the command. It does not add one.
 - A finding that was turned down does not come back without a new argument.
-- The Mutation check changes each line the PR changed, one change at a time, and shows each change that none of the tests it runs caught: those of the file's folder and of the folders above it, and for a file the catalog kind covers, those at the root of `features/`. Each survivor gets the first answer that fits:
+- The Mutation check changes each line the PR changed, but those of `LINUX_ONLY` in `tools/mutation/mutate.py`, which a step of the Check changes, one change at a time, and shows each change that none of the tests it runs caught: those of the file's folder and of the folders above it, and for a file the catalog kind covers, those at the root of `features/`. Each survivor gets the first answer that fits:
   1. The line does not need to exist: the code leaves.
   2. The test that should catch it is weak: that test is fixed, such as an `endswith` that takes any end becoming an exact comparison.
   3. A behavior has no test: a new scenario comes in, within the limits of AGENTS.md.

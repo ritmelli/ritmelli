@@ -19,6 +19,8 @@ from typing import cast
 CASES = "tools/lint/ruff/*"
 BUILT = ("filter/apo/saida/*.dll", "filter/bench/out/*.dll")
 CONFORMANCE = "src/ritmelli/features"
+LINUX_ONLY = ("tools/proof/forked.py", "tools/proof/forked_app.py")
+LEFT_OUT = "{}: left out on Windows, only Linux runs it: a step of the Check changes it"
 PAIRS = (
     (ast.Lt, ast.LtE),
     (ast.Gt, ast.GtE),
@@ -348,10 +350,15 @@ def equivalents(file: Path) -> set[tuple[str, str, str]]:
     return {(m["file"], m["function"], m["change"]) for m in mutants}
 
 
-def main(root: Path, base: str) -> int:
+def main(root: Path, base: str, *flags: str) -> int:
     central = equivalents(root / "tools" / "mutation" / "equivalent.toml")
     survived = False
     for path, numbers in changed(root, base).items():
+        if flags == ("--linux-only",) and path not in LINUX_ONLY:
+            continue
+        if sys.platform == "win32" and path in LINUX_ONLY:
+            shown(LEFT_OUT.format(path))
+            continue
         equivalent = central | equivalents(root / Path(path).parent / "equivalent.toml")
         with tempfile.TemporaryDirectory() as folder:
             left = survivors(copied(root, Path(folder)), path, numbers, equivalent)
@@ -363,4 +370,4 @@ def main(root: Path, base: str) -> int:
 if __name__ == "__main__":
     for number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(number, stop)
-    sys.exit(main(Path.cwd(), sys.argv[1]))
+    sys.exit(main(Path.cwd(), *sys.argv[1:]))

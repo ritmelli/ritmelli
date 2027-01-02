@@ -1,10 +1,14 @@
+import runpy
+import signal
 import subprocess
+import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import mutate
 import pytest
-from mutate_stopped_test import KINDS, PYTEST_INI, SAME
-from mutate_test import every_change
+from mutate_stopped_test import EMPTY_TREE, KINDS, PYTEST_INI, SAME
+from mutate_test import TOOL, every_change
 
 FILES = {
     ".gitignore": "filter/apo/saida/\nfilter/bench/out/\nbuild/\n",
@@ -12,6 +16,10 @@ FILES = {
     "filter/bench/out/bench.dll": "built",
     "build/other.dll": "built",
 }
+LINUX = ("tools/proof/forked.py", "tools/proof/forked_app.py")
+LEFT_OUT = [mutate.LEFT_OUT.format(path) for path in LINUX]
+OTHER_SURVIVES = "other.py:1: <module>: X = [] -> pass"
+SURVIVE = [f"{path}:1: <module>: X = [] -> pass" for path in LINUX]
 NEIGHBOURS = {
     "pkg/a_test.py": 'TEXT = "import same"\n',
     "pkg/b_test.py": "import resame\n",
@@ -82,3 +90,36 @@ def test_a_python_the_tests_open_never_loads_the_bytecode_of_another_change(
     (tmp_path / "planted_test.py").write_text(READS_LOW, "utf-8")
     survivor = "planted.py:1: <module>: 7 -> 8\n"
     assert every_change(tmp_path, "LOW, HIGH = 3, 7\n") == survivor
+
+
+@pytest.mark.timeout(10)
+@pytest.mark.parametrize(
+    ("platform", "flags", "said"),
+    [
+        ("linux", [], [OTHER_SURVIVES, *SURVIVE]),
+        ("linux", ["--linux-only"], SURVIVE),
+        ("win32", [], [OTHER_SURVIVES, *LEFT_OUT]),
+    ],
+)
+def test_a_file_only_linux_runs_is_changed_there_alone_or_not_and_never_on_windows(
+    platform: str,
+    flags: list[str],
+    said: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (tmp_path / "pytest.ini").write_bytes(PYTEST_INI.read_bytes())
+    (tmp_path / "kinds.toml").write_text(KINDS, "utf-8")
+    for name in ("other.py", *LINUX):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("X = []\n", "utf-8")
+    for git in (["git", "init", "-q"], ["git", "add", "-A"]):
+        subprocess.run(git, cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(signal, "signal", Mock())
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(sys, "argv", [str(TOOL), EMPTY_TREE, *flags])
+    with pytest.raises(SystemExit) as done:
+        runpy.run_path(str(TOOL), run_name="__main__")
+    assert (capsys.readouterr().out.splitlines(), done.value.code) == (said, 1)
