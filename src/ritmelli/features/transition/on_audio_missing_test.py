@@ -8,6 +8,8 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_audio_missing import audio_missing
 from ritmelli.features.transition.on_deck_changed_test import ONE
 from ritmelli.features.transition.on_next_changed_test import TWO as OTHER
+from ritmelli.features.transition.on_resolve_failed import resolve_failed
+from ritmelli.features.transition.on_resolve_failed_again_test import OFFLINE
 from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
@@ -37,11 +39,14 @@ def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
     assert ready[TransitionState].stage == "planning"
 
 
-def test_the_next_song_with_a_link_asks_for_it_and_stays_in_the_queue() -> None:
+def test_the_next_song_with_a_link_asks_for_it_twice_and_stays_in_the_queue() -> None:
     start = PLAYING.put(LibraryState(shelf=(LINKED,))).put(FINDING)
     start = start.put(QueueState(items=(HEAD, OTHER)))
     asked = Resolve(f"youtube:{LINKED.link}", lane="transition.next")
     assert audio_missing(start, MISSING) == Outcome(start, effects=(asked,))
+    again = replace(asked, attempt=2, until=15.0)
+    tried = replace(OFFLINE, of=asked, again=again)
+    assert resolve_failed(start, tried) == Outcome(start, reply_on=again)
 
 
 def test_a_missing_file_of_a_song_that_is_no_longer_next_only_ends_its_lookup() -> None:
