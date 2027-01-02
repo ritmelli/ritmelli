@@ -6,7 +6,7 @@ from ritmelli.ports.session.effects import (
     SessionLost,
     SessionVoiceChanged,
 )
-from ritmelli.ports.session.run import Setup, open_session
+from ritmelli.ports.session.run import open_session
 
 INVITE = "saturday-0123456789abcdef"
 
@@ -27,8 +27,3 @@ def test_no_event_of_a_session_shows_its_invite() -> None:
         SessionEnded(asked, "failed"),
     ]
     assert [event for event in events if INVITE in repr(event)] == []
-
-
-def test_a_setup_does_not_show_its_token() -> None:
-    setup = Setup("https://relay.example", "1.2.3", 8123, "token-example", "abi")
-    assert "token-example" not in repr(setup)

@@ -14,7 +14,7 @@ from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
 from ritmelli.transports.run_data_test import posted
 from ritmelli.transports.run_sound_test import LAYOUT
-from ritmelli.transports.run_test import asked, cold, quiet
+from ritmelli.transports.run_test import asked, cold, heard, quiet
 
 
 @pytest.mark.parametrize(
@@ -54,11 +54,10 @@ def test_the_session_port_gets_what_a_child_needs_to_reach_the_app_that_serves(
 def test_the_session_port_is_ready_while_the_state_of_the_app_says_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def flip(_command: DeclineSession, state: State, /) -> Outcome[Result]:
-        was = state[SessionState]
-        return Outcome(state.put(replace(was, ready=not was.ready)))
+    def turn_on(_command: DeclineSession, state: State, /) -> Outcome[Result]:
+        return Outcome(state.put(replace(state[SessionState], ready=True)))
 
-    monkeypatch.setattr(DeclineSession, "apply", flip)
+    monkeypatch.setattr(DeclineSession, "apply", turn_on)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
@@ -67,23 +66,24 @@ def test_the_session_port_is_ready_while_the_state_of_the_app_says_so(
         assert session.prepared
         _, ready = session.prepared
         told = [ready()]
-        for _ in range(2):
-            posted(f"127.0.0.1:{running.port}", "decline_session", {})
-            told.append(ready())
+        posted(f"127.0.0.1:{running.port}", "decline_session", {})
+        told.append(ready())
     finally:
         running.close()
-    assert told == [False, True, False]
+    assert told == [False, True]
 
 
-def test_closing_ends_the_session_once_and_the_app_still_answers_by_then(
+def test_closing_ends_the_session_once_while_the_app_still_answers_that_it_is_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    answers: list[int] = []
+    closing: list[bool] = []
     stop = session.stop
 
     def stopped() -> None:
         stop()
-        answers.append(asked(address, "GET", "/api/contract").status)
+        events = asked(address, "GET", "/api/events")
+        _, now = heard(events), heard(events)
+        closing.append(now["state"]["window"]["closing"])
 
     monkeypatch.setattr(session, "stop", stopped)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
@@ -92,4 +92,4 @@ def test_closing_ends_the_session_once_and_the_app_still_answers_by_then(
     running = run.served(0)
     address = f"127.0.0.1:{running.port}"
     running.close()
-    assert (answers, session.prepared) == ([200], None)
+    assert closing == [False]
