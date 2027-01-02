@@ -131,6 +131,7 @@ def test_a_signal_ends_an_open_run_and_waits_for_the_copy_to_be_removed(
         request.addfinalizer(partial(signal.signal, number, signal.getsignal(number)))
     popen: Callable[..., Any] = subprocess.Popen
     cleanup = tempfile.TemporaryDirectory[str].cleanup
+    close, sigterm = os.close, partial(signal.raise_signal, signal.SIGTERM)
 
     def opened(command: list[Any], **given: Any) -> Any:
         child = popen(command, **given)
@@ -138,12 +139,13 @@ def test_a_signal_ends_an_open_run_and_waits_for_the_copy_to_be_removed(
             assert given["process_group"] == 0
             while not [*copies.glob("*/held")]:
                 time.sleep(0.01)
-            signal.raise_signal(signal.SIGINT)
-            signal.raise_signal(signal.SIGTERM)
+            with monkeypatch.context() as closing:
+                closing.setattr(os, "close", lambda end=0: (close(end), sigterm()))
+                signal.raise_signal(signal.SIGINT)
         return child
 
     def removed(folder: tempfile.TemporaryDirectory[str]) -> None:
-        signal.raise_signal(signal.SIGTERM)
+        sigterm()
         cleanup(folder)
 
     monkeypatch.setattr(subprocess, "Popen", opened)

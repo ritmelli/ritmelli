@@ -41,15 +41,16 @@ TESTS_TIMEOUT = 120.0
 CONTAINED = Path(__file__).with_name("contained.py")
 UNCONFIRMED = "a process of the tests may be left, so no later answer would count"
 HELD, HOLDING = os.pipe()
+TO_CLOSE = iter([HOLDING])
 STOPS: list[int] = []
 
 
 def stop(number: int, _: object) -> None:
-    """A signal ends the run that is open, and nothing else at once: its supervisor
-    sees HELD close. The check leaves only where obey is called."""
-    if not STOPS:
-        os.close(HOLDING)
+    """A signal ends the open run and nothing else at once: its supervisor sees HELD
+    close. A second one has nothing left to close. The check leaves only in obey."""
     STOPS.append(number)
+    for end in TO_CLOSE:
+        os.close(end)
 
 
 def obey() -> None:
