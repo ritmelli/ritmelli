@@ -8,22 +8,28 @@ from ritmelli.sources.effects import DownloadAudio
 from ritmelli.storage.effects import SaveShelf
 
 
-def running(state: State, ref: str, label: str, /) -> State:
+def running(state: State, ref: str, label: str, save: bool, /) -> State:
     library = state[LibraryState]
-    waits = left_to_file(state, ref)
-    asked = Download(ref, "download", label, "running", 0.0, None, None, waits, 0.0)
+    waits, kind = left_to_file(state, ref), "save" if save else "download"
+    asked = Download(ref, kind, label, "running", 0.0, None, None, waits, 0.0)
     others = tuple(each for each in library.downloads if each.id != ref)
     return state.put(replace(library, downloads=(*others, asked)))
 
 
-def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect, ...]]:
+def download(
+    state: State, ref: str, label: str, save: bool = False, /
+) -> tuple[State, tuple[Effect, ...]]:
     """One that runs already goes on, and its starts count again."""
     if shelved(state, ref.removeprefix("youtube:")):
         return state, ()
     library = state[LibraryState]
-    runs = {e.id: e.label for e in library.downloads if e.status == "running"}
-    asked = DownloadAsked(ref, runs.get(ref, label))
+    runs = {e.id: e for e in library.downloads if e.status == "running"}
+    if ref not in runs:
+        saved = SaveShelf(library.shelf, asked=(DownloadAsked(ref, label, save),))
+        return running(state, ref, label, save), (saved, DownloadAudio(ref, ref))
+    job = runs[ref]
+    after = replace(job, kind="save") if save and job.kind == "download" else job
+    asked = DownloadAsked(ref, job.label, after.kind != "download")
+    jobs = tuple(after if each is job else each for each in library.downloads)
     saved = SaveShelf(library.shelf, asked=(asked,))
-    if ref in runs:
-        return state, (saved,)
-    return running(state, ref, label), (saved, DownloadAudio(ref, ref))
+    return state.put(replace(library, downloads=jobs)), (saved,)
