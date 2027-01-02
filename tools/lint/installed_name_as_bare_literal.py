@@ -55,5 +55,5 @@ def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
             found += [(node.lineno, t)] if words or not ONE_WORD.fullmatch(t) else []
             found += [(node.lineno, t.split("/")[0])] if "/" in t else []
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-            found.append((node.lineno, text(node.right, {})))
+            found.append((node.right.lineno, text(node.right, {})))
     return [(at, NAMES[t]) for at, t in dict.fromkeys(found) if t in NAMES]
