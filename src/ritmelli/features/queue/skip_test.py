@@ -287,8 +287,9 @@ def test_a_skip_forgets_a_dropped_stream_and_a_second_one_keeps_what_loads() -> 
     assert _keeps(_held(refused))
     assert _keeps(_next_to(ANOTHER))
     assert _keeps(_next_to(SHELF))
-    went = went_on(State().put(QueueState((MINE,))))
-    assert went and all(map(_keeps, (went.state, *SAVED_AND_GONE)))
+    for turn in (MINE, ANOTHER):
+        went = went_on(State().put(QueueState((turn,))))
+        assert went and all(map(_keeps, (went.state, *SAVED_AND_GONE)))
     more = first.state.put(replace(left, items=(Entry("q2", "mock:two", "Two"),)))
     assert run(more, Skip()).reply_on == Resolve("mock:two", lane="deck.load")
     alone = replace(queue, items=())
