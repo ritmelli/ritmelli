@@ -54,7 +54,6 @@ from ritmelli.reports import consent
 from ritmelli.reports import start as reports
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.outline import registry_with_contract
-from ritmelli.reports.sender import Sender
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
@@ -188,9 +187,9 @@ def remote_token(data_folder: Path, /) -> str:
 
 def keeper_of(
     registry: Registry, data_folder: Path, /
-) -> tuple[Keeper, SoundSetup, Sender | None]:
+) -> tuple[Keeper, SoundSetup, reports.Beside | None]:
     """Starts the sources, and gives the keeper with the state the app opens with, the
-    setup of the sound and what sends the reports, if anything does."""
+    setup of the sound and what makes and sends the reports, if anything does."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     shown, reports_folder = consent.text(ui_folder()), data_folder / "reports"
@@ -247,7 +246,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     registry, contract = registry_with_contract()
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
-    keeper, setup, sender = keeper_of(registry, data_folder)
+    keeper, setup, beside = keeper_of(registry, data_folder)
     hosts: set[str] = set()
     runner, came_by = runner_of(contract, keeper, token, hosts)
     loop = asyncio.new_event_loop()
@@ -270,7 +269,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     gc.freeze()
     stop_aftermath = aftermath.start(data_folder)
     stop_health = health.start(keeper.snapshot, meter, data_folder)
-    stop_reports = reports.start(keeper, sender)
+    stop_reports = reports.start(keeper, beside)
     keeper.post(CoversDue())
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")

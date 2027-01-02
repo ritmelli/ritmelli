@@ -134,6 +134,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - olhada = look (the state, the meter and the time at one instant, with at most one deck end or handover that no look before had: a health rule compares the look of now with the one before)
 - onda = waveform (the energy of the low, mid and high bands of a track, 30 columns a second)
 - ordem da prateleira = shelf order (All, Most played or Recent: how the shelf sorts its records on the screen)
+- ouvinte = listener (a function that the journal hands each record that opens a report, as it comes; the one of the reports notes the record and, with a yes, makes a report of it)
 - ouvir no fone = monitor (hearing a sound in the headphones: the music, in mix, or one's own voice, in voice)
 - página atrasada = late page (a page that connects as the server it reached closes, such as when the app closes: asyncio accepts it and can no longer attach the two)
 - página hospedada = hosted page (the page of the app served from another place)

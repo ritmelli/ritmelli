@@ -26,7 +26,7 @@ PROCESSES = (
     " page filter system session"
 ).split()
 PLACES = (
-    "main home native lap asyncio aiohttp.server source analyze voice-changer load"
+    "main build home native lap asyncio aiohttp.server source analyze voice-changer load"
     " convert feeder.open feeder.read feeder.swap feeder.quick_sound waveform planner"
     " open_devices check_devices devices_at_start watch downbeat check round mic_setup"
     " mic_check window.started window.page_failed window.closed"
@@ -148,6 +148,13 @@ def _fields_of(step: str, /) -> Rules:
         for name, field in pairs
         if name == step
     }
+
+
+def make_tables() -> None:
+    """Called before the sound: beside it, the first report would take too long."""
+    for name in _declared()[0]:
+        _fields_of(name)
+    _numbers("", {})
 
 
 def _only(given: Json, rules: Rules, /) -> tuple[Raw, int]:
