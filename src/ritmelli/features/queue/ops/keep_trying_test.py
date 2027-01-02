@@ -70,7 +70,8 @@ def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
 def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None:
     link = Track("youtube:https://a.example/live", "Link", 300.0)
     queue = QueueState((SIMILAR, NEAR), (PLACED.track,), True, ("q1", "q5"), ("old",))
-    for song in (DROPPED, link, replace(link, video="linked00001")):
+    sure = replace(DROPPED, video="aaaaaaaaaaa", from_youtube=True)
+    for song in (DROPPED, sure, link, replace(link, video="linked00001")):
         start = State().put(AutoplayState()).put(replace(LOADING, track=song))
         retrying = replace(queue, retrying=song.ref, retries=1)
         tried = keep_trying(start.put(retrying), DOWN)
@@ -97,7 +98,7 @@ def test_a_saved_song_goes_in_ahead_and_a_queued_one_waits_in_the_queue() -> Non
     assert keep_trying(alone, DOWN) == Outcome(alone.put(waiting), effects=AGAIN)
     left = QueueState(items=(MINE,), history=(DROPPED,), played=(VIDEO,))
     both = alone.put(replace(waiting, items=(OTHER, SAVED)))
-    pinned = replace(SIMILAR, pinned=True)
+    pinned = replace(SIMILAR, pinned=True, video="similar0001")
     came = replace(left, items=(OTHER, SAVED), waiting=Waiting(DROPPED, 0.0, 0, pinned))
     for start, after in (
         (State().put(LOADING).put(replace(RETRYING, items=(MINE, SAVED))), left),

@@ -11,6 +11,7 @@ from ritmelli.features.playback.ops.resumed import resumed
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.as_record import as_record
 from ritmelli.features.queue.ops.entry_of import entry_of
+from ritmelli.features.queue.ops.from_youtube import from_youtube
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import after_chosen, place
@@ -86,7 +87,14 @@ def _picked(state: State, hit: Hit, /) -> Track:
     if record is None:
         tempo, video = tempo_of(state, hit.ref), track_video(state, hit.ref)
         return Track(
-            hit.ref, hit.title, hit.duration, hit.channel, hit.thumb, tempo, video
+            hit.ref,
+            hit.title,
+            hit.duration,
+            hit.channel,
+            hit.thumb,
+            tempo,
+            video,
+            from_youtube=from_youtube(hit.ref),
         )
     return record_track(state, record)
 

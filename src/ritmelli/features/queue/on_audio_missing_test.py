@@ -45,7 +45,7 @@ def test_a_record_with_no_audio_file_leaves_the_deck_and_says_what_to_do(
 def test_a_record_of_a_video_whose_file_is_gone_plays_from_its_stream(
     similar: bool,
 ) -> None:
-    track = Track("shelf:R2", "Mine", 181.0, "Channel", similar=similar)
+    track = Track("shelf:R2", "Mine", 181.0, "Channel", video=LINK, similar=similar)
     deck = PlaybackState(track, "loading", anchor=Anchor(0, 42.0), starting=True)
     library = LibraryState(shelf=(TWO,), listen_ref="shelf:R2")
     start, ref = State().put(library), "youtube:AbcdefghijK"

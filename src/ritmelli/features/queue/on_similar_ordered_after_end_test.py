@@ -16,7 +16,8 @@ DECK = Track("youtube:seed0000000", "Seed", 200.0)
 
 
 def entry(qid: str, video: str, /) -> Entry:
-    return Entry(qid, f"youtube:{video}", video, 200.0, "Channel", similar=True)
+    similar = Entry(qid, f"youtube:{video}", video, 200.0, "Channel", similar=True)
+    return replace(similar, from_youtube=True)
 
 
 def test_an_ended_deck_goes_on_to_the_first_entry_as_one_a_skip_left_empty() -> None:
@@ -26,6 +27,7 @@ def test_an_ended_deck_goes_on_to_the_first_entry_as_one_a_skip_left_empty() -> 
     track = Track(
         first.ref, first.title, 200.0, "Channel", video="fits0000001", similar=True
     )
+    track = replace(track, from_youtube=True)
     loading = PlaybackState(track, "loading", anchor=Anchor(0, 0.0), starting=True)
     waits = replace(WENT, track=track, entry=first)
     left = QueueState((second,), (DECK,), played=(DECK.ref,), next_qid=2, waiting=waits)

@@ -50,3 +50,18 @@ def test_a_missing_file_of_a_song_that_is_no_longer_next_only_ends_its_lookup() 
         due = start.put(TransitionState(stage="due"))
         left = due if transition == FINDING else start
         assert audio_missing(start, MISSING) == Outcome(left)
+
+
+def test_the_next_song_is_as_sure_as_its_record_or_as_the_answer_to_its_id() -> None:
+    answer = Resolved(Resolve(VIDEO), "memory:two", "AbcdefghijK")
+    named = replace(HEAD, video="AbcdefghijK")
+    cases = (
+        (HEAD, False),
+        (replace(named, from_youtube=True), True),
+        (replace(named, ref=VIDEO), True),
+    )
+    for head, told in cases:
+        start = PLAYING.put(QueueState(items=(head,))).put(FINDING)
+        looked = start if head.ref == VIDEO else audio_missing(start, MISSING).state
+        ready = resolved(looked, answer).state
+        assert ready[QueueState].items == (replace(head, ref=VIDEO, from_youtube=told),)

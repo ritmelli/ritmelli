@@ -6,6 +6,7 @@ from ritmelli.features.autoplay.ops.with_album_tracks import linked, lookups, ma
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.autoplay.tuning import NEXT_HOUR
 from ritmelli.features.library.state import LibraryState
+from ritmelli.features.queue.ops.from_youtube import from_youtube
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
@@ -35,6 +36,7 @@ def _listed(
             kind=each.kind,
             tempo=tempo_of(state, hit.ref),
             seed_title=autoplay.seed_title,
+            from_youtube=from_youtube(hit.ref),
         )
         listed.append((hit.ref, entry))
     return listed

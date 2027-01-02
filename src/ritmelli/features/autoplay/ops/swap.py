@@ -6,6 +6,7 @@ from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.ops.with_album_tracks import linked, lookups, matches
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.from_youtube import from_youtube
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
@@ -81,4 +82,5 @@ def swapped(state: State, entry: Entry, track: AlbumTrack | None, /) -> Entry:
         thumb=track.cover or entry.thumb,
         kind="song",
         tempo=tempo_of(state, track.ref),
+        from_youtube=from_youtube(track.ref),
     )

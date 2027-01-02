@@ -15,7 +15,7 @@ ENDED = Waited(AGAIN, "2026-01-01T00:00:30+00:00")
 WHY = {"title": "One", "detail": "offline"}
 FAILED = message("ritmelli.features.queue", "queue.play_failed", **WHY)
 SILENT = message("ritmelli.features.devices", "devices.silent", name="Headphones")
-NEXT = Entry("q1", "youtube:similar0001", "Similar", similar=True)
+NEXT = Entry("q1", "youtube:similar0001", "Similar", similar=True, video="similar0001")
 QUEUED = State().put(QueueState(items=(NEXT,)))
 WENT = Waiting(Track(NEXT.ref, "Similar", similar=True), 0.0, entry=NEXT)
 

@@ -68,6 +68,7 @@ def test_on_fills_from_the_list_tells_an_ended_deck_and_asks_with_none_left() ->
     shelf = LibraryState(shelf=(RECORD,))
     start = State().put(QUEUE).put(deck).put(listed).put(shelf)
     added = Entry("q0", left.hit.ref, "Left", 200.0, "Left", similar=True, kind="video")
+    added = replace(added, from_youtube=True)
     lookup = FindAlbumTrack(left.hit, "video")
     again = Wait(1.0, lane="autoplay.tempo")
     assert run(start, Autoplay(on=True)) == Outcome(
