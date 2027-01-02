@@ -1,4 +1,3 @@
-"""table.py <file>: the table of the lines of measure.py."""
 import json, statistics, sys
 rows = [json.loads(line[line.index("{"):]) for line in open(sys.argv[1], encoding="utf-8") if '"tree"' in line]
 ms = lambda values: f"{statistics.median(values):.1f} / {max(values):.1f}"

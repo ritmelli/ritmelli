@@ -1,1 +1,3 @@
-head pytest -v -p no:cacheprovider src/ritmelli/storage/shelf src/ritmelli/transports/run_close_test.py src/ritmelli/ports/ffmpeg/run_loudness_test.py
+head cases.py
+head readers.py FFMPEG 20
+main readers.py FFMPEG 20

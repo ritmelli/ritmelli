@@ -1,10 +1,8 @@
-"""How long the app takes to close, and its cleanup alone, with the real sound (no sound card) over the real storage.
-Run from the root of a tree: python measure.py <ffmpeg> <rounds> <seed>. It prints one JSON line per round."""
-import contextlib, ctypes, io, json, os, shutil, statistics, sys, tempfile, time, types, wave
+import contextlib, io, json, os, random, shutil, sys, tempfile, time, types
 from pathlib import Path
 
 WINDOWS = sys.platform == "win32"
-FFMPEG, ROUNDS, SEED = Path(sys.argv[1]).resolve(), int(sys.argv[2]), int(sys.argv[3])
+FFMPEG, ROUNDS, SEED = str(Path(sys.argv[1]).resolve()), int(sys.argv[2]), int(sys.argv[3])
 
 
 def no_card(*_):
@@ -14,38 +12,25 @@ def no_card(*_):
 if not WINDOWS:
     sys.modules["sounddevice"] = types.SimpleNamespace(query_hostapis=no_card, query_devices=no_card, PortAudioError=OSError)
 
-from ritmelli.features.library.state import AnalysisAsked, LibraryState
-from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.library import delete
 from ritmelli.kernel import Role
 from ritmelli.kernel.effect import executors
-from ritmelli.ports.analysis import run as analysis
-from ritmelli.ports.ffmpeg.run import FileLoudness
-from ritmelli.ports.sound_device import start as sound_start
+from ritmelli.ports.sound_device import start as sound
 from ritmelli.sources import children
 from ritmelli.storage.legacy import folder
 from ritmelli.storage.shelf import run as shelf
 from ritmelli.transports import run
 
-SONG = "dQw4w9WgXcQ"
-NAME = f"{SONG}.webm"
-children.warm = run.pedal_of = lambda *_: None
-sound_start.chain_of = lambda: lambda _preset: "missing"
-if not WINDOWS:
-    nothing = lambda *_, **__: lambda *_: None
-    sound_start.above_normal = sound_start.opened_ring = sound_start.open_live = lambda *_: None
-    sound_start.sound_thread = sound_start.start_volume = sound_start.watch = nothing
-which = shutil.which
-shutil.which = lambda name, *more, **given: str(FFMPEG) if name == "ffmpeg" else which(name, *more, **given)
-mixed = run.mixed_executors
-run.mixed_executors = lambda: {**mixed(), **executors("mock", ("ritmelli.sources",))}
-
-import random
-
-import ritmelli.features.library.delete as delete
-
-delete.in_use = lambda *_: True
+which, mixed, keeper_of = shutil.which, run.mixed_executors, run.keeper_of
 keepers, took = [], {}
-keeper_of = run.keeper_of
+shutil.which = lambda name, *more, **given: FFMPEG if name == "ffmpeg" else which(name, *more, **given)
+children.warm = run.pedal_of = lambda *_: None
+run.mixed_executors = lambda: {**mixed(), **executors("mock", ("ritmelli.sources",))}
+delete.in_use = lambda *_: True
+sound.chain_of = lambda: lambda _: "missing"
+if not WINDOWS:
+    sound.above_normal = sound.opened_ring = sound.open_live = lambda *_: None
+    sound.sound_thread = sound.start_volume = sound.watch = lambda *_: lambda *_: None
 
 
 def keeping(*given):
