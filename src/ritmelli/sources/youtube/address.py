@@ -29,14 +29,23 @@ sleep = time.sleep
 breaker = 0
 
 
-def fast_visitor() -> tuple[str, bool]:
+def fast_visitor(music_only: bool = False) -> tuple[str, bool]:
     """The visitor that the fast stream sends, and whether Edge attested it. One read
     says both: between two, it can expire, or another process can drop it."""
-    asked = attested.visitor()
+    asked = None if music_only else attested.visitor()
     visitor = asked or client.music().headers.get("X-Goog-Visitor-Id")
     if not visitor:
         raise RuntimeError("no YouTube Music visitor id")
     return visitor, asked is not None
+
+
+def refuse(visitor: str | None, trusted: bool) -> None:
+    """Drops a visitor of YouTube Music. One of Edge is left out by its refusal."""
+    global breaker
+    if not trusted:
+        client.forget_music()
+    if not attested.refuse(visitor, trusted):
+        breaker = int(TRIP)
 
 
 def stream_options(fast: bool, visitor: str | None = None) -> dict[str, Any]:
@@ -101,11 +110,7 @@ def _asks_fast(last: bool, failed: list[Failure]) -> bool:
 
 
 def _attempt(
-    target: str,
-    audio: str,
-    last: bool,
-    failed: list[Failure],
-    gone: Exception | None,
+    target: str, audio: str, last: bool, failed: list[Failure], gone: Exception | None
 ) -> tuple[StreamPath, dict[str, str | float | None]]:
     """`gone` is the video error of the usual stream, which is not asked again."""
     global breaker
@@ -114,16 +119,18 @@ def _attempt(
     if breaker < TRIP and _asks_fast(last, failed):
         visitor, trusted = None, False
         try:
-            visitor, trusted = fast_visitor()
+            visitor, trusted = fast_visitor(music_only=last)
             found = _stream(target, stream_options(True, visitor))
         except Exception as error:
             failed.append((StreamPath(fast=True, attested=trusted), error))
             failures.unexplained(error, "resolve")
             fast = str(error)
-            if failures.kind(error) != "bot":
+            if failures.kind(error) == "bot":
+                refuse(visitor, trusted)
+            else:
                 breaker += 1
-            elif not attested.refuse(visitor, trusted):
-                breaker = int(TRIP)
+            if last and gone is None:
+                client.forget_music()
         else:
             breaker = 0
             return StreamPath(fast=True, attested=trusted), found
@@ -176,7 +183,9 @@ def resolve(text: str) -> dict[str, str | float | None]:
                 if not fast_left:
                     break
                 gone = error
-            client.forget()
+            client.kept_ydls.clear()
+            if not last:
+                client.forget_music()
         else:
             _tell(failed, recovered=True)
             diagnostics.reason(

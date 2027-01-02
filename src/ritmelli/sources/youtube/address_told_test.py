@@ -103,6 +103,7 @@ def test_a_visitor_attested_between_two_rounds_is_told_apart_from_the_one_before
 
     plant_youtube_dl(monkeypatch, {WATCH: attested_meanwhile})
     assert address.resolve(VIDEO)["stream"] == STREAM
+    assert address.breaker == address.TRIP
     failed = {"times": 1, "recovered": True}
     assert reasons(recorded) == [
         ("youtube.stream_other", FAST | failed),
@@ -140,12 +141,10 @@ def test_a_private_video_is_told_on_both_streams_with_no_fault(
         ("youtube.stream_video", FAST | refused),
         ("youtube.stream_video", USUAL | refused),
     ]
-    recorded.clear()
-    attested.refuse("visitor-1", False)
-    plant_music(monkeypatch, FakeMusic("visitor-2", {}))
+    attested.refuse("visitor-2", False)
     with pytest.raises(RuntimeError):
         address.resolve(VIDEO)
-    assert [told for _, told in reasons(recorded)] == [USUAL | refused, FAST | refused]
+    assert [n for _, n in reasons(recorded)][2:] == [USUAL | refused, FAST | refused]
     assert faults(recorded) == []
 
 

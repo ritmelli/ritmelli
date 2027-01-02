@@ -4,7 +4,6 @@ from typing import Any
 import pytest
 
 from ritmelli.sources.youtube import address, client
-from ritmelli.sources.youtube.attested_test import NOT_A_BOT
 from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 
@@ -96,7 +95,7 @@ def test_the_usual_stream_answers_a_failed_fast_one_and_two_in_a_row_turn_it_off
     assert [fake.asked for fake in made] == [links[:4], [links[0], *links[2:]]]
 
 
-def test_not_a_bot_turns_the_fast_stream_off_at_once(
+def test_not_a_bot_puts_the_fast_stream_last_at_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def not_a_bot(options: dict[str, Any]) -> object:
@@ -131,7 +130,7 @@ def test_three_attempts_a_second_apart_each_after_a_failure_with_new_clients(
     def fails(options: dict[str, Any]) -> object:
         if "extractor_args" in options:
             return UNAVAILABLE
-        return NOT_A_BOT if options["format"] == AUDIO else {"id": VIDEO}
+        return Exception("not a bot") if options["format"] == AUDIO else {"id": VIDEO}
 
     plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in range(1, 4)))
     made = plant_youtube_dl(monkeypatch, {WATCH: fails})

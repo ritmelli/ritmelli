@@ -110,17 +110,14 @@ def test_a_refusal_holds_in_every_child_until_edge_attests_a_new_visitor(
 
     first = new_child(monkeypatch, answer, "visitor-1")
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    second = new_child(monkeypatch, answer, "visitor-2")
+    second = new_child(monkeypatch, answer, "good")
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
     assert (len(attested_apart), kept()["running"]) == (1, True)
     attested_apart.pop()()
     assert address.resolve(VIDEO)["stream"] == FAST["url"]
-    third = new_child(monkeypatch, answer, "visitor-3")
-    address.resolve(VIDEO)
     now[0] += attested.TRUST
     address.resolve(VIDEO)
-    assert (first, second) == (["visitor-1", "usual"], ["usual", "attested-1"])
-    assert third == ["attested-1", "visitor-3"]
+    assert (first, second) == (["visitor-1", "usual"], ["usual", "attested-1", "good"])
 
 
 def test_an_attestation_keeps_the_visitor_only_when_the_player_sent_its_attestation(
