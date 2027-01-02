@@ -7,7 +7,6 @@ from ritmelli.features.devices.on_filter_reader_lost_test import LOST
 from ritmelli.features.devices.on_waited import waited
 from ritmelli.features.devices.on_waited_test import ENDED
 from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
-from ritmelli.features.devices.tuning import SLOW_OPEN_S
 from ritmelli.kernel import State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.ports.sound_device.effects import (
@@ -114,7 +113,7 @@ def test_a_try_and_the_open_of_a_list_do_not_open_the_devices_twice() -> None:
     assert w.device_list_changed(opened, one_more).effects == ()
     mic = replace(SPEAKERS, inputs=("Mic",))
     tried = replace(CLOSED, list_reopens=2)
-    later = Wait(SLOW_OPEN_S, lane="devices.again")
+    later = Wait(6.0, lane="devices.again")
     assert _after(tried, mic) == [(*OPENS, later)]
     assert _after(replace(tried, list_read=False, chosen_mic="Usb"), mic) == [OPENS]
     alone_again = replace(alone.ALONE, list_reopens=2)
