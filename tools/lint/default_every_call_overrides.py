@@ -32,7 +32,7 @@ def index(root: Path) -> Iterator[tuple[Path, int, str]]:
     for used in re.findall(r"\w+(?:\.| import )\w+", b"\n".join(scripts).decode()):
         calls[used.replace(" import ", ".")].append(None)
     for path in [p for f in FOLDERS for p in (root / f).rglob("*.py")]:
-        tree = ast.parse(b"" if any(map(path.match, TESTS)) else path.read_bytes())
+        tree = ast.parse("" if any(map(path.match, TESTS)) else path.read_text("utf-8"))
         nodes = list(ast.walk(tree))
         for name, call in uses(nodes, path.stem):
             calls[".".join(name.split(".")[-2:])].append(call)

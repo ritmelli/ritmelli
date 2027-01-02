@@ -21,7 +21,7 @@ CASES = {
     "#3121": {
         "src/standby.py": "def audio(ref, *, lane, unsaved=None): ...",
         "src/run.py": "import standby as of\nof.audio(ref, lane=lane, unsaved=first)",
-        "src/sound.py": "heard = effect.audio",
+        "src/sound.py": "heard = effect.audio, 'Á'",
     },
     "#3168": {
         "src/keep_trying.py": "def keep_trying(state, reason, /, down=False): ...",
