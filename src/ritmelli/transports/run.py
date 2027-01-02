@@ -205,20 +205,31 @@ def keeper_of(
     registry: Registry, data_folder: Path, /
 ) -> tuple[Keeper, SoundSetup, Sender | None]:
     """Starts the sources, and gives the keeper with the state the app opens with, the
-    setup of the sound and what sends the reports, if anything does."""
+    setup of the sound and what sends the reports, if anything does. From the source no
+    yes draws an installation code, so a saved yes with none is not asked again."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     shown, reports_folder = consent.text(ui_folder()), data_folder / "reports"
     installation = Installation(reports_folder)
     loaded = loaded.put(
         consent.started(
-            loaded[TelemetryState], setup_choice.refusal(), shown, installation.since
+            loaded[TelemetryState],
+            setup_choice.refusal(),
+            None if app_version() == "source" else shown,
+            installation.since,
         )
     )
     for note in notes:
         print(note, file=sys.stderr)
     download_into(data_folder / folder.LIBRARY)
-    children.warm("youtube")
+    try:
+        children.warm("youtube")
+    except OSError as error:
+        print(
+            "YouTube not warmed up, the first search or song opens its process:"
+            f" {error}",
+            file=sys.stderr,
+        )
     seeded = replace(loaded[QueueState], seed=secrets.randbits(63))
     setup = sound_setup(loaded[DevicesState], data_folder)
     voiced = offered(loaded[VoiceState], setup.layout)
@@ -306,8 +317,8 @@ def served(port: int, invite: str | None = None, /) -> Served:
             keeper.submit("shutdown", {}, Role.PC, "").result()
         loop.call_soon_threadsafe(closing.set_result, None)
         thread.join()
-        loop.close()
         keeper.stop()
+        loop.close()
         stop_stall_watch()
         stop_reports()
         stop_health()

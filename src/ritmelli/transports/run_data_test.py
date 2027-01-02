@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from http.client import HTTPConnection
 from pathlib import Path
+from unittest.mock import Mock
 from urllib.parse import urlsplit
 
 import pytest
@@ -23,6 +24,7 @@ from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.aftermath import start as aftermath
+from ritmelli.machine.build import Build
 from ritmelli.machine.setup_choice import Refusal
 from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.window import run as window
@@ -75,7 +77,7 @@ def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to
     )
 
 
-def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refused(
+def test_a_yes_with_no_code_stays_from_the_source_and_a_build_asks_it_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     texts, library = tmp_path / consent.TEXTS, tmp_path / "Ritmelli" / "library"
@@ -99,7 +101,11 @@ def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refus
         finally:
             running.close()
 
-    assert opened(None) is None
+    assert [opened(None), opened(None)] == ["on", "on"]
+    unread = (Mock(side_effect=OSError), Mock(side_effect=UnicodeError))
+    for build in (*unread, Mock(return_value=Build("0.900.1", "c0", "test"))):
+        monkeypatch.setattr(run, "build", build)
+        assert opened(None) is None
     assert opened(Refusal("3", None)) == "off"
     Installation(tmp_path / "Ritmelli" / "reports").draw(lambda: True)
     assert opened(None) == "on"

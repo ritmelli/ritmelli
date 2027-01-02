@@ -5,9 +5,10 @@ from pathlib import Path
 
 import pytest
 
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Effect, Emit
 from ritmelli.kernel.effect import Executor
-from ritmelli.kernel.keeper import Keeper
+from ritmelli.kernel.keeper import Keeper, Snapshot
 from ritmelli.reports import consent
 from ritmelli.reports import start as reports
 from ritmelli.reports.installation import Installation
@@ -16,7 +17,7 @@ from ritmelli.sources.effects import SearchTracks
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
 from ritmelli.transports.run_data_test import sent
-from ritmelli.transports.run_test import cold, quiet
+from ritmelli.transports.run_test import asked, cold, heard, quiet
 
 
 def test_closing_cuts_a_search_that_still_waits(
@@ -81,3 +82,37 @@ def test_the_reports_are_ready_before_the_sound_start_before_the_page_and_stop_i
     opened = [given, "sound started", "the sender started, page served: False"]
     stopped = ["keeper stopped", "reports stopped", "sound stopped"]
     assert happened == [*opened, *stopped]
+
+
+def test_a_page_still_told_of_a_change_as_the_app_closes_leaves_no_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    telling, release, real_stop = threading.Event(), threading.Event(), Keeper.stop
+
+    def held(now: Snapshot, /) -> None:
+        if now.state[WindowState].closing:
+            telling.set()
+            release.wait(5)
+
+    def start(keeper: Keeper, _sender: object) -> Callable[[], None]:
+        keeper.subscribe(held)
+        return lambda: None
+
+    def stop(keeper: Keeper) -> None:
+        release.set()
+        real_stop(keeper)
+
+    monkeypatch.setattr(reports, "start", start)
+    monkeypatch.setattr(Keeper, "stop", stop)
+    monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    monkeypatch.setattr(children, "warm", cold)
+    quiet(monkeypatch, [])
+    running = run.served(0)
+    address = f"127.0.0.1:{running.port}"
+    events = asked(address, "GET", "/api/events")
+    heard(events)
+    waiting = sent(address, "shutdown", {})
+    assert telling.wait(1)
+    running.close()
+    waiting.close()
+    assert (events.status, capsys.readouterr().err) == (200, "")
