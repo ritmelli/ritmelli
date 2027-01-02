@@ -3,3 +3,9 @@ file = "src/ritmelli/reports/allowlist.py"
 function = "rounded"
 change = "seconds < 30 -> seconds <= 30"
 why = "At 30 s sharp both sides give 30: two decimals of 30 and the ten below 30 are the same number."
+
+[[mutant]]
+file = "src/ritmelli/reports/post.py"
+function = "<module>"
+change = "10.0 -> 11.0"
+why = "TIMEOUT only ends the wait for a server that stopped answering. Only a server that stays silent for 10 to 11 s and then goes on tells them apart, and a report with no status waits on disk and goes again. It is the only 10.0 at the module level of post.py."

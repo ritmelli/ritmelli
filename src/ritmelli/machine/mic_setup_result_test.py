@@ -183,10 +183,17 @@ def test_nothing_is_saved_in_an_unprotected_folder_nor_by_the_remove(
 def test_a_result_that_cannot_be_saved_changes_nothing(
     kept: Callable[[], Record], tmp_path: Path
 ) -> None:
-    swaps = [mock.DEFAULT, PermissionError(13, TEXT), mock.DEFAULT]
-    with mock.patch.object(os, "replace", wraps=os.replace, side_effect=swaps):
+    refusals = [PermissionError(13, TEXT)]
+
+    def refuses(temporary: str, _result: Path) -> object:
+        if refusals and b'"ended": true' in Path(temporary).read_bytes():
+            raise refusals.pop()
+        return mock.DEFAULT
+
+    with mock.patch.object(os, "replace", wraps=os.replace, side_effect=refuses):
         assert mic_setup.main(["instala-todos"]) == 0
     assert kept()["ended"] is True
+    assert not refusals
     in_the_way = tmp_path / "microfone" / "result.json"
     in_the_way.unlink()
     in_the_way.mkdir(parents=True)
