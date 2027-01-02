@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-27T02:13:46+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/run_open_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T02:13:46+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "9fb14959b91d41f930464fb6dea5fd03906ef1dea33d6ba33218bc1b868c0381"
+}

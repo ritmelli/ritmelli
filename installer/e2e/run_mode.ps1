@@ -442,7 +442,8 @@ try {
   "R9: PASS: play_now played youtube:$Video from its stream, and its download put $($file.Name) in library\ and the record in shelf.json"
 
   $at = 'R10'
-  $link = "https://www.youtube.com/live/$Video"
+  # The app reads no id from the link of a mirror, and the extractor reads the video. Nothing opens the mirror.
+  $link = "https://yewtu.be/watch?v=$Video"
   $queued = "youtube:$link shelf:$($record.id)"
   # Whether the video of R9 still plays or ended, resume and pause leave it paused, so only the two skips move the queue.
   # An end that the app takes after the resume can leave it ended, or loading the next entry when it comes just after the pause: unless it is paused, the pair goes once more.
