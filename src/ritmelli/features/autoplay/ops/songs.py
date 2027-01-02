@@ -2,6 +2,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import replace
+from itertools import chain
 
 from ritmelli.features.autoplay.ops.artists import without_topic
 from ritmelli.features.autoplay.ops.with_album_tracks import lookups, matches
@@ -27,30 +28,52 @@ def _bare(text: str, /) -> str:
     return "".join(each for each in folded if not unicodedata.combining(each))
 
 
-def _parts(title: str, /) -> list[str]:
+def _parts(title: str, /) -> list[list[str]]:
     text = re.sub(r"[(\[\u3010][^)\]\u3011]*[)\]\u3011]", " ", _bare(title))
-    return re.split(r"\s[-\u2012\u2013\u2014]\s|\|", text)
-
-
-def song(title: str, /) -> str:
-    words = set[str]()
-    for part in _parts(title):
+    parts = list[list[str]]()
+    for part in re.split(r"\s[-\u2012\u2013\u2014]\s|\|", text):
+        parts.append([])
         for word in re.findall(r"\w+", part):
             if word in CREDITS_FROM:
                 break
-            if word not in NOT_THE_SONG:
-                words.add(word)
+            parts[-1].append(word)
+    return [each for each in parts if each] or [[_bare(title)]]
+
+
+def _own(*parts: list[str]) -> list[str]:
+    return [each for part in parts for each in part if each not in NOT_THE_SONG]
+
+
+def _words(*parts: list[str]) -> str:
+    words = {*_own(*parts)}
     return " ".join(sorted(words)) if len(words) >= 2 else ""
 
 
-def _titles(item: Entry | Track, /) -> tuple[str, ...]:
-    channel = without_topic(item.channel or "")
-    artists = dict.fromkeys((channel, *channel.split(", ")))
-    return tuple(f"{each} - {item.title}" for each in artists if each)
+def song(title: str, /) -> str:
+    return _words(*_parts(title))
+
+
+def _named(artist: list[str], title: list[list[str]], /) -> str:
+    if (words := _words(artist, *title)) and {*_own(*title)} - {*_own(artist)}:
+        return words
+    names = (" ".join(_own(each) or each) for each in (artist, *title))
+    first, *rest = dict.fromkeys(names)
+    return f"{first} - {[*rest, first][0]}"
+
+
+def _by_artist(item: Entry | Track, /) -> tuple[list[str], list[str]]:
+    title, channel = _parts(item.title), without_topic(item.channel or "")
+    artists = filter(None, dict.fromkeys((channel, *channel.split(", "))))
+    first, *rest = title
+    split = (rest and _words(*title)) or (_own(first) and _own(*rest))
+    by_channel = [_named([*chain(*_parts(each))], title) for each in artists]
+    return by_channel, [_named(first, rest)] if split else []
 
 
 def songs(item: Entry | Track, /) -> tuple[str, ...]:
-    return tuple(key for key in map(song, (item.title, *_titles(item))) if key)
+    whole = f"{without_topic(item.channel or '')} - {item.title}"
+    keys = (song(item.title), song(whole), *chain(*_by_artist(item)))
+    return tuple(dict.fromkeys(key for key in keys if key))
 
 
 def _tracks(albums: Iterable[AlbumTrack], /) -> list[Track]:
@@ -62,9 +85,8 @@ def song_keys(albums: Iterable[AlbumTrack], *items: Entry | Track) -> tuple[str,
 
 
 def by_artist(albums: Iterable[AlbumTrack], *items: Entry | Track) -> set[str]:
-    named = [title for each in (*items, *_tracks(albums)) for title in _titles(each)]
-    named += [each.title for each in items if len(_parts(each.title)) > 1]
-    return {key for key in map(song, named) if key}
+    named = (key for each in _tracks(albums) for key in _by_artist(each)[0])
+    return {*named, *(key for each in items for key in chain(*_by_artist(each)))}
 
 
 def held_items(state: State, /) -> tuple[Entry | Track, ...]:

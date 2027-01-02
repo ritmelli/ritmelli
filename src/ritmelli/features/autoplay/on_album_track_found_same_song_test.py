@@ -83,11 +83,17 @@ def test_the_video_that_left_does_not_come_back_as_its_album_track() -> None:
     deck = State().put(PlaybackState(deleted, "playing"))
     playing = answered(deck.put(AutoplayState(found=(named,))), TRACK, VIDEO)
     assert playing == ([], (NextChanged(), SimilarAsked()))
+    mine = replace(CHOSEN, title="Artist", channel="Artist - Topic")
+    copy = Similar(replace(third, title="Artist", channel="Artist - Topic"), "video")
+    deck = State().put(PlaybackState(track_of(State(), mine), "playing"))
+    track = replace(TRACK, title="Artist", artist="Artist")
+    left = answered(deck.put(AutoplayState(found=(copy,))), track, VIDEO)
+    assert left == ([], (NextChanged(), SimilarAsked()))
 
 
 def test_another_song_with_the_same_title_or_the_same_words_stays() -> None:
     for title, artist, other in (
-        ("Open Door", "Bob", "Open Door"),
+        ("Open Door - Live", "Bob", "Open Door - Live"),
         ("Summer", "Rain", "Summer Rain"),
     ):
         track = replace(TRACK, title=title, artist=artist)
