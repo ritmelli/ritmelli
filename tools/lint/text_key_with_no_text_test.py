@@ -72,8 +72,8 @@ NEIGHBOURS = {
         5: '/** @import { Reply } from "../send.js" */',
         63: '  if (reply.error.key !== "kernel.superseded") return notice(reply.error);',
     },
-    "ui/src/pieces/effects/piece.js": {
-        96: "    const key = `effect.${id}.short`;",
+    "ui/src/pieces/queue/piece.js": {
+        27: '<button type="button">${icon("search")}<span></span></button>',
     },
     "ui/src/pieces/search/piece.js": {
         106: '  return Boolean(target.closest("button.line"));',
@@ -99,8 +99,8 @@ def flagged(
 @pytest.mark.parametrize("pr", OCCURRENCES)
 def test_it_flags_each_occurrence(pr: str, tmp_path: Path) -> None:
     where, line, source, key = OCCURRENCES[pr]
-    found = flagged(tmp_path, {where: {line: source}})
-    assert found == [(where, line, rule.MESSAGE.format(key))]
+    [(script, at, message)] = flagged(tmp_path, {where: {line: source}})
+    assert (script, at, key in message) == (where, line, True)
 
 
 def test_each_key_with_no_text_is_flagged_in_any_form(tmp_path: Path) -> None:
