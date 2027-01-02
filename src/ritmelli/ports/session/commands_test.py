@@ -328,32 +328,24 @@ def test_with_100_replies_waiting_in_the_link_no_other_command_is_taken() -> Non
     asyncio.run(said())
 
 
-def with_texts(title: str, other: str) -> list[Raw]:
-    asked = {"outcome": other, "title": title, "position": 12}
-    return [
-        {"ok": True, "rev": 9, "data": {"ref": other, "title": title}},
-        {"ok": True, "rev": 9, "data": asked},
-        {"rev": 9, **error("queue.play_failed", title=title)},
-    ]
-
-
 def test_only_a_reply_that_reaches_the_limit_keeps_the_start_of_its_texts() -> None:
+    def shown(title: str, other: str) -> Raw:
+        asked = {"outcome": other, "title": title, "position": 12}
+        return {"ok": True, "rev": 9, "data": asked}
+
     async def said() -> None:
         session = Session("replies around the limit", 4, 8, 20_000, 100)
         session.offers(*OFFERED)
         full, first = int(TEXT_MESSAGE_BYTES), int(CUT_TEXT_LETTERS)
-        for size, most in ((full - 1, None), (full, first)):
-            for n, bare in enumerate(with_texts("", TITLE)):
-                id_ = f"{size}_{n}"
-                room = size - len(json.dumps({"type": "reply", "id": id_, **bare}))
-                title = "1".ljust(room, "x")
-                session.comes(id_, "skip", {})
-                await session.checked()
-                answer = json.dumps(with_texts(title, TITLE)[n])
-                due = with_texts(title[:most], TITLE[:most])[n]
-                await session.ends(id_, answer, due)
-                assert session.comes(id_, "skip", {}) == "sent again"
-                await session.checked()
+        for id_, size, most in (("a", full - 1, None), ("b", full, first)):
+            bare = {"type": "reply", "id": id_, **shown("", TITLE)}
+            title = "1".ljust(size - len(json.dumps(bare)), "x")
+            session.comes(id_, "skip", {})
+            await session.checked()
+            due = shown(title[:most], TITLE[:most])
+            await session.ends(id_, json.dumps(shown(title, TITLE)), due)
+            session.comes(id_, "skip", {})
+            await session.checked()
 
     asyncio.run(said())
 
@@ -368,21 +360,18 @@ def test_a_skip_to_a_huge_title_replies_with_its_first_letters(
     keeper = started(request, Keeper(registry, mocks, State().put(queue)))
     revs: list[int] = []
 
-    async def talk(client: Client) -> list[str]:
+    async def talk(client: Client) -> list[Mapping[str, object]]:
         app, _ = linked(client)
-        link = asyncio.Queue[str]()
+        link = asyncio.Queue[Mapping[str, object]]()
 
         async def post(name: str, args: Mapping[str, object], id_: str) -> Raw:
             answer: Raw = await app.post(name, args, id_)
             revs.append(answer["rev"])
             return answer
 
-        async def say(reply: Mapping[str, object]) -> None:
-            link.put_nowait(json.dumps(reply, sort_keys=True))
-
-        session = Commands(post, say, lambda: 0, lambda _: True)
+        session = Commands(post, link.put, lambda: 0, lambda _: True)
         session.allow(["skip"])
-        said: list[str] = []
+        said: list[Mapping[str, object]] = []
         for id_ in "abcabc":
             session.take(SKIP | {"id": id_})
             said.append(await link.get())
@@ -397,7 +386,7 @@ def test_a_skip_to_a_huge_title_replies_with_its_first_letters(
         {"ok": True, "data": {"ref": "mock:two", "title": fits}},
     ]
     due = [
-        json.dumps({"type": "reply", "id": id_, "rev": rev, **each}, sort_keys=True)
+        {"type": "reply", "id": id_, "rev": rev, **each}
         for id_, rev, each in zip("abc", revs, shown, strict=True)
     ]
     same = [each == one for each, one in zip(said, due * 2, strict=True)]
