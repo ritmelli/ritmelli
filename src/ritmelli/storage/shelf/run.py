@@ -283,8 +283,7 @@ def find_audio(effect: FindAudio, emit: Emit, /) -> None:
 @runs(DeleteAudio, rail="storage")
 def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
     now = _opened()
-    on_shelf = effect.record in _files(now.shelf.records)
-    if now.undeletable and not on_shelf:
+    if now.undeletable and effect.record not in _files(now.shelf.records):
         raise RuntimeError(f"no audio file is deleted in this run: {now.undeletable}")
     for audio in _outgrown(now, effect.record):
         if effect.in_use:
@@ -292,7 +291,7 @@ def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
         else:
             _try_delete(now, audio, now.dates[audio])
     path = _audio(now.here, now.files.get(effect.record))
-    if on_shelf or path is None:
+    if path is None:
         return
     read = path in now.given or effect.record not in now.given.values()
     if effect.in_use and (now.saves.unsaved or read):
