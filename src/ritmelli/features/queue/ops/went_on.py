@@ -17,9 +17,8 @@ def went_on(state: State, saved: str | None = None, /) -> Outcome[Result] | None
     if advanced is None:
         return None
     state, _, resolve = advanced
-    taken = next(item for item in items if saved in (None, item.qid))
-    entry = as_stream(state, taken) or taken
-    if entry.ref.startswith("youtube:"):
+    entry = as_stream(state, items[0]) or items[0]
+    if saved in (None, entry.qid) and entry.ref.startswith("youtube:"):
         waiting = Waiting(track_of(state, entry), 0.0, entry=entry)
         state = state.put(replace(state[QueueState], waiting=waiting))
     changed = (DeckChanged(moved=True),)
