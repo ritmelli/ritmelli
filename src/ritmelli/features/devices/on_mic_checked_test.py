@@ -97,4 +97,4 @@ def test_a_setup_stays_pending_when_another_mic_takes_its_place() -> None:
     assert waiting.said(back.state) == usb_not_ready
     first = replace(both, mic_setup_for=(HEADSET,), mics_waiting=(USB, HEADSET))
     usb_running = ("devices.mic_setup_running", {"name": USB})
-    assert failed(told.put(first), "Desk") == usb_running
+    assert failed(State().put(first), "Desk") == usb_running
