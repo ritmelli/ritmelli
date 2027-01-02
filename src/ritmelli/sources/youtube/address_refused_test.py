@@ -149,11 +149,11 @@ def test_a_refusal_leaves_others_their_visitor(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(attested, "clock", lambda: 0.0)
     monkeypatch.setattr(attested, "edge", lambda: None)
     attested.refuse("refused", False)
-    asked = new_child(monkeypatch, {"usual": FORBIDDEN, "good": FAST}.get, "good")
-    for now in (-3600, 3599, 3600):
+    asked = new_child(monkeypatch, {"usual": FORBIDDEN, "good": FAST}.get, "", "good")
+    for now in (3599, -3600, 3599, 3600):
         monkeypatch.setattr(attested, "clock", lambda at=now: at)
         address.resolve(VIDEO)
-    assert (asked, len(client.kept_ydls)) == (["good", "usual", "good", "good"], 1)
+    assert (asked, len(client.kept_ydls)) == (["usual", "good", "good"] * 2, 1)
 
 
 def test_with_no_edge_a_refusal_that_cannot_be_saved_stays_in_its_child(
