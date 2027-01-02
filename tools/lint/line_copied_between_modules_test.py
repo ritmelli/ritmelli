@@ -101,7 +101,7 @@ STARTED = "    threading.Thread(target=server.serve_forever, args=(0.05,), daemo
 AUDIO = "src/ritmelli/audio"
 ONNX = "src/ritmelli/ports/onnx"
 PREPARE = [
-    "def prepare(",
+    "async def prepare(",
     "    self,",
     "    feed: Feed,",
     "    lufs: tuple[float | None, float | None],",
