@@ -148,7 +148,7 @@ def _pending(
     target: str,
     timeout: float,
     retrying: bool,
-    wanted: Callable[[], bool | None] | None = None,
+    wanted: Callable[[], bool | None] | None,
 ) -> Pending | None:
     with lock:
         requested = effect.stream_error is not None and not effect.similar
