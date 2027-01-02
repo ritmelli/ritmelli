@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/sound_device/no_mic_test.py", "rule": "uv run pytest -n4", "time": "2027-01-02T11:40:08+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "dc7f82f360762a8cf1f2d645de3c2e0083cdd3eb043d1eb0bc431116f4008052"
+}
