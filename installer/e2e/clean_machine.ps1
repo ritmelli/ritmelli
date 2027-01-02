@@ -239,7 +239,27 @@ try {
       throw "children still running 30 s after $($How): $leftover"
     }
   }
+  $reports = Join-Path $localDraft 'Ritmelli\reports'
+  $usage = Join-Path $defaultApp '_internal\ui\src\pieces\usage\texts.toml'
+  function Show-Reports([string]$When, [bool]$Want) {
+    $there = Test-Path -LiteralPath $reports
+    $held = @(if ($there) { Get-ChildItem -LiteralPath $reports -Recurse -File -Name }) -join ' '
+    "PROOF $($When): reports folder $there $held"
+    if ($there -ne $Want) { throw "PROOF $($When): the reports folder is $there, not $Want" }
+  }
+  function Show-Choice {
+    $saved = Get-Content -LiteralPath (Join-Path $localDraft 'Ritmelli\library\settings.json') -Raw | ConvertFrom-Json
+    "PROOF saved: telemetry.choice $($saved.values.'telemetry.choice'), telemetry.text_version $($saved.values.'telemetry.text_version')"
+  }
+  function Send-Yes([string]$Text) {
+    $said = Send-Command $pc 'telemetry' -Body @{ on = $true; text = $Text } -Timeout 10
+    "PROOF a yes to the text $($Text): HTTP $($said.StatusCode)"
+    Start-Sleep -Seconds 3
+  }
   try {
+    $merged = git log -1 --format=%s
+    $version = (Get-Content -LiteralPath $usage | Select-String -Pattern 'usage.version' -SimpleMatch -Context 0, 2).Context.PostContext -join ' '
+    "PROOF exe $($info.version), $merged, usage text $version"
     $described = Start-InDraft '--describe', "`"$describeFile`""
     if (-not $described.WaitForExit(30000)) {
       Stop-Process -Id $described.Id -Force -ErrorAction SilentlyContinue
@@ -296,9 +316,15 @@ try {
       throw "focus_window failed (curl $($r.Code), HTTP $($r.Out))"
     }
     if ($opened.HasExited) { throw "the installed app exited with $($opened.ExitCode) before shutdown" }
+    Show-Reports 'text 2, open, before the yes' $false
+    Send-Yes '2'
+    Show-Reports 'text 2, open, 3 s after the yes' $false
     $null = Send-Command $pc 'shutdown' -Timeout 10
     $note = if ($ready) { '' } else { ' (focus_window never saw a window in 60 s)' }
     Wait-Stopped 'shutdown' $note
+    Show-Choice
+    Show-Reports 'text 2, closed after the yes' $false
+    "PROOF data folder: $((Get-ChildItem -LiteralPath (Join-Path $localDraft 'Ritmelli') -Name) -join ' ')"
     "opened $exe (pid $($opened.Id)), 127.0.0.1:8799 answered caps as $($caps.role), --describe version $appVersion, voz.dll loaded, voice changer pedal off (no graphics card), shutdown exited with 0, 127.0.0.1:8799 stopped answering and left no children"
 
     $opened = Start-InDraft
@@ -325,6 +351,21 @@ try {
       throw "CloseMainWindow did not send the close message to pid $($opened.Id)"
     }
     Wait-Stopped 'closing the window'
+    Show-Reports 'text 2, opened again with the saved yes and closed' $false
+
+    # the control: the same exe over a text 3 makes the folder, so the lines above look in the right place
+    [IO.File]::AppendAllText("$env:SystemRoot\System32\drivers\etc\hosts", "`r`n127.0.0.1 o4512454104907776.ingest.de.sentry.io`r`n")
+    Clear-DnsClientCache
+    [IO.File]::WriteAllText($usage, [IO.File]::ReadAllText($usage).Replace('en = "2"', 'en = "3"').Replace('pt = "2"', 'pt = "3"'))
+    $opened = Start-InDraft
+    $window = Wait-Deadline 90 { $opened.Refresh(); $opened.HasExited -or $opened.MainWindowTitle -eq 'Ritmelli' }
+    if ($opened.HasExited -or -not $window) { throw 'PROOF control: the app did not open' }
+    Show-Reports 'control, text 3, open, before the yes' $false
+    Send-Yes '3'
+    $null = $opened.CloseMainWindow()
+    Wait-Stopped 'closing the control'
+    Show-Choice
+    Show-Reports 'control, text 3, closed after the yes' $true
     "reopened $exe (pid $($opened.Id)), window titled Ritmelli, second start exited with 0 while first kept listening, CloseMainWindow exited with 0, 127.0.0.1:8799 stopped answering and left no children"
   } catch {
     $logFiles = @(if (Test-Path -LiteralPath $appLogs) { Get-ChildItem -LiteralPath $appLogs -File -ErrorAction SilentlyContinue })
