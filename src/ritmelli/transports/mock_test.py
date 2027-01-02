@@ -91,7 +91,9 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
     page, script, *gone = talked["hosted"]
     kinds = [each.getheader("Content-Type") for each in (page, script)]
     assert kinds == ["text/html", "text/javascript"]
-    assert page.getheader("Content-Security-Policy") == mock.POLICY
+    assert page.getheader("Content-Security-Policy") == (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
+    )
     assert b'<meta name="ritmelli-link" content="/link/">' in talked["page"]
     assert [each.status for each in (page, script, *gone)] == [200, 200, 404, 404]
     assert talked["passes"] == [b'{"pass": "mock-%d"}' % n for n in (1, 2, 3, 4)]

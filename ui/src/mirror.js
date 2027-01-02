@@ -16,8 +16,8 @@ import { answers, open } from "./transport.js";
  * - mirror.rev: the revision of that state; -1 before the first one.
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
  * - mirror.outage: why the page is not live, null while it is. "link" says that online is false. Only the page link
- *   brings the others: "host_away", the computer that plays the music does not answer; "no_session", which also empties
- *   the state; and "not_known", the link no longer knows who opened the page.
+ *   brings the others: "host_away", the computer that plays the music does not answer; "no_session"; and "not_known",
+ *   the link no longer knows who opened the page. The last two also empty the state.
  * - mirror.subscribe(fn): fn runs after each change of any of these. It does not run as the view changes the next two,
  *   so read them at the moment of the act, as send does.
  * - mirror.current: false on a page back in view until its first new state, as the one it shows is of before. It stays
@@ -184,6 +184,7 @@ function refused() {
   silentTimer = 0;
   letGo();
   outage = "not_known";
+  [state, rev, meter] = [Object.freeze({}), -1, null];
   tell();
 }
 
