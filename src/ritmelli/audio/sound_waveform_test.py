@@ -136,7 +136,7 @@ def test_a_track_a_transition_brought_in_is_told_with_what_was_drawn_before_it(
     monkeypatch.setattr("ritmelli.audio.sound.WAVE_LATE_S", 1.0)
     before, on_air = Tape(noise(0.1, 1), None), Tape(noise(1.0, 2), None)
     held, slow = Frozen(), Frozen()
-    files = drawer(Tape(noise(0.1, 3), None), slow, Tape(music(0.5), None))
+    files = drawer(Tape(noise(0.1, 3), None), slow)
     rig = Rig(request, monkeypatch, opener(before, held, on_air), files)
     rig.load(0, Feed(1, STREAM, 0.0, False, False, REF), before)
     rig.sound.feed(1, Feed(2, FILE, 0.0, False, False, PICKED, keep_waveform=True))
@@ -199,12 +199,31 @@ def test_a_waveform_that_fails_to_draw_is_a_fault(
     assert not names_the_track(recorded)
 
 
-def test_a_stop_in_the_middle_of_a_drawing_is_no_fault(
+def test_a_stop_in_the_middle_of_a_drawing_answers_each_ask_once_and_is_no_fault(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
     severed = Severed()
     rig = Rig(request, monkeypatch, opener(), drawer(severed))
-    answers = rig.asked(FILE, kept=False)
+    first = rig.asked(FILE, kept=False)
     assert severed.reading.wait(1)
+    pages = [first, rig.asked(FILE, kept=False)]
     rig.sound.stop()
-    assert (answers.get(timeout=1), recorded) == ("stopped", [])
+    assert [page.get(timeout=1) for page in pages] == ["stopped"] * 2
+    assert ([page.empty() for page in pages], recorded) == ([True, True], [])
+
+
+def test_an_ask_made_as_the_one_before_is_answered_gets_its_own_answer(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = drawer(*(Tape(music(0.5), None) for _ in range(3)))
+    rig, answers = Rig(request, monkeypatch, opener(), files), SimpleQueue[str]()
+
+    def again(_: object, why: str) -> None:
+        answers.put(why)
+        rig.sound.waveform(FILE, lambda _, why: answers.put(why), False, math.inf)
+
+    told = list[str]()
+    for until in (0.0, math.inf):
+        rig.sound.waveform(FILE, again, False, until)
+        told += [answers.get(timeout=1) for _ in range(2)]
+    assert told == ["timeout", "", "", ""]

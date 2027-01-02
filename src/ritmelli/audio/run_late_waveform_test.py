@@ -1,6 +1,9 @@
+import threading
 import weakref
+from collections import OrderedDict
 from concurrent.futures import Future
 from queue import SimpleQueue
+from typing import Any
 
 import pytest
 
@@ -77,9 +80,9 @@ def app(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> App:
     return App(request, monkeypatch)
 
 
-@pytest.mark.parametrize("second", ["other", "mix"])
+@pytest.mark.parametrize(("second", "answer"), [("other", NO_WAVEFORM), ("mix", None)])
 def test_an_ask_past_its_wait_opens_no_file_when_its_search_ended_late(
-    app: App, second: str
+    app: App, second: str, answer: str | None
 ) -> None:
     app.ask("mix", 0.0)
     app.find(0.0)
@@ -91,7 +94,7 @@ def test_an_ask_past_its_wait_opens_no_file_when_its_search_ended_late(
     app.now = 2 * WAIT + 0.4
     app.first.close()
     assert (song.result(1).error, app.opened) == (None, ["mix", "song"])
-    assert refusal(late) == NO_WAVEFORM
+    assert refusal(late) == answer
 
 
 def test_a_file_is_drawn_for_all_while_one_of_its_callers_still_waits(app: App) -> None:
@@ -105,6 +108,38 @@ def test_a_file_is_drawn_for_all_while_one_of_its_callers_still_waits(app: App) 
     app.first.close()
     assert [page.result(1).error for page in pages] == [None, None]
     assert app.opened == ["mix", "other"]
+
+
+def test_an_ask_after_the_first_gave_up_shares_its_drawing_also_as_that_ends(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ending, at_the_lock = threading.Event(), threading.Event()
+
+    class Watched(threading.Condition):
+        def __enter__(self) -> bool:
+            if ending.is_set():
+                at_the_lock.set()
+            return super().__enter__()
+
+    class Asked(OrderedDict[Any, Any]):
+        def setdefault(self, key: Any, default: Any = None) -> Any:
+            asks = super().setdefault(key, default)
+            if asks:
+                ending.set()
+                rig.first.close()
+                assert at_the_lock.wait(1)
+            return asks
+
+    monkeypatch.setattr("ritmelli.audio.sound.Condition", Watched)
+    monkeypatch.setattr("ritmelli.audio.sound.OrderedDict", Asked)
+    rig = App(request, monkeypatch)
+    pages = list[Future[Reply]]()
+    for at in (0.0, WAIT):
+        pages.append(rig.ask("mix", at))
+        rig.find(at)
+        assert rig.first.reading.wait(1)
+    assert [page.result(1).error for page in pages] == [None, None]
+    assert rig.opened == ["mix"]
 
 
 def test_a_wait_is_forgotten_once_it_ends_and_not_before(app: App) -> None:

@@ -225,6 +225,7 @@ class Sound:
         self._open_waveform, self._waveform_rate = open_waveform, waveform_rate
         self._asked = OrderedDict[tuple[str, bool], list[tuple[float, Done]]]()
         self._asking = Condition()
+        self._file_waves = Waveforms()
         self._drawing: Decoder | None = None
         self._drawn, self._told_missing = Counter[bool](), 0
         self._planning = Condition()
@@ -377,34 +378,41 @@ class Sound:
     def _oldest(self) -> tuple[tuple[str, bool], list[tuple[float, Done]]] | None:
         with self._asking:
             self._asking.wait_for(lambda: self._asked or self._stopped.is_set())
-            return self._asked.popitem(last=False) if self._asked else None
+            if not self._asked:
+                return None
+            asked, asks = self._asked.popitem(last=False)
+            if any(time.monotonic() < until for until, _ in asks):
+                self._asked[asked] = asks
+                return asked, []
+            return asked, asks
 
     def _draw(self) -> None:
-        for (stream, kept), asks in iter(self._oldest, None):
-            dones = [done for _, done in asks]
-            if any(time.monotonic() < until for until, _ in asks):
-                self._answer(stream, kept, dones)
-            else:
-                for done in dones:
-                    done(None, "timeout")
+        for asked, late in iter(self._oldest, None):
+            for _, done in late:
+                done(None, "timeout")
+            if not late:
+                self._answer(*asked)
 
-    def _answer(self, stream: str, kept: bool, dones: list[Done]) -> None:
+    def _answer(self, stream: str, kept: bool) -> None:
         try:
             found, reason = self._found(stream, kept), ""
-            of_a_stream = kept and not self._waves.whole(stream)
-            self._drawn[of_a_stream] += len(dones)
         except Exception as error:
             found, reason = None, str(error)
             if self._running() and not isinstance(error, NoWaveform):
                 diagnostics.fault(error, "waveform")
         if not self._running():
             found, reason = None, "stopped"
-        for done in dones:
+        with self._asking:
+            asks = self._asked.pop((stream, kept), [])
+        if found is not None:
+            of_a_stream = kept and not self._waves.whole(stream)
+            self._drawn[of_a_stream] += len(asks)
+        for _, done in asks:
             done(found, reason)
 
     def _found(self, stream: str, kept: bool) -> NDArray[np.uint8]:
         if not kept:
-            return self._decoded(stream)
+            return self._of_file(stream)
         if not self._waves.whole(stream) and (file := self._hold_download(stream)):
             try:
                 with contextlib.suppress(OSError, RuntimeError):
@@ -418,6 +426,18 @@ class Sound:
             return wave
         self._tell_missing(stream)
         raise NoWaveform("no waveform of the stream was kept")
+
+    def _of_file(self, file: str) -> NDArray[np.uint8]:
+        try:
+            now = Path(file).stat()
+        except OSError:
+            return self._decoded(file)
+        version = f"{now.st_mtime_ns} {now.st_size} {file}"
+        drawn = self._file_waves.get(version)
+        if drawn is None:
+            drawn = self._decoded(file)
+            self._file_waves.finish(version, drawn)
+        return drawn
 
     def _tell_missing(self, key: str) -> None:
         feed = self._on_deck[self._mixer.on_air]

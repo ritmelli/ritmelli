@@ -86,7 +86,7 @@ WAVE_LATE_S = Constant(
 WAVE_CACHE = Constant(
     8,
     "waveforms",
-    why="The streams written last; a waveform of 4 min takes about 22 KB.",
+    why="The streams written last, and as many files drawn last; a waveform of 4 min takes about 22 KB.",
 )
 LOUDNESS_GUESS_S = Constant(8.0, "s", why="A stream with no measure gets a gain early.")
 LOUDNESS_LATE_GUESS_S = Constant(30.0, "s", why="A second guess, from more audio.")

@@ -275,7 +275,10 @@ class DrawWaveform(Effect):
     For a temporary download it can complete the cached columns from the finished
     file on the deck. `wait` is how many seconds from now the command that asks waits.
     With `find`, the effect that found the file, the wait is the one its AwaitWaveform
-    started. A file whose turn comes later than that is not opened."""
+    started. A file whose turn comes later than that is not opened. One asked for again
+    while it is decoded answers all from that one decoding. The columns of the last
+    WAVE_CACHE files decoded are kept, each until its file has another size or time of
+    change."""
 
     stream: str
     kept: bool = False
