@@ -95,7 +95,7 @@
 :root:has(#queue:popover-open) #notice:not(:has(button:not([hidden]))) { pointer-events: none; }
 #notice[popover] { top: auto; overflow: visible; }
 /* Over the offer of a session the notice takes the top of the window, off the keys of the dialog. */
-:root:has(#offer dialog[open]) #notice[popover] { top: 22px; bottom: auto; }
+:root:has(#offer dialog[open]) #notice[popover] { top: 22px; }
 /* The alert of YouTube down scrolls with the hero in the left column, under the search. In a wide window it lies over
    the text of the hero when that text shows, at the position and width measured by the layout. In the compact window
    or with that text hidden, the alert sits centered above the hero, as in the approved prototype, and so it does in a

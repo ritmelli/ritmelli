@@ -102,7 +102,8 @@ export function mount(root, { send, mirror, t }) {
     if (!dialog.open) answer(false);
   });
   dialog.addEventListener("pointerdown", (event) => {
-    press = { ask, on: control(event.target) };
+    // The target can be a key near the finger, such as Not now for one on the edge of Join while it is off.
+    press = { ask, on: control(document.elementFromPoint(event.clientX, event.clientY)) };
     title.focus({ preventScroll: true });
   });
   dialog.addEventListener("mousedown", (event) => event.preventDefault());
@@ -120,7 +121,7 @@ export function mount(root, { send, mirror, t }) {
     if (press.ask !== ask || (end && end !== press.on)) event.preventDefault();
   });
   dialog.addEventListener("click", (event) => {
-    if (!event.detail || press.ask === ask) return;
+    if (!event.detail || (press.ask === ask && press.on === control(event.target))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
