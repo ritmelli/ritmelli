@@ -9,8 +9,8 @@ def test_a_missing_file_reads_as_none(tmp_path: Path) -> None:
 
 def test_a_cut_file_is_unreadable(tmp_path: Path) -> None:
     target = tmp_path / "shelf.json"
-    target.write_bytes(b'{"records": [1,')
-    reason = "Expecting value: line 1 column 16 (char 15)"
+    target.write_bytes(b'{"records": [1,\r')
+    reason = "Expecting value: line 2 column 1 (char 16)"
     assert disk.read(target) == disk.Unreadable(reason)
 
 

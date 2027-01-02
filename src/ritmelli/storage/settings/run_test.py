@@ -158,7 +158,7 @@ def test_an_unknown_name_a_value_that_does_not_fit_and_a_save_before_opening_fai
     assert old.read_bytes() == b'["vol", 0.7]'
 
 
-def test_a_settings_file_of_version_2_or_with_no_values_object_is_blocked(
+def test_a_settings_file_of_version_2_or_with_no_values_object_is_noted(
     tmp_path: Path,
 ) -> None:
     library = tmp_path / "Ritmelli" / "library"
@@ -171,24 +171,17 @@ def test_a_settings_file_of_version_2_or_with_no_values_object_is_blocked(
     new.write_bytes(newer)
 
     state, [newer_note] = run.opened(tmp_path / "Ritmelli", SLICES, State())
-    events: list[Event] = []
-    with pytest.raises(RuntimeError) as blocked:
-        run.save_settings(SaveSettings("mix.volume", 0.5), events.append)
     kept = new.read_bytes()
     new.write_bytes(b'{"version": 1, "values": ["mix.volume", 0.3]}')
     _, [listed_note] = run.opened(tmp_path / "Ritmelli", SLICES, State())
 
     assert newer_note == (
-        "library/settings.json is blocked (its version 2 is newer than 1):"
-        " none of its settings come in this run, and none is saved"
+        "library/settings.json does not open (its version 2 is newer than 1):"
+        " none of its settings come in this run, and the first save keeps it beside"
     )
     assert state[MixState].volume == 0.7
-    assert str(blocked.value) == (
-        "library/settings.json is blocked in this run"
-        " (its version 2 is newer than 1): no setting is saved"
-    )
     assert listed_note == (
-        "library/settings.json is blocked (its values is not a dict):"
-        " none of its settings come in this run, and none is saved"
+        "library/settings.json does not open (its values is not a dict):"
+        " none of its settings come in this run, and the first save keeps it beside"
     )
     assert (kept, old.read_bytes()) == (newer, before)

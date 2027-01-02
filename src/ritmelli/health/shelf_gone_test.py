@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 from ritmelli.diagnostics.calls_test import Told
@@ -122,6 +123,7 @@ def test_a_shelf_that_shows_all_it_has_is_only_counted(
     count(folder)
     old_file(other, records(36))
     count(other)
+    check(replace(shelf_of(folder), unread=("library/settings.json",)), folder)
     assert told(recorded) == [
         opened(),
         opened(shown=36, here=36),
@@ -129,6 +131,7 @@ def test_a_shelf_that_shows_all_it_has_is_only_counted(
         opened(other=4),
         opened(shown=3, here=3, other=4),
         opened(shown=36, here=36, other=3, old_folder=1),
+        opened(shown=3, here=3, other=36),
     ]
 
 

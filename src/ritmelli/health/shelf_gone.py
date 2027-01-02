@@ -6,6 +6,7 @@ from ritmelli.features.library.state import LibraryState
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.legacy.folder import LIBRARY, NEW, OLD
+from ritmelli.storage.settings.run import FILE as SETTINGS
 from ritmelli.storage.shelf import file, run
 
 SHELF = f"{LIBRARY}/{run.NAME}"
@@ -59,17 +60,18 @@ def compared(
     shown = {each.id for each in library.shelf}
     held = SHELF in here.unread - {*library.unread}
     missing = set[object]() if held else here.records - shown
+    unread = {*library.unread} - {SETTINGS}
     counts = {
         "shown": len(shown),
         "here": len(here.records),
         "other": len(other.records),
         "missing": len(missing),
-        "unread": len({*library.unread, *here.unread}) + len(other.unread),
+        "unread": len(unread | here.unread) + len(other.unread),
         "old_folder": old_folder,
     }
     none_here = not (shown or here.imported or here.unread)
     elsewhere = none_here and (other.records or other.unread)
-    return counts, bool(missing or library.unread or elsewhere)
+    return counts, bool(missing or unread or elsewhere)
 
 
 def check(library: LibraryState, data_folder: Path, /) -> None:
