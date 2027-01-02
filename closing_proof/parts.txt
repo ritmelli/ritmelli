@@ -1,2 +1,1 @@
-head pytest -q -p no:cacheprovider src/ritmelli/storage src/ritmelli/transports/run_close_test.py
-main readers.py FFMPEG 20 deck+loudness+analysis
+head readers.py FFMPEG 20 analysis measure

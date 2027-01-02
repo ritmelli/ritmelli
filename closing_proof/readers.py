@@ -16,6 +16,7 @@ def no_card(*_):
 if not WINDOWS:
     sys.modules["sounddevice"] = types.SimpleNamespace(query_hostapis=no_card, query_devices=no_card, PortAudioError=OSError)
 
+from ritmelli.audio import run as audio
 from ritmelli.features.library.state import AnalysisAsked, LibraryState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Role
@@ -122,11 +123,18 @@ if real_end:
     shelf.end_deletions = end_deletions
 
 
-def until(what, true, seconds=30):
+def until(what, true, seconds=30, step=0.005):
     end = time.monotonic() + seconds
     while not true():
         assert time.monotonic() < end, f"{what}: not in {seconds} s"
-        time.sleep(0.005)
+        time.sleep(step)
+
+
+def reading(alive):
+    """Waits until a child reads the file. A look of state_of() can refuse the open of that child on Windows: then it ends,
+    and the round starts over."""
+    until("something reads", lambda: not alive() or state_of(AUDIO) == "held", step=0.1)
+    return alive()
 
 
 def round_of(case, base):
@@ -159,8 +167,15 @@ def round_of(case, base):
         until("the analysis opened", lambda: analysis._running)
         if "deck" in case:
             time.sleep(1.5)
-        else:
-            until("the analysis reads", lambda: state_of(AUDIO) == "held")
+        elif not reading(lambda: analysis._running):
+            running.close()
+            return None
+    if case == "measure":
+        ended = []
+        audio._attached.measure_file(str(AUDIO), ended.append)
+        if not reading(lambda: not ended):
+            running.close()
+            return None
     ask("delete", id=SONG)
     there = state_of(AUDIO)
     began = time.perf_counter()
@@ -175,7 +190,7 @@ def round_of(case, base):
     return there, seen["state"], left, took, seen.get("took"), ends, free
 
 
-CASES = ("deck", "deck+loudness", "analysis", "deck+analysis", "deck+loudness+analysis")
+CASES = ("deck", "deck+loudness", "analysis", "measure", "deck+analysis", "deck+loudness+analysis")
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as made:
     MASTER = Path(made) / "master.webm"
     minute = os.urandom(4 * 48000 * 60)
@@ -187,9 +202,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as made:
     for case in CASES:
         if ONLY and case not in ONLY:
             continue
-        rows = [round_of(case, Path(made) / f"{case}-{n}") for n in range(ROUNDS)]
+        rows, tries = [], 0
+        while len(rows) < ROUNDS and tries < 3 * ROUNDS:
+            got, tries = round_of(case, Path(made) / f"{case}-{tries}"), tries + 1
+            rows += [got] if got else []
         count = lambda values: {str(each): [str(v) for v in values].count(str(each)) for each in values}
-        print(f"== {case}")
+        print(f"== {case}, {len(rows)} rounds of {tries} tries")
         print(f"   at the delete {count([r[0] for r in rows])}; once the sound closed {count([r[1] for r in rows])}; files left {count([r[2] for r in rows])}")
         ms = lambda values: f"median {statistics.median(values):.1f}, worst {max(values):.1f}"
         print(f"   close() {ms([r[3] for r in rows])} ms" + (f"; the cleanup {ms([r[4] for r in rows])} ms" if real_end else ""))
