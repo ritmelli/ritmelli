@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.features.devices.on_mic_checked import mic_checked
@@ -41,13 +43,19 @@ def test_the_deck_says_which_chosen_device_is_missing_and_what_opened_instead(
     assert (None if error is None else error.text) == said
 
 
+def _said(state: State, mic: str, *, refused: bool = False) -> str | None:
+    error = warned(state, mic, None, refused=refused)[PlaybackState].error
+    return None if error is None else error.key
+
+
 def test_the_setup_of_the_open_mic_is_said_until_it_ends() -> None:
-    gone = DevicesState("Gone", mic_setup_for=("Mic",))
-    preparing = mic_checked(State().put(gone), MicChecked("Usb", False)).state
+    other = mic_checked(State().put(DevicesState("Gone")), MicChecked("Mic", False))
+    preparing = mic_checked(other.state, MicChecked("Usb", False)).state
+    assert warned(preparing, "Usb", None) == preparing
+    assert warned(preparing, "Usb", None, refused=True) == preparing
+    ended = replace(preparing[DevicesState], mic_setup_for=("Usb",))
     covered = preparing.put(PlaybackState())
-    assert warned(covered, "Usb", None) != covered
-    for refused in (False, True):
-        assert warned(preparing, "Usb", None, refused=refused) == preparing
-        error = warned(preparing, "Mic", None, refused=refused)[PlaybackState].error
-        assert error is not None
-        assert (error.key == "devices.unopened_headphones") == refused
+    assert _said(preparing, "Mic") == "devices.missing_mic"
+    assert _said(preparing.put(ended), "Usb") == "devices.missing_mic"
+    assert _said(covered, "Usb") == "devices.missing_mic"
+    assert _said(preparing, "Mic", refused=True) == "devices.unopened_headphones"

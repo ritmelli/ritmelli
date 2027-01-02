@@ -25,8 +25,8 @@ def warned(
     open, and the setup of `mic` is said until it ends."""
     error, devices = state[PlaybackState].error, state[DevicesState]
     key = "" if error is None else error.key
-    preparing = pending_setup(mic)[0] in devices.mic_setup_for
-    if key == "devices.mic_setup_running" and preparing:
+    preparing = message(__name__, "devices.mic_setup_running", name=mic)
+    if error == preparing and pending_setup(mic)[0] in devices.mic_setup_for:
         return state
     still_refused = key == "devices.unopened_headphones" and headphones_unopened(state)
     if refused or still_refused:
