@@ -108,7 +108,7 @@ def test_a_waveform_write_and_read_wait_for_a_write_in_progress(
     waves = Waveforms()
     waves.write("a", 0, first)
     for thread in peers:
-        thread.join(1)
+        thread.join()
     expected = np.zeros((8, 3), np.uint8)
     expected[:3], expected[5:] = first, later
     kept = waves.get("a")

@@ -15,7 +15,8 @@ def analysis_ended(state: State, record: str, /) -> Outcome[Result]:
     analyzed = (*library.analyzed, record)
     ended = state.put(replace(library, analyzed=analyzed, analyzing=None))
     ref = f"shelf:{record}"
-    kept = played(ended, ref) is not None
+    brought = any(each.record_id == record for each in library.downloads)
+    kept = played(ended, ref) is not None and not brought
     gone = () if kept else (DeleteAudio(record, in_use(ended, ref)),)
     return deck_analysis_if_due(ended, gone)
 

@@ -100,6 +100,14 @@ def previous_of(file: Path, /) -> Previous | None:
     return Previous(start, seen.st_mtime, cause, last, tuple(opened)[::-1])
 
 
+def windows() -> str | None:
+    """The version of Windows, None on another system."""
+    version = None
+    if sys.platform == "win32":
+        version = ".".join(map(str, sys.getwindowsversion().platform_version))
+    return version
+
+
 def _hand(listener: Listener, line: bytes, /) -> None:
     with contextlib.suppress(Exception):
         listener(json.loads(line))
@@ -116,10 +124,7 @@ class Journal:
 
     def __init__(self, logs: Path, build: Mapping[str, str], /) -> None:
         self._path = logs / FILE
-        windows = None
-        if sys.platform == "win32":
-            windows = ".".join(map(str, sys.getwindowsversion().platform_version))
-        given = {"opens": False, **build, "windows": windows, "pid": os.getpid()}
+        given = {"opens": False, **build, "windows": windows(), "pid": os.getpid()}
         self.previous = previous_of(self._path)
         start = stamped({**given, "previous": self.previous and self.previous.cause})
         self._start = f"{json.dumps({'kind': 'start', **start})}\n".encode()

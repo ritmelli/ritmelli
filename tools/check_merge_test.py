@@ -26,3 +26,22 @@ def test_an_open_merge_stops_the_run_before_any_step_and_its_commit_lets_it_go_o
     assert stopped == (1, f"{check.MERGING}\n")
     git(tmp_path, "commit", "-q", "--no-edit")
     assert check.main(tmp_path) == 0
+
+
+@pytest.mark.timeout(20)
+def test_a_pr_on_another_branch_passes_with_a_run_since_main_or_its_base_until_a_change(
+    tmp_path: Path,
+) -> None:
+    forked(tmp_path, "      - run: |\n          uv run pytest\n")
+    git(tmp_path, "branch", "main")
+    committed(tmp_path, {"b.py": "the branch below\n"})
+    git(tmp_path, "checkout", "-q", "-b", "above")
+    committed(tmp_path, {"a.py": "above\n"})
+    for since in ("feature/x", "main"):
+        git(tmp_path, "update-ref", "refs/remotes/origin/main", since)
+        assert check.main(tmp_path) == 0
+        committed(tmp_path, {})
+        git(tmp_path, "update-ref", "refs/remotes/origin/main", "main")
+        assert check.verify(tmp_path, "feature/x", "HEAD", "above") == 0
+    committed(tmp_path, {"a.py": "changed\n"})
+    assert check.verify(tmp_path, "feature/x", "HEAD", "above") == 1
