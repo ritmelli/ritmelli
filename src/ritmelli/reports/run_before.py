@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import NamedTuple
 
 from ritmelli import diagnostics
+from ritmelli.diagnostics.journal import MOST_OPENED
 from ritmelli.kernel import Constant, State
 from ritmelli.machine.aftermath.start import FIRST_S
 from ritmelli.reports.allowlist import Raw
@@ -72,11 +73,15 @@ def told_late(record: Raw, /) -> bool:
 
 def earliest(record: Raw, before: Before | None, /) -> datetime | None:
     """When what was told late can have happened, None for any other record. A run
-    before that lived past its own look would have told what is older than itself. With
-    no such run nobody knows, and no yes is that old."""
+    before that lived past its own look would have told what is older than itself. Not
+    so when a reader of it broke, which its last errors may no longer show. With no such
+    run nobody knows, and no yes is that old."""
     if not told_late(record):
         return None
     if before is None or before.by == UNSAID:
         return DAY_ONE
-    looked = before.last["up"] > FIRST_S + LOOKING
-    return datetime.fromisoformat(before.start["at"]) if looked else DAY_ONE
+    places = [each.get("where", "") for each in before.opened]
+    broke = any(each.startswith("aftermath.") for each in places)
+    looked = before.last["up"] > FIRST_S + LOOKING and len(places) < MOST_OPENED
+    began = datetime.fromisoformat(before.start["at"])
+    return began if looked and not broke else DAY_ONE

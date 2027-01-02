@@ -21,6 +21,7 @@ from ritmelli.reports.installation_test import YES
 from ritmelli.reports.listener_test import app, gathered, opened, seen, wrong
 from ritmelli.reports.listener_test import rested as rested
 from ritmelli.reports.post_test import dsn as dsn
+from ritmelli.reports.run_before import earliest, run_before
 from ritmelli.reports.start_test import BUILT, App
 from ritmelli.reports.start_test import built as built
 from ritmelli.storage import disk
@@ -36,7 +37,11 @@ LEFT: dict[LiteralString, str] = {
 
 
 def ran(
-    root: Path, build: Build | None, *codes: LiteralString, up: float = LOOKED
+    root: Path,
+    build: Build | None,
+    *codes: LiteralString,
+    up: float = LOOKED,
+    broke: str = "",
 ) -> None:
     """A run that broke before anything heard it, so long after it began and 10 s after
     its last step. Windows can give two records one hour, so here each code has its own,
@@ -48,6 +53,8 @@ def ran(
         for name in ("skip", *["previous"] * 300):
             tell(STEP | {"name": name})
         clock.monotonic.return_value += 10
+        if broke:
+            diagnostics.fault(OSError(), broke)
         for code in codes:
             clock.time.return_value += 0.002
             wrong(code)
@@ -83,9 +90,13 @@ def late(pid: int, ran_by: str) -> None:
 def test_what_broke_the_run_before_opens_one_report_once_and_as_that_run_was(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cases = ((OLDER, "b.last", None), (None, "b.first", None))
-    after = ((OLDER, "b.first", None), (OLDER, "b.first", "10.0.22631"))
-    for n, (build, yes, windows) in enumerate((*cases, *after)):
+    runs = (
+        (OLDER, "b.last", None),
+        (None, "b.first", None),
+        (OLDER, "b.first", None),
+        (OLDER, "b.first", "10.0.22631"),
+    )
+    for n, (build, yes, windows) in enumerate(runs):
         root = tmp_path / str(n)
         monkeypatch.setattr(journal, "windows", lambda said=windows: said)
         agreed(root)
@@ -148,6 +159,19 @@ def test_what_was_told_late_needs_a_yes_from_before_it_can_have_happened(
             assert each["version"] == (OLDER if ended else BUILT).version
             assert {step["ago"] for step in each["steps"]} == {10.0 if ended else 600}
             assert bool(each["counted"]) != ended
+
+
+def test_a_run_that_may_not_have_read_what_was_left_does_not_say_how_old_it_is(
+    tmp_path: Path,
+) -> None:
+    runs = (("home", 3, True), ("home", 4, False), ("aftermath.updater", 0, False))
+    for n, (where, others, says) in enumerate(runs):
+        root = tmp_path / str(n)
+        codes: list[LiteralString] = ["b.wrong"] * others
+        ran(root, OLDER, *codes, broke=where)
+        with journal.journal(root / "logs", {}):
+            left = earliest({"kind": "fault", "process": "updater"}, run_before())
+        assert (left != limits.DAY_ONE) == says
 
 
 def test_a_yes_of_now_opens_nothing_of_what_was_told_late_then_or_at_the_next_opening(
