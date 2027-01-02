@@ -7,7 +7,7 @@ from ritmelli.sources.youtube import address, attested, client
 from ritmelli.sources.youtube.address_test import FORBIDDEN
 from ritmelli.sources.youtube.attested_test import NOT_A_BOT, WATCH, plant
 from ritmelli.sources.youtube.attested_test import VIDEO as ID
-from ritmelli.sources.youtube.download import download
+from ritmelli.sources.youtube.download import EndlessPP, download
 from ritmelli.sources.youtube.download_test import VIDEO as OTHER
 from ritmelli.sources.youtube.download_test import no_real_priority as no_real_priority
 from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
@@ -17,7 +17,7 @@ VIDEO = OTHER | {"id": ID, "uploader": None}
 AGED = RuntimeError(f"ERROR: [youtube] {ID}: Sign in to confirm your age.")
 
 
-def test_a_refused_download_asks_the_fast_stream_and_takes_the_channel_of_the_song(
+def test_a_refused_download_asks_the_fast_stream_and_the_channel_of_a_song_it_keeps(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     def by_request(options: dict[str, Any]) -> object:
@@ -36,6 +36,9 @@ def test_a_refused_download_asks_the_fast_stream_and_takes_the_channel_of_the_so
     usual, again = (fake.options for fake in made)
     fast = address.FAST_STREAM | {"visitor_data": ["visitor-1"]}
     assert again == usual | {"extractor_args": {"youtube": fast}}
+    monkeypatch.setattr(EndlessPP, "skipped", True)
+    monkeypatch.setattr(client, "channel_of", pytest.fail)
+    assert download(ID, tmp_path, lambda _: None) == {"endless": True}
 
 
 @pytest.mark.parametrize(
