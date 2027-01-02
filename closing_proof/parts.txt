@@ -1,1 +1,6 @@
-head readers.py FFMPEG 20 wait analysis deck+loudness+analysis
+main measure.py FFMPEG 8 1
+head measure.py FFMPEG 8 1
+head measure.py FFMPEG 8 2
+main measure.py FFMPEG 8 2
+main measure.py FFMPEG 8 3
+head measure.py FFMPEG 8 3
