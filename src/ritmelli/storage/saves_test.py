@@ -57,10 +57,10 @@ def test_each_failed_write_raises_and_a_file_is_unsaved_while_a_start_would_diff
     full: Sequence[str] = ()
     rewrite = disk.rewrite
 
-    def written(path: Path, made: Callable[[], bytes], /) -> None:
+    def written(path: Path, made: Callable[[], bytes], wait: float, /) -> None:
         if path.relative_to(tmp_path).as_posix() in full:
             raise OSError(draw.choice((5, 13, 28)), "The write failed")
-        rewrite(path, made)
+        rewrite(path, made, wait)
 
     monkeypatch.setattr(disk, "rewrite", written)
     row: Json = {"id": "r1", "title": "One", "added": "2000", "file": "r1.webm"}

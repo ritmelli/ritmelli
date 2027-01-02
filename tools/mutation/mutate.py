@@ -247,12 +247,13 @@ def mutant(source: bytes, node: Node, new: str) -> bytes:
 def failure(root: Path, tests: list[Path]) -> bytes | None:
     if not tests:
         return None
-    pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
+    pytest = [sys.executable, "-m", "pytest", "-x", "--timeout=10", *tests]
     command = [sys.executable, CONTAINED, str(TESTS_TIMEOUT), *pytest]
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as ended:
         supervisor = subprocess.Popen(
             command,
             cwd=root,
+            env=os.environ | {"PYTHONDONTWRITEBYTECODE": "1"},
             stdin=HELD,
             stdout=ended,
             stderr=output,
