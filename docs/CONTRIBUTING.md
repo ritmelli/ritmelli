@@ -512,11 +512,12 @@ uv run python tools/lint/run.py
 ```
 
 **7. The problem comes back.** The merge closed the issue. If a review finds the problem again, `record` reopens the
-issue, comments the occurrence and adds the label `rule-missed`: the rule let it through. A PR merged before the issue
-closed does not show that, so `record` only comments its occurrence, and the issue stays closed with no new label. An
-open PR that only finds an old occurrence would reopen it: give `--pr` the PR that brought the problem, and no
-`--found-in`. Say #45 adds `class deck_manager:`. The PR that answers adds it to `CASES` as `"#45"`, widens the check
-to `"manager" in n.name.lower()`, and closes the issue again. When a ruff rule cannot see the new case, the answer is a
+issue, comments the occurrence and adds the label `rule-missed`: the rule let it through. Of the PRs merged before the
+issue closed, only the one that closed it shows that, as when its final review finds what its own rule lets through.
+For any other, `record` only comments the occurrence, and the issue stays closed with no new label. An open PR that only
+finds an old occurrence would reopen it: give `--pr` the PR that brought the problem, and no `--found-in`. Say #45 adds
+`class deck_manager:`. The PR that answers adds it to `CASES` as `"#45"`, widens the check to
+`"manager" in n.name.lower()`, and closes the issue again. When a ruff rule cannot see the new case, the answer is a
 rule of ours.
 
 **8. A rule becomes architecture.** The owner reads the lint rules from time to time and decides which ones become

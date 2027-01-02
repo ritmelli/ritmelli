@@ -29,7 +29,10 @@ LABELS = {
     "rule-missed": ("b60205", "Its lint rule let it through"),
 }
 FIELDS = "number title url state stateReason closedAt labels(first: 100) {nodes {name}}"
-TEXTS = "body comments(first: 100) {pageInfo {hasNextPage} nodes {body}}"
+TEXTS = """body comments(first: 100) {pageInfo {hasNextPage} nodes {body}}
+    timelineItems(last: 1, itemTypes: [CLOSED_EVENT]) {
+      nodes {... on ClosedEvent {closer {... on PullRequest {number}}}}
+    }"""
 PAGE = 'labels: ["finding"], first: 100, orderBy: {field: CREATED_AT, direction: DESC}'
 FIND = f"""query($owner: String!, $repo: String!, $search: String!, $pull: URI!) {{
   search(query: $search, type: ISSUE, first: 100) {{
@@ -72,6 +75,7 @@ class Issue:
     open: bool
     archived: bool
     closed: str
+    closer: frozenset[int]
     labels: frozenset[str]
     prs: frozenset[int]
     occurrences: tuple[str, ...]
@@ -231,10 +235,12 @@ def read(gh: Callable[..., str], item: dict[str, Any], whole: bool = True) -> Is
     prs = frozenset(int(pr) for text in texts for pr, _ in OCCURRENCE.findall(text))
     found = tuple(text[m.start() :] for text in texts if (m := OCCURRENCE.search(text)))
     labels = frozenset(label["name"] for label in item["labels"]["nodes"])
-    state, closed = item["state"], item["closedAt"] or ""
-    archived = state == "CLOSED" and item["stateReason"] != "COMPLETED"
+    is_open, closed = item["state"] == "OPEN", item["closedAt"] or ""
+    archived = not is_open and item["stateReason"] != "COMPLETED"
+    closings = item.get("timelineItems", {"nodes": []})["nodes"]
+    closer = frozenset(pr["number"] for each in closings if (pr := each["closer"]))
     return Issue(
-        number, title, url, state == "OPEN", archived, closed, labels, prs, found
+        number, title, url, is_open, archived, closed, closer, labels, prs, found
     )
 
 
@@ -249,7 +255,9 @@ def find(
     more results than it gave can leave the title out, so then the whole list is read.
     Under an old name of the repository the search is empty, so there the call fails.
     The PR comes by its address, which gives null for a number that is no PR here, such
-    as an issue: a lookup by number fails the whole call.
+    as an issue: a lookup by number fails the whole call. Only the search gives the PR
+    that closed an issue: asked of the newest findings too, it doubles the time of the
+    call, and an issue the search does not see yet is too new to be closed.
 
     GitHub lists a new issue only seconds later, so two records of a new name can
     each create one. The lowest number is the finding; the others are its twins.
@@ -307,7 +315,7 @@ def plan(
     issue, *twins = issues
     number = issue.number
     steps: list[Step] = []
-    missed = not merged or merged > issue.closed
+    missed = not merged or merged > issue.closed or pr in issue.closer
     back = not issue.open and not issue.archived and missed
     if back:
         steps.append((f"reopen issue #{number}", ["issue", "reopen", number]))

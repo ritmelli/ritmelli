@@ -23,9 +23,12 @@ def test_an_archived_finding_takes_the_occurrence_stays_closed_and_lists_last(
     )
 
 
-@pytest.mark.parametrize("merged", [None, "2026-12-14T09:43:43Z"])
-def test_a_closed_finding_comes_back_only_for_a_pr_not_merged_before_it_closed(
-    merged: str | None, tmp_path: Path
+@pytest.mark.parametrize(
+    ("merged", "closer"),
+    [(None, None), ("2026-12-14T09:43:43Z", None), ("2026-12-14T09:43:40Z", 9)],
+)
+def test_a_closed_finding_comes_back_only_for_the_pr_that_closed_it_or_a_later_one(
+    merged: str | None, closer: int | None, tmp_path: Path
 ) -> None:
     gh = FakeGh()
     closed = "2026-12-14T09:43:42Z"
@@ -33,6 +36,7 @@ def test_a_closed_finding_comes_back_only_for_a_pr_not_merged_before_it_closed(
     record(gh, tmp_path)
     record(gh, tmp_path)
     gh.issue |= {"state": "closed", "reason": "completed", "closedAt": closed}
+    gh.issue["closers"] = [7, closer]
     record(gh, tmp_path)
     record(gh, tmp_path, pr="8")
     assert (gh.issue["state"], gh.issue["labels"]) == ("closed", ["finding"])
