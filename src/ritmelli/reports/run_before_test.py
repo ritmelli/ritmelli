@@ -111,6 +111,7 @@ def test_a_crash_needs_a_yes_older_than_this_run_and_what_others_left_one_older_
         agreed(root, *codes)
         with app(root):
             late(crashed)
+            assert "reports.failed" not in diagnostics.counted()
             noted = [by.version for _, by in gathered().noted]
         crash = OLDER if build and crashed == pid else BUILT
         by = [crash if each == "app" else BUILT for each in (*opens, "source")]
