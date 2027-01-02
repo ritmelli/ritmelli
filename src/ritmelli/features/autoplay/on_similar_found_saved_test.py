@@ -74,9 +74,6 @@ def test_a_saved_clip_uses_its_video_for_lookup_and_queue_order() -> None:
     heard = leave_out_songs(SAVED, (HEAD,))
     for other in (album, replace(HEAD, channel=None)):
         assert not reply(heard.put(QueueState((other,))), ANSWER)[QueueState].items
-    pin = replace(HEAD, qid="q3", ref=THIRD.hit.ref, pinned=True)
-    pinned = SAVED.put(QueueState((HEAD, pin)))
-    assert swap(pinned, FOUND.ref, TRACK)[QueueState].items == (pin,)
     chosen = replace(HEAD, qid="q4", similar=False)
     mixed = SAVED.put(QueueState((album, chosen)))
     assert known_songs(mixed) == {ALBUM}

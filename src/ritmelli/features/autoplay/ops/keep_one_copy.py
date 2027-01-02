@@ -20,6 +20,6 @@ def keep_one_copy(state: State, track: AlbumTrack | None, /) -> State:
     deck = state[PlaybackState].track
     copies = [each for each in state[QueueState].items if same(each)]
     loose = [each for each in copies if each.similar and not each.pinned]
-    here = (deck and same(deck)) or len(loose) < len(copies)
+    here = (deck and same(deck)) or any(not each.similar for each in copies)
     first = min(loose, key=lambda each: each.ref != track.ref, default=None)
     return without(state, {e.qid for e in loose if here or e is not first})

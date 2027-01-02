@@ -62,3 +62,12 @@ def test_the_album_track_known_of_a_clip_held_played_or_refused_stays_out() -> N
         (leave_out_songs(shelf, (link,)), [album, other]),
     ):
         assert [each.ref for each in left_to_add(state)] == [*left, refs[3]]
+
+
+def test_the_title_of_the_album_track_of_a_queued_song_stays_out() -> None:
+    queued = Entry("q1", "youtube:queued00001", "Clip", similar=True, kind="song")
+    album = AlbumTrack("youtube:album000001", "Open Door", "Artist", None, None)
+    live = replace(CAND.hit, title="Open Door (Live)", channel="Some Records")
+    known = (VideoAlbumTrack(queued.ref, album),)
+    listed = AutoplayState(found=(Similar(live, "song"),), looked_up=known)
+    assert not left_to_add(State().put(listed).put(QueueState((queued,))))

@@ -2,7 +2,8 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import replace
-from itertools import chain
+from functools import cache
+from itertools import chain, takewhile
 
 from ritmelli.features.autoplay.ops.artists import without_topic
 from ritmelli.features.autoplay.ops.with_album_tracks import lookups, matches
@@ -30,13 +31,9 @@ def _bare(text: str, /) -> str:
 
 def _parts(title: str, /) -> list[list[str]]:
     text = re.sub(r"[(\[\u3010][^)\]\u3011]*[)\]\u3011]", " ", _bare(title))
-    parts = list[list[str]]()
-    for part in re.split(r"\s[-\u2012\u2013\u2014]\s|\|", text):
-        parts.append([])
-        for word in re.findall(r"\w+", part):
-            if word in CREDITS_FROM:
-                break
-            parts[-1].append(word)
+    found = re.split(r"\s[-\u2012\u2013\u2014]\s|\|", text)
+    words = (re.findall(r"\w+", part) for part in found)
+    parts = [[*takewhile(lambda w: w not in CREDITS_FROM, each)] for each in words]
     return [each for each in parts if each] or [[_bare(title)]]
 
 
@@ -49,6 +46,7 @@ def _words(*parts: list[str]) -> str:
     return " ".join(sorted(words)) if len(words) >= 2 else ""
 
 
+@cache
 def song(title: str, /) -> str:
     return _words(*_parts(title))
 
@@ -61,6 +59,7 @@ def _named(artist: list[str], title: list[list[str]], /) -> str:
     return f"{name} - {rest[0] if rest and start == name else start}"
 
 
+@cache
 def _by_artist(item: Entry | Track, /) -> tuple[list[str], list[str]]:
     title, channel = _parts(item.title), without_topic(item.channel or "")
     artists = filter(None, (channel, *channel.split(", ")))

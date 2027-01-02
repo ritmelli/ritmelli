@@ -1,11 +1,11 @@
 [seed.playback]
-track = {ref = "youtube:aaaaaaaaaaa", title = "Mock - Velvet (feat. Guest)"}
+track = {ref = "youtube:aaaaaaaaaaa", title = "Velvet", channel = "Mock, Guest"}
 
 [seed.queue]
 next_qid = 3
 items = [
     {qid = "q1", ref = "youtube:bbbbbbbbbbb", title = "Mock - Marble (Official Video)"},
-    {qid = "q2", ref = "youtube:ccccccccccc", title = "Mock - Copper (Official Video)", similar = true, pinned = true},
+    {qid = "q2", ref = "youtube:ccccccccccc", title = "Copper", channel = "Mock, Guest", similar = true, pinned = true},
 ]
 
 [seed.autoplay]
