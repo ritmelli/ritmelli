@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.headphones_unopened import headphones_due
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
 from ritmelli.features.devices.ops.wanted import wanted
@@ -16,7 +17,7 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
         return Outcome(state)
     if event.of.lane == "devices.reader":
         return _lost_reader_waited(state)
-    if devices.active_mic is not None:
+    if devices.active_mic is not None and not headphones_due(state):
         return Outcome(state)
     tried = replace(devices, list_reopens=devices.list_reopens + 1)
     again = replace(wanted(state), lane="devices.retry")

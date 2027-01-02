@@ -1,0 +1,66 @@
+from dataclasses import asdict, replace
+
+import pytest
+
+from ritmelli.features.devices import on_device_list_waiting_test as w
+from ritmelli.features.devices.on_devices_failed import devices_failed
+from ritmelli.features.devices.on_devices_opened import devices_opened
+from ritmelli.features.devices.on_devices_opened_no_headphones_test import (
+    ASKED,
+    EMPTY,
+    HEADSET,
+    RETRY,
+)
+from ritmelli.features.devices.on_waited import waited
+from ritmelli.features.devices.on_waited_test import ENDED
+from ritmelli.features.devices.ops.track_open import OPENING, track_open
+from ritmelli.features.devices.state import DevicesState
+from ritmelli.kernel import State
+from ritmelli.ports.sound_device.effects import (
+    DevicesFailed,
+    DevicesOpened,
+    OpenDevices,
+)
+
+MIC_OPEN = replace(EMPTY, active_mic="Mic", list_reopens=1, **asdict(HEADSET))
+ALONE = OpenDevices("default", None)
+NO_PARAMS = dict[str, object]()
+HEADPHONES_REFUSED = ("devices.unopened_headphones", NO_PARAMS)
+
+
+@pytest.mark.parametrize("asked", [ASKED, RETRY])
+def test_when_the_default_headphones_refuse_the_mic_opens_alone_and_the_deck_says_so(
+    asked: OpenDevices,
+) -> None:
+    before = track_open(MIC_OPEN) if asked.lane is None else MIC_OPEN
+    refused = devices_failed(State().put(before), DevicesFailed(asked, "busy"))
+    assert refused.effects == (ALONE,)
+    assert refused.state[DevicesState].active_mic is None
+    opened = devices_opened(refused.state, DevicesOpened(ALONE, "Mic", None))
+    assert w.said(opened.state) == HEADPHONES_REFUSED
+    assert opened.effects == (ENDED.of,)
+    again = waited(opened.state, ENDED)
+    assert again.effects == (RETRY,)
+    without = devices_opened(again.state, DevicesOpened(RETRY, "Mic", None))
+    assert w.said(without.state) == HEADPHONES_REFUSED
+    plays = devices_opened(again.state, DevicesOpened(RETRY, "Mic", "Phones"))
+    assert (plays.effects, w.said(plays.state)) == ((), None)
+    mic_held = devices_failed(refused.state, DevicesFailed(ALONE, "busy"))
+    assert mic_held.effects == (ENDED.of,)
+    assert w.said(mic_held.state) == ("devices.unopened", {"detail": "busy"})
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        replace(MIC_OPEN, chosen_headphones="Phones"),
+        replace(MIC_OPEN, inputs=("Cable Out",), default_input="Cable Out"),
+        replace(MIC_OPEN, choosing="devices.choose_mic"),
+        replace(MIC_OPEN, mics_waiting=("Usb", f"{OPENING}devices.reader_reopen")),
+    ],
+)
+def test_the_mic_opens_alone_for_no_other_refusal_and_over_no_newer_open(
+    before: DevicesState,
+) -> None:
+    refused = devices_failed(State().put(before), DevicesFailed(RETRY, "busy"))
+    assert refused.effects == (ENDED.of,)

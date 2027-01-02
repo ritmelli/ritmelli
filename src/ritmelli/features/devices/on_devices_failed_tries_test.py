@@ -12,6 +12,7 @@ from ritmelli.features.devices.on_waited_test import ENDED
 from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import LIST_TRIES
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.ports.sound_device.effects import (
@@ -55,7 +56,7 @@ def test_a_list_or_last_refusal_tries_again(done: Outcome[Result], opens: int) -
             done = waited(done.state, Waited(effect, "2026-01-01T00:00:00+00:00"))
         else:
             assert isinstance(effect, OpenDevices)
-            asked += 1
+            asked += effect.headphones is not None
             done = devices_failed(done.state, DevicesFailed(effect, "busy"))
     assert asked == opens
 
@@ -80,7 +81,8 @@ def test_an_open_with_a_newer_one_on_its_way_brings_no_message_to_the_deck() -> 
     assert devices_failed(asked.put(spent), BUSY) == Outcome(asked.put(left))
     opened = devices_opened(asked, OPENED)
     assert opened == Outcome(asked.put(replace(marked, active_headphones=None)))
-    last = devices_failed(refused.state, BUSY)
+    alone = devices_failed(refused.state, BUSY)
+    last = devices_failed(alone.state, replace(BUSY, of=OpenDevices("default", None)))
     assert w.said(last.state) == ("devices.unopened", {"detail": "busy"})
     crossed = _moved_twice(waited(last.state, ENDED).state)
     assert w.said(devices_opened(crossed, OPENED).state) is None
@@ -92,6 +94,12 @@ def test_an_open_with_a_newer_one_on_its_way_brings_no_message_to_the_deck() -> 
     settled = devices_opened(back, BUDS).state
     again = devices_opened(_moved_twice(settled), OPENED).state
     assert w.said(back) == w.said(again) == ("devices.missing_mic", CAM)
+    in_use = _moved_twice(settled)
+    assert w.said(in_use) == ("devices.missing_mic", CAM)
+    assert w.said(devices_failed(in_use, BUSY).state) is None
+    other = in_use.put(w.PREPARING[PlaybackState])
+    kept = devices_failed(other, BUSY).state
+    assert kept[PlaybackState] == other[PlaybackState]
     gone = devices_opened(w.LISTED.put(MISSING), replace(RETRIED, mic="Cam")).state
     away = devices_opened(_moved_twice(gone), OPENED).state
     assert w.said(gone) == w.said(away) == ("devices.missing_headphones_none", NO_BUDS)

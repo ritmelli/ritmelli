@@ -2,6 +2,7 @@ from dataclasses import asdict, replace
 
 from ritmelli.features.devices.ops.answer_waiting import answer_waiting
 from ritmelli.features.devices.ops.default_mic import default_mic
+from ritmelli.features.devices.ops.headphones_unopened import headphones_unopened
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
 from ritmelli.features.devices.ops.track_open import track_open
@@ -41,6 +42,7 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
                 asked.headphones == DEFAULT
                 and event.default_output != before.default_output
             )
+            or (headphones_unopened(after) and not headphones_unopened(state))
         )
     else:
         moved = moved_since_start(after, asked)
