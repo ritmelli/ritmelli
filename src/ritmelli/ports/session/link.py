@@ -127,6 +127,6 @@ async def _sent(socket: Dialed, message: Mapping[str, object] | str) -> None:
 async def _left(socket: Dialed, code: int, goodbye: dict[str, str] | None) -> None:
     with suppress(OSError):
         if goodbye:
-            await asyncio.wait_for(_sent(socket, goodbye), END_S)
+            await asyncio.wait_for(socket.send_str(json.dumps(goodbye)), END_S)
     with suppress(OSError):
         await asyncio.wait_for(socket.close(code=code), CLOSE_S)
