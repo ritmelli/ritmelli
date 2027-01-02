@@ -203,6 +203,7 @@ def test_a_real_window_has_no_title_bar_until_the_undo_and_its_end_retires_its_s
     MONITORINFO and APPBARDATA of the sizes and uEdge offset documented for 64 bits."""
     monkeypatch.setattr(chromeless, "subclasses", {})
     monkeypatch.setattr(chromeless, "retired", [])
+    monkeypatch.setattr(chromeless, "AUTOHIDE_GAP", 0)
     user32 = ctypes.WinDLL("user32")
     user32.CreateWindowExW.restype = wintypes.HWND
     first = user32.CreateWindowExW(*HIDDEN)

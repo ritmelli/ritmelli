@@ -4,9 +4,14 @@
 ; audio restarted goes to the setup log. A device the check found silent, one that opens
 ; and gives no sound (a Behringer UMC 404HD, until its cable was pulled), goes on the last
 ; page with what to do. In silence, as the update task runs the setup, only the log. A mic
-; setup that failed makes the setup exit with 9.
+; setup that failed, or that left no result, goes on that page too, and makes the setup exit
+; with 9.
 
 [CustomMessages]
+; true for each way the mic setup fails: the open app sets up again only the microphone it uses,
+; when that one has no filter, and an audio service that did not restart does so with the computer
+pt.MicSetupFailed=A preparação dos microfones falhou, então a música pode ainda não chegar ao jogo. Abra o Ritmelli: se o seu microfone não estiver pronto, ele tenta de novo e avisa. Se mesmo assim a música não chegar, reinicie o computador.
+en.MicSetupFailed=The microphone setup failed, so the music may not reach your game yet. Open Ritmelli: if your microphone is not ready, it tries again and tells you. If the music still does not arrive, restart the computer.
 pt.SilentDevice=O Windows parou de receber som do dispositivo "%1". Desconecte o cabo USB dele e conecte novamente.
 en.SilentDevice=Windows stopped receiving sound from the device "%1". Unplug its USB cable and plug it back in.
 
@@ -136,10 +141,10 @@ begin
   Result := SilentDevices;
 end;
 
-// The last page: the sentence goes before "Click Finish", and the box that opens Ritmelli
-// moves down with it (or, when Windows asks for a restart, the two restart options)
+// The last page: the sentences go before "Click Finish", and the box that opens Ritmelli
+// moves down with them (or, when Windows asks for a restart, the two restart options)
 <event('CurPageChanged')>
-procedure SilentDeviceOnPage(CurPageID: Integer);
+procedure MicResultOnPage(CurPageID: Integer);
 var
   Devices, Sentence, Text: String;
   Before, Down, P: Integer;
@@ -147,10 +152,17 @@ begin
   if CurPageID <> wpFinished then
     Exit;
   Devices := ReadMicResult;
-  if Devices = '' then
+  Sentence := '';
+  if not MicFilterOk then
+    Sentence := CustomMessage('MicSetupFailed');
+  if Devices <> '' then begin
+    if Sentence <> '' then
+      Sentence := Sentence + #13#10#13#10;
+    Sentence := Sentence + FmtMessage(CustomMessage('SilentDevice'), [Devices]);
+  end;
+  if Sentence = '' then
     Exit;
   Before := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height;
-  Sentence := FmtMessage(CustomMessage('SilentDevice'), [Devices]);
   Text := WizardForm.FinishedLabel.Caption;
   P := Pos(SetupMessage(msgClickFinish), Text);
   if P > 0 then

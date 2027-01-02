@@ -15,7 +15,6 @@
 #youtube_down > svg { width: 25px; height: 25px; margin-inline: 3px 1px; color: var(--warn); }
 #youtube_down > p { flex: 1; }
 #youtube_down strong { display: block; font-size: 15px; font-weight: 500; line-height: 19px; letter-spacing: -.012em; color: white; }
-#youtube_down p > span { display: block; margin-top: 1px; font-size: 13.5px; line-height: 17px; color: rgb(247 248 255 / 85%); }
 #youtube_down button { border-radius: 999px; color: white; transition: background 140ms ease; }
 #youtube_down .retry {
   min-height: 36px; padding: 0 14px 2px; border: 1px solid rgb(255 255 255 / 19%);

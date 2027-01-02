@@ -23,6 +23,7 @@ from ritmelli.audio import run as audio
 from ritmelli.audio.messages import AudioCommand, Load
 from ritmelli.audio.run_test import Recorded
 from ritmelli.diagnostics.journal import FILE
+from ritmelli.features.voice.ops.options import options
 from ritmelli.kernel import Emit
 from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper
@@ -139,7 +140,7 @@ def test_the_assembly_on_port_0_serves_127_0_0_1_only_and_ends_its_streams_and_t
     assert (contract.status, listening) == (200, [("127.0.0.1", running.port)])
     assert running.hosts == {address, f"localhost:{running.port}"}
     assert (caps["role"], now["state"]["queue"]["seed"]) == ("pc", 2**63 - 1)
-    assert len(now["state"]["voice"]["effects"]) == 12
+    assert len(now["state"]["voice"]["effects"]) == len(options())
     closed = heard(events)["state"]["window"]["closing"]
     assert (closed, events.read(), running.loop.is_closed()) == (True, b"", True)
     for thread in ours:

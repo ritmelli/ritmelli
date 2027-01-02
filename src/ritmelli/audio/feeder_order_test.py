@@ -87,7 +87,7 @@ def test_a_halt_after_the_track_ended_closes_nothing() -> None:
     before = set(threading.enumerate())
     feeder.halt()
     for thread in set(threading.enumerate()) - before:
-        thread.join(1)
+        thread.join()
     assert not tape.closed.is_set()
 
 

@@ -29,6 +29,8 @@ PLACES = (
     "lint/table_column_with_one_value.py",
     "lint/default_every_call_overrides.py",
     "lint/fake_refuses_a_call_by_its_position.py",
+    "lint/test_ignores_a_join_that_ran_out.py",
+    "lint/name_a_report_leaves_out.py",
 )
 LAYOUT = "check_layout.py"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -40,6 +42,8 @@ FOUR_COPIES = "def test_it():\n    assert X == 1\n" * 4
 WAITS = "subprocess.run([])\n"
 ROWS = "for a, b in ((1, 2), (1, 3)): ...\n"
 OPENS = "opens = [DEFAULT, OSError]\n"
+JOINS = "def test_it():\n    thread.join(5)\n"
+FAULT = "fault(error, 'planted')\n"
 PLAY = "class Play(Command): ...\n"
 FOUR_PLAYS = "def test_it():\n    run(Play())\n" * 4
 COPIED = (
@@ -62,6 +66,8 @@ PLANTED = {
     "src/d/two_test.py": COPIED,
     "src/ritmelli/features/deck/play_check.py": FOUR_PLAYS,
     "src/ritmelli/machine/installed.py": NAMED,
+    "src/ritmelli/reports/allowlist.py": "PLACES = ''\nPROCESSES = ''\n",
+    "src/ritmelli/reports/trace.py": "TYPES_OF_A_CHILD = ''\n",
     "src/ritmelli/storage/legacy/folder.py": "",
     "tools/lint/reads_check.py": READS,
     "tools/lint/reads_check_test.py": "",
@@ -74,6 +80,8 @@ FOUND = {
         "src/c/one_test.py",
         "src/d/two_test.py",
         "src/ritmelli/machine/installed.py",
+        "src/ritmelli/reports/allowlist.py",
+        "src/ritmelli/reports/trace.py",
     ],
     "mutate.survivors": [
         "src/a/same.py:1: <module>: X = 1 -> pass",
@@ -104,6 +112,8 @@ FOUND = {
     "table_column_with_one_value": ["src/b/size_check.py"],
     "default_every_call_overrides": [],
     "fake_refuses_a_call_by_its_position": ["src/b/size_check.py"],
+    "test_ignores_a_join_that_ran_out": ["src/b/size_check.py"],
+    "name_a_report_leaves_out": ["src/ritmelli/features/deck/play_test.py"],
     "check_layout": [
         f"src/{p}: pytest skips {name}."
         " Name the file *_check.py, or rename the function."
@@ -158,6 +168,8 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         columns,
         overrides,
         refusals,
+        joins,
+        unlisted,
     ) = (runpy.run_path(str(tmp_path / "tools" / p)) for p in PLACES)
     with pytest.raises(SystemExit):
         runpy.run_path(str(tmp_path / "tools" / LAYOUT))
@@ -203,6 +215,12 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         "default_every_call_overrides": overrides["FOUND"],
         "fake_refuses_a_call_by_its_position": [
             p for p in tests if refusals["check"](Path(p), ast.parse(OPENS), "")
+        ],
+        "test_ignores_a_join_that_ran_out": [
+            p for p in tests if joins["check"](Path(p), ast.parse(JOINS), "")
+        ],
+        "name_a_report_leaves_out": [
+            p for p in DECK if unlisted["check"](Path(p), ast.parse(FAULT), "")
         ],
         "check_layout": laid_out,
     } == FOUND

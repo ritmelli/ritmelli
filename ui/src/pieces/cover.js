@@ -79,6 +79,7 @@ export function cover(track, short) {
     const { hash, colors: [back, front, dot] } = coverColors(track.ref);
     const title = track.title.trim();
     Object.assign(box.style, { background: back, color: front });
+    box.style.setProperty("--back", back);
     const first = (segmenter ? segmenter.segment(title).containing(0)?.segment : [...title][0]) ?? "";
     box.replaceChildren(...(short ? [first.toUpperCase()] : drawn(hash, dot, title)));
   };

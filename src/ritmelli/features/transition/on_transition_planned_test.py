@@ -7,11 +7,15 @@ from ritmelli.audio.effects import (
     PrepareTransition,
     TransitionPlanned,
 )
+from ritmelli.features.autoplay.ops.ask_album_tracks_test import clip
+from ritmelli.features.autoplay.state import AlbumTracksAsked, AutoplayState
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_transition_planned import transition_planned
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, State
+from ritmelli.sources.effects import FindAlbumTrack
 
 LOAD = LoadDeck("memory:two", 0.0, False, None)
 PLANNED = TransitionPlanned(PrepareTransition(LOAD, lane="transition.plan"), PLAN)
@@ -43,3 +47,22 @@ def test_a_plan_that_comes_after_the_transition_left_planning_is_dropped() -> No
     finding = TransitionState(stage="finding", qid="q2")
     state = State().put(QueueState(items=(TWO,))).put(finding)
     assert transition_planned(state, PLANNED) == Outcome(state, effects=DROPPED)
+
+
+def test_a_dropped_plan_asks_for_the_album_tracks_the_new_order_wants() -> None:
+    four = clip(4)
+    queued = State().put(QueueState(items=(THREE, TWO))).put(PLANNING)
+    left = transition_planned(queued.put(AutoplayState(found=(four,))), PLANNED)
+    refs = [each.ref for each in left.state[QueueState].items]
+    assert refs == [THREE.ref, TWO.ref, four.hit.ref]
+    assert left.state[TransitionState] == TransitionState(stage="due")
+    asked = (AlbumTracksAsked((FindAlbumTrack(four.hit, "video"),)),)
+    assert (left.effects, left.events) == (DROPPED, asked)
+
+
+def test_a_plan_that_comes_while_a_cut_song_asks_for_its_stream_arms_nothing() -> None:
+    queue = QueueState(items=(TWO,), retrying="mock:one", retries=1)
+    resumed = State().put(queue).put(PLANNING)
+    assert transition_planned(resumed, PLANNED).effects == (ArmTransition("q2"),)
+    asks = resumed.put(PlaybackState(starting=True))
+    assert transition_planned(asks, PLANNED) == Outcome(asks)
