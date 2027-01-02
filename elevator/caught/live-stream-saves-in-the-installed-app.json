@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/sources/youtube/direct_link_test.py", "rule": "uv run ruff format --check", "time": "2026-12-30T15:01:12+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/sources/youtube/direct_link_test.py", "rule": "reportMissingTypeStubs", "time": "2026-12-30T15:02:48+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "aad491902d0841cb74a02db832f760fc4eef696e610c029301258754087a39f9"
+  "fingerprint": "8478aebd2c6d9c3a2c051a90b2c5e9017deb6d9f21fd539d50b639965874f30d"
 }
