@@ -1,7 +1,7 @@
 import json
 import os
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
@@ -57,10 +57,10 @@ def test_each_failed_write_raises_and_a_file_is_unsaved_while_a_start_would_diff
     full: Sequence[str] = ()
     rewrite = disk.rewrite
 
-    def written(path: Path, made: Callable[[], bytes], /) -> None:
+    def written(path: Path, *given: Any) -> None:
         if path.relative_to(tmp_path).as_posix() in full:
             raise OSError(draw.choice((5, 13, 28)), "The write failed")
-        rewrite(path, made)
+        rewrite(path, *given)
 
     monkeypatch.setattr(disk, "rewrite", written)
     row: Json = {"id": "r1", "title": "One", "added": "2000", "file": "r1.webm"}
@@ -108,7 +108,7 @@ def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_cha
     load((*FILES,), tmp_path)
     shelf.count_start((ONE,))
     monkeypatch.setattr(disk, "rewrite", full)
-    monkeypatch.setattr(Path, "read_text", refuse)
+    monkeypatch.setattr(Path, "read_bytes", refuse)
     turned: list[Event] = []
     for name, value, told in (
         ("mix.volume", 0.0, (SETTINGS, True)),
@@ -165,8 +165,8 @@ def test_what_another_program_adds_stays_and_only_a_choice_the_file_lacks_is_uns
     chosen(("mix.volume", 0.2, True), ("mix.volume", 0.5, False), (level, False, False))
     chosen((level, True, True), (level, False, False))
     disk.write(file, alone)
-    for read_text in (Path.read_text, refuse):
-        monkeypatch.setattr(Path, "read_text", read_text)
+    for read_bytes in (Path.read_bytes, refuse):
+        monkeypatch.setattr(Path, "read_bytes", read_bytes)
         chosen((level, False, True), (level, True, False))
     assert len(turned) == 8
 
@@ -177,14 +177,14 @@ def test_a_setting_added_while_a_save_reaches_the_disk_or_waits_for_the_file_sta
     file = tmp_path / SETTINGS
     load((*FILES,), tmp_path)
     disk.write(file, {"version": 1, "values": {"mix.read": 1}})
-    fsync, swap, read_text = os.fsync, os.replace, Path.read_text
+    fsync, swap, read_bytes = os.fsync, os.replace, Path.read_bytes
     left = ["fsync", "replace"]
 
     def adds(step: str, /) -> bool:
         if step not in left:
             return False
         left.remove(step)
-        whole = json.loads(file.read_bytes())
+        whole = json.loads(file.read_text("utf-8"))
         whole["values"][f"mix.{step}"] = 1
         file.write_text(json.dumps(whole), encoding="utf-8")
         return True
@@ -198,14 +198,14 @@ def test_a_setting_added_while_a_save_reaches_the_disk_or_waits_for_the_file_sta
             raise PermissionError(13, "held by another program")
         swap(source, target)
 
-    def unread(path: Path, encoding: str) -> str:
+    def unread(path: Path) -> bytes:
         if "fsync" in left:
             raise PermissionError(13, "held by another program")
-        return read_text(path, encoding)
+        return read_bytes(path)
 
     monkeypatch.setattr(os, "fsync", synced)
     monkeypatch.setattr(os, "replace", held)
-    monkeypatch.setattr(Path, "read_text", unread)
+    monkeypatch.setattr(Path, "read_bytes", unread)
     save("mix.volume", 0.5, [])
 
     names = {f"mix.{step}": 1 for step in ("fsync", "replace", "read")}

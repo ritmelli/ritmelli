@@ -203,11 +203,12 @@ try {
   $describeFile = Join-Path $draft 'describe.json'
   $pc = 'http://127.0.0.1:8799'
   $opened, $second = $null, $null
+  # Windows keeps the pid of a parent that ended and gives it out again: a child was born after its parent
   $children = {
     @(
       @(Get-CimInstance Win32_Process | Where-Object {
-        $_.ParentProcessId -eq $opened.Id -or
-        ($second -and $_.ParentProcessId -eq $second.Id) -or
+        ($_.ParentProcessId -eq $opened.Id -and $_.CreationDate -ge $opened.StartTime) -or
+        ($second -and $_.ParentProcessId -eq $second.Id -and $_.CreationDate -ge $second.StartTime) -or
         $_.ExecutablePath -like "$defaultApp\*"
       }) + @(Get-WebView2 "$localDraft\Ritmelli") |
         Group-Object ProcessId | ForEach-Object { $_.Group[0] }

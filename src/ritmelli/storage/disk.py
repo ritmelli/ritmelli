@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import tempfile
 import time
@@ -23,14 +24,30 @@ class Unreadable:
     reason: str
 
 
-def read(path: Path, /) -> Json | Unreadable | None:
+type Content = bytes | Unreadable | None
+
+
+def contents(path: Path, /) -> Content:
     try:
-        data: Json = json.loads(path.read_text(encoding="utf-8"))
+        return path.read_bytes()
     except FileNotFoundError:
         return None
-    except (OSError, ValueError) as error:
+    except OSError as error:
+        return Unreadable(str(error))
+
+
+def parsed(content: Content, /) -> Json | Unreadable | None:
+    if not isinstance(content, bytes):
+        return content
+    try:
+        data: Json = json.loads(content.decode().replace("\r\n", "\n"))
+    except ValueError as error:
         return Unreadable(str(error))
     return Unreadable("its JSON is null") if data is None else data
+
+
+def read(path: Path, /) -> Json | Unreadable | None:
+    return parsed(contents(path))
 
 
 def versioned(
@@ -60,7 +77,7 @@ def encoded(data: Json, /) -> bytes:
 
 
 def write_bytes(path: Path, data: bytes, /) -> None:
-    rewrite(path, lambda: data)
+    rewrite(path, lambda: data, math.inf)
 
 
 def _fill(file: int | str, data: bytes, /) -> None:
@@ -70,10 +87,18 @@ def _fill(file: int | str, data: bytes, /) -> None:
         os.fsync(opened.fileno())
 
 
-def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
+def rewrite(
+    path: Path,
+    made: Callable[[], bytes],
+    wait: float,
+    before: Callable[[], object] = lambda: None,
+    /,
+) -> None:
     """made gives the bytes to write, from the file at path when they depend on it. It
     runs again right before each swap. While it gives other bytes, they are written
-    first. The time of both counts in the wait for a swap that is refused."""
+    first. The tries end at TRIES, or once wait seconds passed since the first write. No
+    rewrite starts after that, and a file that is ready still gets a last swap. Each try
+    of the swap calls before first, and a PermissionError there refuses the try too."""
     path.parent.mkdir(parents=True, exist_ok=True)
     data: bytes | None = made()
     handle, temporary = tempfile.mkstemp(
@@ -81,26 +106,23 @@ def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
     )
     try:
         _fill(handle, data)
-        spent, refused = 0.0, None
+        end, refused = time.perf_counter() + wait, None
         for tried in count(1):
-            began = time.perf_counter()
             latest = made()
-            spent += time.perf_counter() - began
-            last = tried * STEP + spent >= TRIES * STEP
+            last = tried == TRIES or time.perf_counter() + STEP >= end
             if latest == data:
                 try:
+                    before()
                     os.replace(temporary, path)
                     return
                 except PermissionError as error:
                     refused = error
             elif not last:
-                began = time.perf_counter()
                 try:
                     _fill(temporary, latest)
                     data, refused = latest, None
                 except PermissionError as error:
                     data, refused = None, error
-                spent += time.perf_counter() - began
             if last:
                 raise refused or TimeoutError(f"{path.name} keeps changing")
             time.sleep(STEP)

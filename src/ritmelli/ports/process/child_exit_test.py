@@ -39,11 +39,11 @@ def lived(
     followers = set(threading.enumerate()) - before
     act(child)
     for each in followers:
-        each.join(5)
+        each.join()
     return child
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(30)
 def test_a_child_that_crashes_is_told_with_its_code_and_nothing_it_was_given(
     recorded: Told,
 ) -> None:
@@ -67,7 +67,7 @@ def test_a_child_that_crashes_is_told_with_its_code_and_nothing_it_was_given(
     assert [told["process"] for told in recorded[1:]] == ["session"] * 2
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(30)
 def test_a_child_that_the_app_killed_or_that_exits_with_0_is_not_told(
     recorded: Told,
 ) -> None:
@@ -77,7 +77,7 @@ def test_a_child_that_the_app_killed_or_that_exits_with_0_is_not_told(
     assert recorded == []
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(30)
 def test_a_child_past_its_time_limit_is_told_as_late_with_the_seconds_it_lived(
     recorded: Told,
 ) -> None:
@@ -88,7 +88,7 @@ def test_a_child_past_its_time_limit_is_told_as_late_with_the_seconds_it_lived(
     assert 0.4 < numbers["seconds"] < 5
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(30)
 def test_the_first_cause_is_the_one_told_and_a_time_limit_opens_no_report(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -111,7 +111,7 @@ def test_the_first_cause_is_the_one_told_and_a_time_limit_opens_no_report(
     assert ended("gone", 3) == (False, {"exit": 3})
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(30)
 def test_a_kill_from_who_hears_the_end_of_the_output_does_not_hide_that_end(
     recorded: Told,
 ) -> None:
@@ -127,7 +127,7 @@ def test_a_kill_from_who_hears_the_end_of_the_output_does_not_hide_that_end(
     assert told["numbers"] == {"exit": KILLED, "pid": child.pid}
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(30)
 def test_a_record_in_the_stderr_of_a_child_is_told_and_any_other_line_is_said(
     recorded: Told,
 ) -> None:

@@ -56,7 +56,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - destino = destination (the Sentry project that takes the reports of a build: one for the test builds, one for the published ones)
 - diário = journal (diagnostics.jsonl, in the logs of the data folder: a line of JSON per journal record of the app, from one run to the next; the journal of transitions is another one)
 - disco = record (one item of the shelf, with its audio file in the data folder)
-- disjuntor = breaker (the count that turns the fast stream off in a child: two failures in a row, or one that says "not a bot")
+- disjuntor = breaker (the count that turns the fast stream off in a child: two failures in a row, or a "not a bot" that could not be saved; a saved one puts it last in every child instead)
 - doca = dock (the glass pill fixed at the bottom of the desk, with play, skip, the next track and the queue; its height never changes)
 - dono do estado = keeper (the one thread that changes the state)
 - eco do corte = cut echo (the last beat of the outgoing track, without bass, six times, from the last hit on)
@@ -199,6 +199,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - seca = dry-out
 - seguir o volume = loudness match (the gain that brings the loudness of a converted batch to that of the one who speaks, with a ceiling of -1 dBFS)
 - sem barra = chromeless (the app window with no Windows title bar: the page reaches the top edge and draws the window controls; the window keeps the borders, the shadow and the snap of Windows)
+- sem fim = endless (a source with no known end: a live stream, a web radio, or a link that tells neither its duration nor its size; the app records one only for a person who asked to save it)
 - semente = seed (the slices an app in --mock starts with: the `[seed.<subject>]` of a proof script, passed as `--seed`; in the queue state, also the number its shuffle draws from, with no effect)
 - sessão = session (the time in which people in a call control the music of one PC, after its person accepts)
 - sobreposição = overlap (the time both tracks sound, inside the splice)

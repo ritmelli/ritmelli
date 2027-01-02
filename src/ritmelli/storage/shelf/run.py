@@ -150,9 +150,10 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     files, cited = _files(shelf.records), _names(old)
     saves = Saves[object](here / NAME, None)
     undeletable = shelf.blocked or note
-    memory[:] = [Opened(here, saves, shelf, files, cited, undeletable, {}, {})]
+    began = dict.fromkeys(deletions.named(here))
+    memory[:] = [Opened(here, saves, shelf, files, cited, undeletable, {}, began)]
     saves.kept = tuple(records), {**files}, left()
-    for audio, date in deletions.left(here):
+    for audio, date in deletions.left(began):
         _try_delete(memory[0], audio, date)
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
@@ -168,7 +169,10 @@ def left(but: float | None = None, /) -> tuple[DownloadAsked, ...]:
     """The downloads that the last runs did not end. While the shelf file does not open
     there are none, since no record could be saved."""
     rows = [row for row in _opened().shelf.downloads if row["starts"] != but]
-    return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
+    return tuple(
+        DownloadAsked(str(row["ref"]), str(row["label"]), row.get("save") is True)
+        for row in rows
+    )
 
 
 def count_start(shown: tuple[Record, ...], /) -> None:
@@ -207,10 +211,14 @@ def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:
 
 def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
     """The download takes the file of its song that is there. A ref that is a link does
-    not say which file that is, so each one stays."""
+    not say which file that is, so each one stays. A folder that cannot be listed shows
+    none: then only a file that this run knew, or the one of the song in a usual format,
+    stays."""
     for each in asked:
-        for audio in deletions.named(now.here):
-            if "://" in each.ref or each.ref == f"youtube:{audio.stem}":
+        song = each.ref.removeprefix("youtube:")
+        usual = {_audio(now.here, f"{song}.{end}") for end in ("webm", "m4a")}
+        for audio in {*usual, *now.dates, *deletions.named(now.here)}:
+            if audio and ("://" in each.ref or audio.stem == song):
                 deletions.cancel(audio)
 
 

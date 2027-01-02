@@ -165,7 +165,6 @@ def channel_of(video: str) -> str | None:
     return details.get("author")
 
 
-def forget() -> None:
+def forget_music() -> None:
     global kept_music
-    kept_ydls.clear()
     kept_music = None
