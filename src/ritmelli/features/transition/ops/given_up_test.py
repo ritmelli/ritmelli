@@ -13,16 +13,30 @@ from ritmelli.kernel import State
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import Hit, Resolve, Resolved, Similar
 
+Mix = tuple[tuple[str, str | None], ...]
+
 ON_AIR = Track("youtube:abcdefghijk", "Opening night", 120.0, "Singer")
+ONE_WITH_NO_CHANNEL: Mix = (
+    ("Band - Amber", None),
+    ("Band - Birch", "Band"),
+    ("Singer - Cedar", "Singer"),
+    ("Band - Dahlia", "Band"),
+    ("Singer - Elder", "Singer"),
+    ("Band - Fern", "Band"),
+)
+TWO_WITH_NO_CHANNEL: Mix = (
+    ("Amber road", None),
+    ("Birch road", None),
+    ("Singer - Cedar", "Singer"),
+)
 
 
-def _row(at: int, channel: str | None) -> Similar:
-    title = f"Road number {at}" if channel is None else f"{channel} - Road {at}"
-    return Similar(Hit(f"youtube:road{at:07}", title, 210.0, channel, None), None)
-
-
-def _lookups(mix: tuple[str | None, ...], reason: str) -> list[str]:
-    rows = tuple(_row(at, channel) for at, channel in enumerate(mix))
+def _lookups(mix: Mix, reason: str) -> list[str]:
+    hits = (
+        Hit(f"youtube:song{at:07}", title, 210.0, channel, None)
+        for at, (title, channel) in enumerate(mix)
+    )
+    rows = tuple(Similar(each, None) for each in hits)
     due = State().put(PlaybackState(ON_AIR, "playing")).put(AutoplayState(found=rows))
     asked = order_by_tempo(due.put(TransitionState(stage="due"))).state
     left, log = find_next(asked), list[str]()
@@ -30,12 +44,12 @@ def _lookups(mix: tuple[str | None, ...], reason: str) -> list[str]:
         match left.effects:
             case (Resolve(ref) as lookup,):
                 log.append(ref[-1])
-                stream = Resolved(lookup, "https://a.example/road", channel="Singer")
+                stream = Resolved(lookup, "https://a.example/song", channel="Singer")
                 left = resolved(left.state, stream)
             case (PrepareTransition() as plan,):
                 left = transition_failed(left.state, TransitionFailed(plan, reason))
-            case (Wait(seconds) as wait,):
-                log.append(f"{seconds:g} s")
+            case (Wait(20.0) as wait,):
+                log.append("|")
                 left = waited(left.state, Waited(wait, ""))
             case _:
                 raise AssertionError(left.effects)
@@ -45,21 +59,13 @@ def _lookups(mix: tuple[str | None, ...], reason: str) -> list[str]:
 @pytest.mark.parametrize(
     ("mix", "reason", "lookups"),
     [
-        (
-            (None, "Band", "Singer", "Band", "Singer", "Band"),
-            "short_start",
-            ["0", "1", "20 s", "1", "20 s", "1", "20 s"],
-        ),
-        ((None, "Band", "Singer"), "no_end", ["0", "1"]),
-        (
-            (None, None, "Singer"),
-            "short_start",
-            ["0", "1", "20 s", "0", "20 s", "0", "20 s"],
-        ),
-        ((None, None, "Band"), "no_end", ["0", "1", "20 s", "2"]),
+        (ONE_WITH_NO_CHANNEL, "short_start", "0 1 | 1 | 1 |"),
+        (ONE_WITH_NO_CHANNEL, "no_end", "0 1"),
+        (TWO_WITH_NO_CHANNEL, "short_start", "0 1 | 0 | 0 |"),
+        (TWO_WITH_NO_CHANNEL, "no_end", "0 1 | 0"),
     ],
 )
-def test_a_song_that_failed_comes_back_only_after_a_wait(
-    mix: tuple[str | None, ...], reason: str, lookups: list[str]
+def test_a_song_that_failed_comes_back_only_after_the_wait_of_20_s(
+    mix: Mix, reason: str, lookups: str
 ) -> None:
-    assert _lookups(mix, reason) == lookups
+    assert _lookups(mix, reason) == lookups.split()
