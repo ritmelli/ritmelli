@@ -176,12 +176,14 @@ def _command(ports: dict[str, str], name: str, about: dict[str, Any]) -> Iterato
 def _every_command(start: Start) -> list[str]:
     lines: list[str] = []
     try:
-        with _running(start, [], lines, "every command") as (_, ports):
+        with _running(start, [], lines, "every command") as (app, ports):
             door = _connection(ports["pc"])
             door.request("GET", "/api/contract")
             commands = json.loads(door.getresponse().read())["commands"]
             for name, about in commands.items():
                 lines += map(_shown, _command(ports, name, about))
+            if wrong := _stopped(app):
+                raise RuntimeError(wrong)
     except Exception as error:
         lines.append(_shown(f"FAIL every command: {error}"))
     return lines

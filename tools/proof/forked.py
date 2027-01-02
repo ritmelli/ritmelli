@@ -49,7 +49,10 @@ class Forked:
         self.stdin, self.stdout, self.stderr = ours
         ends = [Connection(end) for end in (stdin, stdout, stderr)]
         popen: Any = import_module("multiprocessing.popen_forkserver").Popen
-        self._app = popen(Process(target=_run, args=(ends, args)))
+        try:
+            self._app = popen(Process(target=_run, args=(ends, args)))
+        except EOFError:
+            raise EOFError("the app exited before it printed its ports") from None
 
     def wait(self, timeout: float | None = None) -> int:
         code = self._app.wait(timeout)

@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 from prove_restart_test import FAKE, PASSED, RESTART
+from prove_test import TOOL
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="a fork of Linux")
 
-TOOL = Path(__file__).with_name("prove.py")
 APP = """
 import sys
 from ritmelli.transports import mock
@@ -48,7 +48,6 @@ def main(args):
 """
 LATE = "import os\n\nIMPORTED_BY = os.getpid()\n"
 DIES = "os.kill(os.getpid(), 9)"
-EARLY = f"if sys.argv[1:]: {DIES}\nARGS ="
 LEAVES = """class Left:
     def __del__(self):
         raise RuntimeError
@@ -104,37 +103,32 @@ def test_each_script_and_restart_is_a_fresh_fork_of_one_thread_that_did_every_im
 
 
 @pytest.mark.timeout(10)
-@pytest.mark.parametrize(
-    ("place", "ending", "after"),
-    [
-        ("ARGS =", EARLY, [f"play.proof.toml: {NO_PORTS}"]),
-        ("sys.exit(0)", DIES, ["play.proof.toml step 2: the app exited with -9"]),
-        (
-            "sys.exit(0)",
-            LEAVES,
-            [
-                f"every command: {LOGGED}",
-                "play.proof.toml step 2: the app exited with 1",
-                *[f"play.proof.toml: {LOGGED}"] * 2,
-            ],
-        ),
-    ],
-)
+@pytest.mark.parametrize(("ending", "code", "left"), [(DIES, -9, 0), (LEAVES, 1, 1)])
 def test_an_app_that_dies_or_leaves_an_error_fails_as_an_app_opened_alone(
-    place: str, ending: str, after: list[str], tmp_path: Path
+    ending: str, code: int, left: int, tmp_path: Path
 ) -> None:
-    fake = FAKE.replace(place, ending)
-    code, lines, _ = proved(tmp_path, faking(fake), "play")
-    failed = [each for each in lines if each.startswith("FAIL")]
-    assert (code, failed) == (1, [f"FAIL {line}" for line in after])
+    fake = faking(FAKE.replace("sys.exit(0)", ending))
+    exited, lines, _ = proved(tmp_path, fake, "play")
+    assert (exited, [each for each in lines if each.startswith("FAIL")]) == (
+        1,
+        [
+            f"FAIL every command: the app exited with {code}",
+            *[f"FAIL every command: {LOGGED}"] * left,
+            f"FAIL play.proof.toml step 2: the app exited with {code}",
+            *[f"FAIL play.proof.toml: {LOGGED}"] * 2 * left,
+        ],
+    )
 
 
 @pytest.mark.timeout(10)
-def test_an_import_that_raises_gives_every_script_the_lines_of_an_app_opened_alone(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("mock", "told"),
+    [("raise RuntimeError", [NO_PORTS, LOGGED]), (f"import os\n{DIES}", [NO_PORTS])],
+)
+def test_an_import_that_raises_or_dies_gives_every_script_the_lines_of_an_app_alone(
+    mock: str, told: list[str], tmp_path: Path
 ) -> None:
-    code, lines, _ = proved(tmp_path, "raise RuntimeError('broken')", "a", "b")
-    told = (NO_PORTS, LOGGED)
+    code, lines, _ = proved(tmp_path, mock, "a", "b")
     names = ("a.proof.toml", "b.proof.toml", "every command")
     assert (code, lines) == (1, [f"FAIL {n}: {line}" for n in names for line in told])
 
@@ -146,6 +140,7 @@ def test_an_app_that_does_not_end_in_time_is_killed_and_no_process_stays(
     fake = FAKE.replace("read()\n", "read()\nthreading.Event().wait(30)\n")
     _, lines, apps = proved(tmp_path, faking(fake), "play", tool=("-c", SHORT))
     assert lines == [
+        "FAIL every command: the app did not exit in 0.5 s",
         "FAIL play.proof.toml step 2: the app did not exit in 0.5 s",
         'FAIL play.proof.toml step 3: fake.sent [] does not match ["play"]',
         f"{PASSED} 1",

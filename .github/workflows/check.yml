@@ -40,6 +40,7 @@ jobs:
         if: ${{ !cancelled() }}
       - name: Proof
         if: ${{ !cancelled() }}
+        timeout-minutes: 5
         run: uv run python tools/proof/prove.py
       - name: Mutation of the files only Linux runs
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
