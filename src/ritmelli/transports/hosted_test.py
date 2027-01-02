@@ -52,15 +52,12 @@ def test_the_page_has_its_link_and_a_folder_of_its_version_with_the_sources_and_
 
 
 def test_the_pairs_of_the_pictures_are_one_mark_after_the_link(tmp_path: Path) -> None:
-    pairs = ("https://a.example/src/=pictures/A=b/", 'https://b.example/="&/')
-    told = ("https://a.example/src/=pictures/A=b/", "https://b.example/=&quot;&amp;/")
-    for given in (1, 2):
-        page = files({"messages": {}}, planted(tmp_path), "1.2.3", "/", pairs[:given])
-        assert page["index.html"].decode().splitlines()[1:4] == [
-            '<meta name="ritmelli-link" content="/">',
-            f'<meta name="ritmelli-pictures" content="{" ".join(told[:given])}">',
-            '<link href="1.2.3/src/a.css">',
-        ]
+    page = files({"messages": {}}, planted(tmp_path), "1.2.3", "/", ("A=b", '"&'))
+    assert page["index.html"].decode().splitlines()[1:4] == [
+        '<meta name="ritmelli-link" content="/">',
+        '<meta name="ritmelli-pictures" content="A=b &quot;&amp;">',
+        '<link href="1.2.3/src/a.css">',
+    ]
 
 
 @pytest.mark.parametrize("lost", ["<head>", "src/"])

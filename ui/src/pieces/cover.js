@@ -109,8 +109,7 @@ export function picture(place, track, small) {
   place.dataset.drawn = drawing;
   place.replaceChildren(cover(track, small));
   const img = place.querySelector("img");
-  const id = YOUTUBE_PICTURE.exec(track.thumb ?? "")?.[1];
-  if (img && id && !small) whole(img, id);
+  if (img && !small) whole(img, track.thumb ?? "");
 }
 
 /**
@@ -172,9 +171,11 @@ function shown(img, found) {
  * A big cover, the hero's, where the small picture YouTube gives a track blurs: it takes the biggest picture YouTube
  * has, loaded once a video, with CORS so its bands can be measured and cut.
  * @param {HTMLImageElement} img
- * @param {string} id
+ * @param {string} thumb
  */
-function whole(img, id) {
+function whole(img, thumb) {
+  const id = YOUTUBE_PICTURE.exec(thumb)?.[1];
+  if (!id) return;
   const known = pictures.get(id);
   if (known instanceof Set) {
     known.add(img);

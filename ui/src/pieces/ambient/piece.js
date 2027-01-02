@@ -4,8 +4,8 @@
  * stream sends the newest state only, so a new play of the track on the deck can reach the page as a state equal to the
  * one before but for its rev. So its host coming back brings it back at the next play at the latest, and a cover that
  * loaded never loads again. A light cover takes the light ceiling. A cover that loads without CORS cannot be measured:
- * it counts as dark on the pc, where the vignette keeps the text readable, and as light on the phone, where a dark
- * cover stays near full light. On the phone even a midtone cover can wash out the text, so the brightness falls
+ * it counts as light on the phone, where a dark cover stays near full light, and as dark elsewhere. On the pc the
+ * vignette then keeps the text readable. On the phone even a midtone cover can wash out the text, so the brightness falls
  * quickly at first and eases into the light ceiling.
  * A new cover takes the place of the one before, which fades out over it. Around the handover,
  * the colors of the next cover enter from the right on the pc. The phone follows the crossfader.

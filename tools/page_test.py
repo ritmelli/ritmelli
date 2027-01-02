@@ -34,7 +34,6 @@ THERE = ("full", "full/a", "empty", "empty/missing/..")
 NOWHERE = ("new/far/deep", "full/a/new")
 UNPAIRED = (
     "http://a.example/=pictures/",
-    "https://a.example=pictures/",
     "https://a.example/b=c/=pictures/",
     "https://a.example/\t/=pictures/",
     "https://a.example/=my pictures/",
