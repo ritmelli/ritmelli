@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.library.ops.heard_as import heard_as
 from ritmelli.features.playback.ops.find_stream import find_stream
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -15,6 +16,7 @@ def audio_missing(state: State, _event: AudioMissing, /) -> Outcome[NowPlaying]:
         case PlaybackState(track=Track() as track) as deck if streamed := as_stream(
             state, track
         ):
+            state = heard_as(state, track.ref, streamed.ref)
             found = find_stream(streamed.ref, "deck.load", streamed.similar)
             return Outcome(state.put(replace(deck, track=streamed)), reply_on=found)
         case _:

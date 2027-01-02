@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/transition/on_resolve_failed_again_test.py", "rule": "ISC004", "time": "2026-12-30T17:30:27+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/transition/on_deck_changed_passed_test.py", "rule": "packed-module-constants", "time": "2026-12-30T17:31:22+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "5aa143da0b762d3b48042f8076c68b07b358ab1830365e641fe37ea52cf6ba62"
+}

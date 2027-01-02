@@ -9,6 +9,7 @@ import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
 import { seen } from "../seen.js";
+import { guardTaps } from "../taps.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
 import { HAS_MENU } from "./menu.js";
@@ -564,6 +565,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     });
   }
   openMenuOnHold();
+  guardTaps(records, "data-id");
+  guardTaps(records, "data-download");
   mirror.subscribe(draw);
   draw();
   return { unread, files: unreadFiles, records };

@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
+from ritmelli.features.devices.ops.superseded import superseded
 from ritmelli.features.devices.ops.track_open import track_open
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.ops.warned import warned
@@ -62,7 +63,10 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
         mic = devices.chosen_mic
     elif asked.lane != "devices.choose":
         opened = track_open(opened, asked)
-        return Outcome(warned(state.put(opened), event.mic, event.headphones))
+        earlier = superseded(opened, asked)
+        return Outcome(
+            warned(state.put(opened), event.mic, event.headphones, earlier=earlier)
+        )
     chosen = replace(opened, chosen_mic=mic, chosen_headphones=headphones)
     saved = (
         SaveSettings("devices.chosen_mic", mic),

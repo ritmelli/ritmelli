@@ -39,7 +39,7 @@ import { answers, open } from "./transports/local.js";
  * Send only through send(name, args), which never rejects. A refusal comes back as {ok: false, error}, and so does no
  * reply, with the key NO_REPLY of ui/src/send.js: show it with notice(error), from ui/src/notice.js. noticeDone(text)
  * there says a success, such as a rename, with a text from t(key).
- * send counts a command for the last press. One sent from a timer or after a reply goes in ofPress(fn) of
+ * send counts a command for the press that acts now. One sent from a timer or after a reply goes in ofPress(fn) of
  * ui/src/presses.js, to count for the press that asked for it, and one that no press asks for goes in alone(fn).
  * Each text is one table of texts.toml, with en and pt, such as ["deck.next"]. t(key, params) gives it in the language
  * of the browser, with each {name} taken from params.

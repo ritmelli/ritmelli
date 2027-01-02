@@ -17,6 +17,9 @@ its title and artist while it is here. When a lookup gives a song, the similar e
 of it that nobody moved leave if it is on the deck, or if a person chose or moved it in
 the queue. If not, one of them stays, but all can leave once a person took the song out
 or one with its title started.
+A similar track that its source refuses while the app prepares it leaves the queue for
+this session when another similar one is behind it, up to a limit during one track. One
+a person moved, or that previous put back, stays.
 See `automatico.py:76-83` of `v0.7.0`, `automatico.py:114-129` of `v0.7.0`,
 `automatico.py:210-238` of `v0.7.0`, `server.py:588-589` of `v0.7.0` and
 `server.py:2240-2242` of `v0.7.0`.

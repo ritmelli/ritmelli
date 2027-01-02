@@ -23,6 +23,7 @@ from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.transition.ops.find_next import find_next
 from ritmelli.kernel import State
 from ritmelli.sources import effects
 from ritmelli.sources.effects import AlbumTrackFound, FindAlbumTrack, Similar
@@ -112,6 +113,8 @@ def test_previous_and_pins_keep_their_recording_in_either_reply_order() -> None:
     confirmed = replace(upload, kind="song", pinned=True)
     chosen = back.put(QueueState((confirmed, HEAD)))
     past = radio(EMPTY.put(QueueState(played=(clip.ref,))), 2, UPLOAD)
+    coming = (replace(clip, channel="Artist"), replace(HEAD, ref=FOUND.ref))
+    ahead = find_next(back.put(QueueState(coming, played=(upload.ref,)))).state
     for pair in permutations((ANSWER, MATCH)):
         (only,) = reply(ordinary, *pair)[QueueState].items
         assert only.qid == upload.qid and only.pinned and only.ref == ALBUM
@@ -121,6 +124,8 @@ def test_previous_and_pins_keep_their_recording_in_either_reply_order() -> None:
             playing = went_ahead(listed.state.put(QueueState((first, upload))))
             assert playing and not reply(playing.state, *pair)[QueueState].items
         assert not reply(past, *pair)[QueueState].items
+        assert not reply(ahead, *pair)[QueueState].items
+        assert not reply(leave_out_songs(ahead, (HEAD,)), *pair)[QueueState].items
     assert not reply(past, ANSWER, SAME)[QueueState].items
     bare = replace(ANSWER, track=replace(TRACK, artist=None))
     assert not reply(past, MATCH, bare)[QueueState].items

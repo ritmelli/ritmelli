@@ -1,0 +1,16 @@
+[seed]
+playback.status = "playing"
+playback.track = {ref = "mock:three", title = "Three"}
+autoplay.on = false
+library.shelf = [
+    {id = "r1", title = "One", duration = 180.0, youtube_id = "dQw4w9WgXcQ", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00"},
+    {id = "r2", title = "Two", duration = 180.0, youtube_id = "abcdefghijk", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00"},
+]
+queue.items = [{qid = "q1", ref = "youtube:dQw4w9WgXcQ", title = "One"}, {qid = "q2", ref = "youtube:abcdefghijk", title = "Two"}]
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "shelf:r1", title = "One"}}
+state = {"transition.coming" = {beat = false}, "queue.items" = [{qid = "q2", ref = "shelf:r2", title = "Two"}]}
