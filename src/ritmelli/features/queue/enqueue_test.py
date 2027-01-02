@@ -21,6 +21,7 @@ ALBUM = {"album_title": "Album", "album_artist": "Artist"}
 ZERO = Track("mock:zero", "Zero")
 Q1 = Entry("q1", "mock:one", "One")
 S2 = Entry("q2", "mock:two", "Two", similar=True)
+COPY = Entry("q3", "youtube:dQw4w9WgXcQ", "One (video)", similar=True)
 WATCH = "https://www.youtube.com/watch?v=abcdefghijk"
 HTTP = "http://example.com/a.mp3"
 HTTPS = "https://example.com/b.mp3"
@@ -42,19 +43,19 @@ def test_the_example_and_each_bad_target_or_duration_refuse_with_no_change() -> 
     ]
 
 
-def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() -> None:
+def test_a_record_replaces_its_similar_copy_and_any_other_link_goes_as_itself() -> None:
     deck = PlaybackState(ZERO, "playing")
     start = State().put(LibraryState(shelf=(R0, replace(R1, **ALBUM)))).put(deck)
-    queued = start.put(QueueState(items=(Q1, S2), next_qid=5))
-    entry = replace(SHELVED, qid="q5", **ALBUM)
+    queued = start.put(QueueState(items=(Q1, S2, COPY), next_qid=5))
+    entry = replace(SHELVED, qid="q3", **ALBUM)
     assert run(queued, Enqueue(id="r1")) == Outcome(
-        queued.put(QueueState(items=(Q1, entry, S2), next_qid=6)),
+        queued.put(QueueState(items=(Q1, entry, S2), next_qid=5)),
         events=(TempoAsked(),),
-        result=Queued("q5", 2, playing=False),
+        result=Queued("q3", 2, playing=False),
     )
-    waits = QueueState(waiting=Waiting(ZERO, 30.0, 1))
+    waits = QueueState(waiting=Waiting(ZERO, 30.0, 1, COPY))
     silent = start.put(replace(deck, status="loading")).put(waits)
-    assert run(silent, Enqueue(id="r1")).result == Queued("q0", 1, playing=True)
+    assert run(silent, Enqueue(id="r1")).result == Queued("q3", 1, playing=True)
     asked = (
         Enqueue(youtube_id="dQw4w9WgXcQ"),
         Enqueue(url="https://youtube.com/shorts/dQw4w9WgXcQ"),
