@@ -60,6 +60,14 @@ def test_when_the_default_headphones_refuse_the_mic_opens_alone_and_the_deck_say
     assert (plays.effects, w.said(plays.state)) == ((), None)
     turn = devices_failed(opened.state, DevicesFailed(READER, "busy"))
     assert turn.effects == (ALONE,)
+    for headphones, count in ("default", lost), ("", (False, 0)):
+        turned = replace(turn.state[DevicesState], chosen_headphones=headphones)
+        mic_too = devices_failed(State().put(turned), DevicesFailed(ALONE, "busy"))
+        closed = mic_too.state[DevicesState]
+        assert (closed.reader_lost, closed.reader_reopens) == count
+    by_name = DevicesFailed(replace(asked, mic="Mic"), "busy")
+    named = devices_failed(State().put(before), by_name)
+    assert named.effects == (OpenDevices("Mic", None),)
     playing = replace(alone, active_headphones="Phones")
     for not_alone in playing, turn.state[DevicesState]:
         closed_again = replace(not_alone, mics_waiting=())

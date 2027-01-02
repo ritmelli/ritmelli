@@ -7,6 +7,7 @@ from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_device_list_choice_test import DEFAULTS as ASKED
 from ritmelli.features.devices.on_device_list_renamed_test import ONLY_MIC as HEADSET
 from ritmelli.features.devices.on_devices_opened import devices_opened
+from ritmelli.features.devices.on_devices_opened_no_mic_test import RETRY
 from ritmelli.features.devices.on_waited import waited
 from ritmelli.features.devices.on_waited_test import ENDED
 from ritmelli.features.devices.state import DevicesState
@@ -18,12 +19,13 @@ from ritmelli.ports.sound_device.effects import (
     DevicesOpened,
     OpenDevices,
 )
+from ritmelli.storage.effects import SaveSettings
 
 EMPTY = DevicesState(list_read=True)
 MOVED = replace(HEADSET, outputs=("Phones", "Buds"), default_output="Buds")
 CABLE = replace(HEADSET, outputs=("Cable In",), default_output="Cable In")
 UNLISTED = replace(HEADSET, outputs=("Buds",))
-RETRY = replace(ASKED, lane="devices.retry")
+KEPT = SaveSettings("devices.chosen_headphones", "default")
 
 
 def test_default_headphones_the_open_did_not_find_are_tried_again_up_to_the_limit() -> (
@@ -75,3 +77,17 @@ def test_a_choice_of_the_default_that_finds_no_headphones_is_tried_again() -> No
     lost = State().put(devices)
     by_retry = devices_opened(lost, DevicesOpened(RETRY, "Mic", None))
     assert by_retry == Outcome(lost, (ENDED.of,))
+
+
+def test_a_mic_chosen_with_the_headphones_unopened_opens_alone_and_they_are_tried() -> (
+    None
+):
+    alone = replace(EMPTY, active_mic="Mic", **asdict(HEADSET))
+    chose = ChooseDevices("Mic").apply(State().put(alone))
+    asked = OpenDevices("Mic", None, lane="devices.choose_mic")
+    assert chose.reply_on == asked
+    opened = devices_opened(chose.state, DevicesOpened(asked, "Mic", None))
+    assert opened.effects[1:] == (KEPT, replace(ASKED, mic="Mic"))
+    cable = replace(alone, chosen_mic="Cable Out", inputs=("Cable Out",))
+    both = ChooseDevices("default").apply(State().put(cable))
+    assert both.reply_on == replace(ASKED, lane="devices.choose_mic")

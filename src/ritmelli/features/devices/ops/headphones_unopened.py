@@ -3,6 +3,7 @@ from ritmelli.features.devices.ops.track_open import open_on_its_way
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import State
+from ritmelli.ports.sound_device.effects import OpenDevices
 
 
 def headphones_unopened(state: State, /) -> bool:
@@ -11,6 +12,11 @@ def headphones_unopened(state: State, /) -> bool:
     if devices.active_headphones is not None or wanted(state).headphones != DEFAULT:
         return False
     return first_physical(devices.default_output) in devices.outputs
+
+
+def opens_without_headphones(state: State, asked: OpenDevices, /) -> bool:
+    """The microphone was asked alone because the default headphones are unopened."""
+    return asked.headphones is None and headphones_unopened(state)
 
 
 def headphones_due(state: State, /) -> bool:

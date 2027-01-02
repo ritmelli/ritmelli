@@ -1,7 +1,10 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.answer_waiting import answer_waiting
-from ritmelli.features.devices.ops.headphones_unopened import headphones_due
+from ritmelli.features.devices.ops.headphones_unopened import (
+    headphones_due,
+    opens_without_headphones,
+)
 from ritmelli.features.devices.ops.no_mic import no_mic
 from ritmelli.features.devices.ops.superseded import superseded
 from ritmelli.features.devices.ops.track_open import track_open
@@ -48,7 +51,9 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
         devices = failed[DevicesState]
         retry = devices.reader_lost and devices.reader_reopens < READER_REOPENS
         return answer_waiting(failed, finished=not retry)
-    devices = replace(state[DevicesState], reader_lost=False, reader_reopens=0)
+    devices = state[DevicesState]
+    if not opens_without_headphones(state, event.of):
+        devices = replace(devices, reader_lost=False, reader_reopens=0)
     if devices.choosing is not None and event.of.lane == devices.choosing:
         devices = replace(track_open(devices), choosing=None, list_reopens=0)
     closed = unopened(state.put(devices))

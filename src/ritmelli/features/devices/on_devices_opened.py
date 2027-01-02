@@ -3,7 +3,7 @@ from dataclasses import replace
 from ritmelli.features.devices.on_devices_failed import devices_failed
 from ritmelli.features.devices.ops.headphones_unopened import (
     headphones_due,
-    headphones_unopened,
+    opens_without_headphones,
 )
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
@@ -78,7 +78,7 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     if event.mic is None and chose_mic and not no_mic(state):
         return devices_failed(state, DevicesFailed(asked, NO_MICROPHONE))
     opened = replace(devices, active_mic=event.mic, active_headphones=event.headphones)
-    refused = asked.headphones is None and headphones_unopened(state)
+    refused = opens_without_headphones(state, asked)
     counts_on = ("devices.reader_reopen", "devices.retry")
     if event.mic is not None and not refused and asked.lane not in counts_on:
         opened = replace(opened, reader_lost=False, reader_reopens=0)
@@ -111,4 +111,4 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
         chosen = replace(chosen, choosing=None, list_reopens=len(again))
     told = warned(state.put(chosen), event.mic, event.headphones)
     done = _tried_again(told)
-    return replace(done, effects=(*saved, *(again or done.effects)))
+    return replace(done, effects=(*saved, *again, *done.effects))
