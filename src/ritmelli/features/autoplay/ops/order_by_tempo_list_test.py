@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
@@ -20,6 +22,22 @@ def test_a_pasted_live_link_in_the_queue_drops_its_video_from_the_radio_list() -
     )
     start = State().put(QueueState(items=(LIVE, other))).put(AutoplayState(found=found))
     assert order_by_tempo(start).state[AutoplayState].found == (found[1],)
+
+
+def test_the_radio_list_keeps_the_channel_that_its_song_got_in_the_queue() -> None:
+    hits = [
+        Hit(f"youtube:song{at:07}", f"Song {at}", 200.0, listed, None)
+        for at, listed in enumerate((None, "Listed", None))
+    ]
+    items = tuple(
+        Entry(f"s{at}", each.ref, each.title, 200.0, "Streamed", similar=True)
+        for at, each in enumerate(hits[:2])
+    )
+    listing = AutoplayState(found=tuple(Similar(each, "song") for each in hits))
+    start = State().put(QueueState(items=items)).put(listing)
+    found = order_by_tempo(start).state[AutoplayState].found
+    kept = (replace(hits[0], channel="Streamed"), *hits[1:])
+    assert found == tuple(Similar(each, "song") for each in kept)
 
 
 @pytest.mark.parametrize("on_shelf", [False, True])
