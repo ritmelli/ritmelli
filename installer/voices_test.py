@@ -1,11 +1,16 @@
 import hashlib
 import json
+import re
 import runpy
 import sys
+import time
 import urllib.request
 from codecs import BOM_UTF8
+from email.message import Message
+from http.client import IncompleteRead
 from io import BytesIO
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 
 import pytest
 import voices
@@ -95,6 +100,41 @@ def test_a_license_two_voices_share_is_fetched_and_written_once() -> None:
     assert asked == [*served]
 
 
+def test_a_download_that_may_pass_on_its_own_is_tried_three_times_and_a_404_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refused(code: int) -> HTTPError:
+        return HTTPError("", code, "", Message(), None)
+
+    def tried(*answers: Exception | bytes) -> tuple[object, list[object]]:
+        left, seen = [*answers], list[object]()
+
+        def urlopen(url: str, timeout: float) -> BytesIO:
+            seen.append((url, timeout))
+            given = left.pop(0)
+            if isinstance(given, Exception):
+                raise given
+            return BytesIO(given)
+
+        monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+        monkeypatch.setattr(time, "sleep", seen.append)
+        try:
+            return voices.fetched("license"), seen
+        except HTTPError as error:
+            return error.code, seen
+
+    baixa = Path(voices.__file__).with_name("msys2.ps1").read_text("utf-8")
+    [waits] = re.findall(r"^\$WAITS = (\d+), (\d+)$", baixa, re.MULTILINE)
+    [silent] = re.findall(r"^\$ANSWER = (\d+)$", baixa, re.MULTILINE)
+    ask = ("license", int(silent))
+    three = [ask, int(waits[0]), ask, int(waits[1]), ask]
+    assert tried(refused(503), refused(429), FIRST) == (FIRST, three)
+    assert capsys.readouterr().out.count("Trying again in") == 2
+    assert tried(URLError("late"), TimeoutError(), FIRST) == (FIRST, three)
+    assert tried(IncompleteRead(b""), refused(500), refused(500), FIRST) == (500, three)
+    assert tried(refused(404), FIRST) == (404, [ask])
+
+
 def test_a_voice_without_its_license_stops() -> None:
     stop = "voice 2 of the voice manifest has no LICENSE.md"
     with pytest.raises(SystemExit, match=stop):
@@ -111,7 +151,7 @@ def test_run_as_a_script_it_writes_the_list_and_the_license_in_the_folder_given(
     served = {f"{RELEASES}/deep-v1/LICENSE.md": FIRST}
     served[f"{RELEASES}/high-v1/LICENSE.md"] = SECOND
 
-    def urlopen(url: str) -> BytesIO:
+    def urlopen(url: str, timeout: float) -> BytesIO:
         return BytesIO(served[url])
 
     monkeypatch.setattr(voice_manifest, "shipped", lambda: TWO)

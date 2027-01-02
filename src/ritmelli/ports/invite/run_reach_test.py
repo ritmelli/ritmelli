@@ -43,7 +43,7 @@ def test_a_relay_that_hangs_up_leaves_the_rail_free_and_is_no_answer(
 
 def test_the_proxy_of_the_pc_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(urllib.request, "getproxies", lambda at=run.RELAY: {"http": at})
-    monkeypatch.setattr(urllib.request, "proxy_bypass", Mock(return_value=False))
+    monkeypatch.setenv("no_proxy", "*")
     monkeypatch.setattr(run, "RELAY", "http://relay.test")
     sent, event = answer(200, GOOD)
     assert event == InviteFound(sent, place="Turma do sábado / Geral", by="Ana")

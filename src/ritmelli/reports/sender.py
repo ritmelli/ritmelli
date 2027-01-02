@@ -3,6 +3,7 @@ person: the journal counts it, and a report the server may still take waits on d
 
 import math
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 from threading import Event, Lock, Thread
 from time import monotonic, sleep, time
 from typing import NamedTuple, override
@@ -56,12 +57,14 @@ def _resting(given: Json, /) -> Json:
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
     all that wait, right before the post once more about that one, and again on the open
-    connection. A report that may not leave goes from the disk."""
+    connection. A report that may not leave goes from the disk. With no server it only
+    follows the choice, and the rest stays. With no shown text either, a yes draws no
+    code, and only a no takes one back."""
 
     def __init__(
         self,
         spool: Spool,
-        server: Server,
+        server: Server | None,
         installation: Installation,
         shown: str | None,
         may: Callable[[Report], bool],
@@ -80,15 +83,30 @@ class Sender:
         self._try_at = 0.0
 
     def start(self, telemetry: TelemetryState, /) -> None:
-        self._choice = LastChoice(telemetry, int(telemetry.choice != "on"))
+        choice = telemetry.choice
+        ended = choice == "off" if self._shown is None else choice != "on"
+        self._choice = LastChoice(telemetry, int(ended))
         self._settled = self._drawn_for = LastChoice(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
 
     def follow(self, telemetry: TelemetryState, /) -> None:
+        """Never waits for the disk. The thread that sends may be waiting for the
+        network, so another one takes back at once what a no ends. When the system
+        refuses that one, the thread that sends does it once its post is over."""
         if telemetry != self._choice.made:
             ends = telemetry.choice != "on" or agreed(telemetry, self._shown)
             self._choice = LastChoice(telemetry, self._choice.ended + ends)
             self.wake()
+            if telemetry.choice != "on":
+                other = Thread(target=self._take_back_undrawn, name=NAME, daemon=True)
+                with suppress(RuntimeError):
+                    other.start()
+
+    def _take_back_undrawn(self) -> None:
+        """Run late, it finds the code of the next yes, which stays."""
+        with self._drawing:
+            if self._drawn_for.ended < self._choice.ended:
+                self._take_back()
 
     def wake(self) -> None:
         """For a new report or another choice of the person. A wait after a failure
@@ -96,16 +114,22 @@ class Sender:
         self._woken.set()
 
     def stop(self) -> None:
-        """Wait up to the disk retry limit for cleanup, never for the network."""
+        """Wait up to the disk retry limit for cleanup, never for the network. When the
+        system refuses another thread, the cleanup runs on this one."""
         self._stopped = True
         self._woken.set()
         closing = Thread(target=self._close, name=NAME, daemon=True)
-        closing.start()
-        closing.join(disk.TRIES * disk.STEP)
+        try:
+            closing.start()
+        except RuntimeError:
+            self._close()
+        else:
+            closing.join(disk.TRIES * disk.STEP)
 
     def _close(self) -> None:
         with self._drawing:
-            if self._drawn_for != self._choice or self._installation.id is None:
+            undrawn = self._drawn_for != self._choice or self._installation.id is None
+            if undrawn and (self._choice.ended or self._shown is not None):
                 self._take_back()
 
     def _run(self) -> None:
@@ -127,14 +151,14 @@ class Sender:
         self._settle(self._choice)
         if self._stopped:
             return 0.0
-        report = self._oldest()
-        if report is None:
+        oldest = None if self._shown is None else self._oldest()
+        if (server := self._server) is None or oldest is None:
             return math.inf
         wait = self._try_at - monotonic()
         if wait > 0:
             return wait
         sleep(PAUSE)
-        self._send(report)
+        self._send(server, *oldest)
         return 0.0
 
     def _settle(self, choice: LastChoice, /) -> None:
@@ -152,17 +176,21 @@ class Sender:
         self._installation.forget()
         self._spool.clear()
 
-    def _oldest(self) -> Report | None:
-        oldest: Report | None = None
+    def _oldest(self) -> tuple[Report, dict[str, Json]] | None:
+        """The others are read only for who asked and for the code, without what makes
+        them long: the sound runs beside this, and each new report comes here."""
+        oldest: tuple[Report, dict[str, Json]] | None = None
         for data in self._spool.waiting():
+            if oldest is not None:
+                data |= {"steps": [], "noted": [], "opened": None}
             report = Report.read({n: _resting(each) for n, each in data.items()})
             if report is not None and self._may(report):
-                oldest = oldest or report
+                oldest = oldest or (report, data)
             else:
                 self._spool.drop(str(data["id"]))
         return oldest
 
-    def _send(self, report: Report, /) -> None:
+    def _send(self, server: Server, report: Report, data: dict[str, Json], /) -> None:
         now = time()
         envelope = report.envelope(now)
 
@@ -174,14 +202,14 @@ class Sender:
                 raise Withdrawn
             if self._stopped:
                 return
-            status, asked = self._server.post(envelope, may)
+            status, asked = server.post(envelope, may)
         except Withdrawn:
             if self._choice is self._settled:
                 self._spool.drop(report.id)
             return
         wait = min(asked, LONGEST_ASKED)
         if status is not None and status // 100 == 2:
-            self._spool.sent(report.id, now)
+            self._keep_copy(data, now)
             self._failures = 0
         else:
             http = {} if status is None else {"http": status}
@@ -193,6 +221,13 @@ class Sender:
             elif status != 429 or not asked:
                 wait = max(wait, self._after_a_failure())
         self._try_at = monotonic() + wait
+
+    def _keep_copy(self, data: dict[str, Json], at: float, /) -> None:
+        """A no during the post has taken the report from the queue, and the copy of
+        what left comes from there. It goes back as it waited, so it fits again."""
+        if self._choice is not self._settled:
+            self._spool.put(data)
+        self._spool.sent(str(data["id"]), at)
 
     def _after_a_failure(self) -> float:
         wait = RETRIES[min(self._failures, len(RETRIES) - 1)]

@@ -7,6 +7,7 @@ from ritmelli.audio.messages import ByApp
 from ritmelli.kernel import Effect, Event
 
 NO_FILTER = -1
+PREPARED = "prepared"
 
 
 @dataclass(frozen=True)
@@ -22,9 +23,11 @@ class LoadDeck(Effect):
     `lufs` is the loudness already measured for the track, or None. Each load brings
     its own. `tag` belongs to whoever asks, the ref the loudness and the stream
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
-    them by it. `keep_waveform` also keeps the columns when a recommendation
+    them by it. `keep_waveform` also keeps the columns when a temporary download
     arrives as a complete file. With `paused`, the deck plays nothing until a
-    ResumeDeck. Only cuts before `retry_before` defer the handover for a retry."""
+    ResumeDeck. Only cuts before `retry_before` defer the handover for a retry. With
+    PREPARED as `stream`, the track of the last PrepareTransition plays with no plan,
+    from what the sound holds of it on. DeckFailed says that it holds nothing."""
 
     stream: str
     start: float
@@ -252,12 +255,12 @@ class MicRateChanged(Event, feature="voice"):
 
 @dataclass(frozen=True)
 class FilterReaderLost(Event, feature="devices"):
-    """No filter reads the ring any more."""
+    """The sound sees no filter read the ring, or a new open of the devices began."""
 
 
 @dataclass(frozen=True)
 class FilterReaderBack(Event, feature="devices"):
-    """A filter reads the ring again."""
+    """The sound sees a filter read the ring, or the devices opened while one did."""
 
 
 @dataclass(frozen=True)
@@ -272,7 +275,7 @@ class AwaitWaveform(Effect):
 @dataclass(frozen=True)
 class DrawWaveform(Effect):
     """The waveform worker decodes the file unless `kept` names a cached waveform.
-    For a recommendation it can complete the cached columns from the finished
+    For a temporary download it can complete the cached columns from the finished
     file on the deck. `wait` is how many seconds from now the command that asks waits.
     With `find`, the effect that found the file, the wait is the one its AwaitWaveform
     started. A file whose turn comes later than that is not opened."""

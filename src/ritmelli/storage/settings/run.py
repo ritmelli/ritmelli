@@ -1,7 +1,8 @@
-from collections.abc import Mapping, Sequence
+import os
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
-from functools import partial
+from functools import cache
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
 
@@ -26,6 +27,7 @@ class Opened(NamedTuple):
     first: dict[str, object]
     values: dict[str, Json]
     unknown: dict[str, Json]
+    known: disk.Content
     blocked: str | None
 
 
@@ -60,8 +62,10 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
-def _read(path: Path, /) -> tuple[dict[str, Json], dict[str, Json], str | None]:
-    data = disk.read(path)
+def _read(
+    content: disk.Content, /
+) -> tuple[dict[str, Json], dict[str, Json], str | None]:
+    data = disk.parsed(content)
     if not isinstance(data, disk.Unreadable | None):
         data = disk.versioned(data, VERSION, {"values": dict})
     match data:
@@ -71,6 +75,26 @@ def _read(path: Path, /) -> tuple[dict[str, Json], dict[str, Json], str | None]:
             return values, others, None
         case _:
             return {}, {}, None
+
+
+def _link(
+    path: Path, content: disk.Content, contents: Callable[[Path], disk.Content], /
+) -> list[tuple[Path, bytes]]:
+    """Gives the file at path one more name, unless a copy is that file already or has
+    its content. A link needs neither a read nor room on the disk. On a disk with no
+    links, this gives the copy that is left to write."""
+    n = 1
+    while (beside := path.with_name(f"{path.stem}.unopened-{n}{path.suffix}")).exists():
+        if beside.samefile(path):
+            return []
+        if isinstance(content, bytes) and contents(beside) == content:
+            return []
+        n += 1
+    try:
+        os.link(path, beside)
+    except OSError:
+        return [(beside, content)] if isinstance(content, bytes) else []
+    return []
 
 
 def opened(
@@ -98,7 +122,8 @@ def opened(
         )
         old_pedal = {}
     path = folder / LIBRARY / NAME
-    values, unknown, blocked = _read(path)
+    known = disk.contents(path)
+    values, unknown, blocked = _read(known)
     if blocked is not None:
         notes.append(
             f"{LIBRARY}/{NAME} is blocked ({blocked}):"
@@ -115,8 +140,8 @@ def opened(
             notes.append(f"setting {error} {LEFT_OUT}")
     first = {name: getattr(State()[kind], at) for name, (kind, at) in fields.items()}
     first |= _taken(fields, old)
-    saves = Saves(path, first | _taken(fields, values))
-    memory[:] = [Opened(saves, fields, first, values, unknown, blocked)]
+    saves = Saves(path, first | _taken(fields, values), disk.TRIES * disk.STEP)
+    memory[:] = [Opened(saves, fields, first, values, unknown, known, blocked)]
     return state, tuple(notes)
 
 
@@ -133,17 +158,12 @@ def _taken(fields: Fields, values: Mapping[str, Json], /) -> dict[str, object]:
     return taken
 
 
-def _merged(now: Opened, /) -> bytes:
-    values = {**_read(now.saves.path)[0], **now.values}
-    data: Json = {"version": VERSION, "values": values, **now.unknown}
-    return disk.encoded(data)
-
-
 @runs(SaveSettings, rail="storage")
 def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     """A setting that another program added to the file since the app opened it stays
     there. The next start gets it, and not what this run uses, until the app saves its
-    own."""
+    own. A file that the run neither opened nor wrote last gets a copy beside it when a
+    save goes over it, and no save deletes a copy."""
     if not memory:
         raise RuntimeError(
             "storage is not opened: SaveSettings came before storage.settings.run.opened"
@@ -161,8 +181,35 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    found, _, unread = _read(now.saves.path)
-    if unread is None:
-        now.saves.kept = now.first | _taken(now.fields, found)
-    gets = now.saves.kept | _taken(now.fields, now.values)
-    now.saves.write(partial(_merged, now), gets, emit)
+    chosen = _taken(now.fields, now.values)
+    written: dict[str, Json] = {}
+    seen = ""
+    path, content, data = now.saves.path, now.known, b""
+    left: list[tuple[Path, bytes]] = []
+    read_once = cache(disk.contents)
+
+    def merged() -> bytes:
+        nonlocal content, data, seen, written
+        content = disk.contents(path)
+        found, _, unread = _read(content)
+        if unread is None and (text := repr(found)) != seen:
+            seen, now.saves.kept = text, now.first | _taken(now.fields, found)
+        written = {**found, **now.values}
+        data = disk.encoded({"version": VERSION, "values": written, **now.unknown})
+        return data
+
+    def keep() -> None:
+        """While another program holds the file, its swap with itself is refused, so a
+        save that waits for it makes no copy."""
+        left.clear()
+        if content != now.known:
+            with suppress(FileNotFoundError):
+                os.replace(path, path)
+                left.extend(_link(path, content, read_once))
+
+    now.saves.write(merged, lambda: now.saves.kept | chosen, emit, keep)
+    now.saves.kept = now.first | _taken(now.fields, written)
+    memory[0] = now._replace(known=data)
+    for copy in left:
+        with suppress(OSError):
+            disk.write_bytes(*copy)

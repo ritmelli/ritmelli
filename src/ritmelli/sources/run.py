@@ -13,10 +13,12 @@ from typing import Any, LiteralString
 from ritmelli import diagnostics
 from ritmelli.features.autoplay.ops.ask_album_tracks import wanted_lookups
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.stream_failed import saving
+from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import TransitionState
-from ritmelli.kernel import Constant, Emit, Event, runs
+from ritmelli.kernel import Constant, Emit, Event, State, runs
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.sources import children, standby
 from ritmelli.sources.children import SourceFailed, SourceLate, SourceQuit
@@ -30,6 +32,7 @@ from ritmelli.sources.effects import (
     Downloaded,
     DownloadFailed,
     DownloadProgressed,
+    DownloadSkipped,
     FindAlbumTrack,
     FindChannel,
     FindSimilar,
@@ -99,9 +102,20 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
         standby.prepare(effect, lambda: effect in upcoming(owner.snapshot().state))
 
 
-def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> None:
+def _on_deck(effect: Resolve, state: State) -> bool:
+    track = state[PlaybackState].track
+    if track is None or ref_by_video(track.ref, track.video) != effect.ref:
+        return False
+    if effect.similar:
+        return True
+    waits = any(each is effect for each in state[PlaybackState].backup)
+    return waits and (effect.ref in standby.kept or not saving(state, track.ref))
+
+
+def _wanted(effect: Resolve, emit: Emit) -> None:
     owner = getattr(emit, "__self__", None)
-    if not effect.similar or not isinstance(owner, Keeper):
+    chosen = not effect.similar and effect.stream_error is None
+    if chosen or not isinstance(owner, Keeper):
         return
     state = owner.snapshot().state
     if effect.lane == "transition.next":
@@ -109,17 +123,16 @@ def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> No
         finding = state[TransitionState].stage == "finding"
         if finding and items and items[0].ref == effect.ref:
             return
-    else:
-        track = state[PlaybackState].track
-        if track is not None and track.ref == effect.ref:
-            return
-    raise children.NotRequested(why)
+    elif _on_deck(effect, state):
+        return
+    raise children.NotRequested(effect.stream_error or "no longer requested")
 
 
 def _retrying(effect: Resolve, emit: Emit) -> bool:
     owner = getattr(emit, "__self__", None)
     return (
-        effect.lane == "deck.load"
+        effect.similar
+        and effect.lane == "deck.load"
         and isinstance(owner, Keeper)
         and owner.snapshot().state[QueueState].retrying == effect.ref
     )
@@ -151,7 +164,8 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         name, target = children.split(effect.ref)
         ask = partial(_stream, effect, name, target, refused)
         prepared = None
-        if effect.similar and effect.attempt == 1 and name == "youtube":
+        recommended = effect.similar and effect.attempt == 1
+        if name == "youtube" and (recommended or effect.stream_error is not None):
             _wanted(effect, emit)
             stream = None
             if effect.lane == "deck.load":
@@ -161,7 +175,7 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
                 effect, target, wanted, stream, retrying=_retrying(effect, emit)
             )
             if prepared is None and effect.stream_error is not None:
-                wanted(effect.stream_error)
+                wanted()
                 raise NoStandby(effect.stream_error)
             if effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT
@@ -356,12 +370,15 @@ def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
     folder = str(downloads)
 
     def found(answer: Mapping[str, Any]) -> Event:
+        if "endless" in answer:
+            return DownloadSkipped(effect)
         now = datetime.now(UTC).astimezone().replace(tzinfo=None)
         added = now.isoformat(timespec="seconds")
         return Downloaded(effect, answer["file"], children.hit(answer["hit"]), added)
 
     def request(target: str) -> Mapping[str, Any]:
-        return {"op": "download", "target": target, "folder": folder}
+        sent = {"op": "download", "target": target, "folder": folder}
+        return sent | {"endless": effect.endless}
 
     def progress(part: float) -> None:
         emit(DownloadProgressed(effect.job, part))

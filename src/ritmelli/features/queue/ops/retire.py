@@ -20,8 +20,15 @@ def played_with(played: tuple[str, ...], video: str, /) -> tuple[str, ...]:
     return played
 
 
+def within_limits(queue: QueueState, /) -> QueueState:
+    history, played = queue.history[-int(HISTORY) :], queue.played
+    if played[-2:-1] == played[-1:]:
+        played = played[:-1]
+    return replace(queue, history=history, played=played[-int(PLAYED) :])
+
+
 def retire(state: State, /) -> tuple[State, tuple[ReadPosition, ...]]:
-    queue, track = state[QueueState], state[PlaybackState].track
+    queue, track = within_limits(state[QueueState]), state[PlaybackState].track
     if track is None or deleted(state, track.ref):
         return state, ()
     history = (*queue.history, track)[-int(HISTORY) :]

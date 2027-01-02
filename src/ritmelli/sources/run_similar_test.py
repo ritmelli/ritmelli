@@ -64,7 +64,7 @@ def test_both_failures_give_one_reply(
     events: list[Event] = []
     run.resolve(DECK, events.append)
     report = capsys.readouterr().err
-    assert report.startswith("autoplay: SourceFailed preparing abcdefghijk")
+    assert report.startswith("standby: SourceFailed preparing abcdefghijk")
     assert events == [ResolveFailed(DECK, "403")]
     assert len(files) == len(asked) == 1
 
