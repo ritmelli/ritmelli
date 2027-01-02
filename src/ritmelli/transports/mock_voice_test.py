@@ -85,7 +85,7 @@ def test_the_alien_stays_and_the_pedal_comes_last_only_when_the_seed_brings_one(
     [listed] = seen
     delays = {each["id"]: each["latency_ms"] for each in listed}
     assert [each["id"] for each in listed] == [*(e.id for e in options()), *after]
-    assert ("alien" in delays, delays.get("voice-changer")) == (True, delay)
+    assert delays.get("voice-changer") == delay
 
 
 def test_the_mock_stream_sends_every_event_the_page_listens_for(

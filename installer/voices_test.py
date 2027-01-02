@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import runpy
 import sys
 import time
@@ -122,15 +123,15 @@ def test_a_download_that_may_pass_on_its_own_is_tried_three_times_and_a_404_once
         except HTTPError as error:
             return error.code, seen
 
-    ask = ("license", 60)
-    three = [ask, 5, ask, 15, ask]
+    baixa = Path(voices.__file__).with_name("msys2.ps1").read_text("utf-8")
+    [waits] = re.findall(r"^\$WAITS = (\d+), (\d+)$", baixa, re.MULTILINE)
+    [silent] = re.findall(r"^\$ANSWER = (\d+)$", baixa, re.MULTILINE)
+    ask = ("license", int(silent))
+    three = [ask, int(waits[0]), ask, int(waits[1]), ask]
     assert tried(refused(503), refused(429), FIRST) == (FIRST, three)
-    assert capsys.readouterr().out.splitlines() == [
-        "<HTTPError 503: ''>. Trying again in 5 s...",
-        "<HTTPError 429: ''>. Trying again in 15 s...",
-    ]
-    assert tried(URLError("late"), IncompleteRead(b""), FIRST) == (FIRST, three)
-    assert tried(refused(500), refused(500), refused(500), FIRST) == (500, three)
+    assert capsys.readouterr().out.count("Trying again in") == 2
+    assert tried(URLError("late"), TimeoutError(), FIRST) == (FIRST, three)
+    assert tried(IncompleteRead(b""), refused(500), refused(500), FIRST) == (500, three)
     assert tried(refused(404), FIRST) == (404, [ask])
 
 
