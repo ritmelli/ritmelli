@@ -213,7 +213,7 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
         begun[-1]()
     assert attested.visitor() == "attested-1"
     plant("attested-0", now[0])
-    news = (look and plant("attested-1", now[0]) for look in (0, 1))
+    news = (look and plant(f"attested-{look}", now[0]) for look in (0, 2, 0, 1))
     monkeypatch.setattr(attested, "clock", lambda: next(news, None) or now[0])
     assert attested.visitor() == "attested-1"
     now[0] += 2400.0

@@ -36,7 +36,7 @@ def test_a_song_asks_a_refused_fast_stream_once_after_the_usual_one_fails(
         [("usual", UNAVAILABLE), ("visitor-4", UNAVAILABLE)],
         [("usual", UNAVAILABLE), ("visitor-5", UNAVAILABLE)],
         [("usual", UNAVAILABLE), ("visitor-6", NOT_A_BOT)],
-        [("usual", FORBIDDEN), ("visitor-7", FORBIDDEN), ("usual", UNAVAILABLE)],
+        [("usual", UNAVAILABLE), ("visitor-7", FORBIDDEN)],
         [("usual", FORBIDDEN), ("visitor-8", FORBIDDEN), ("usual", UNAVAILABLE)],
         [("usual", UNAVAILABLE)],
     ]
@@ -85,21 +85,20 @@ def test_while_youtube_refuses_each_visitor_edge_waits_between_two_runs(
         return USUAL if asked == "usual" else NOT_A_BOT
 
     asked = new_child(monkeypatch, answer, "visitor-1")
-    second = attested.HOLD + 8
-    third = second + 6 + attested.RETRY
-    for song in (0, 10, second, second + 12, second + 42, third - 1, third):
+    two = attested.HOLD + 8
+    three, four = (two + 6 + waits * attested.RETRY for waits in (1, 3))
+    for song in (0, 10, two, two + 12, two + 42, three - 1, three, three + 12, four):
         now[0] = START + song
         assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-        for attestation in attested_apart:
+        while attested_apart:
             runs.append(song)
             now[0] = START + song + 6
             page = PAGE.replace("attested-1", f"attested-{len(runs)}")
             monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
-            attestation()
-        attested_apart.clear()
-    assert runs == [0, second, third]
+            attested_apart.pop()()
+    assert runs == [0, two, three, four]
     fast = ["visitor-1", "usual", "attested-1", "usual", "usual", "attested-2"]
-    assert asked == [*fast, "usual", "usual", "usual", "usual"]
+    assert asked == [*fast, *["usual"] * 4, "attested-3", "usual", "usual"]
 
 
 def test_no_refusal_undoes_another_or_a_new_visitor_and_an_unsaved_one_undoes_none(
@@ -119,19 +118,20 @@ def test_no_refusal_undoes_another_or_a_new_visitor_and_an_unsaved_one_undoes_no
     def held_in_fallback(path: Path | str, **how: Any) -> os.stat_result:
         return (disk_failed if asked and "music" in str(path) else find)(path, **how)
 
-    plant("attested-0", attested.clock())
+    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
+    plant("attested-0", attested.clock() - attested.RETRY)
     assert attested.refuse("visitor-1", False)
+    attested.refresh()
     assert (attested.refused(), attested.visitor()) == (False, "attested-0")
     monkeypatch.setattr(attested, "run", edge_run([], PAGE, PLAYED))
     monkeypatch.setattr(attested.os, "replace", then_refused)
     attested.attest(PROGRAM)
     assert attested.refuse("visitor-2", False)
     assert len(list(attested.place.with_name(attested.REFUSED).iterdir())) == 3
-    streams = {"usual": FORBIDDEN, "visitor-3": FAST}
-    asked = new_child(monkeypatch, streams.__getitem__, "visitor-3")
+    asked = new_child(monkeypatch, {"usual": FORBIDDEN, "fresh": FAST}.get, "fresh")
     monkeypatch.setattr(attested.os, "stat", held_in_fallback)
     assert address.resolve(VIDEO)["stream"] == FAST["url"]
-    assert asked == ["usual", "visitor-3"]
+    assert asked == ["usual", "fresh"]
     monkeypatch.setattr(attested, "run", edge_run([], PAGE.replace("-1", "-2"), PLAYED))
     with monkeypatch.context() as held:
         held.setattr(attested.os, "replace", disk_failed)
