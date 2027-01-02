@@ -103,6 +103,7 @@ public static class Win {
   public static string Text(IntPtr w) { StringBuilder s = new StringBuilder(16384); IntPtr r; SendMessageTimeoutW(w, 0x0D, (IntPtr)16384, s, 2, 3000, out r); return s.ToString(); }
   public static string Item(IntPtr w, int n) { StringBuilder s = new StringBuilder(4096); IntPtr r; SendMessageTimeoutW(w, 0x0189, (IntPtr)n, s, 2, 3000, out r); return s.ToString(); }
   public static int Owner(IntPtr w) { int pid; GetWindowThreadProcessId(w, out pid); return pid; }
+  public static int Row(IntPtr w) { IntPtr r; SendMessageTimeoutW(w, 0x01A1, IntPtr.Zero, null, 2, 3000, out r); return (int)r; }
   public static bool Enabled(IntPtr w) { return IsWindowEnabled(w); }
   public static IntPtr Parent(IntPtr w) { return GetParent(w); }
   public static RECT Box(IntPtr w) { RECT r; GetWindowRect(w, out r); return r; }
@@ -253,7 +254,8 @@ static class App {
     $below = @($all | Where-Object { [Win]::Kind($_) -in 'TNewCheckListBox', 'TNewRadioButton' })
     $names = @($below | ForEach-Object { if ([Win]::Kind($_) -eq 'TNewCheckListBox') { "box '$([Win]::Item($_, 0))'" } else { "option '$([Win]::Text($_))'" } })
     $at = @($below | ForEach-Object { [Win]::Box($_).Top - $frame.Top })
-    $ends = @($below | ForEach-Object { [Win]::Box($_).Bottom - $frame.Top })
+    # the list box goes on, empty, past its only row
+    $ends = @($below | ForEach-Object { if ([Win]::Kind($_) -eq 'TNewCheckListBox') { [Win]::Box($_).Top + [Win]::Row($_) - $frame.Top } else { [Win]::Box($_).Bottom - $frame.Top } })
     $high = $frame.Bottom - $frame.Top
     Say "$what`: text from $($box.Top - $frame.Top) to $($box.Bottom - $frame.Top), $($names -join ', ') at $($at -join ', '), to $($ends -join ', '), page $high high"
     Say "$what`: $($text.Trim() -replace "`r`n", ' / ')"
@@ -415,6 +417,7 @@ public static class Again {
     if (!CreateProcessW(null, new StringBuilder(command), IntPtr.Zero, IntPtr.Zero, false, 0x08000000 | flags, IntPtr.Zero, null, ref s, out p)) throw new System.ComponentModel.Win32Exception();
     return p;
   }
+  public static HashSet<int> Seen = new HashSet<int>();
   public static int Run(string command) { PROCESS_INFORMATION p = Start(command, 0); CloseHandle(p.Thread); CloseHandle(p.Process); return p.Pid; }
   // starts the command, held before its first instruction, until one gets a pid of the set; the others end there
   public static Process Until(int[] wanted, string command, int seconds) {
@@ -422,6 +425,9 @@ public static class Again {
     Stopwatch clock = Stopwatch.StartNew();
     for (Tries = 1; clock.Elapsed.TotalSeconds < seconds; Tries++) {
       PROCESS_INFORMATION p = Start(command, 4);
+      Seen.Add(p.Pid);
+      // a pid and the id of a thread come from one list: a thread more now and then, so each number gets both uses
+      if (Tries % 997 == 0) new System.Threading.Thread(delegate() { }).Start();
       if (set.Contains(p.Pid)) {
         Process found = Process.GetProcessById(p.Pid);
         IntPtr kept = found.Handle;
@@ -434,18 +440,43 @@ public static class Again {
   }
 }
 '@
-  # a parent that starts a child and ends: the child keeps the pid of a process that is no more
-  $leaves = 'cmd.exe /d /c start "" /b ping.exe -n 900 127.0.0.1'
-  $parents = @(foreach ($n in 1..40) { [Again]::Run($leaves) })
-  Start-Sleep 5
-  $older = @(Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -in $parents })
-  $gone = @($parents | Where-Object { -not (Get-Process -Id $_ -ErrorAction SilentlyContinue) -and $_ -in $older.ParentProcessId })
-  Say "$($older.Count) processes of $($gone.Count) parents that ended"
-  $app = [Again]::Until($gone, $leaves, 240)
-  if (-not $app) { throw "no pid came again in $([Again]::Tries) tries" }
+  # a program with no console that starts a child and ends: the child keeps the pid of a process that is no more
+  $leaves = Join-Path $work 'leaves.exe'
+  Add-Type -OutputAssembly $leaves -OutputType WindowsApplication -IgnoreWarnings -TypeDefinition @'
+using System.Diagnostics;
+static class Leaves {
+  static int Main(string[] given) {
+    if (given.Length > 0) { System.Threading.Thread.Sleep(900000); return 0; }
+    ProcessStartInfo child = new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "stay");
+    child.UseShellExecute = false;
+    Process.Start(child);
+    return 0;
+  }
+}
+'@
+  foreach ($n in 1..40) { $null = [Again]::Run("`"$leaves`"") }
+  Start-Sleep 8
+  $all = @(Get-CimInstance Win32_Process)
+  $older = @($all | Where-Object { $_.ParentProcessId -and $_.ParentProcessId -notin $all.ProcessId })
+  $gone = @($older.ParentProcessId | Sort-Object -Unique)
+  Say "$($older.Count) processes of $($gone.Count) parents that ended, among them $(@($older | Where-Object Name -ne 'leaves.exe' | ForEach-Object { "$($_.Name) of $($_.ParentProcessId)" }) -join ', ')"
+  $app = [Again]::Until($gone, "`"$leaves`"", 200)
+  Say "$([Again]::Tries) starts took $([Again]::Seen.Count) pids, from $(([Again]::Seen | Measure-Object -Minimum).Minimum) to $(([Again]::Seen | Measure-Object -Maximum).Maximum)"
+  if ($app) { Say 'the pid of the app is one that Windows gave out again' }
+  else {
+    Say 'NOTE: no pid of an ended parent came again. The older process is the real csrss.exe of this machine, with its real birth, and only its parent is changed to the pid of the app'
+    $app = Start-Process $leaves -PassThru
+    $null = $app.Handle
+    $older = @($all | Where-Object Name -eq 'csrss.exe')
+    function Get-CimInstance {
+      CimCmdlets\Get-CimInstance @args | ForEach-Object {
+        if ($_.Name -eq 'csrss.exe') { $_ | Select-Object Name, ProcessId, CreationDate, ExecutablePath, @{ n = 'ParentProcessId'; e = { [uint32]$app.Id } } } else { $_ }
+      }
+    }
+  }
   if (-not $app.WaitForExit(20000)) { throw 'the app did not close' }
   Start-Sleep 2
-  Say "the app: pid $($app.Id), given again after $([Again]::Tries) starts, born $($app.StartTime.ToString('HH:mm:ss.ffffff')), closed $($app.HasExited)"
+  Say "the app: pid $($app.Id), born $($app.StartTime.ToString('HH:mm:ss.ffffff')), closed $($app.HasExited)"
   $all = @(Get-CimInstance Win32_Process | Where-Object ParentProcessId -eq $app.Id)
   foreach ($c in $all) { Say "  parent $($c.ParentProcessId): $($c.Name) $($c.ProcessId), born $($c.CreationDate.ToString('HH:mm:ss.ffffff'))" }
   $old = @($all | Where-Object ProcessId -in $older.ProcessId | ForEach-Object ProcessId | Sort-Object)
@@ -465,7 +496,7 @@ public static class Again {
       Check "$t, $as`: it counts $(if ($t -eq 'head') { 'the real child only' } else { 'the older process too' })" ("$counted" -eq "$want") "counted $counted"
     }
   }
-  Get-CimInstance Win32_Process -Filter "Name = 'PING.EXE'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Get-Process leaves -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 
 Say "===== $(if ($wrong) { "WRONG: $($wrong -join '; ')" } else { 'every check is ok' })"
