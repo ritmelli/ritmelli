@@ -8,5 +8,5 @@
     {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T18:18:10+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/features/queue/on_audio_missing_test.py", "rule": "reportUnknownVariableType", "time": "2027-01-02T01:19:52+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "57b171289d19a113520263925859e582c03ac562c11a4ad32e24d3ace6e82e5d"
+  "fingerprint": "862a37ea17e0ae29de271b725b2091a7b947ac81355a2123b41e76c650bbcaa8"
 }
