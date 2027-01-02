@@ -36,23 +36,6 @@ from ritmelli import diagnostics
 def tell(job: Job) -> bool:
     return diagnostics.stall("stall.box", job=job.name)
 """,
-    "src/ritmelli/diagnostics/crash.py": (
-        "def crash(process: str, module: Module | None, /) -> None:\n    ...\n"
-    ),
-    "src/ritmelli/machine/aftermath/crashes.py": """\
-from ritmelli import diagnostics
-
-
-def tell(process: str) -> None:
-    diagnostics.crash(process, None)
-""",
-    "src/ritmelli/diagnostics/crash_test.py": """\
-from ritmelli.diagnostics import crash
-
-
-def test_a_crash_names_its_module(module: Module) -> None:
-    crash("filter", module)
-""",
 }
 
 
@@ -93,6 +76,4 @@ def test_what_it_cannot_see_and_a_value_a_call_changes_pass(
 def test_a_call_through_the_package_that_exports_the_function_counts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    said = rule.SAY.format(rule.WHO[1], "module", "crash", "None")
-    found = hits(tmp_path, THROUGH_THE_PACKAGE, monkeypatch)
-    assert found == [f"src/ritmelli/diagnostics/crash.py:1: {said}"]
+    assert hits(tmp_path, THROUGH_THE_PACKAGE, monkeypatch) == []

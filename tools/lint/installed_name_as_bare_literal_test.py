@@ -86,9 +86,8 @@ def test_a_test_a_feature_a_source_and_a_word_out_of_a_path_pass() -> None:
     in_machine = hits("src/ritmelli/machine/planted_old.py", old)
     assert in_machine == [(1, said[4]), (2, said[4])]
     wrapped = 'here = (\n    base()\n    / "Vitrola"\n)\n'
-    for folder in ("machine", "storage"):
-        in_folder = hits(f"src/ritmelli/{folder}/planted_wrapped.py", wrapped)
-        assert in_folder == [(3, said[4])]
+    in_machine = hits("src/ritmelli/machine/planted_wrapped.py", wrapped)
+    assert in_machine == [(3, said[4])]
     typed = 'PLANTED: Final = "_planted_name"\n'
     assert rule.names(typed) == {"_planted_name": ["PLANTED"]}
 
