@@ -120,7 +120,7 @@ export function mount(root, tools) {
   const { crossing } = player(places.player, tools);
   queue(places.queue, tools);
   quick(places.quick, tools);
-  const { field } = search(places.search, tools);
+  const { field, found } = search(places.search, tools);
   shelf(places.shelf, tools);
   unsaved(places.unsaved, tools);
   new ResizeObserver(() => document.body.style.setProperty("--player-top", `${panes.player.offsetTop}px`)).observe(panes.player);
@@ -152,7 +152,7 @@ export function mount(root, tools) {
     shown = name;
     const home = name === "search" ? panes.search : panes.shelf;
     // The magnifier takes the results left on the Shelf, and the place kept there was among them.
-    if (name === "search" && places.search.querySelector(".found:not([hidden])")) scrolled.shelf = 0;
+    if (name === "search" && !found.hidden) scrolled.shelf = 0;
     if (places.search.parentElement !== home) home.prepend(places.search);
     hint.textContent = "";
     for (const [each, pane] of Object.entries(panes)) pane.hidden = each !== name;

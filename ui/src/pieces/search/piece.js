@@ -717,5 +717,5 @@ export function mount(root, { send, mirror, t }) {
     else if (turned || drawShelf()) draw();
     else mark();
   });
-  return { pill, field: input };
+  return { pill, field: input, found };
 }
