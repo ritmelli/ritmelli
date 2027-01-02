@@ -4,24 +4,24 @@ from collections import abc, defaultdict
 from pathlib import Path
 
 PYTEST_INI = (ROOT := Path(__file__).resolve().parents[2]) / "pytest.ini"
-HERE = Path(__file__).resolve().relative_to(ROOT)
 TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].split()
 FOLDERS = (".github", "filter", "installer", "src", "tools")
 SUFFIXES = (".ps1", ".yml", ".sh", ".bat", ".iss")
 TRIVIAL = r".{0,25}$|#Requires |\$\w+Preference = "
 SKIPPED = {".py": r"|import |from \S+ import |@", ".yml": r"|(- )?[\w-]+:( |$)"}
-LEFT_ALONE = "src/ritmelli/app_test.py:30-32 repeats src/ritmelli/machine/mic_setup_test.py:54-56."
 SMALLEST_COPY = 80
 MESSAGE = "{} repeats {}. Keep one copy, in a place both files use."
+Signature = type("Signature", (str,), {})
 
 
 def script(path: Path) -> list[str]:
     lines = list(map(str.strip, (source := path.read_text("utf-8-sig")).splitlines()))
-    kept = [not any(map(path.match, TESTS))] * len(lines)
-    for node in () if all(kept) else ast.walk(ast.parse(source)):
+    kept = [app := not any(map(path.match, TESTS))] * len(lines)
+    for node in ast.walk(ast.parse(source if path.suffix == ".py" else "")):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             for n in range(node.lineno - 1, node.end_lineno or 0):
-                kept[n] = not node.name.startswith("test")
+                kept[n] = app or not node.name.startswith("test")
+                lines[n] = (str, Signature)[n + 1 < node.body[0].lineno](lines[n])
     trivial = re.compile(TRIVIAL + SKIPPED.get(path.suffix, ""))
     return [t if kept[n] and not trivial.match(t) else "" for n, t in enumerate(lines)]
 
@@ -33,9 +33,8 @@ def scripts(root: Path) -> dict[str, list[str]]:
 
 
 def run(one: list[str], two: list[str], i: int, j: int) -> range:
-    while i and j and one[i - 1] == two[j - 1]:
-        i, j = i - 1, j - 1
-    return range(i, i + [*map(str.__eq__, one[i:], two[j:]), False].index(False))
+    back = [*map(str.__eq__, one[:i][::-1], two[:j][::-1]), False].index(False)
+    return range(i - back, i + [*map(str.__eq__, one[i:], two[j:]), False].index(False))
 
 
 def span(path: str, at: list[int], by: int) -> str:
@@ -49,12 +48,13 @@ def copies(texts: dict[str, list[str]]) -> abc.Iterator[str]:
     pairs = [(x, y) for s in places.values() for x in s for y in s if x[0] < y[0]]
     for (a, i), (b, j) in pairs:
         counted = [n for n in run(texts[a], texts[b], i, j) if texts[a][n]]
-        if sum(len(texts[a][n]) for n in counted) >= SMALLEST_COPY:
+        copied = [texts[a][n] for n in counted if i == counted[0]]
+        if str in map(type, copied) and sum(map(len, copied)) >= SMALLEST_COPY:
             yield MESSAGE.format(span(a, counted, 0), span(b, counted, j - i))
 
 
-FOUND = sorted(m for m in set(copies(scripts(ROOT))) if not m.startswith(LEFT_ALONE))
+FOUND = [*copies(scripts(ROOT))]
 
 
 def check(path: Path, _tree: ast.Module, _source: str) -> list[tuple[int, str]]:
-    return [(1, message) for message in FOUND] if path == HERE else []
+    return [(1, m) for m in FOUND] if path.name == Path(__file__).name else []

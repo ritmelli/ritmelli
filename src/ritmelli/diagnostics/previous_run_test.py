@@ -154,7 +154,7 @@ def test_what_opens_no_report_is_counted_by_its_code_with_the_numbers_of_the_las
         wrong = {"opens": False, "code": "a.wrong", "numbers": {"n": np.float32(5)}}
         calls.tell({"kind": "health", **wrong})
         diagnostics.stall("stall.box", opens=False, thread=None, n=6)
-        diagnostics.crash("app", None, opens=False)
+        diagnostics.crash("app", opens=False, exception=5, pid=1)
         diagnostics.fault(KeyError(), "load", expected=True)
         calls.tell({"kind": "reason", "opens": False, "code": "a.with_no_numbers"})
         for http in (0, 500, 403):
@@ -188,7 +188,7 @@ def test_the_first_cause_told_is_the_end_and_a_slow_listener_holds_nobody(
         in_time.append(leave.acquire(timeout=1))
 
     with journal.journal(tmp_path, {}):
-        diagnostics.crash("app", None, opens=True)
+        diagnostics.crash("app", opens=True, exception=5, pid=1)
         diagnostics.on_open(slow)
         inside.acquire()
         diagnostics.child("ffmpeg", opens=True, seconds=1)
