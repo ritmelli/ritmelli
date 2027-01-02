@@ -57,7 +57,7 @@ def test_a_pasted_link_plays_with_the_title_and_length_of_its_stream_and_its_cha
 
 
 def test_a_live_link_drops_the_similar_entries_once_its_stream_gives_its_id() -> None:
-    link = "https://www.youtube.com/live/abcdefghijk?si=deck"
+    link = "https://www.youtube.com/@channel/live"
     tail = (Entry("q1", "youtube:similar0001", "Similar", 200.0, similar=True),)
     start = State().put(QueueState(items=tail))
     other = start.put(AutoplayState(counted="youtube:before00001"))

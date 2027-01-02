@@ -190,8 +190,7 @@ def keeper_of(
     registry: Registry, data_folder: Path, /
 ) -> tuple[Keeper, SoundSetup, Sender | None]:
     """Starts the sources, and gives the keeper with the state the app opens with, the
-    setup of the sound and what sends the reports, if anything does. The downloads that
-    the last runs did not end go on."""
+    setup of the sound and what sends the reports, if anything does."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     shown, reports_folder = consent.text(ui_folder()), data_folder / "reports"
@@ -213,8 +212,6 @@ def keeper_of(
         railed(mixed_executors()),
         loaded.put(seeded).put(voiced),
     )
-    if left := shelf.left():
-        keeper.post(DownloadsLeft(left))
     return keeper, setup, reports.ready(keeper, installation, shown, reports_folder)
 
 
@@ -225,6 +222,25 @@ def runner_of(
     role_of, came_by = noted(keeper, by_address(keeper, token))
     made = app(keeper, contract, role_of, hosts, online(keeper))
     return web.AppRunner(made, shutdown_timeout=REPLY_WAIT), came_by
+
+
+def post_downloads_left(keeper: Keeper, /) -> None:
+    """The downloads that the last runs did not end go on, once the disk has this start
+    in their count. An app that does not open asks for none, so this comes after the
+    port and the sound, which can fail."""
+    left = shelf.left()
+    if not left:
+        return
+    counted = True
+    try:
+        shelf.count_start(keeper.snapshot().state[LibraryState].shelf)
+    except OSError as error:
+        counted = False
+        print(
+            f"downloads left wait for the next start, this one is not counted: {error}",
+            file=sys.stderr,
+        )
+    keeper.post(DownloadsLeft(left, counted))
 
 
 def served(port: int, invite: str | None = None, /) -> Served:
@@ -249,6 +265,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         keeper.snapshot().state[MixState].volume,
         flush=True,
     )
+    post_downloads_left(keeper)
     keeper.start()
     gc.freeze()
     stop_aftermath = aftermath.start(data_folder)
