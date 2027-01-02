@@ -13,14 +13,7 @@ import pytest
 import ritmelli
 from ritmelli.audio.ring import target_of
 from ritmelli.ports.process.run import run
-from ritmelli.ports.win_volume.mic_mute_test import (
-    FIRST,
-    NOWHERE,
-    SECOND,
-    Mic,
-    Pc,
-    always,
-)
+from ritmelli.ports.win_volume.mic_mute_test import FIRST, NOWHERE, SECOND, Mic, Pc
 from ritmelli.ports.win_volume.mic_mute_test import pc as pc
 from ritmelli.ports.win_volume.run import MicMute
 
@@ -124,13 +117,19 @@ def test_the_next_lookup_ends_the_one_before_it(pc: Pc) -> None:
 def test_a_thread_that_ends_stops_listening_also_with_its_stack_sampled(
     pc: Pc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(threading, "excepthook", always(None))
+    raised = list[type[BaseException]]()
+
+    def ended_by(error: threading.ExceptHookArgs) -> None:
+        raised.append(error.exc_type)
+
+    monkeypatch.setattr(threading, "excepthook", ended_by)
     for fails in (False, True):
         mic, kept = pc.plug(FIRST, "USB"), list[Callable[[], bool | None]]()
         sampled = list[tuple[FrameType, int]]()
         thread = threading.Thread(target=reads_once, args=(mic, kept, sampled, fails))
         thread.start()
         thread.join()
+        assert raised == [LookupError] * fails
         assert "read" in {frame.f_code.co_name for frame, _ in sampled}
         assert (mic.listeners, pc.alive(), kept[0]()) == ([], 0, None)
         sampled.clear()

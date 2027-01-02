@@ -274,7 +274,9 @@ def test_an_error_of_the_program_is_not_taken_for_one_of_windows(
 ) -> None:
     import comtypes
 
-    for broken, error in ((None, TypeError), (always(None), AttributeError)):
-        with monkeypatch.context() as program, pytest.raises(error):
-            program.setattr(comtypes, "CoCreateInstance", broken)
-            run.MicMute().of(target_of(FIRST))
+    monkeypatch.setattr(comtypes, "CoCreateInstance", None)
+    with pytest.raises(TypeError):
+        run.MicMute().of(target_of(FIRST))
+    monkeypatch.setattr(comtypes, "CoCreateInstance", always(None))
+    with pytest.raises(AttributeError):
+        run.MicMute().of(target_of(FIRST))
