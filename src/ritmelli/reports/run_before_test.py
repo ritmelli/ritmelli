@@ -80,7 +80,7 @@ def late(pid: int, ran_by: str) -> None:
         assert diagnostics.passed(process, left | {"fault": fault})
         wrong()
     for process in ("app", "source"):
-        diagnostics.crash(process, None, opens=True, pid=pid)
+        diagnostics.crash(process, opens=True, exception=5, pid=pid)
         wrong()
     noted = [by.version for _, by in gathered().noted]
     assert noted == [*[BUILT.version] * 3, ran_by, BUILT.version]
