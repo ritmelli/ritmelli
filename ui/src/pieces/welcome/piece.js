@@ -1,6 +1,7 @@
 import { notice } from "../../notice.js";
 import { bolded } from "../bold.js";
 import { connected } from "../connected.js";
+import { real } from "../devices/piece.js";
 import { micReach } from "../mic.js";
 import { openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
@@ -90,7 +91,10 @@ export function mount(root, { send, mirror, t }) {
   function devices() {
     const seen = mirror.state.devices;
     const mic = seen && micReach(mirror) !== "off" ? seen.active_mic : null;
-    if (!seen || mic === null) return [written("span", t("welcome.devices.no_mic"))];
+    if (!seen || mic === null) {
+      const unopened = seen?.active_mic === null && seen.inputs.some(real);
+      return [written("span", t(unopened ? "welcome.devices.not_opened" : "welcome.devices.no_mic"))];
+    }
     const headphones = seen.active_headphones && connected(seen, seen.outputs, seen.active_headphones) !== false
       ? named(seen.chosen_headphones, seen.active_headphones)
       : t("welcome.devices.no_headphones");

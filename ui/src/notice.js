@@ -14,6 +14,8 @@ const ACTION_MS = 5000;
 /**
  * With an id that is not the one of NOTICE, the box would lose its place and its size, and an open notice would hold
  * the keys of the desk, with no error: it throws here instead, and the page never gets ready.
+ * WebKit gives a tap on a box that takes no click to a key near it, also one under the box, so the box takes the click
+ * and does nothing with it.
  */
 export const box = Object.assign(document.createElement("p"), {
   id: "notice",
@@ -29,6 +31,7 @@ box.append(lamp, words, act);
 document.body.append(box);
 refract(box, "floating");
 pressUnderFinger(box, "button");
+box.addEventListener("click", () => {});
 let hideTimer = 0;
 /** @type {Action | undefined} */
 let shown;

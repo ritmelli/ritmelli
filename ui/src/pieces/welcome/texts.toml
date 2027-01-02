@@ -38,6 +38,10 @@ pt = "nenhum (apenas os outros ouvem a música)"
 en = "No microphone found. Connect one and it will appear here."
 pt = "Nenhum microfone encontrado. Conecte um microfone e ele aparecerá aqui."
 
+["welcome.devices.not_opened"]
+en = "Ritmelli couldn't start the audio. Make sure no other program has taken exclusive control of the microphone or headphones, and that Windows lets apps use the microphone."
+pt = "O Ritmelli não conseguiu iniciar o áudio. Verifique se outro programa não assumiu o controle exclusivo do microfone ou do fone e se o Windows permite que os aplicativos usem o microfone."
+
 ["welcome.game.title"]
 en = "Use the same microphone in the game and the call"
 pt = "Use o mesmo microfone no jogo e na chamada"

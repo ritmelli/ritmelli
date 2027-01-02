@@ -179,10 +179,12 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * and the effects, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one
  * column, with no glass at its side, and the pieces of the side panel move to the tabs, keeping their focus and an open
  * dialog. The heights of the dock and of the open queue go to --dock-height and --queue-height, the last also as the
- * queue opens: the notice rises above the dock and the open queue. The height of a notice of one line, its key within
- * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
- * the top. In a wide window while the text of the hero shows, the alert lies over it, where it is measured here, and
- * the hero makes room for it. In a compact window or while that text is hidden, the alert sits above the hero.
+ * queue opens: the notice rises above the dock and the open queue. The browser shuts the queue for a press outside it,
+ * but not on a key that targets it, so the key of the notice targets it while it is open, to show what already shows.
+ * The height of a notice of one line, its key within its edges as the sheet of the notice sets them, goes to
+ * --notice-height, for the room the open queue leaves it under the top. In a wide window while the text of the hero
+ * shows, the alert lies over it, where it is measured here, and the hero makes room for it. In a compact window or
+ * while that text is hidden, the alert sits above the hero.
  * So it does in a window up to 780 px high under a second warning: over the hero, the open queue would cover its keys.
  * Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
  * the room the open queue leaves under it too. The height by which the hero, measured with nothing
@@ -281,11 +283,15 @@ export function mount(root, tools) {
   const raise = () => [false, !noticeBox.hidden].forEach((on) => noticeBox.togglePopover(on));
   new MutationObserver(raise).observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
   const edge = getComputedStyle(noticeBox);
-  const key = getComputedStyle(/** @type {HTMLElement} */ (noticeBox.querySelector("button")));
+  const noticeKey = /** @type {HTMLButtonElement} */ (noticeBox.querySelector("button"));
+  noticeKey.popoverTargetAction = "show";
+  const key = getComputedStyle(noticeKey);
   const sizes = [key.minHeight, edge.borderTopWidth, edge.borderBottomWidth].map(parseFloat);
   document.body.style.setProperty("--notice-height", `${sizes.reduce((sum, size) => sum + size, 0)}px`);
   places.queue.addEventListener("toggle", () => {
-    opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
+    const open = places.queue.matches(":popover-open");
+    opener.setAttribute("aria-expanded", String(open));
+    noticeKey.popoverTargetElement = open ? places.queue : null;
     measure("queue", places.queue);
   });
   const { pill } = search(places.search, tools);
