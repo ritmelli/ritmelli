@@ -5,7 +5,7 @@ other content is not of the app, which leaves it as it is."""
 
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
@@ -26,7 +26,7 @@ def _date(audio: Path, /) -> int | None:
     with suppress(FileNotFoundError, ValueError):
         data = json.loads(_beside(audio).read_bytes())
     match data:
-        case {"deleted": int(date)}:
+        case {"deleted": int(date), **more} if not (more or isinstance(date, bool)):
             pass
         case _:
             date = None
@@ -70,14 +70,16 @@ def replaced(audio: Path, date: int | None, /) -> bool:
 
 
 def named(library: Path, /) -> Iterator[Path]:
-    """The files with a <name>.deleted, also one that is not of the app."""
-    for each in library.glob(f"*{SUFFIX}"):
-        yield each.with_suffix("")
+    """The files with a <name>.deleted, also one that is not of the app. A folder
+    that cannot be listed gives none, and no error tells it."""
+    with suppress(OSError):
+        for each in library.glob(f"*{SUFFIX}"):
+            yield each.with_suffix("")
 
 
-def left(library: Path, /) -> Iterator[tuple[Path, int]]:
-    """The files still to delete, also one that is gone already, each with its date."""
-    for audio in named(library):
+def left(audios: Iterable[Path], /) -> Iterator[tuple[Path, int]]:
+    """Those still to delete, also one that is gone already, each with its date."""
+    for audio in audios:
         with suppress(OSError):
             if (date := _date(audio)) is not None:
                 yield audio, date
