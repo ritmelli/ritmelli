@@ -26,7 +26,7 @@ from ritmelli.transports.hosted import files
 pytestmark = pytest.mark.timeout(10)
 OPTIONS = ("--version", "1.2.3", "--link", "link/")
 PAIRS = (
-    "https://b.example/C1/=D=e2/",
+    "https://b.example/C1/=D=e2?u=https://b.example/",
     "https://a.example/=/",
     "https://c.example/=/pictures/a:b//",
 )

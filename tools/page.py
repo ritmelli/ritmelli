@@ -72,7 +72,7 @@ def main(argv: list[str], /) -> None:
     if not given.link.endswith("/"):
         parser.error(f"link {given.link!r} does not end in /")
     for pair in given.pictures:
-        if not re.fullmatch(r"https://[^\s=]+/=(?!//|[^/]*:)[^\s\\]*/", pair):
+        if not re.fullmatch(r"https://[^\s=]+/=(?!//|[^/?]*:)[^\s\\]*/", pair):
             form = "https://FROM/=TO/, with no space, no = in FROM"
             parser.error(f"pictures {pair!r} is not {form} and no host or \\ in TO")
     beside = folder.with_name(f"ritmelli-page-{uuid4().hex}")
