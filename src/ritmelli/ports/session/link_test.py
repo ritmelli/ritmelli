@@ -22,7 +22,8 @@ from ritmelli.ports.session.outbound_test import TLS
 from ritmelli.ports.session.relay_test import CAPS, FROM_PC, HELLO, LIMITS, Held, Relay
 
 type Dial = Callable[[], Link]
-STOP, LEFT = FROM_PC["the person pressed stop"], FROM_PC["the app closed"]
+STOP = FROM_PC["the person pressed stop"]
+LEFT = FROM_PC["the app closed"]
 
 
 @pytest.fixture(autouse=True)
