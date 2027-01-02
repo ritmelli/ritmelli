@@ -11,6 +11,8 @@ from ritmelli.features.transition.on_resolve_failed_again_test import (
     LOOKUP,
     OFFLINE,
     ON_AIR,
+    SIMILAR,
+    UNMOVED,
 )
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.state import TransitionState
@@ -53,6 +55,17 @@ def test_another_song_on_air_or_first_entry_or_a_stopped_deck_asks_nothing() -> 
     assert played is not None
     due = played.state.put(TransitionState(stage="due"))
     assert resolve_failed(played.state, OFFLINE) == Outcome(due)
+
+
+def test_a_refused_similar_song_is_looked_up_again_unless_a_person_moved_it() -> None:
+    finding = ON_AIR.put(QueueState(items=(SIMILAR,))).put(FINDING[TransitionState])
+    due = finding.put(TransitionState(stage="due"))
+    moved = QueueState(items=(replace(SIMILAR, pinned=True),))
+    asked = (replace(LOOKUP, similar=True, on_air=ONE.ref),)
+    refused = replace(ENDED, of=UNMOVED)
+    assert waited(due, refused) == Outcome(finding, effects=asked)
+    assert waited(due.put(moved), refused) == Outcome(due.put(moved))
+    assert waited(due.put(moved), ENDED) == Outcome(finding.put(moved), effects=asked)
 
 
 def test_a_wait_that_ends_in_another_stage_asks_nothing() -> None:

@@ -1,13 +1,17 @@
 from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.on_audio_missing import audio_missing
+from ritmelli.features.queue.on_audio_missing_test import MISSING
 from ritmelli.features.queue.on_deck_failed_test import MOVED
 from ritmelli.features.queue.on_similar_ordered_after_end_test import entry
 from ritmelli.features.queue.ops.change_copies import change_copies
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.keep_trying import keep_trying, make_way
 from ritmelli.features.queue.ops.stream_failed_test import DROPPED, LOADING, VIDEO
+from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.queue.tuning import FIRST_WAIT
 from ritmelli.features.window.state import WindowState
@@ -30,6 +34,18 @@ SOUGHT = PlaybackState(PLACED.track, "loading", anchor=Anchor(0, 30.0), starting
 NEW = {"title": "New"}
 
 
+def _saved_and_gone(ref: str, /) -> tuple[State, State]:
+    record = Record("r1", "Mine", 200.0, "queued00001", None, None, "")
+    job = Download(ref, "download", "Mine", "done", 1.0, None, "r1", False, 0.0)
+    saved = State().put(LibraryState(shelf=(record,), downloads=(job,)))
+    went = went_on(saved.put(QueueState((replace(MINE, ref=ref),))))
+    assert went is not None
+    return went.state, audio_missing(went.state, MISSING).state
+
+
+SAVED_AND_GONE = (*_saved_and_gone(MINE.ref), *_saved_and_gone("youtube:link"))
+
+
 def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
     failed = replace(LOADING, error=Message("queue.empty", {}, ""), load_sent=True)
     for items, deck, closing in (
@@ -44,6 +60,10 @@ def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
         kept = start.put(replace(deck, error=None, load_sent=False))
         kept = kept.put(QueueState(items=items, waiting=WAITS))
         assert done == Outcome(kept, effects=() if deck == PAUSED else AGAIN)
+    for state in SAVED_AND_GONE:
+        done = keep_trying(state, DOWN)
+        assert done and done.effects == AGAIN
+        assert done.state[QueueState].items == ()
     assert keep_trying(State().put(LOADING), DOWN) is None
 
 

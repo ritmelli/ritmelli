@@ -3,7 +3,7 @@
  * showed as it began, and what it does can come much later: as the finger lifts, as a held key repeats, from a timer or
  * after a reply. A page back in view shows the state of before until its first new one, so `send` lets a command go
  * only when its press is of now: a press on Pause that began on the old state could start a song that is paused by now.
- * - ofNow(): whether the press that acts now began on what the page has shown since it was last back in view.
+ * - ofNow(): whether no first new state of a return into view has come since the press that acts now began.
  * - ofPress(fn): fn for a timer or a reply. It runs as a part of the press that asks for it, whatever is pressed
  *   meanwhile.
  * - alone(fn): runs fn as what the page does by itself, which no press before it holds back.
@@ -19,18 +19,35 @@ const KEPT = 64;
  * @type {Map<number | string, number>}
  */
 const begun = new Map();
-/** @type {Set<number | string>} */
-const acting = new Set();
+/**
+ * The press of the pointer that last acted on each element, while `live`.
+ * @type {Map<EventTarget | null, number>}
+ */
+const acted = new Map();
+/**
+ * The press that last confirmed each dialog.
+ * @type {WeakMap<EventTarget, number>}
+ */
+const confirmed = new WeakMap();
 let press = 0;
+/** @type {number | string} */
+let last = 0;
 let lifted = 0;
+let live = false;
 
 /**
  * A press that the page did not see begin, such as a key held since another tab, counts as older than the first return.
+ * What the browser makes of an event of a press, such as the click of a key, comes before any timer: `live` until then.
  * @param {number | string} id
  */
 function goesOn(id) {
   press = begun.get(id) ?? 0;
-  acting.add(id);
+  last = id;
+  live = true;
+  setTimeout(() => {
+    live = false;
+    acted.clear();
+  });
 }
 
 /** @param {number | string} id */
@@ -41,18 +58,26 @@ function begins(id) {
   goesOn(id);
 }
 
-/**
- * The change of a slider, and the click of a key or of a label, come right after the event that ends the press.
- * @param {number | string} id
- */
-function ends(id) {
-  goesOn(id);
-  setTimeout(() => acting.delete(id));
+/** @param {PointerEvent} event */
+function acts({ pointerId, target }) {
+  goesOn(pointerId);
+  acted.set(target, press);
 }
 
 /** A screen reader, a voice or a list of the system acts with no pointer and no key: a press that begins now. */
 function byItself() {
-  if (!acting.size) press = mirror.returns;
+  if (!live) press = mirror.returns;
+}
+
+/**
+ * A slider that moves names no finger, and with two fingers down the last one to move can be the one beside it. A key
+ * moves it right after its own event.
+ * @param {Event} event
+ */
+function changes({ target }) {
+  byItself();
+  const slider = /** @type {HTMLInputElement | null} */ (target)?.type === "range";
+  if (slider && typeof last === "number") press = acted.get(target) ?? press;
 }
 
 /**
@@ -67,29 +92,39 @@ function hear(name, fn) {
   }, true);
 }
 
-hear("pointerdown", (event) => begins(event.pointerId));
+hear("pointerdown", (event) => {
+  begins(event.pointerId);
+  acts(event);
+});
 hear("pointermove", (event) => {
-  if (event.buttons) goesOn(event.pointerId);
+  if (event.buttons) acts(event);
 });
 hear("pointerup", (event) => {
   lifted = event.pointerId;
-  ends(lifted);
+  acts(event);
 });
-hear("pointercancel", (event) => ends(event.pointerId));
+hear("pointercancel", acts);
 hear("keydown", (event) => (event.repeat ? goesOn : begins)(event.code));
-hear("keyup", (event) => ends(event.code));
+hear("keypress", (event) => goesOn(event.code));
+hear("keyup", (event) => goesOn(event.code));
 // Safari gives the click of a finger no pointerId. A press clicks once, and a screen reader can click with none before.
 hear("click", (event) => {
   const id = event.pointerId ?? lifted;
   if (!event.detail || !begun.has(id)) return byItself();
-  ends(id);
+  goesOn(id);
   begun.delete(id);
 });
 hear("beforeinput", byItself);
-hear("input", byItself);
-hear("change", byItself);
-// The release of what is down as the page goes out of view can go to another page.
-document.addEventListener("visibilitychange", () => acting.clear());
+hear("input", changes);
+hear("change", changes);
+// A dialog says that it closed some time after its form is sent, and another press can come in between.
+hear("submit", ({ target }) => {
+  const dialog = /** @type {HTMLFormElement} */ (target).closest("dialog");
+  if (dialog) confirmed.set(dialog, press);
+});
+hear("close", ({ target }) => {
+  press = confirmed.get(/** @type {HTMLDialogElement} */ (target)) ?? press;
+});
 
 export function ofNow() {
   return press === mirror.returns;

@@ -4,6 +4,7 @@ import asyncio
 from asyncio import CancelledError, Task, shield, sleep, timeout
 from collections.abc import Callable
 from contextlib import suppress
+from itertools import count
 from typing import Literal, Protocol
 
 import aiohttp
@@ -13,9 +14,11 @@ from ritmelli.kernel import Constant
 from ritmelli.ports.session.outbound import Socket
 
 SEND_EVERY_S = Constant(0.02, "s", why="As long as one frame, so none waits here.")
+TURNS_PER_PING = Constant(50, "turns", why="About 1 s, so a stall queues little.")
+HEARTBEAT_S = Constant(10.0, "s", why="A silent relay would hold the voice for good.")
 OPEN_S = Constant(10.0, "s", why="The relay reaches the call before it answers.")
 CLOSE_S = Constant(1.0, "s", why="The goodbye shows the part was read. The app waits.")
-RELAY_BYTES = Constant(1024, "bytes", why="The relay says only goodbye here.")
+RELAY_BYTES = Constant(1024, "bytes", why="The relay sends no text or sound here.")
 OLD_RESUME = 401
 REFUSED = 4400
 Opened = Callable[[], None]
@@ -39,6 +42,7 @@ class AudioLink:
                     headers={"Authorization": f"Bearer {resume}"},
                     autoclose=False,
                     autoping=False,
+                    heartbeat=HEARTBEAT_S,
                     max_msg_size=int(RELAY_BYTES) + 1,
                 )
         except aiohttp.WSServerHandshakeError as refused:
@@ -51,20 +55,23 @@ class AudioLink:
 
 async def _carried(socket: Dialed, frames: Frames) -> After:
     async def listen() -> int | None:
-        async for msg in socket:
-            if msg.type == aiohttp.WSMsgType.PING:
-                pings[:] = [msg.data]
+        await _receive(socket, pings, heard)
         with suppress(RuntimeError):
             sending.reschedule(loop.time())
         return socket.close_code
 
     loop = asyncio.get_running_loop()
     pings: list[bytes] = []
+    (heard := asyncio.Event()).set()
     answer = loop.create_task(listen())
     try:
         with suppress(ConnectionError, TimeoutError, aiohttp.ClientError):
             async with timeout(None) as sending:
-                while True:
+                for turn in count():
+                    if turn % TURNS_PER_PING == 0:
+                        await heard.wait()
+                        heard.clear()
+                        await socket.ping(b"heard")
                     await sleep(SEND_EVERY_S)
                     if answer.done():
                         break
@@ -82,6 +89,14 @@ async def _carried(socket: Dialed, frames: Frames) -> After:
                     await shield(ending)
             raise
     return ending.result()
+
+
+async def _receive(socket: Dialed, pings: list[bytes], heard: asyncio.Event) -> None:
+    async for msg in socket:
+        if msg.type == aiohttp.WSMsgType.PING:
+            pings[:] = [msg.data]
+        elif msg.type == aiohttp.WSMsgType.PONG and msg.data:
+            heard.set()
 
 
 async def _end(socket: Dialed, frames: Frames, answer: Task[int | None]) -> After:
