@@ -1,0 +1,9 @@
+[seed.library]
+shelf = [{id = "two:broken", title = "Two", duration = 200.0, youtube_id = "mockvideo05", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"}]
+
+[[step]]
+role = "phone"
+command = "play"
+args = {id = "two:broken", start = 42.0, repeat = true}
+reply = {ok = true, data = {on_top = false}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "youtube:mockvideo05"}, "playback.anchor" = {seconds = 42.0}, "playback.repeat" = true}
