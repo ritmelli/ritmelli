@@ -18,33 +18,48 @@ def test_timed():
 """
 LEAVES = """\
 import asyncio
+import logging
+
+import pytest
 
 
 async def fails():
     raise OSError("lost")
 
 
-async def task(read):
-    given = asyncio.create_task(fails())
-    await asyncio.wait([given])
-    if read:
-        given.exception()
+async def task():
+    await asyncio.wait([asyncio.create_task(fails())])
 
 
 async def future():
     asyncio.get_running_loop().create_future().set_exception(OSError("gone"))
 
 
-def test_read():
-    asyncio.run(task(True))
+@pytest.fixture
+def before():
+    asyncio.run(task())
 
 
-def test_task():
-    asyncio.run(task(False))
-
-
-def test_future():
+@pytest.fixture
+def after():
+    yield
     asyncio.run(future())
+
+
+def test_setup(before):
+    pass
+
+
+def test_call():
+    asyncio.run(task())
+
+
+def test_teardown(after):
+    pass
+
+
+def test_other():
+    logging.getLogger("asyncio").error("slow")
 """
 
 
@@ -76,13 +91,13 @@ def test_a_test_that_leaves_an_error_nobody_reads_fails(
     pytester.makepyfile(LEAVES)
     result = pytester.runpytest_inprocess()
     caplog.clear()
-    result.assert_outcomes(passed=3, errors=2)
+    result.assert_outcomes(passed=4, errors=3)
     result.stdout.fnmatch_lines(
         [
-            "*Failed: Task exception was never retrieved",
-            "*OSError('lost')*",
-            "*Failed: Future exception was never retrieved",
-            "*OSError('gone')*",
+            "E *Failed: Task exception was never retrieved",
+            "E *OSError('lost')*",
+            "E *Failed: Future exception was never retrieved",
+            "E *OSError('gone')*",
         ]
     )
 
