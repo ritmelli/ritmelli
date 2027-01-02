@@ -16,6 +16,7 @@
 
 import { mirror } from "../../mirror.js";
 import { liveTransition } from "../deck/air.js";
+import { pictured } from "../pictured.js";
 import { luminance, sampled } from "./tone.js";
 
 /** @typedef {{element: HTMLElement, src: string | null}} Layer */
@@ -68,7 +69,7 @@ function toned(src) {
     tone.failed = true;
     schedule();
   };
-  picture.src = src;
+  picture.src = pictured(src);
   sampled(src).then((pixels) => {
     tone.luma = pixels === null ? null : luminance(pixels);
     schedule();
@@ -81,7 +82,7 @@ function toned(src) {
  * @param {string | null} src
  */
 function show(layer, src) {
-  if (layer.src !== src) layer.element.style.backgroundImage = src === null ? "" : `url(${JSON.stringify(src)})`;
+  if (layer.src !== src) layer.element.style.backgroundImage = src === null ? "" : `url(${JSON.stringify(pictured(src))})`;
   layer.src = src;
   const luma = src === null ? 0 : toned(src).luma;
   if (mirror.role === "phone") {
