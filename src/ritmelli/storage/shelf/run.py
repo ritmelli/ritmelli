@@ -13,6 +13,7 @@ from ritmelli.storage.effects import (
     AudioMissing,
     AudioReleased,
     DeleteAudio,
+    EndUndo,
     FindAudio,
     SaveShelf,
 )
@@ -34,6 +35,7 @@ class Opened:
     saves: Saves[object]
     shelf: Shelf
     files: dict[str, str]
+    undo: dict[Path, str]
     cited: set[str]
     undeletable: str | None
     pending: dict[str, Path]
@@ -154,7 +156,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     undeletable = shelf.blocked or note
     began = dict.fromkeys(deletions.named(here))
     memory[:] = [
-        Opened(here, saves, shelf, files, cited, undeletable, {}, began, {}, {})
+        Opened(here, saves, shelf, files, {}, cited, undeletable, {}, began, {}, {})
     ]
     saves.kept = tuple(records), {**files}, left()
     for audio, date in deletions.left(began):
@@ -191,9 +193,14 @@ def count_start(shown: tuple[Record, ...], /) -> None:
 
 
 def _delete(now: Opened, path: Path, date: int | None, /) -> None:
-    kept = now.cited | _names(now.shelf.records)
-    if not (ntpath.normcase(path.name) in kept or deletions.replaced(path, date)):
-        path.unlink(missing_ok=True)
+    name, kept = ntpath.normcase(path.name), now.cited | _names(now.shelf.records)
+    if not (name in kept or deletions.replaced(path, date)):
+        if path in now.undo and (waits := deletions.keep_for_undo(path)):
+            now.undo[waits] = now.undo.pop(path)
+        else:
+            if name.removesuffix(deletions.UNDO) in kept:
+                deletions.undo(path)
+            path.unlink(missing_ok=True)
         now.given.pop(path, None)
     deletions.end(path)
     now.left_by.pop(path, None)
@@ -208,10 +215,19 @@ def _try_delete(now: Opened, path: Path, date: int | None, /) -> None:
             _delete(now, path, date)
 
 
+def _undo(now: Opened, effect: SaveShelf, /) -> None:
+    back = {each.id for each in effect.shelf} - {each.record for each in effect.files}
+    for waits, record in now.undo.items():
+        if record in back and waits.stem == now.files[record]:
+            with suppress(OSError):
+                deletions.undo(waits)
+
+
 def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:
     kept = {record.id for record in shelf}
     for record, name in _files(now.shelf.records).items():
         if record not in kept and (audio := _audio(now.here, name)):
+            now.undo[audio] = record
             now.dates[audio] = deletions.begin(audio)
             now.left_by[audio] = record
 
@@ -270,6 +286,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
                 f"AudioFile({each.record}): {each.name} is not a bare file name"
                 f" in {now.here}."
             )
+    _undo(now, effect)
     copies = [each for each in effect.files if _found(now, each.record)]
     new = {e.record: {"file": e.name} for e in effect.files if e not in copies}
     rows = [asdict(record) | new.get(record.id, {}) for record in effect.shelf]
@@ -316,6 +333,17 @@ def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
         now.pending[ntpath.normcase(path)] = path
     else:
         _delete(now, path, now.dates.get(path))
+
+
+@runs(EndUndo, rail="storage")
+def end_undo(effect: EndUndo, _emit: Emit, /) -> None:
+    now = _opened()
+    over = [each for each, record in now.undo.items() if record == effect.record]
+    for audio in over:
+        del now.undo[audio]
+    waits = [each for each in over if each.suffix == deletions.UNDO]
+    for audio, date in deletions.left(waits):
+        _try_delete(now, audio, date)
 
 
 @runs(AudioReleased, rail="storage")

@@ -13,6 +13,7 @@ from pathlib import Path
 from ritmelli.storage import disk
 
 SUFFIX = ".deleted"
+UNDO = ".undo"
 IN_2001 = datetime.fromisoformat("2001-02-03T04:05:06Z").timestamp()
 
 
@@ -33,6 +34,12 @@ def _date(audio: Path, /) -> int | None:
     return date
 
 
+def _note(audio: Path, date: int, /) -> None:
+    with suppress(OSError):
+        if _date(audio) is not None or not _beside(audio).exists():
+            disk.write(_beside(audio), {"deleted": date})
+
+
 def begin(audio: Path, /) -> int | None:
     """The file gets the date of now, which a copy of it from a backup does not have,
     and this returns it, or None if the disk refuses it. Then only this run can end the
@@ -42,9 +49,7 @@ def begin(audio: Path, /) -> int | None:
         date = audio.stat().st_mtime_ns
     except OSError:
         return None
-    with suppress(OSError):
-        if _date(audio) is not None or not _beside(audio).exists():
-            disk.write(_beside(audio), {"deleted": date})
+    _note(audio, date)
     return date
 
 
@@ -54,9 +59,12 @@ def end(audio: Path, /) -> None:
 
 
 def cancel(audio: Path, /) -> None:
-    """No later start ends the deletion. While another program holds <name>.deleted, the
-    file gets a date that no delete wrote in there. If the disk refuses that too, a
-    later start still deletes the file."""
+    """No later start ends the deletion, but of a file that waits for an undo, which no
+    download takes. While another program holds <name>.deleted, the file gets a date
+    that no delete wrote in there. If the disk refuses that too, a later start still
+    deletes the file."""
+    if audio.suffix == UNDO:
+        return
     try:
         end(audio)
     except OSError:
@@ -73,6 +81,34 @@ def resume(audio: Path, date: int | None, /) -> None:
 def replaced(audio: Path, date: int | None, /) -> bool:
     """A file of another date is not the one that was deleted."""
     return date is not None and audio.exists() and audio.stat().st_mtime_ns != date
+
+
+def keep_for_undo(audio: Path, /) -> Path | None:
+    """The file takes a name that no download gives, and this returns it. A later start
+    that finds it there ends that, as EndUndo does. None leaves the file where it was:
+    it is gone, the disk refuses, or the person has a file of that name or beside it, as
+    <name>.deleted."""
+    waits, kept = audio.with_name(f"{audio.name}{UNDO}"), None
+    with suppress(OSError):
+        date, before = audio.stat().st_mtime_ns, _date(waits)
+        if not (waits.exists() if before is None else replaced(waits, before)):
+            waits.unlink(missing_ok=True)
+            _note(waits, date)
+            if _date(waits) == date:
+                kept = audio.replace(waits)
+    return kept
+
+
+def undo(waits: Path, /) -> None:
+    """The file takes its own name again, unless a file is there, and this raises if the
+    disk refuses. Its deletion goes on: a later start ends it, with the file only if the
+    disk never had its record back."""
+    audio = waits.with_suffix("")
+    with suppress(FileNotFoundError):
+        if not audio.exists():
+            _note(audio, waits.stat().st_mtime_ns)
+            waits.replace(audio)
+            end(waits)
 
 
 def named(library: Path, /) -> Iterator[Path]:

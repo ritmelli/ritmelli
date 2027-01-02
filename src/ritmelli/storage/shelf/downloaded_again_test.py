@@ -10,6 +10,7 @@ from ritmelli.storage.effects import (
     AudioFile,
     AudioFound,
     DeleteAudio,
+    EndUndo,
     FindAudio,
     SaveShelf,
 )
@@ -53,6 +54,7 @@ def test_a_song_on_the_shelf_keeps_its_file_and_the_new_one_goes(
     download(tmp_path, "b.webm")
     run.save_shelf(SaveShelf(()), list[Event]().append)
     run.delete_audio(DeleteAudio(SONG.id, in_use=False), list[Event]().append)
+    run.end_undo(EndUndo(SONG.id), list[Event]().append)
 
     assert files(tmp_path) == set()
 

@@ -15,13 +15,16 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import FindAlbumTrack, Hit
-from ritmelli.storage.effects import SaveShelf
+from ritmelli.storage.effects import EndUndo, SaveShelf
 
 
 @on(Waited)
 def waited(state: State, event: Waited, /) -> Outcome[Result]:
     if event.of.lane == "library.covers":
         return _next_cover(state)
+    wait, _, record = (event.of.lane or "").partition(":")
+    if wait == "library.deleted":
+        return Outcome(state, effects=(EndUndo(record),))
     library, deck = state[LibraryState], state[PlaybackState]
     kept = tuple(
         each for each in library.analyzed if event.of.lane != f"library.failed:{each}"

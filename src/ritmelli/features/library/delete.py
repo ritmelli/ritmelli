@@ -1,7 +1,7 @@
 """Delete a record from the shelf, and its file. The deck, or a quick sound on top,
 keeps playing it, or the next deck holds it for a transition, and the file goes when
-the sound lets go of it, or at a later start if the app closes first. DeleteAudio says
-when it stays. The file of a record under analysis waits for the end of the
+the sound has let go of it and UNDO has passed, or at a later start if the app closes
+first. DeleteAudio says when it stays. One under analysis waits for the end of the
 analysis first. The record and the entries of its video leave the queue and the
 history; the record stays out of both when it leaves the deck, unless it plays from
 its stream: then its video goes to the history. A record off the shelf refuses, and
@@ -19,6 +19,7 @@ from ritmelli.features.library.ops.in_use import in_use
 from ritmelli.features.library.ops.loudness_for import loudness_for
 from ritmelli.features.library.ops.read_only import read_only
 from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.tuning import UNDO
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.next_changed import next_changed
@@ -26,6 +27,7 @@ from ritmelli.features.queue.ops.retire import played_with
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
+from ritmelli.ports.clock.effects import Wait
 from ritmelli.storage.effects import DeleteAudio, SaveLoudness, SaveShelf
 
 
@@ -79,7 +81,8 @@ class Delete(Command):
         handed = _tempo_to_video(kept, record)
         ordered = order_by_tempo(handed.state)
         left = ordered.state
-        saved = (SaveShelf(shelf), *handed.effects)
+        undo = Wait(UNDO, lane=f"library.deleted:{self.id}")
+        saved = (SaveShelf(shelf), *handed.effects, undo)
         deleted = DeleteAudio(self.id, in_use(state, ref))
         effects = saved if library.analyzing == self.id else (*saved, deleted)
         if record.lufs is not None and record.youtube_id is not None:

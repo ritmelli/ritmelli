@@ -10,6 +10,7 @@ from ritmelli.storage.effects import (
     AudioFound,
     AudioReleased,
     DeleteAudio,
+    EndUndo,
     FindAudio,
     SaveShelf,
 )
@@ -36,7 +37,8 @@ def test_a_record_deleted_in_use_goes_at_the_release_of_its_own_stream_once(
     run.audio_released(AudioReleased(str(audio.with_name("b.webm"))), events.append)
     kept = audio.exists()
     run.audio_released(AudioReleased(str(audio).upper()), events.append)
-    gone = not audio.exists()
+    run.end_undo(EndUndo("fixture0001"), events.append)
+    gone = files(tmp_path) == set()
     audio.write_text("fixture0001.webm")
     run.audio_released(AudioReleased(str(audio).upper()), events.append)
 
@@ -76,6 +78,7 @@ def test_a_song_saved_again_under_another_name_plays_whenever_the_old_file_goes(
     if released_first:
         download(tmp_path, "2.webm")
     download(tmp_path, "3.webm")
+    run.end_undo(EndUndo(SONG.id), emit)
 
     assert (plays(), files(tmp_path)) == ("2.webm", {"2.webm"})
 

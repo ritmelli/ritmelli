@@ -11,6 +11,7 @@ from ritmelli.storage.effects import (
     AudioMissing,
     AudioReleased,
     DeleteAudio,
+    EndUndo,
     FindAudio,
     SaveAlbumTracks,
     SaveLoudness,
@@ -24,6 +25,7 @@ from ritmelli.storage.mock import (
     audio_released,
     delete_audio,
     deleted,
+    end_undo,
     find_audio,
     loudness,
     phones,
@@ -37,6 +39,7 @@ from ritmelli.storage.mock import (
     saved,
     shelves,
     tempos,
+    undo_ended,
 )
 
 
@@ -74,13 +77,15 @@ def test_the_mock_keeps_the_phones_album_tracks_loudness_and_tempos() -> None:
     assert kept == ([SavePhones(())], [looked_up], [measured], [analyzed], [])
 
 
-def test_the_mock_keeps_each_delete_and_each_release_and_emits_nothing() -> None:
+def test_the_mock_keeps_each_step_of_a_delete_and_emits_nothing() -> None:
     delete = DeleteAudio("fixture0001", in_use=True)
+    end = EndUndo("fixture0001")
     release = AudioReleased("memory:shelf:fixture0001")
     events: list[Event] = []
     delete_audio(delete, events.append)
     audio_released(release, events.append)
-    assert (deleted, released, events) == ([delete], [release], [])
+    end_undo(end, events.append)
+    assert (deleted, released, undo_ended, events) == ([delete], [release], [end], [])
 
 
 def test_the_mock_finds_the_audio_of_a_record_and_misses_mock_missing() -> None:

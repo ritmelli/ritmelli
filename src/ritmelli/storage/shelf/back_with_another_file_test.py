@@ -10,6 +10,7 @@ from ritmelli.storage.shelf import run
 from ritmelli.storage.shelf.deletions_in_doubt_test import AGAIN, hold
 from ritmelli.storage.shelf.deletions_test import LINK, SAVED_AT, refuse_write
 from ritmelli.storage.shelf.deletions_test import NAME as OLD
+from ritmelli.storage.shelf.deletions_undo_test import end_undo
 from ritmelli.storage.shelf.deletions_unlisted_test import refuse_a_look
 from ritmelli.storage.shelf.downloaded_again_test import (
     SONG,
@@ -26,6 +27,7 @@ MARK = f"{OLD}.deleted"
 
 def delete_audio(in_use: bool, record: str = SONG.id) -> None:
     run.delete_audio(DeleteAudio(record, in_use), list[Event]().append)
+    end_undo(record)
 
 
 def release(folder: Path, name: str) -> None:
