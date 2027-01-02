@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
+from unittest.mock import Mock, call
 
 import pytest
 import shot
@@ -30,6 +31,7 @@ RESULTS = {
     "Target.attachToTarget": {"sessionId": "s"},
     "Page.captureScreenshot": {"data": base64.b64encode(bytes(5 << 20)).decode()},
 }
+LANGUAGE = "Emulation.setUserAgentOverride"
 READY = shot.LATER.format(shot.called(shot.LOADED))
 FITS = shot.called(shot.FITS)
 MISSING = shot.called(shot.MISSING)
@@ -175,14 +177,19 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
     }
     expects = ["--expect", "#deck .title=Three", "--expect", "body[data-role=pc]"]
     argv = options(tmp_path, "1366x768") + STEPS + expects
+    limits = Mock(wraps=asyncio.timeout)
+    monkeypatch.setattr(asyncio, "timeout", limits)
     code, made, asked = shoot(monkeypatch, answers | flat, argv, None)
     assert (code, capsys.readouterr().out) == (0, SAID)
+    assert call(10.0 + 1.5) in limits.mock_calls
     assert (tmp_path / "shot.png").read_bytes() == bytes(5 << 20)
     metrics = {"width": 1366, "height": 768, "deviceScaleFactor": 1, "mobile": False}
     assert asked == [
         ("Target.createTarget", {"url": "about:blank"}, None),
         ("Target.attachToTarget", {"targetId": "t", "flatten": True}, None),
         ("Emulation.setDeviceMetricsOverride", metrics, "s"),
+        ("Emulation.setScrollbarsHidden", {"hidden": False}, "s"),
+        (LANGUAGE, {"userAgent": "", "acceptLanguage": "en-US"}, "s"),
         ("Page.enable", {}, "s"),
         ("Page.addScriptToEvaluateOnNewDocument", {"source": shot.TRACK}, "s"),
         ("Page.navigate", {"url": PC + shot.PAGE}, "s"),
@@ -198,7 +205,7 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
         *map(evaluated, [FITS, MISSING]),
     ]
     (mock, first), (browser, _) = made
-    flags = "--headless=new --remote-debugging-port=0 --lang=en-US --hide-scrollbars"
+    flags = "--headless=new --remote-debugging-port=0"
     assert mock == [sys.executable, "-m", "ritmelli.app", "--mock", "--seed", argv[1]]
     assert browser[:-1] == [shot.EDGE, *flags.split(), "about:blank"]
     profile = Path(browser[-1].removeprefix("--user-data-dir="))
@@ -223,13 +230,14 @@ def test_a_step_that_finds_nothing_and_a_page_wider_than_the_screen_fail(
     sent = [method for method, _, _ in asked if method.startswith("Input.")]
     assert (code, [c[0] for c, _ in made], sent) == (1, [sys.executable, "chrome"], [])
     assert (tmp_path / "shot.png").exists()
+    assert cast(io.TextIOWrapper, sys.stdout).line_buffering
 
 
 @pytest.mark.timeout(10)
 def test_a_page_that_never_gets_ready_is_not_shot_and_both_processes_end(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    clock = iter([0.0, 9.9, 10.0])
+    clock = iter([0.0, 29.9, 30.0])
     monkeypatch.setattr(shot, "time", SimpleNamespace(monotonic=clock.__next__))
     code, made, asked = shoot(monkeypatch, {READY: ...}, options(tmp_path, "1x1"), None)
     assert (code, capsys.readouterr().out) == (1, "PASS browser\nFAIL ready\n")
