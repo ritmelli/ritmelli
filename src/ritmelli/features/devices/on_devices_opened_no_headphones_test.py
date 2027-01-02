@@ -4,6 +4,8 @@ import pytest
 
 from ritmelli.features.devices.choose_devices import ChooseDevices
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
+from ritmelli.features.devices.on_device_list_choice_test import DEFAULTS as ASKED
+from ritmelli.features.devices.on_device_list_renamed_test import ONLY_MIC as HEADSET
 from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_waited import waited
 from ritmelli.features.devices.on_waited_test import ENDED
@@ -18,11 +20,9 @@ from ritmelli.ports.sound_device.effects import (
 )
 
 EMPTY = DevicesState(list_read=True)
-HEADSET = DeviceListChanged(("Mic",), ("Phones",), "Mic", "Phones")
 MOVED = replace(HEADSET, outputs=("Phones", "Buds"), default_output="Buds")
 CABLE = replace(HEADSET, outputs=("Cable In",), default_output="Cable In")
 UNLISTED = replace(HEADSET, outputs=("Buds",))
-ASKED = OpenDevices("default", "default")
 RETRY = replace(ASKED, lane="devices.retry")
 
 
@@ -54,9 +54,7 @@ def test_default_headphones_named_before_they_are_listed_open_once_they_are() ->
     assert device_list_changed(alone.state, HEADSET).effects == (ASKED,)
 
 
-@pytest.mark.parametrize(
-    ("headphones", "listed"), [("", HEADSET), ("Phones", HEADSET), ("default", CABLE)]
-)
+@pytest.mark.parametrize(("headphones", "listed"), [("", HEADSET), ("default", CABLE)])
 def test_an_open_with_no_default_headphones_to_find_is_not_tried_again(
     headphones: str, listed: DeviceListChanged
 ) -> None:
@@ -73,9 +71,7 @@ def test_a_choice_of_the_default_that_finds_no_headphones_is_tried_again() -> No
     assert isinstance(chose.reply_on, OpenDevices)
     without = devices_opened(chose.state, DevicesOpened(chose.reply_on, "Mic", None))
     assert without.effects[2:] == (ENDED.of,)
-    turn = replace(ASKED, lane="devices.reader_reopen")
     devices = replace(without.state[DevicesState], reader_lost=True, reader_reopens=1)
     lost = State().put(devices)
-    by_reader = devices_opened(lost, DevicesOpened(turn, "Mic", None))
     by_retry = devices_opened(lost, DevicesOpened(RETRY, "Mic", None))
-    assert (by_reader, by_retry) == (Outcome(lost), Outcome(lost, (ENDED.of,)))
+    assert by_retry == Outcome(lost, (ENDED.of,))

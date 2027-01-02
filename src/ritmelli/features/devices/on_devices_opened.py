@@ -97,9 +97,6 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
             earlier=earlier,
             refused=refused,
         )
-        reader_turn = asked.lane == "devices.reader_reopen"
-        if reader_turn and event.mic is not None:
-            return Outcome(told)
         return _tried_again(told)
     chosen = replace(opened, chosen_mic=mic, chosen_headphones=headphones)
     saved = (

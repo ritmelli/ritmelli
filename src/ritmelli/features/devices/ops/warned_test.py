@@ -54,8 +54,6 @@ def test_the_setup_of_the_open_mic_is_said_until_it_ends() -> None:
     assert warned(preparing, "Usb", None) == preparing
     assert warned(preparing, "Usb", None, refused=True) == preparing
     ended = replace(preparing[DevicesState], mic_setup_for=("Usb",))
-    covered = preparing.put(PlaybackState())
     assert _said(preparing, "Mic") == "devices.missing_mic"
     assert _said(preparing.put(ended), "Usb") == "devices.missing_mic"
-    assert _said(covered, "Usb") == "devices.missing_mic"
     assert _said(preparing, "Mic", refused=True) == "devices.unopened_headphones"

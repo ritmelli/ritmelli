@@ -19,10 +19,14 @@ def _said(event: DevicesFailed, /) -> Message:
     return message(__name__, "devices.unopened", detail=event.reason)
 
 
-def _mic_opens_alone(closed: State, refused: OpenDevices, /) -> bool:
-    if closed[DevicesState].choosing is not None or no_mic(closed):
+def _mic_opens_alone(state: State, refused: OpenDevices, /) -> bool:
+    devices = state[DevicesState]
+    if devices.choosing is not None or no_mic(state):
         return False
-    return refused.headphones == DEFAULT and headphones_due(closed)
+    was_alone = devices.active_mic is not None and devices.active_headphones is None
+    if refused.lane == "devices.reader_reopen" and not was_alone:
+        return False
+    return refused.headphones == DEFAULT and headphones_due(unopened(state).state)
 
 
 def _without_the_devices_in_use(closed: State, /) -> State:
@@ -34,15 +38,16 @@ def _without_the_devices_in_use(closed: State, /) -> State:
 @on(DevicesFailed)
 def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     state = state.put(track_open(state[DevicesState], event.of))
+    if _mic_opens_alone(state, event.of):
+        alone = track_open(unopened(state).state[DevicesState])
+        if event.of.lane is None:
+            alone = replace(alone, reader_lost=False, reader_reopens=0)
+        return Outcome(state.put(alone), effects=(OpenDevices(event.of.mic, None),))
     if event.of.lane == "devices.reader_reopen":
         failed = errored(unopened(state).state, _said(event))
         devices = failed[DevicesState]
         retry = devices.reader_lost and devices.reader_reopens < READER_REOPENS
         return answer_waiting(failed, finished=not retry)
-    mic_alone = unopened(state).state
-    if _mic_opens_alone(mic_alone, event.of):
-        asked = mic_alone.put(track_open(mic_alone[DevicesState]))
-        return Outcome(asked, effects=(OpenDevices(event.of.mic, None),))
     devices = replace(state[DevicesState], reader_lost=False, reader_reopens=0)
     if devices.choosing is not None and event.of.lane == devices.choosing:
         devices = replace(track_open(devices), choosing=None, list_reopens=0)
