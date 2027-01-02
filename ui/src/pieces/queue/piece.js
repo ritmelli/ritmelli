@@ -200,7 +200,10 @@ export function mount(root, { send, mirror, t }) {
   const entries = () => [...list.querySelectorAll("li[data-qid]")];
   let last = "";
   let dragging = false;
-  /** The entry that the person moved, which the next draw follows to its place. No other draw scrolls the list. */
+  /**
+   * The entry that the person moved, which the next draw follows to its place. Any draw follows the row with the focus
+   * ring while the ring is in view, so that the next key acts on a row that shows. No other draw scrolls the list.
+   */
   let carried = "";
   let rows = /** @type {ReturnType<typeof row>[]} */ ([]);
   let press = new PointerEvent("pointerdown");
@@ -251,6 +254,9 @@ export function mount(root, { send, mirror, t }) {
     const at = held ? entries().indexOf(held) : -1;
     const box = scrollBox(list);
     const { scrollTop } = box;
+    const { top, bottom } = box.getBoundingClientRect();
+    const ring = held && focused.matches(":focus-visible") ? focused.getBoundingClientRect() : null;
+    const ringShows = ring !== null && ring.bottom > top && ring.top < bottom;
     for (const each of entries()) each.remove();
     upHead.after(...rows.slice(0, chosen).map(({ li }) => li));
     similarHead.after(...rows.slice(chosen).map(({ li }) => li));
@@ -262,7 +268,7 @@ export function mount(root, { send, mirror, t }) {
     if (!held) return;
     const now = entries();
     const back = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`) ?? now[Math.min(at, now.length - 1)];
-    const how = { preventScroll: back?.getAttribute("data-qid") !== followed };
+    const how = { preventScroll: !ringShows && back?.getAttribute("data-qid") !== followed };
     back?.querySelector("button")?.focus(how);
     const again = back?.querySelector(control) ?? back?.querySelector("button")
       ?? (autoplayLabel.hidden ? Object.assign(heading, { tabIndex: -1 }) : autoplay);
