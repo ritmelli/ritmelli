@@ -37,6 +37,6 @@ def test_a_cut_song_with_no_sound_left_gives_way_paused_or_not(
 def test_a_song_last_in_line_or_not_cut_or_on_repeat_or_refused_waits(
     queue: QueueState, repeat: bool, reason: str
 ) -> None:
-    deck = replace(DECK[PlaybackState], repeat=repeat)
+    deck = replace(DECK[PlaybackState], status="paused", repeat=repeat)
     waits = deck_failed(DECK.put(queue).put(deck), replace(DENIED, reason=reason))
     assert waits.reply_on == replace(BACKUP, stream_error=reason)
