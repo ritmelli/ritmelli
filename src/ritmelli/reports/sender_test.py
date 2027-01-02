@@ -397,12 +397,27 @@ def stopped_while_preparing(folder: Path, *, during_read: bool) -> None:
         assert (run.posted, names(run.spool)) == ([(0, "a")], [])
 
 
+def stopped_with_no_new_thread(
+    patch: pytest.MonkeyPatch, folder: Path, http: Server
+) -> None:
+    for shown, said in (("3", (NO,)), (None, (NO, YES))):
+        Installation(folder).draw(lambda: True)
+        app = Sender(Spool(folder), http, Installation(folder), shown, lambda _: True)
+        for each in said:
+            app.follow(each)
+        with patch.context() as refused:
+            refused.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError))
+            app.stop()
+        assert Installation(folder).id is None
+
+
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stopped_while_preparing(tmp_path / "list", during_read=True)
     stopped_while_preparing(tmp_path / "envelope", during_read=False)
     server = Server("https://key@example.com/1")
+    stopped_with_no_new_thread(monkeypatch, tmp_path / "refused", server)
     with monkeypatch.context() as start:
         for saved, asked in product((NO, Choice("off", "3")), (False, True)):
             (run := Run(start, tmp_path / "early")).code.draw(lambda: True)
@@ -524,4 +539,11 @@ def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
         run.meanwhile = [disk.undo]
         run.sender.start()
     assert run.posted == [(last, "b")]
+    assert Installation(tmp_path).id is not None
+    run.put("c")
+    run.code.forget()
+    with_no_server = Sender(run.spool, None, run.code, "3", run.may)
+    run.meanwhile = [with_no_server.stop]
+    with_no_server.start(YES)
+    assert (names(run.spool), len(run.posted), len(recorded)) == (["c"], 1, 2)
     assert Installation(tmp_path).id is not None

@@ -1,8 +1,9 @@
 import ctypes
 import sys
 import threading
-from collections.abc import Callable
-from ctypes import POINTER, c_int, c_void_p
+from collections.abc import Callable, Iterator
+from ctypes import POINTER, Structure, c_float, c_int, c_uint, c_void_p
+from functools import cache
 from typing import Any, ClassVar, NamedTuple
 
 import pytest
@@ -15,6 +16,7 @@ from ritmelli.ports.win_volume.volume_test import SDK_ORDER, UNPLUGGED, VOLUME
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows Core Audio")
 
 BUS_READ = ("{A45C254E-DF1C-4EFD-8020-67D146A850E0}", 24)
+CALLBACK = "{657804FA-D6AD-4496-8A60-352752AF4F89}"
 SDK_TABLE = (
     *SDK_ORDER,
     "GetVolumeStepInfo",
@@ -36,14 +38,37 @@ class Mic:
     def __init__(self, guid: str, bus: str) -> None:
         self.guid, self.bus, self.id_failure = guid, bus, 0
         self.muted = self.unplugged = False
-        self.called = list[str]()
+        self.called, self.threads = list[str](), set[int]()
+        self.listeners, self.meanwhile = list[Any](), list[Callable[[], object]]()
+
+    def log(self, method: str) -> None:
+        self.called.append(method)
+        self.threads.add(threading.get_ident())
+
+    def released(self) -> None:
+        self.log("Release")
 
     def reached(self, method: str) -> None:
         from comtypes import ReturnHRESULT
 
-        self.called.append(method)
+        self.log(method)
         if self.unplugged:
             raise ReturnHRESULT(UNPLUGGED, "unplugged")
+        while self.meanwhile:
+            self.meanwhile.pop()()
+
+    def tell(self, *states: bool) -> None:
+        """A change of the volume alone tells the state the mute already has."""
+
+        def told() -> None:
+            for self.muted in states:
+                notification = sdk_callback()[0](muted=self.muted)
+                for listener in self.listeners:
+                    listener.OnNotify(notification)
+
+        thread = threading.Thread(target=told)
+        thread.start()
+        thread.join()
 
 
 class Pc(NamedTuple):
@@ -57,9 +82,13 @@ class Pc(NamedTuple):
 
 def slot(name: str) -> Callable[..., None]:
     def called(endpoint: Any, this: Any, passed: Any) -> None:
-        endpoint.mic.reached(name)
         if name == "GetMute":
             passed[0] = endpoint.mic.muted
+        if name == "UnregisterControlChangeNotify":
+            endpoint.mic.listeners.remove(passed)
+        endpoint.mic.reached(name)
+        if name == "RegisterControlChangeNotify":
+            endpoint.mic.listeners.append(passed.QueryInterface(sdk_callback()[1]))
 
     return called
 
@@ -71,6 +100,26 @@ def always(answer: Any) -> Callable[..., Any]:
     return called
 
 
+@cache
+def sdk_callback() -> tuple[type[Any], type[Any]]:
+    from ctypes import HRESULT
+
+    from comtypes import GUID, STDMETHOD, IUnknown
+
+    class Notification(Structure):
+        _fields_ = [
+            ("context", GUID),
+            ("muted", c_int),
+            ("volume", c_float),
+            ("channels", c_uint),
+            ("volumes", c_float * 1),
+        ]
+
+    methods = [STDMETHOD(HRESULT, "OnNotify", [POINTER(Notification)])]
+    named = {"_iid_": GUID(CALLBACK), "_methods_": methods}
+    return Notification, type("SdkCallback", (IUnknown,), named)
+
+
 def sdk_volume() -> type[Any]:
     from ctypes import HRESULT
 
@@ -78,12 +127,13 @@ def sdk_volume() -> type[Any]:
 
     takes: dict[str, Any] = dict.fromkeys(SDK_TABLE, c_void_p)
     takes["GetMute"] = POINTER(c_int)
+    for name in SDK_TABLE[:2]:
+        takes[name] = POINTER(sdk_callback()[1])
     methods = [STDMETHOD(HRESULT, name, [each]) for name, each in takes.items()]
     return type("Sdk", (IUnknown,), {"_iid_": GUID(VOLUME), "_methods_": methods})
 
 
-@pytest.fixture
-def pc(monkeypatch: pytest.MonkeyPatch) -> Pc:
+def plugged(monkeypatch: pytest.MonkeyPatch) -> Pc:
     com.enter_com()
     import comtypes
 
@@ -99,7 +149,7 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Pc:
 
         def __init__(self, mic: Mic) -> None:
             device.__init__(self, f"{{0.0.1.00000000}}.{mic.guid}", None)
-            self.mic = mic
+            self.mic, self.gone = mic, always(None)
 
         def IMMDevice_GetId(self, this: Any, endpoint: Any) -> int:
             failure = self.mic.id_failure
@@ -112,7 +162,11 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Pc:
 
         def Activate(self, iid: Any, context: int, params: int | None) -> Any:
             self.mic.reached("Activate")
+            self.gone = self.mic.released
             return self.QueryInterface(comtypes.IUnknown)
+
+        def _final_release_(self) -> None:
+            self.gone()
 
     for name in SDK_TABLE:
         setattr(Endpoint, name, slot(name))
@@ -130,18 +184,27 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Pc:
     return Pc(mics, Plugged.alive)
 
 
+@pytest.fixture
+def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
+    """The thread of pytest goes on, so a scenario ends its last lookup with another."""
+    windows = plugged(monkeypatch)
+    yield windows
+    assert windows.alive() == 0
+
+
 def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> None:
     other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "USB")
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
     mic.muted = True
     assert read() is True
-    assert mic.called == ["Activate", "GetMute"]
+    assert mic.called == ["Activate", SDK_TABLE[0], "GetMute"]
     mic.muted = False
     assert read() is False
     mic.unplugged = True
     assert read() is None
     assert other.called == []
+    assert run.MicMute().of(target_of(NOWHERE)) is None
 
 
 def test_the_mute_is_read_only_on_a_bus_of_known_delay(pc: Pc) -> None:
@@ -163,6 +226,7 @@ def test_no_mute_is_read_while_two_microphones_have_the_target(pc: Pc) -> None:
         pc.mics.remove(both[1])
         assert mute.of(target) is not None
         pc.mics.clear()
+        assert mute.of(target) is None
 
 
 def test_a_lookup_windows_fails_finds_no_mute_and_the_next_one_does(
@@ -200,8 +264,9 @@ def test_a_lookup_windows_fails_finds_no_mute_and_the_next_one_does(
             windows.setattr(*failure)
             failed = mute.of(target_of(FIRST))
         looked_up.append((failed, mute.of(target_of(FIRST)) is not None))
-    assert (looked_up, pc.alive()) == ([(None, True)] * len(failures), 0)
+    assert looked_up == [(None, True)] * len(failures)
     assert log == ["enter", *["create"] * 6]
+    assert mute.of(target_of(NOWHERE)) is None
 
 
 def test_an_error_of_the_program_is_not_taken_for_one_of_windows(

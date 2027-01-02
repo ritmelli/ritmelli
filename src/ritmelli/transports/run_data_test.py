@@ -80,9 +80,9 @@ def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refus
 ) -> None:
     texts, library = tmp_path / consent.TEXTS, tmp_path / "Ritmelli" / "library"
     texts.parent.mkdir(parents=True)
-    texts.write_text('["usage.version"]\nen = "3"\npt = "3"\n', encoding="utf-8")
+    texts.write_text('["usage.version"]\nen = "4"\npt = "4"\n', encoding="utf-8")
     library.mkdir(parents=True)
-    values = {"telemetry.choice": "on", "telemetry.text_version": "3"}
+    values = {"telemetry.choice": "on", "telemetry.text_version": "4"}
     settings = json.dumps({"version": 1, "values": values})
     (library / "settings.json").write_text(settings, "utf-8")
     monkeypatch.setattr(run, "ui_folder", lambda: tmp_path)
