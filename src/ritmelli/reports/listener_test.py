@@ -109,18 +109,18 @@ def test_only_after_a_yes_an_error_opens_a_report_with_what_the_app_knows(
 def test_what_a_person_asks_for_notes_the_last_errors_and_has_no_code_after_a_no(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(start, "windows", lambda: None)
-    now_runs = WrittenBy(BUILT.version, BUILT.commit, "")
-
     def noted() -> list[str]:
         return [record["code"] for record, by in gathered().noted if by == now_runs]
 
-    Installation(tmp_path).draw(lambda: True)
-    monkeypatch.setattr(Installation, "forget", Mock())
+    monkeypatch.setattr(start, "windows", lambda: None)
+    monkeypatch.setattr(start, "Sender", Mock())
+    now_runs = WrittenBy(BUILT.version, BUILT.commit, "")
     with app(tmp_path) as now:
+        now.code.draw(lambda: True)
+        wrong("a.a")
         assert gathered().installation == now.code.id
         now.choose(False)
-        wrong("a.a", "a.b", "a.c", "a.d")
+        wrong("a.b", "a.c", "a.d")
         assert now.code.id and gathered().installation is None
         assert noted() == ["a.early", "a.a", "a.b", "a.c", "a.d"]
         wrong("a.e")
@@ -130,7 +130,7 @@ def test_what_a_person_asks_for_notes_the_last_errors_and_has_no_code_after_a_no
         assert draft and reports.keep(draft, "") == "kept"
     with app(tmp_path, shown="4"):
         assert gathered().installation is None
-    assert seen(tmp_path) == {"a.early": 1, draft["id"]: 1}
+    assert seen(tmp_path) == {"a.a": 1, draft["id"]: 1}
     with app(tmp_path / "no answer", TelemetryState(), "4"):
         assert (gathered().text, noted()) == ("4", ["a.early"])
 
