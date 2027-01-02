@@ -89,7 +89,7 @@ def test_a_settings_save_ends_by_the_clock_and_a_save_of_the_shelf_by_its_tries(
 
     def read(path: Path, encoding: str) -> str:
         nonlocal now
-        now = now + 0.005 if now < 0.9 else last_try
+        now = now + 0.005 if now < 0.9 else max(now, last_try)
         return read_text(path, encoding)
 
     def synced(_: int) -> None:
