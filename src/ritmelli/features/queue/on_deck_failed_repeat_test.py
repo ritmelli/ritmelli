@@ -2,11 +2,11 @@ from dataclasses import replace
 
 from pytest import mark
 
-from ritmelli.audio.effects import NO_AUDIO, DeckFailed, LoadDeck
+from ritmelli.audio.effects import NO_AUDIO, DeckFailed, LoadDeck, SeekDeck
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_ended_test import Q1
 from ritmelli.features.queue.on_deck_failed import deck_failed
-from ritmelli.features.queue.on_deck_failed_test import LOADING, MOVED, STOPPED, TWO
+from ritmelli.features.queue.on_deck_failed_test import LOADING, STOPPED, TWO
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Effect, Message, Outcome, State
 from ritmelli.sources.effects import Resolve
@@ -29,9 +29,8 @@ def test_with_repeat_on_a_retry_that_finds_no_sound_starts_the_song_over(
 ) -> None:
     deck = replace(CUT, track=Track(TWO, "Two", similar=similar), status=status)
     start = State().put(RETRYING).put(deck)
-    over = start.put(replace(deck, anchor=Anchor(0, 0.0), load_sent=False))
-    again = Resolve(TWO, lane="deck.load", similar=similar)
-    assert deck_failed(start, SILENT) == Outcome(over, effects=(again,), events=MOVED)
+    over = start.put(replace(deck, anchor=Anchor(0, 0.0)))
+    assert deck_failed(start, SILENT) == Outcome(over, effects=(SeekDeck(0.0),))
 
 
 @mark.parametrize(

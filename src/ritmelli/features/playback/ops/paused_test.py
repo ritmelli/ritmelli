@@ -35,6 +35,15 @@ def test_a_pause_once_the_load_went_to_the_sound_holds_the_new_track() -> None:
     assert paused(State().put(sent)) == (held, (PauseDeck(), QUIET))
 
 
+def test_a_pause_while_a_dropped_track_is_looked_up_keeps_its_stream_on_the_deck() -> (
+    None
+):
+    loading = PlaybackState(ONE, "loading", anchor=Anchor(0, 42.0), starting=True)
+    state = State().put(QueueState(retrying=ONE.ref)).put(loading)
+    held = state.put(replace(loading, status="paused"))
+    assert paused(state) == (held, (PauseDeck(), QUIET))
+
+
 def test_a_pause_with_nothing_playing_ends_the_wait_to_try_the_next_track() -> None:
     failed = Message("queue.play_failed", {}, "")
     idle = State().put(PlaybackState(error=failed, on_top=ON_TOP))
