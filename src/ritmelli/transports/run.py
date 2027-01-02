@@ -26,6 +26,7 @@ from ritmelli.features.library.state import CoversDue, DownloadsLeft, LibrarySta
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.session.state import SessionState
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
@@ -39,11 +40,14 @@ from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.aftermath import start as aftermath
+from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.machine.single_instance import INSTANCE
 from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
+from ritmelli.ports.invite.run import RELAY
 from ritmelli.ports.network.run import HomeAdapter, home_adapters
+from ritmelli.ports.session import run as session
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.voice_changer import run as voice_changer
@@ -180,10 +184,21 @@ def remote_token(data_folder: Path, /) -> str:
         disk.write_bytes(data_folder / "remote-token", token.encode())
     except OSError as error:
         print(
-            f"remote token not saved, no remote gets in until the next start: {error}",
+            "remote token not saved, no other program gets in as a remote"
+            f" until the next start: {error}",
             file=sys.stderr,
         )
     return token
+
+
+def app_version() -> str:
+    """The version a session says this app has. A file of the build that cannot be read
+    does not stop the start: the journal already has that fault."""
+    try:
+        built = build()
+    except (OSError, ValueError):
+        return "unknown"
+    return built.version if built else "source"
 
 
 def keeper_of(
@@ -224,6 +239,16 @@ def runner_of(
     return web.AppRunner(made, shutdown_timeout=REPLY_WAIT), came_by
 
 
+def post_sound_started(keeper: Keeper, /) -> None:
+    keeper.post(SoundStarted())
+    keeper.post(VoiceSoundStarted())
+    print(
+        "sound started at music level",
+        keeper.snapshot().state[MixState].volume,
+        flush=True,
+    )
+
+
 def post_downloads_left(keeper: Keeper, /) -> None:
     """The downloads that the last runs did not end go on, once the disk has this start
     in their count. An app that does not open asks for none, so this comes after the
@@ -258,14 +283,12 @@ def served(port: int, invite: str | None = None, /) -> Served:
         target=loop.run_until_complete, args=(_closed(runner, closing),), daemon=True
     )
     stop_sound = sound.start(keeper.post, setup)
-    keeper.post(SoundStarted())
-    keeper.post(VoiceSoundStarted())
-    print(
-        "sound started at music level",
-        keeper.snapshot().state[MixState].volume,
-        flush=True,
-    )
+    post_sound_started(keeper)
     post_downloads_left(keeper)
+    session.prepare(
+        session.Setup(RELAY, app_version(), given, token, str(setup.layout.parent)),
+        lambda: keeper.snapshot().state[SessionState].ready,
+    )
     keeper.start()
     gc.freeze()
     stop_aftermath = aftermath.start(data_folder)
@@ -278,6 +301,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     stop_stall_watch = stall_watch.start(loop)
 
     def close() -> None:
+        session.stop()
         if not keeper.snapshot().state[WindowState].closing:
             keeper.submit("shutdown", {}, Role.PC, "").result()
         loop.call_soon_threadsafe(closing.set_result, None)
