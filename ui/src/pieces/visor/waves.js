@@ -32,9 +32,11 @@ import { NO_REPLY, noReply } from "../../send.js";
 export const STEP_S = 1 / 30;
 const AGAIN_MS = 2000;
 const RETRIES = 5;
+const AT_ONCE_MS = 100;
 const SOON_MS = 500;
 const SPREAD_MS = 1000;
 const LOUD_SHARE = 0.05;
+const UNFINISHED = "waves.unfinished";
 const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** (byte / 85 - 3) : 0));
 
 /** @typedef {ReturnType<typeof shaped>} Wave */
@@ -66,6 +68,8 @@ let named = new Set();
 let asked = false;
 let retries = 0;
 let again = 0;
+/** What unfinished() gives with the data of the site blocked. */
+let ofPage = "";
 
 /** @param {string} columns */
 function shaped(columns) {
@@ -109,12 +113,28 @@ const isWanted = (ref) => ref === onDeck || named.has(ref);
 const isNone = (reply) => !reply.ok && reply.error.key === NO_REPLY;
 
 /**
+ * The track of the last request of this browser that got no waveform: the app may still read its file. The app goes on
+ * with a reading when the page loads again or closes, so the browser keeps it, and not the page alone.
+ * @param {string} [ref] the track it is from now on
+ */
+function unfinished(ref) {
+  try {
+    if (ref !== undefined) localStorage.setItem(UNFINISHED, ref);
+    return localStorage.getItem(UNFINISHED) ?? "";
+  } catch {
+    return (ofPage = ref ?? ofPage);
+  }
+}
+
+/**
  * Asks the app for the waveform of ref, while the page wants it. The app reads one file at a time, and a request that
  * waits behind a long one times out with its own file unread. So a record of the shelf waits until the app is free:
- * asked for the waveform of no track, the app refuses it as soon as it reads nothing. Pages that do not share their
- * waveforms hear that at the same moment, and the request of one would wait behind the reading of the other. So each
- * looks again after a time of its own, until the refusal comes soon. On a network where none does, it asks after
- * RETRIES refusals.
+ * asked for the waveform of no track, the app refuses it as soon as it reads nothing. When that times out, the page
+ * goes on only behind the file of another track: what the app reads can be the record itself, for a page closed since
+ * or for another browser, and it would be read again for nothing. Pages that do not share their waveforms hear the
+ * refusal at the same moment, and the request of one would wait behind the reading of the other. So each looks again
+ * after a time of its own, until the refusal comes at once. On a slow network soon is enough from the second time on,
+ * and where it never does, the page asks after RETRIES refusals.
  * @param {Tools} tools
  * @param {string} ref
  */
@@ -123,15 +143,22 @@ async function request({ send, mirror }, ref) {
     if (mirror.away || !mirror.current) hush();
     return isWanted(ref) ? alone(() => send("waveform", { ref: its })) : noReply();
   };
-  for (let tries = ref.startsWith("shelf:") ? 0 : RETRIES; tries < RETRIES;) {
+  const isShelf = ref.startsWith("shelf:");
+  const ahead = unfinished();
+  if (isShelf) unfinished(ahead || ref);
+  for (let tries = 0; isShelf && tries < RETRIES;) {
     const since = performance.now();
     const got = await reply("");
-    if (isNone(got)) return got;
-    if (performance.now() - since < SOON_MS) break;
-    if (got.ok || got.error.key !== "kernel.timeout") tries += 1;
+    const isLate = !got.ok && got.error.key === "kernel.timeout";
+    if (isNone(got) || (isLate && (!ahead || ahead === ref))) return got;
+    if (performance.now() - since < (tries ? SOON_MS : AT_ONCE_MS)) break;
+    if (!isLate) tries += 1;
     await new Promise((done) => setTimeout(done, SPREAD_MS * Math.random()));
   }
-  return reply();
+  if (isShelf) unfinished(ref);
+  const got = await reply();
+  unfinished(got.ok ? "" : unfinished() || ref);
+  return got;
 }
 
 /**
