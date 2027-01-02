@@ -148,13 +148,24 @@ after the fix (`the build stops when ...`). No PR number.
 
 1. `Kind: <name>`, the first line. The Budget check reads it: see "Its kind". For `Kind: core`, the next line is the
    owner's request: see "Core".
-2. Up to 15 lines on what changes for the person using the app, then one `Closes #N` line per issue the merge closes.
-3. `## What was cut`, when the PR ports or cuts something: what left, and why.
-4. `## Proof`, the proof card. It ends with `Verdict: PASS on <head>`, and the Budget check reads that line: see
-   "Its proof".
-5. `## Review`, the review rounds: a `Round <n>` line for each round that `review.toml` sets, each finding and what was
+2. The summary: what changes for the person using the app, in up to 6 lines of up to 240 characters each. Then one
+   `Closes #N` line per issue the merge closes, and a `Refs #N` line for one that stays open. Those and the lines of
+   item 1 do not count.
+3. `## What was cut`, only when the PR ports or cuts something, or departs from its spec: what left or changed, and why.
+4. `## Known limits`, only when there is one: what the person still runs into, and not how it was decided, within the
+   limits of the summary.
+5. `## Proof`, the proof card: each command, its result and the head. It ends with `Verdict: PASS on <head>`, and the
+   Budget check reads that line: see "Its proof".
+6. `## Review`, the review rounds: a `Round <n>` line for each round that `review.toml` sets, each finding and what was
    done with it, then `No open findings.`, or the line that `.claude/rules.md` gives for a finding left open after the
    third push. The Body step of the Budget check reads them.
+
+What was tried and dropped, a number that decides nothing and what the code already shows go in none of them. What the
+next person to change the code needs goes where they read it: a name, a test, `docs/`, or a comment where the repo
+takes one, which Python does not.
+
+The Body step refuses any other section, and a summary or known limits past the limits. It does so only for a branch
+that left `main` with this rule: an older one keeps the rule it left with, also after it merges `main`.
 
 The `Citations` step of the Budget check reads each `path:N` or `path:N-M` in backticks, in every section, as a file at
 the head whose path ends with `path`. It fails when the head lacks the file or the line. A citation of another tree,
@@ -178,7 +189,6 @@ The first line of the PR body is `Kind: <name>`, one entry of `kinds.toml`.
 Every file the PR changes, except its file in `elevator/caught/`, must match a path of that kind and no path in the
 `reserved` list of another kind.
 The Budget check reads `kinds.toml` from the base branch.
-After the first line, up to 15 lines say what changes for the person using the app.
 
 | Kind | For | Paths |
 |---|---|---|
@@ -241,8 +251,8 @@ Write `Kind: core` only when the owner asked for the change. The next line names
 - `Type 4: asked by the owner on <date>: <what>.` A change the owner asked for directly.
 
 The request covers each file the task needs, and the owner names none. For each file of a check that the PR changes,
-such as those of the group "Checks" of `REVIEW.md`, the body says which check changes, how, and why the task needs it;
-in Type 1, the section of the plan names that file instead. No change weakens a check more than the task needs; in
+such as those of the group "Checks" of `REVIEW.md`, the summary says which check changes, how, and why the task needs
+it; in Type 1, the section of the plan names that file instead. No change weakens a check more than the task needs; in
 Type 1, more than that section asks.
 
 If your change is core and nobody asked, open an issue first. A core PR goes in through the merge queue with every

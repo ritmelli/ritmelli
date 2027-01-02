@@ -12,7 +12,7 @@ Every file the PR changes, except its file in `elevator/caught/`, must match one
 The Budget check enforces this with kinds.toml from the base branch.
 The PR title follows "Its title" in docs/CONTRIBUTING.md, or docs/command.md for a command PR, and the Budget check enforces it.
 If no kind fits, the change is core: stop and ask the owner. Write `Kind: core` only when the owner asked for the change, and name the request on the next line, as "Core" in docs/CONTRIBUTING.md says.
-After the first line, the body has up to 15 lines on what changes for the person using the app.
+After the first line, a short summary says what changes for the person using the app; "Its body" in docs/CONTRIBUTING.md has its limits and the only sections under it.
 
 ## House rules
 

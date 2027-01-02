@@ -97,12 +97,10 @@ the Budget check fails when the PR lacks it, or when a file of the PR changed af
 The title is `feat(features): <what the command does now>` or `fix(features): <what is true after the fix>`, with
 `audio,features` as the scope when `audio/` changes too: lower case after `: `, no period, at most 100 characters.
 
-The body follows `.github/pull_request_template.md`: `Kind: <name>` as its first line; up to 15 lines on what changes
-for the person using the app; `## What was cut`, what left and why, when the PR ports or cuts something; `## Proof`,
-with what the verifier runs, from its kind above, and last `Pending: run by a verifier who did not write the code.`;
-and `## Review`, with a `Round <n>` line for each review round of `review.toml` and `No open findings.`, which the Body
-step of the Budget check reads. The verifier, who wrote no commit of the PR, puts the card in place of the `Pending`
-line, ending with `Verdict: PASS on <head>`. Until then the Proof step of the Budget check fails.
+The body follows "Its body" of docs/CONTRIBUTING.md. Until the proof, `## Proof` holds what the verifier runs, from its
+kind above, and last `Pending: run by a verifier who did not write the code.` The verifier, who wrote no commit of the
+PR, puts the card in place of the `Pending` line, ending with `Verdict: PASS on <head>`. Until then the Proof step of
+the Budget check fails.
 The workflow `pr` writes this body, runs the review rounds and the proof.
 No local path or secret in the body. Citations fails a `path:N` that the head lacks, and one with no
 code that the cited line holds: cite `server.py:2136` of `v0.7.0` for `/api/queue/play`, on one line.
