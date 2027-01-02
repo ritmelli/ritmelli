@@ -1,12 +1,14 @@
 """The real app, its sound, its ffmpeg and its analysis, with no sound card: a song is deleted while they read its file,
-and the app closes. Run from the root of a tree: python readers.py <ffmpeg> <rounds> [wait]. With wait, each child that
-the closing ends is waited for (up to 1 s). It works on main too, which has no end_deletions."""
+and the app closes. Run from the root of a tree: python readers.py <ffmpeg> <rounds> [mode] [case...]. It works on main
+too, which has no end_deletions. The modes try a fix: wait waits for each child that the closing ends; first does it and
+ends the analysis before the sound; top ends it before all else; job waits for each process of its job."""
 import contextlib, ctypes, io, json, os, shutil, statistics, sys, tempfile, time, types, wave
 from pathlib import Path
 
 WINDOWS = sys.platform == "win32"
-FFMPEG, ROUNDS, WAIT = Path(sys.argv[1]).resolve(), int(sys.argv[2]), "wait" in sys.argv[3:]
-ONLY = [each for each in sys.argv[3:] if each != "wait"]
+FFMPEG, ROUNDS = Path(sys.argv[1]).resolve(), int(sys.argv[2])
+MODES = {"wait", "first", "top", "job"} & {*sys.argv[3:]}
+WAIT, ONLY = bool(MODES), [each for each in sys.argv[3:] if each not in MODES]
 
 
 def no_card(*_):
@@ -90,13 +92,27 @@ real_close, children.close = children.close, children_close
 real_stop, real_measures = analysis._stop, FileLoudness.stop
 
 
+def processes(child):
+    """A handle of each process of the job of the child."""
+    if "job" not in MODES or not WINDOWS:
+        return []
+    ids = (ctypes.c_size_t * 64)()
+    plain = child.target._kernel
+    plain.QueryInformationJobObject(child.target.handle, 3, ids, ctypes.sizeof(ids), None)
+    return [ctypes.c_void_p(plain.OpenProcess(0x100000, False, pid)) for pid in ids[1:] if pid]
+
+
 def stop_analysis():
     alive = [*analysis._running]
+    handles = [each for child in alive for each in processes(child)]
     effect = real_stop()
     killed.extend(("analysis", time.perf_counter()) for _ in alive)
     if WAIT:
         for child in alive:
             child.wait(1.0)
+    for each in handles:
+        alive[0].target._kernel.WaitForSingleObject(each, 1000)
+        alive[0].target._kernel.CloseHandle(each)
     return effect
 
 
@@ -121,6 +137,14 @@ def end_deletions():
 
 if real_end:
     shelf.end_deletions = end_deletions
+if "first" in MODES:
+    start = sound_start.start
+
+    def started(*given):
+        stop = start(*given)
+        return lambda: (analysis.close(), stop())
+
+    sound_start.start = started
 
 
 def until(what, true, seconds=30, step=0.005):
@@ -179,6 +203,8 @@ def round_of(case, base):
     ask("delete", id=SONG)
     there = state_of(AUDIO)
     began = time.perf_counter()
+    if "top" in MODES:
+        analysis.close()
     running.close()
     took = (time.perf_counter() - began) * 1000
     left = sorted(each.name.removeprefix(SONG) for each in here.iterdir() if each.suffix != ".json")
@@ -198,7 +224,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as made:
         sound.setparams((2, 2, 48000, 0, "NONE", ""))
         for _ in range(30):
             sound.writeframes(minute)
-    print(f"{ROUNDS} rounds of each, wait={WAIT}, head={real_end is not None}, {sys.platform}", flush=True)
+    print(f"{ROUNDS} rounds of each, {[*MODES]}, head={real_end is not None}, {sys.platform}", flush=True)
     for case in CASES:
         if ONLY and case not in ONLY:
             continue

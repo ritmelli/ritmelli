@@ -1,1 +1,2 @@
-head readers.py FFMPEG 20 wait analysis measure
+head readers.py FFMPEG 50 first analysis
+head readers.py FFMPEG 50 job analysis
