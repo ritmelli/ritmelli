@@ -202,14 +202,28 @@ export function mount(root, { send, mirror, t }) {
   let dragging = false;
   /**
    * The entry that the person moved, which the next draw follows to its place. Any draw follows the row with the focus
-   * ring while the ring is in view, so that the next key acts on a row that shows. No other draw scrolls the list.
+   * while the person is on the keyboard and the row is in view, so that the next key acts on a row that shows. No other
+   * draw scrolls the list.
    */
   let carried = "";
+  /**
+   * Whether the person is on the keyboard: from a Tab, an arrow on a handle, or Enter or Space on a button, until a
+   * click or a tap. `:focus-visible` cannot tell, since any key turns it on for a button that a click left with the
+   * focus.
+   */
+  let onKeys = false;
   let rows = /** @type {ReturnType<typeof row>[]} */ ([]);
   let press = new PointerEvent("pointerdown");
   let before = press;
   window.addEventListener("pointerdown", (event) => {
     [before, press] = [press, event];
+  }, true);
+  window.addEventListener("keydown", ({ key }) => {
+    onKeys ||= key === "Tab";
+  }, true);
+  // The click of a key has a count of 0.
+  window.addEventListener("click", ({ detail }) => {
+    onKeys = !detail;
   }, true);
 
   const showSimilarHead = () => {
@@ -255,8 +269,8 @@ export function mount(root, { send, mirror, t }) {
     const box = scrollBox(list);
     const { scrollTop } = box;
     const { top, bottom } = box.getBoundingClientRect();
-    const ring = held && focused.matches(":focus-visible") ? focused.getBoundingClientRect() : null;
-    const ringShows = ring !== null && ring.bottom > top && ring.top < bottom;
+    const reached = held && onKeys ? focused.getBoundingClientRect() : null;
+    const follows = reached !== null && reached.bottom > top && reached.top < bottom;
     for (const each of entries()) each.remove();
     upHead.after(...rows.slice(0, chosen).map(({ li }) => li));
     similarHead.after(...rows.slice(chosen).map(({ li }) => li));
@@ -268,7 +282,7 @@ export function mount(root, { send, mirror, t }) {
     if (!held) return;
     const now = entries();
     const back = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`) ?? now[Math.min(at, now.length - 1)];
-    const how = { preventScroll: !ringShows && back?.getAttribute("data-qid") !== followed };
+    const how = { preventScroll: !follows && back?.getAttribute("data-qid") !== followed };
     back?.querySelector("button")?.focus(how);
     const again = back?.querySelector(control) ?? back?.querySelector("button")
       ?? (autoplayLabel.hidden ? Object.assign(heading, { tabIndex: -1 }) : autoplay);
@@ -311,6 +325,7 @@ export function mount(root, { send, mirror, t }) {
     const li = event.target instanceof Element && event.target.matches(".handle") ? event.target.closest("li") : null;
     if (!step || !li) return;
     event.preventDefault();
+    onKeys = true;
     const to = entries().indexOf(li) + step;
     if (to >= 0 && to < entries().length) move(li, to);
   });
