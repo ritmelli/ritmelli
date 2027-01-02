@@ -25,22 +25,22 @@ LINK = DownloadAsked("youtube:https://downloads.example.com/song.mp3", "Song")
 SAVED_AT = 10**18
 
 
-def closed_too_soon(folder: Path) -> Path:
+def closed_too_soon(folder: Path, name: str = NAME) -> Path:
     """The app closed while it still held the file of a deleted song."""
     run.opened(folder, State())
-    download(folder, NAME)
-    audio = folder / "library" / NAME
+    download(folder, name)
+    audio = folder / "library" / name
     os.utime(audio, ns=(SAVED_AT, SAVED_AT))
     save()
-    assert files(folder) == WAITING
+    assert files(folder) == {name, f"{name}.deleted"}
     return audio
 
 
 def refuse_write(patch: pytest.MonkeyPatch, name: str) -> None:
     real = disk.rewrite
 
-    def rewrite(path: Path, made: Any, wait: float) -> None:
-        return refuse() if path.name == name else real(path, made, wait)
+    def rewrite(path: Path, *given: Any) -> None:
+        return refuse() if path.name == name else real(path, *given)
 
     patch.setattr(disk, "rewrite", rewrite)
 

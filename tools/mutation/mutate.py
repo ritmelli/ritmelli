@@ -308,6 +308,10 @@ def survivors(
     if (output := failure(root, tests)) is not None:
         sys.stderr.buffer.write(output)
         return [shown(f"{path}: the tests the check runs for it fail with no change")]
+    imports = re.compile(rf"(?m)^(from|import) .*\b{Path(path).stem}\b")
+    first = sorted(tests, key=lambda test: not imports.search(test.read_text("utf-8")))
+    if first != tests and failure(root, first) is None:
+        tests = first
     found: list[str] = []
     for function, parent, field, node in sites(ast.parse(source), "<module>"):
         made = [
