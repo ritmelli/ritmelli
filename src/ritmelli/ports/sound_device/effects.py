@@ -16,7 +16,7 @@ class OpenDevices(Effect):
 
 @dataclass(frozen=True)
 class DevicesOpened(Event):
-    """The names of the devices that opened. With no mic, the headphones opened alone."""
+    """The names of the devices that opened. No mic is headphones that opened alone."""
 
     of: OpenDevices
     mic: str | None
