@@ -205,8 +205,7 @@ def keeper_of(
     registry: Registry, data_folder: Path, /
 ) -> tuple[Keeper, SoundSetup, Sender | None]:
     """Starts the sources, and gives the keeper with the state the app opens with, the
-    setup of the sound and what sends the reports, if anything does. From the source no
-    yes draws an installation code, so a saved yes with none is not asked again."""
+    setup of the sound and what sends the reports, if anything does."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     shown, reports_folder = consent.text(ui_folder()), data_folder / "reports"

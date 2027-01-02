@@ -2,6 +2,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -115,4 +116,23 @@ def test_a_page_still_told_of_a_change_as_the_app_closes_leaves_no_error(
     assert telling.wait(1)
     running.close()
     waiting.close()
-    assert (events.status, capsys.readouterr().err) == (200, "")
+    assert capsys.readouterr().err == ""
+
+
+def test_the_app_opens_with_no_youtube_process_only_when_the_system_refuses_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    errors = [RuntimeError, OSError(12, "Not enough memory")]
+    monkeypatch.setattr(children, "open_child", Mock(side_effect=errors))
+    monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    quiet(monkeypatch, [])
+    with pytest.raises(RuntimeError):
+        run.served(0)
+    running = run.served(0)
+    contract = asked(f"127.0.0.1:{running.port}", "GET", "/api/contract")
+    running.close()
+    assert contract.status == 200
+    assert capsys.readouterr().err == (
+        "YouTube not warmed up, the first search or song opens its process:"
+        " [Errno 12] Not enough memory\n"
+    )

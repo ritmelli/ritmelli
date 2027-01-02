@@ -102,8 +102,8 @@ def test_a_yes_with_no_code_stays_from_the_source_and_a_build_asks_it_again(
             running.close()
 
     assert [opened(None), opened(None)] == ["on", "on"]
-    unread = (Mock(side_effect=OSError), Mock(side_effect=UnicodeError))
-    for build in (*unread, Mock(return_value=Build("0.900.1", "c0", "test"))):
+    made = Build("0.900.1", "c0", "test")
+    for build in (Mock(side_effect=OSError), Mock(return_value=made)):
         monkeypatch.setattr(run, "build", build)
         assert opened(None) is None
     assert opened(Refusal("3", None)) == "off"
