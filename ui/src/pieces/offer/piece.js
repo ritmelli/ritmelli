@@ -1,5 +1,6 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
+import { apart } from "../apart.js";
 import { openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
 
@@ -8,12 +9,6 @@ import { refract } from "../refraction.js";
 
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.meta.url).href }));
-
-/**
- * Keeps a name that reads from right to left from turning the text around it.
- * @param {string | null} name
- */
-const apart = (name) => `\u2068${name}\u2069`;
 
 /** @param {EventTarget | null} target */
 const control = (target) => (target instanceof Element ? target.closest("button, label") : null);
