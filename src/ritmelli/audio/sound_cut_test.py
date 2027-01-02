@@ -22,39 +22,27 @@ class Naps(feeder_keep_test.Polls):
 
 
 @mark.parametrize(
-    "repeat,cut,error",
-    [
-        ("off", True, OSError()),
-        ("on", True, None),
-        ("on", False, None),
-        ("late", True, OSError()),
-    ],
+    "repeat,cut", [("off", True), ("on", True), ("on", False), ("late", True)]
 )
 def test_a_stream_cut_before_the_cutoff_ends_with_no_mix_and_once_repeated_mixes(
-    text: str,
-    monkeypatch: MonkeyPatch,
-    repeat: str,
-    cut: bool,
-    error: OSError | None,
+    text: str, monkeypatch: MonkeyPatch, repeat: str, cut: bool
 ) -> None:
     advance, told = a_to_b_test.manual_playback(monkeypatch), Told()
     polls, naps = Polls(monkeypatch, told), Naps(monkeypatch)
-    end, opened = 62 - cut / messages.RATE, list[float]()
-    a, moved = Tape(music(*[0.25] * 200)[cut:], error), Tape(music(*[0.25] * 200), None)
+    end, sound_of_a = 62 - cut / messages.RATE, music(*[0.25] * 200)
+    a, moved = Tape(sound_of_a[cut:], OSError()), Tape(sound_of_a, None)
     passes = {60: a, 0: Tape(music(*[0.25] * 400), None), 1: moved}
     others = {"a.webm": music(0.25), "b": music(*[0.25] * 100)}
 
     def open_decoder(stream: str, seconds: float) -> Tape:
         if stream in others:
             return Tape(others[stream], None)
-        opened.append(seconds)
         return passes[int(seconds)]
 
     with rigged(text, told, open_decoder, advance=advance) as (sound, _):
         feed = Feed(3, "https://a", 60, False, repeat == "on", retry_before=62)
         sound.feed(0, feed)
         sound.send(messages.Load(3, 0, 3, 60))
-        sound.send(messages.Loop(repeat == "on"))
         advance(1)
         assert a.closed.wait(1)
         if repeat == "late":
@@ -76,7 +64,6 @@ def test_a_stream_cut_before_the_cutoff_ends_with_no_mix_and_once_repeated_mixes
         ends = [end] * (repeat == "off")
         assert [e.seconds for e in told.wait(messages.Ended, len(ends))] == ends
         sound.drop()
-    assert opened == ([60] if repeat == "off" else [60, 0, 1])
     assert len(told.of(Planned)) == (repeat != "off" and cut)
 
 

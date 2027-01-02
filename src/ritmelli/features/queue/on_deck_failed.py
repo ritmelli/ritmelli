@@ -6,6 +6,7 @@ from ritmelli.features.queue.ops.retire import VIDEO_KEY
 from ritmelli.features.queue.ops.stream_failed import saving, stream_failed
 from ritmelli.features.queue.ops.stream_instead import stream_instead
 from ritmelli.features.queue.ops.video_of import ref_by_video
+from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import Resolve
@@ -36,9 +37,15 @@ def _backup(state: State, event: DeckFailed, /) -> Resolve | None:
 
 @on(DeckFailed)
 def deck_failed(state: State, event: DeckFailed, /) -> Outcome[Result]:
-    queue = state[QueueState]
-    gives_way = event.reason == NO_AUDIO and queue.retrying and queue.items
+    if instead := stream_instead(state):
+        return instead
+    deck, queue = state[PlaybackState], state[QueueState]
+    silent = event.reason == NO_AUDIO and queue.retries
+    gives_way = silent and queue.items and not deck.repeat
+    if gives_way and deck.status == "paused" and (went := went_on(state)):
+        paused = replace(went.state[PlaybackState], status="paused")
+        return replace(went, state=went.state.put(paused))
     if not gives_way and (backup := _backup(state, event)):
-        waiting = replace(state[PlaybackState], load_sent=False, backup=(backup,))
+        waiting = replace(deck, load_sent=False, backup=(backup,))
         return Outcome(state.put(waiting), reply_on=backup)
-    return stream_instead(state) or stream_failed(state, event.reason, None)
+    return stream_failed(state, event.reason, None)

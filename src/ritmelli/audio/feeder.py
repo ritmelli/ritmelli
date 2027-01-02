@@ -402,8 +402,8 @@ class Feeder:
     def _again(self, reading: Reading) -> Feed:
         if reading.dropped:
             self._started_over = reading.feed.stream
-        reading.measuring.stop(reading.whole)
-        reading.measuring.aim()
+            reading.measuring.stop(reading.whole)
+            reading.measuring.aim()
         return reading.feed
 
     def _read(self, reading: Reading, decoder: Swappable) -> tuple[int, str]:

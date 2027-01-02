@@ -27,7 +27,7 @@ class LoadDeck(Effect):
     arrives as a complete file. With `paused`, the deck plays nothing until a
     ResumeDeck. With repeat off, a stream cut before `retry_before` ends with DeckEnded
     and no handover, for a retry, unless repeat already started it over from such a cut.
-    So does a failed download, with repeat on too."""
+    So does a failed download, with repeat on too. After a SwapStream both hand over."""
 
     stream: str
     start: float
