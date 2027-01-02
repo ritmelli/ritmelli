@@ -43,7 +43,8 @@ class ReportRefused(Event):
     """No report was frozen or kept. `limit`: the person sent all the reports of one
     day. `gone`: the app no longer holds that report, since the person opened another
     one or turned the error reports off. `closed`: this version sends no report.
-    `unsaved`: too many reports wait to leave, or the disk refused this one."""
+    `unsaved`: too many reports wait to leave, a no took back the code of this one, or
+    the disk refused it."""
 
     of: FreezeReport | KeepReport
     reason: RefusedReason
