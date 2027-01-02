@@ -8,7 +8,6 @@ import pytest
 from ritmelli.sources.youtube.direct_link_test import site as site
 from ritmelli.sources.youtube.download import download
 from ritmelli.sources.youtube.download_test import no_real_priority as no_real_priority
-from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 
 
 def test_ffmpeg_saves_a_live_stream_as_mp4_with_the_audio_alone(
