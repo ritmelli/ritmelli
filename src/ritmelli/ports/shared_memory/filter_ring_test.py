@@ -70,3 +70,19 @@ def test_a_ring_opens_on_its_map_and_one_of_another_version_lets_the_map_go(
     ticks[0] = 1520
     reopened[0].heartbeat(True)
     assert int(written.record["batida_app"][0]) == 1520
+
+
+def test_an_effect_is_unanswered_until_a_filter_answers_it(
+    monkeypatch: pytest.MonkeyPatch, text: str
+) -> None:
+    layout = Layout.parse(text)
+    mapped = mock.Mock(memory=np.zeros(layout.size, np.uint8))
+    opens = mock.Mock(side_effect=[None, mapped, mapped])
+    monkeypatch.setattr(run, "open_existing", opens)
+    assert not filter_ring.effect_unanswered(layout)
+    record = mapped.memory.view(layout.ring)
+    record["preset_seq"], record["preset_feito"] = 4, 2
+    assert filter_ring.effect_unanswered(layout)
+    record["preset_feito"] = 4
+    assert not filter_ring.effect_unanswered(layout)
+    assert mapped.close.call_count == 2

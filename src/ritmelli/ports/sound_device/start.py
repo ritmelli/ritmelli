@@ -2,6 +2,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -20,7 +21,7 @@ from ritmelli.ports.ffmpeg.run import FileLoudness, decoder, waveform_decoder
 from ritmelli.ports.ffmpeg.tuning import WAVE_RATE
 from ritmelli.ports.onnx.downbeat import open_downbeat
 from ritmelli.ports.realtime.run import above_normal, sound_thread
-from ritmelli.ports.shared_memory.filter_ring import opened_ring
+from ritmelli.ports.shared_memory.filter_ring import effect_unanswered, opened_ring
 from ritmelli.ports.shared_memory.run import open_mapped
 from ritmelli.ports.sound_device.effects import (
     DeviceListChanged,
@@ -29,7 +30,7 @@ from ritmelli.ports.sound_device.effects import (
     MicChecked,
 )
 from ritmelli.ports.sound_device.rescan import rescan
-from ritmelli.ports.sound_device.tuning import LET_GO_S
+from ritmelli.ports.sound_device.tuning import ANSWER_S, LET_GO_S
 from ritmelli.ports.sound_device.wasapi import Opened, open_devices, target_of_mic
 from ritmelli.ports.sound_device.watch import watch
 from ritmelli.ports.voice_dll.run import voice_dll
@@ -50,12 +51,17 @@ class FilterInUse:
     """The filter keeps its target while no device is open, so the game keeps the music,
     the mute and the voice effect. The features hear that nobody reads until one opens:
     a reader seen before that would end their tries to open it. On the same target they
-    then hear the rate again, which makes them send the voice effect again: the filter
-    that had to answer the last one may have closed first."""
+    then hear the rate again if the last voice effect has no answer, which makes them
+    send it again: the filter that had to answer it may have closed first. One with an
+    answer stays as it is: sent again, the raw voice would join the one with the effect
+    that still waits in the ring."""
 
-    def __init__(self, tell: Callable[[AudioEvent], None]) -> None:
+    def __init__(
+        self, tell: Callable[[AudioEvent], None], unanswered: Callable[[], bool]
+    ) -> None:
         self.target = 0
         self._tell = tell
+        self._unanswered = unanswered
         self._readers = 0
         self._rate: MicRate | None = None
         self._closed = False
@@ -84,11 +90,18 @@ class FilterInUse:
             time.sleep(LET_GO_S)
         self.target = target
         sound.use(device, target)
+        lost = same and self._answer_lost()
         with self._telling:
             self._closed = False
-            if same and self._rate is not None:
+            if lost and self._rate is not None:
                 self._tell(self._rate)
             self._tell(ReadersChanged(self._readers))
+
+    def _answer_lost(self) -> bool:
+        if not self._unanswered():
+            return False
+        time.sleep(ANSWER_S)
+        return self._unanswered()
 
 
 LIVE_INPUT = r"Local\RitmelliLiveInput"
@@ -152,7 +165,7 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     global _opened, _sound
     above_normal()
     layout = Layout.parse(setup.layout.read_text("utf-8"))
-    in_use = FilterInUse(on_event)
+    in_use = FilterInUse(on_event, partial(effect_unanswered, layout))
     sound = Sound(
         lambda: opened_ring(layout),
         chain_of(),
