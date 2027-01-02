@@ -204,5 +204,7 @@ def test_the_sender_has_the_saved_choice_before_it_follows_the_state() -> None:
     beside = MagicMock()
     stop = start.start(beside.keeper, start.Beside(beside.sender, None))
     assert stop is beside.sender.stop
+    start.start(beside.keeper, start.Beside(beside.sender, beside.listener))()
     calls = [name for name, *_ in beside.mock_calls]
     assert calls.index("sender.start") < calls.index("keeper.subscribe")
+    assert calls[-2:] == ["sender.stop", "listener.limits.close"]
