@@ -26,7 +26,10 @@ def test_a_stop_leaves_the_download_for_a_later_refusal(
     calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
-    assert standby.audio(requesting, "abcdefghijk", stopped, pytest.fail) is None
+    assert (
+        standby.audio(requesting, "abcdefghijk", stopped, pytest.fail, retrying=False)
+        is None
+    )
     save_on_wait(monkeypatch, calls)
     run.resolve(BACKUP, events.append)
     [ready] = events
@@ -52,7 +55,8 @@ def test_only_a_retry_waits_for_the_file(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_a_canceled_plan_keeps_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
     files = plant_download(monkeypatch, b"audio")
-    assert standby.audio(DECK, "abcdefghijk", lambda: None) is not None
-    assert standby.audio(NEXT, "abcdefghijk", stopped) is None
+    ready = standby.audio(DECK, "abcdefghijk", lambda: None, None, retrying=False)
+    assert ready is not None
+    assert standby.audio(NEXT, "abcdefghijk", stopped, None, retrying=False) is None
     assert files[0].is_file()
-    assert standby.audio(DECK, "abcdefghijk", lambda: None, retrying=True) is None
+    assert standby.audio(DECK, "abcdefghijk", lambda: None, None, retrying=True) is None

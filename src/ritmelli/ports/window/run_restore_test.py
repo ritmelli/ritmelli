@@ -117,7 +117,7 @@ def test_only_the_nested_resize_during_restore_skips_the_title_bar_height(
         return default(window, message, wparam, lparam)
 
     monkeypatch.setattr(windows, "DefSubclassProc", winforms)
-    chromeless.take_off_title_bar(HANDLE)
+    chromeless.take_off_title_bar(HANDLE, 0)
     procedure = chromeless.subclasses[HANDLE]
     position = (ctypes.c_int * 10)()
     for state, expected in (

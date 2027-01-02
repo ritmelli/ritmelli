@@ -84,10 +84,10 @@ def test_skip_during_a_wait(monkeypatch: pytest.MonkeyPatch, prior: str) -> None
         run.resolve(DECK, events.append)
     monkeypatch.setattr(standby, "wait", skip)
     request = BACKUP if prior == "refused" else NEXT
-    ready = standby.audio(request, "abcdefghijk", wanted)
+    ready = standby.audio(request, "abcdefghijk", wanted, None, retrying=False)
     assert events == [Resolved(DECK, STREAM)] * (2 if prior == "refused" else 1)
     assert (ready is None) == (prior == "canceled")
     if prior != "planning":
-        ready = standby.audio(DECK, "abcdefghijk", lambda: None, retrying=True)
+        ready = standby.audio(DECK, "abcdefghijk", lambda: None, None, retrying=True)
     assert isinstance(ready, Resolved) and Path(ready.stream).read_bytes() == b"audio"
     assert len(calls) == 1 and len(asked) == len(events)

@@ -1,13 +1,15 @@
 import json
+from functools import partial
 
 import pytest
 
 from ritmelli.update.keys import KEYS
-from ritmelli.update.manifest import check
+from ritmelli.update.manifest import check as check_manifest
 from ritmelli.update.verify import Refused
 from ritmelli.update.verify_test import FIXTURES, SEED_PUBLIC, sign
 
 SEED_KEYS = {1: SEED_PUBLIC}
+check = partial(check_manifest, https_only=True)
 NEW = (FIXTURES / "test-seed" / "manifest.json").read_bytes()
 HTTP = "http://127.0.0.1:8765/v0.900.1/Ritmelli-0.900.1-setup.exe"
 

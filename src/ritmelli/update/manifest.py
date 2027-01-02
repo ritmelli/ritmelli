@@ -45,7 +45,7 @@ def parse_version(text: str) -> tuple[int, int, int]:
 
 
 def check(
-    data: bytes, signature: bytes, keys: Mapping[int, str], *, https_only: bool = True
+    data: bytes, signature: bytes, keys: Mapping[int, str], *, https_only: bool
 ) -> Manifest:
     """The manifest, if one of keys signed it and it is in format; otherwise a
     ValueError, Refused when a check fails. https_only False is the hook's SoHttps 0:

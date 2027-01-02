@@ -66,7 +66,7 @@ def test_the_run_mode_records_a_command_and_an_effect_that_fail(
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     try:
         ask_both(f"127.0.0.1:{running.port}")
     finally:

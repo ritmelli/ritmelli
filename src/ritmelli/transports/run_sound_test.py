@@ -59,7 +59,7 @@ def test_the_sound_starts_on_the_devices_of_the_start_and_logs_in_the_data_folde
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     sound = quiet(monkeypatch, [])
-    run.served(0).close()
+    run.served(0, None).close()
     program = ffmpeg if on_path else Path("ffmpeg")
     logs = tmp_path / "Ritmelli" / "logs"
     m1_log, journal = logs / "m1.jsonl", logs / "passagens"
@@ -106,7 +106,7 @@ def test_the_music_level_of_the_start_comes_before_a_record_asked_and_is_not_sav
     monkeypatch.setattr(children, "warm", cold)
     monkeypatch.setattr(run, "mixed_executors", mixed)
     sound = quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     try:
         posted(f"127.0.0.1:{running.port}", "play", {"id": "fixture0007"})
         assert sound.loaded.wait(1)
@@ -124,7 +124,7 @@ def test_an_end_of_the_deck_while_the_app_runs_waits_for_the_watch(
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
     left()
-    running = run.served(0)
+    running = run.served(0, None)
     running.post(DeckEnded(LOAD, 0, 20.0))
     running.close()
     assert [end.seconds for end in left()] == [20.0]

@@ -14,7 +14,7 @@ CLOSING = Rejected("queue.closing")
 
 
 def advance(
-    state: State, /, qid: str | None = None
+    state: State, /, qid: str | None
 ) -> tuple[State, tuple[ReadPosition, ...], Resolve | FindAudio] | None:
     if state[WindowState].closing:
         return None

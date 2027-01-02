@@ -118,7 +118,9 @@ def test_two_downloads_extend_independently(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(children, "clock", lambda: clock.now)
     monkeypatch.setattr(growing, "monotonic", children.clock)
     standby.prepare(EARLY, lambda: True)
-    assert standby.audio(OTHER, "bbbbbbbbbbb", lambda: None, lambda: PLAYED)
+    assert standby.audio(
+        OTHER, "bbbbbbbbbbb", lambda: None, lambda: PLAYED, retrying=False
+    )
     (_, _, first, piece, _), (_, _, second, later, _) = calls
     assert second() == standby.RECHECK and clock.ends(first) == standby.PREPARE
     clock.now = standby.WAIT - standby.RECHECK

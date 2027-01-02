@@ -67,7 +67,7 @@ def test_403_reuses_the_download(monkeypatch: pytest.MonkeyPatch, start: float) 
     assert next(blocks) == b"end"
     call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
     assert not list(blocks)
-    assert standby.audio(DECK, REF[8:], lambda: None, retrying=True) is None
+    assert standby.audio(DECK, REF[8:], lambda: None, None, retrying=True) is None
     assert len(calls) == asked.call_count == 1
 
 
@@ -111,7 +111,7 @@ def test_only_a_fresh_skip_takes_the_growing_file(
         monkeypatch.setattr(standby, "wait", complete)
         retrying = requesting == "retry"
         result = standby.audio(
-            DECK if retrying else NEXT, REF[8:], lambda: None, retrying=retrying
+            DECK if retrying else NEXT, REF[8:], lambda: None, None, retrying=retrying
         )
         assert result and type(result.stream) is str
         assert Path(result.stream).read_bytes() == b"audio"

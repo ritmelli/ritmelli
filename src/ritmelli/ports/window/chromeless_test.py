@@ -135,7 +135,7 @@ def test_a_restored_window_keeps_its_borders_and_gets_its_title_bar_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     windows = stand_in(monkeypatch, RESTORED, zoomed=False, autohide=None)
-    undo = chromeless.take_off_title_bar(HANDLE)
+    undo = chromeless.take_off_title_bar(HANDLE, 0)
     procedure = chromeless.subclasses[HANDLE]
     undo()
     assert windows.pages == [(112, 50, 888, 638), (112, 95, 888, 638)]
@@ -156,7 +156,7 @@ def test_a_maximized_window_fills_the_screen_and_leaves_room_for_a_taskbar_that_
     monkeypatch: pytest.MonkeyPatch, edge: int, shown: Rect
 ) -> None:
     windows = stand_in(monkeypatch, MAXIMIZED, zoomed=True, autohide=edge)
-    chromeless.take_off_title_bar(HANDLE)
+    chromeless.take_off_title_bar(HANDLE, 0)
     assert windows.pages == [shown]
 
 
@@ -164,7 +164,7 @@ def test_a_window_that_ends_retires_its_subclass_and_the_undo_after_it_removes_n
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     windows = stand_in(monkeypatch, RESTORED, zoomed=False, autohide=None)
-    undo = chromeless.take_off_title_bar(HANDLE)
+    undo = chromeless.take_off_title_bar(HANDLE, 0)
     procedure = chromeless.subclasses[HANDLE]
     ended = procedure(HANDLE, WM_NCDESTROY, 0, 0, 1, 0)
     assert chromeless.subclasses == {} and chromeless.retired == [procedure]
@@ -179,7 +179,7 @@ def test_a_window_windows_refuses_to_subclass_keeps_its_title_bar_and_raises(
     windows = stand_in(monkeypatch, RESTORED, zoomed=False, autohide=None)
     windows.subclassed = False
     with pytest.raises(OSError, match="did not subclass the window 0x10e2a"):
-        chromeless.take_off_title_bar(HANDLE)
+        chromeless.take_off_title_bar(HANDLE, 0)
     assert windows.called == [("SetWindowSubclass", HANDLE, 0)]
     assert chromeless.subclasses == {}
 
@@ -207,7 +207,7 @@ def test_a_real_window_has_no_title_bar_until_the_undo_and_its_end_retires_its_s
     user32.CreateWindowExW.restype = wintypes.HWND
     first = user32.CreateWindowExW(*HIDDEN)
     top, bordered = placed(user32, first)
-    undo = chromeless.take_off_title_bar(first)
+    undo = chromeless.take_off_title_bar(first, 0)
     gc.collect()
     kept = chromeless.subclasses.get(first)
     assert kept is not None
@@ -217,7 +217,7 @@ def test_a_real_window_has_no_title_bar_until_the_undo_and_its_end_retires_its_s
     assert placed(user32, first) == (top, bordered)
     user32.DestroyWindow(ctypes.c_void_p(first))
     second = user32.CreateWindowExW(*HIDDEN_MAXIMIZED)
-    chromeless.take_off_title_bar(second)
+    chromeless.take_off_title_bar(second, 0)
     work = wintypes.RECT()
     user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(work), 0)
     assert placed(user32, second)[1] == (work.left, work.top, work.right, work.bottom)

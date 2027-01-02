@@ -38,7 +38,7 @@ def test_closing_cuts_a_search_that_still_waits(
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     waiting = sent(f"127.0.0.1:{running.port}", "search", {"text": "vela"})
     assert asking.wait(1)
     began = time.monotonic()
@@ -76,7 +76,7 @@ def test_the_reports_are_ready_before_the_sound_start_before_the_page_and_stop_i
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, happened)
-    run.served(0).close()
+    run.served(0, None).close()
     given = (kept.id, consent.text(run.ui_folder()), reports_folder)
     opened = [given, "sound started", "the sender started, page served: False"]
     stopped = ["keeper stopped", "reports stopped", "sound stopped"]

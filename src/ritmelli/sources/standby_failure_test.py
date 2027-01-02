@@ -46,7 +46,7 @@ def test_rejected_files(
         return pop(ref, *args)
 
     monkeypatch.setattr(standby.kept, "pop", discard)
-    assert standby.audio(DECK, REF[8:], lambda: None) is None
+    assert standby.audio(DECK, REF[8:], lambda: None, None, retrying=False) is None
     assert not paths[0].parent.exists()
     how = "disk" if damage == "folder" else "malformed"
     assert [told["code"] for told in recorded] == [f"standby.{how}"]
@@ -60,12 +60,12 @@ def test_launch_failure_cleans_up(
     plant_child_that_cannot_start(monkeypatch)
     folder = standby.TemporaryDirectory()
     monkeypatch.setattr(standby, "TemporaryDirectory", Mock(return_value=folder))
-    assert standby.audio(DECK, REF[8:], lambda: None) is None
+    assert standby.audio(DECK, REF[8:], lambda: None, None, retrying=False) is None
     assert not Path(folder.name).exists()
     standby.prepare(EARLY, lambda: True)
     full = Mock(side_effect=OSError(28, "No space left on device"))
     monkeypatch.setattr(standby, "TemporaryDirectory", full)
-    assert standby.audio(DECK, REF[8:], lambda: None) is None
+    assert standby.audio(DECK, REF[8:], lambda: None, None, retrying=False) is None
     codes = [told["code"] for told in recorded]
     assert codes == ["standby.not_started", "standby.not_started", "standby.disk"]
     assert REF[8:] not in repr(recorded)

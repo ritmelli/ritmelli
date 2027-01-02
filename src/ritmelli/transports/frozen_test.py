@@ -32,7 +32,7 @@ def test_the_run_mode_freezes_its_keeper_before_it_serves(
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     try:
         tracked = [each for each in gc.get_objects() if isinstance(each, Keeper)]
     finally:

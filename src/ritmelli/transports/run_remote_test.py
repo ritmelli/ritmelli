@@ -45,7 +45,7 @@ def test_each_start_gives_the_local_remote_a_fresh_token_only_in_the_data_folder
     caplog.set_level(logging.DEBUG)
     previous = "wrong"
     for _ in range(2):
-        running = run.served(0)
+        running = run.served(0, None)
         try:
             token = path.read_text("ascii")
             assert re.fullmatch(r"[A-Za-z0-9_-]{43}", token)
@@ -123,7 +123,7 @@ def test_a_token_that_cannot_be_saved_does_not_stop_the_start_nor_revive_the_old
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     address = f"{run.HOST}:{running.port}"
     replies: list[int] = []
     try:
@@ -167,7 +167,7 @@ def test_the_run_mode_knows_the_hosts_of_the_phones_until_the_pc_disconnects_the
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     address, local = (f"{each}:{running.port}" for each in (run.HOST, "localhost"))
     visits = [(local, "one"), (local, "two"), (local, "one"), (address, "one")]
     try:

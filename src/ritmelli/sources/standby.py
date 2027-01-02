@@ -268,9 +268,9 @@ def audio(
     effect: Resolve,
     target: str,
     wanted: Callable[[], None],
-    stream: Callable[[], Resolved] | None = None,
+    stream: Callable[[], Resolved] | None,
     *,
-    retrying: bool = False,
+    retrying: bool,
 ) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None

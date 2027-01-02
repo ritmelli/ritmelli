@@ -27,6 +27,7 @@ PLACES = (
     "lint/child_process_with_no_time_limit.py",
     "lint/command_scenarios_across_files.py",
     "lint/table_column_with_one_value.py",
+    "lint/default_every_call_overrides.py",
 )
 LAYOUT = "check_layout.py"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -99,6 +100,7 @@ FOUND = {
         (1, "4 scenarios of Play across 1 test files, over 3. Cut a repeated one.")
     ],
     "table_column_with_one_value": ["src/b/size_check.py"],
+    "default_every_call_overrides": [],
     "check_layout": [
         f"src/{p}: pytest skips {name}."
         " Name the file *_check.py, or rename the function."
@@ -151,6 +153,7 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         waiting,
         commands,
         columns,
+        overrides,
     ) = (runpy.run_path(str(tmp_path / "tools" / p)) for p in PLACES)
     with pytest.raises(SystemExit):
         runpy.run_path(str(tmp_path / "tools" / LAYOUT))
@@ -193,6 +196,7 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         "table_column_with_one_value": [
             p for p in tests if columns["check"](Path(p), ast.parse(ROWS), "")
         ],
+        "default_every_call_overrides": overrides["FOUND"],
         "check_layout": laid_out,
     } == FOUND
 

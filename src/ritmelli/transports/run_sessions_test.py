@@ -44,7 +44,7 @@ def test_the_session_port_gets_what_a_child_needs_to_reach_the_app_that_serves(
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     given = session.prepared
     running.close()
     token = (tmp_path / folder.NEW / "remote-token").read_text("ascii")
@@ -61,7 +61,7 @@ def test_the_session_port_is_ready_while_the_state_of_the_app_says_so(
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     try:
         assert session.prepared
         _, ready = session.prepared
@@ -89,7 +89,7 @@ def test_closing_ends_the_session_once_while_the_app_still_answers_that_it_is_op
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     address = f"127.0.0.1:{running.port}"
     running.close()
     assert closing == [False]
