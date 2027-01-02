@@ -5,8 +5,8 @@ end. The box also runs the effects of the rail `sound`, so one that hangs holds 
 from collections.abc import Iterable
 from typing import LiteralString, override
 
+from ritmelli import diagnostics
 from ritmelli.diagnostics.box import Job, running
-from ritmelli.diagnostics.stall import stall
 from ritmelli.machine.watch.parts import Part
 from ritmelli.machine.watch.tuning import BOX_S, RAIL_S, SOURCES_S
 
@@ -39,7 +39,7 @@ class JobThread(Part):
 
     @override
     def _tell(self, thread: int | None, lasted: float, /) -> bool:
-        return stall(
+        return diagnostics.stall(
             self._code,
             opens=False,
             thread=thread,

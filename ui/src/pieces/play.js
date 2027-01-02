@@ -51,7 +51,7 @@ const LOOK_MS = 50;
 /**
  * Waits for the reply of a command that answers once its track starts, and shows its refusal. When something newer took
  * the deck before that, it says nothing, unless the deck gave up and is left with no track: then it shows the error of
- * the deck, which a scrolled page leaves out of view. The reply and the state come on two connections, in any order, so
+ * the deck, which a scrolled page leaves out of view. The reply and the state come in any order, so
  * it waits for the state the reply is about before it decides. A state that takes longer than STATE_WAIT_MS shows
  * nothing: an old notice much later is worse than none.
  * @param {Promise<Reply>} sent

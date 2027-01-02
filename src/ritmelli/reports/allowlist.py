@@ -47,6 +47,7 @@ PLACES = (
     " ritmelli-reports"
     " aftermath.mic_setup"
     " aftermath.setup_log"
+    " build write _let_go listen _convert_all journal"
 ).split()
 VERSION = re.compile(r"[0-9.]+")
 DEBUG_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")
@@ -148,6 +149,13 @@ def _fields_of(step: str, /) -> Rules:
         for name, field in pairs
         if name == step
     }
+
+
+def make_tables() -> None:
+    """Called before the sound: beside it, the first report would take too long."""
+    for name in _declared()[0]:
+        _fields_of(name)
+    _numbers("", {})
 
 
 def _only(given: Json, rules: Rules, /) -> tuple[Raw, int]:

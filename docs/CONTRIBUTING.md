@@ -55,34 +55,38 @@ uv run python tools/proof/prove.py
 `--ignore-noqa` means a `# noqa` comment silences nothing. Fix the code instead.
 A warning fails its step too: pyright runs with `--warnings`, and `filterwarnings` in `pytest.ini` says which warnings
 fail a test.
+The pytest step gives each process its own test files, and its line `4 workers [N items]` counts the tests of the first
+process only. With a path, `-x`, `--lf` or `--sw`, every process imports all the files of the run.
 The ui step first names each key of a `ui/src/**/texts.toml` that is not a table with `en` and `pt`, and fails on one.
 Then it writes the types of the contract to `ui/src/contract.d.ts`, which git ignores, and runs `npm ci`,
 `tsc` and eslint in `ui/`. An `eslint-disable` comment silences nothing there either. The step needs Node with npm:
 20.19 or a later 20, 22.13 or a later 22, or 24 and newer.
-The Check also runs two steps of more than one line: the ring layout under g++, and actionlint on
-`.github/workflows/`. They run only in the CI.
+The Check also runs three steps only in the CI: the ring layout under g++, actionlint on `.github/workflows/`, and, in a
+PR, the mutation of the files only Linux runs, which the Mutation check, on Windows, leaves out.
 
 When a step fails, `tools/check.py` adds what it caught to `elevator-caught.jsonl`, in the folder that
 `git rev-parse --git-common-dir` prints. Each catch is one line: the branch, the time in UTC, the tool, the rule, the
 file, and the fingerprint (below) of the files as the run started, left empty when they changed before the step ended.
 A tool with no rule names, such as pytest, gives the step as the rule; a broken contract gives no file. That folder
 never goes to GitHub.
-A green run adds a line there too, with the branch, the time and the fingerprint of the files as it started, when the
-files at its end are still the ones it started with. `elevator/caught/<branch>.json` leaves out each catch that a later
-green run of the same files followed: those files failed and then passed, so the failure came from outside them, such
-as a test past its time limit on a loaded machine. A catch stays when the only green runs of its files came before it,
-as after a merge of `main` that changed no file of the PR, or when the files changed while its step ran or before the
-next green run.
+A green run adds a line there too, with the branch, the time and the fingerprint of the files. When every step passes
+but a file changed meanwhile, the steps may not have passed on the files of now: the run is not green, and it names the
+file, writes nothing and exits with 1.
+`elevator/caught/<branch>.json` leaves out each catch that a later green run of the same files followed: those files
+failed and then passed, so the failure came from outside them, such as a test past its time limit on a loaded machine.
+A catch stays when the only green runs of its files came before it, as after a merge of `main` that changed no file of
+the PR, or when the files changed while its step ran or before the next green run.
 A green run also keeps each catch that `elevator/caught/<branch>.json` already holds, but one that the record leaves out
 as above, so a branch that goes on in another clone loses nothing; after a merge conflict in that file, keep the other
 clone's side, commit the merge, then run the Check again: while a merge is open, `tools/check.py` stops before any step.
 
-When every step passes, it writes `elevator/caught/<branch>.json`, with each `/` of the branch as `-`. The file lists
+A green run writes `elevator/caught/<branch>.json`, with each `/` of the branch as `-`. The file lists
 each catch it keeps once, with the first time it came. It also holds a fingerprint of the files the PR changes
 since its merge base with `origin/main`, committed or not, new files too. Commit that file with the PR.
 
 The `Caught` step of the Budget check fails when the PR lacks that file, or when a file of the PR changed after the last
-run. Merging `main` into the branch keeps the step green, unless `main` changed a file of the PR too.
+run. Merging `main` into the branch keeps the step green, unless `main` changed a file of the PR too. For a PR on
+another branch, the step takes a fingerprint since its merge base with that branch or with `origin/main`.
 A PR whose merge base has no `tools/check.py` yet passes the step with a notice.
 
 ## A PR
@@ -263,8 +267,10 @@ It reads the commands from `GET /api/contract`:
 - a filled command answers its `example` with 200, or with 409 for a refusal, through each of its roles but `public`,
   and with 403 through the first of `pc`, `phone` and `remote` that the command does not take.
 
-It also runs each proof script, `src/ritmelli/features/<subject>/<command>.proof.toml`, in an app of its own. It prints
-one line per check, such as `PASS volume example as phone` or `FAIL skip.proof.toml step 2: ...`, and exits with 1
+It also runs each proof script, `src/ritmelli/features/<subject>/<command>.proof.toml`, in an app of its own: on Linux,
+a fork of one process that only imported the app, which ends with no shutdown of Python; elsewhere, and for the examples,
+a new `python -m ritmelli.app`. The app of the examples must exit as a `restart = true` (below) asks. It prints one line
+per check, such as `PASS volume example as phone` or `FAIL skip.proof.toml step 2: ...`, and exits with 1
 when a line says `FAIL`. Each app writes its standard error to the log. Each line there that starts with
 `Traceback (most recent call last)` fails the script of that app, or `every command` for the app the examples are
 sent to: `FAIL skip.proof.toml: the app logged a traceback`. A proof script holds a seed and steps:
@@ -355,7 +361,7 @@ label.
 An agent:
 
 - records each finding that reproduced, under the name that exists when the problem is the same, with `--found-in`
-  the point of the cycle that found it;
+  the point of the cycle that found it, but an old occurrence of a closed issue as step 7 below says;
 - opens no PR for an issue with `promote`, adds no label `no-lint` and writes no line in REVIEW.md, until the owner
   asks for that issue;
 - writes in the body of the PR for that issue that the owner asked for it.
@@ -510,7 +516,10 @@ uv run python tools/lint/run.py
 ```
 
 **7. The problem comes back.** The merge closed the issue. If a review finds the problem again, `record` reopens the
-issue, comments the occurrence and adds the label `rule-missed`: the rule let it through. Say #45 adds
+issue, comments the occurrence and adds the label `rule-missed`: the rule let it through. Of the PRs merged before the
+issue closed, only the one that closed it shows that, as when its final review finds what its own rule lets through.
+For any other, `record` only comments the occurrence, and the issue stays closed with no new label. An open PR that only
+finds an old occurrence would reopen it: give `--pr` the PR that brought the problem, and no `--found-in`. Say #45 adds
 `class deck_manager:`. The PR that answers adds it to `CASES` as `"#45"`, widens the check to
 `"manager" in n.name.lower()`, and closes the issue again. When a ruff rule cannot see the new case, the answer is a
 rule of ours.

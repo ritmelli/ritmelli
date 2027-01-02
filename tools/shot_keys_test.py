@@ -1,7 +1,12 @@
+import asyncio
 import json
+import os
 import subprocess
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
+from unittest.mock import ANY, Mock, call
 
 import pytest
 import shot
@@ -40,6 +45,7 @@ PASS --drag #probe-pad:40
 PASS --key End
 PASS --key PageDown
 PASS --media prefers-reduced-motion=reduce
+PASS --media forced-colors=active
 PASS --expect-style #probe:focus:outline-style=solid
 PASS fits 1366x768
 PASS texts
@@ -80,6 +86,10 @@ def styled(*args: str) -> str:
     return shot.LATER.format(shot.called(shot.STYLED, *args))
 
 
+def matched(query: str) -> str:
+    return shot.called(shot.MATCHES, query)
+
+
 def keyed(key: str, code: str, number: int) -> list[Asked]:
     return [
         (
@@ -106,17 +116,21 @@ def test_keys_a_mouse_drag_the_media_and_a_style_reach_the_page_in_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     focus = styled("#probe:focus", "outline-style", "solid")
-    answers = LANDS | {focus: True} | FLAT
+    queries = ["(prefers-reduced-motion: reduce)", "(forced-colors: active)"]
+    media = [*map(matched, queries)]
+    answers = LANDS | dict.fromkeys([focus, *media], True) | FLAT
     steps = "--key Tab --key Escape --key Space --key 1 --drag #probe-pad:40".split()
     steps += "--key End --key PageDown".split()
     steps += ["--media", "prefers-reduced-motion=reduce"]
+    steps += ["--media", "forced-colors=active"]
     steps += ["--expect-style", "#probe:focus:outline-style=solid"]
     code, _, asked = shoot(
         monkeypatch, answers, options(tmp_path, "1366x768") + steps, None
     )
     assert (code, capsys.readouterr().out) == (0, SAID)
-    feature = {"name": "prefers-reduced-motion", "value": "reduce"}
-    assert asked[7:-3] == [
+    still = {"name": "prefers-reduced-motion", "value": "reduce"}
+    forced = {"name": "forced-colors", "value": "active"}
+    assert asked[9:-3] == [
         *keyed("Tab", "Tab", 9),
         *keyed("Escape", "Escape", 27),
         *keyed(" ", "Space", 32),
@@ -128,7 +142,10 @@ def test_keys_a_mouse_drag_the_media_and_a_style_reach_the_page_in_order(
         moused("mouseReleased", 140.5),
         *keyed("End", "End", 35),
         *keyed("PageDown", "PageDown", 34),
-        ("Emulation.setEmulatedMedia", {"features": [feature]}, "s"),
+        ("Emulation.setEmulatedMedia", {"features": [still]}, "s"),
+        evaluated(media[0]),
+        ("Emulation.setEmulatedMedia", {"features": [still, forced]}, "s"),
+        evaluated(media[1]),
         evaluated(focus),
     ]
 
@@ -140,28 +157,34 @@ def test_touches_then_offline_ends_the_mock_and_a_style_that_differs_fails(
     clock = iter([0.0, 0.0, 0.0, 0.0, 5.0])
     monkeypatch.setattr(shot, "time", SimpleNamespace(monotonic=clock.__next__))
     offset = styled("#probe", "outline-offset", "3px")
+    hover = {"name": "hover", "value": "hover"}
     answers = LANDS | {offset: False} | FLAT
-    steps = "--touch --drag #probe-pad:-40 --offline".split()
+    steps = "--touch --drag #probe-pad:-40 --offline --media hover=hover".split()
     style = ["--expect-style", "#probe:outline-offset=3px"]
+    waits = Mock(wraps=asyncio.to_thread)
+    monkeypatch.setattr(asyncio, "to_thread", waits)
     code, _, asked = shoot(
         monkeypatch, answers, options(tmp_path, "1366x768") + steps + style, None
     )
     said = "PASS --touch\nPASS --drag #probe-pad:-40\nPASS --offline\n"
     failed = (
-        "FAIL --expect-style #probe:outline-offset=3px\nPASS fits 1366x768\n"
-        "PASS texts\n"
+        "FAIL --media hover=hover\nFAIL --expect-style #probe:outline-offset=3px\n"
+        "PASS fits 1366x768\nPASS texts\n"
     )
     assert (code, capsys.readouterr().out) == (
         1,
         f"PASS browser\nPASS ready\n{said}{failed}",
     )
-    assert asked[7:-3] == [
+    assert waits.mock_calls == [call(ANY, shot.ANSWER)]
+    assert asked[9:-3] == [
         ("Emulation.setTouchEmulationEnabled", {"enabled": True}, "s"),
         evaluated(PAD),
         touched("touchStart", 100.5),
         evaluated(shot.LANDED),
         touched("touchMove", 60.5),
         touched("touchEnd"),
+        ("Emulation.setEmulatedMedia", {"features": [hover]}, "s"),
+        evaluated(matched("(hover: hover)")),
         evaluated(offset),
     ]
 
@@ -175,7 +198,7 @@ def test_a_press_that_lands_off_its_element_fails_and_still_lets_the_button_go(
     code, _, asked = shoot(monkeypatch, answers, argv, None)
     said = "FAIL --drag #probe-pad:40\nPASS fits 1366x768\nPASS texts\n"
     assert (code, capsys.readouterr().out) == (1, f"PASS browser\nPASS ready\n{said}")
-    assert asked[7:-3] == [
+    assert asked[9:-3] == [
         evaluated(PAD),
         moused("mousePressed", 100.5),
         evaluated(shot.LANDED),
@@ -215,9 +238,31 @@ def test_a_browser_that_writes_more_than_its_pipe_holds_after_its_address_is_rea
 ) -> None:
     spoke = tmp_path / "spoke"
     monkeypatch.setattr(shot_test, "UP", LOUD.replace("SPOKE", repr(str(spoke))))
-    monkeypatch.setattr(shot, "READY", 3.0)
+    monkeypatch.setattr(shot, "LOAD", 3.0)
     answers = {READY: spoke.exists} | FLAT
     code, _, _ = shoot(monkeypatch, answers, options(tmp_path, "1366x768"), None)
     said = "PASS browser\nPASS ready\nPASS fits 1366x768\nPASS texts\n"
     assert (tmp_path / "shot.png").exists()
     assert (code, capsys.readouterr().out) == (0, said)
+
+
+@pytest.mark.timeout(10)
+def test_a_browser_that_writes_to_its_profile_as_it_is_deleted_fails_no_shot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    late: list[Path] = []
+    rmdir = os.rmdir
+
+    def written_first(path: str, **options: Any) -> None:
+        late.append(Path(path, "late"))
+        late[-1].touch()
+        rmdir(path, **options)
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    answers = {READY: True} | FLAT
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "rmdir", written_first)
+        code, _, _ = shoot(patch, answers, options(tmp_path, "1366x768"), None)
+    said = "PASS browser\nPASS ready\nPASS fits 1366x768\nPASS texts\n"
+    assert (code, capsys.readouterr().out) == (0, said)
+    assert [each.exists() for each in late] == [True]

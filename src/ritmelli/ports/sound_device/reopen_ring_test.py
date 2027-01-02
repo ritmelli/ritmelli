@@ -14,11 +14,15 @@ from ritmelli.audio.effects import (
     MicRateChanged,
     MuteVoice,
     SendTestTone,
+    SendVoicePreset,
     SetMonitor,
     SetMonitorGain,
+    SetMusicGain,
     ToneSent,
 )
+from ritmelli.audio.feeder_test import Tape, music, opener
 from ritmelli.audio.messages import BLOCK, RATE, AudioEvent, ReadersChanged
+from ritmelli.audio.run_deck_cases_test import A as SONG
 from ritmelli.kernel import Event
 from ritmelli.ports.shared_memory import filter_ring
 from ritmelli.ports.sound_device import start
@@ -40,6 +44,7 @@ from ritmelli.ports.sound_device.start_test import (
     voiced,
 )
 from ritmelli.ports.sound_device.start_test import layout as layout
+from ritmelli.ports.sound_device.tuning import ANSWER_S
 from ritmelli.ports.sound_device.wasapi import Opened
 
 NOW = 1000
@@ -50,6 +55,7 @@ OPENED = DevicesOpened(ASKED, UMC, None)
 REFUSED = OSError("Error opening OutputStream: Device unavailable")
 AT_START = [DevicesOpenedAtStart(UMC, None), MicChecked(UMC, True)]
 RATE_TOLD = MicRateChanged(RATE)
+EFFECT = SendVoicePreset(b"effect", b"")
 
 type Outcomes = Iterable[Opened | Exception]
 type Started = Callable[[Outcomes, list[int]], list[Event]]
@@ -57,13 +63,15 @@ type Started = Callable[[Outcomes, list[int]], list[Event]]
 
 class Game:
     """A game that stays on the microphone OLD. At each block, its filter reads the
-    target and the mute, and takes the music when OLD is the target."""
+    target, the mute and the size of the voice effect, takes the music when OLD is the
+    target, and answers the effect unless another filter has to. Silence in the ring is
+    no music."""
 
     def __init__(self, mapping: Mapping) -> None:
         self.mapping = mapping
-        self.reads = True
+        self.reads = self.answers = True
         self.music = 0
-        self.blocks: list[tuple[int, int]] = []
+        self.blocks: list[tuple[int, int, int]] = []
         self.left = threading.Event()
 
     def play(self) -> None:
@@ -73,16 +81,27 @@ class Game:
         while not self.left.wait(0.005):
             target, written = int(record["alvo"][0]), int(record["escrito"][0])
             slot["dono"][0] = here = self.reads and target == OLD
-            self.music += here * (written - int(slot["lido"][0]))
+            new = range(int(slot["lido"][0]), written)
+            heard = record["dados"][0].take(new, axis=0, mode="wrap").any(axis=1)
+            self.music += here * int(heard.sum())
             slot["lido"][0] = written
-            self.blocks.append((target, int(record["sem_voz"][0])))
+            if self.answers:
+                record["preset_feito"] = record["preset_seq"]
+            mute, effect = int(record["sem_voz"][0]), int(record["preset_n"][0])
+            self.blocks.append((target, mute, effect))
 
     def hears_music(self) -> bool:
         before = self.music
         return until(lambda: self.music > before + 5 * BLOCK)
 
+    def gets_effect(self, posted: list[Event]) -> bool:
+        seq = self.mapping.record["preset_seq"]
+        ready = int(seq[0]) + 2
+        audio.send_voice_preset(EFFECT, posted.append)
+        return until(lambda: int(seq[0]) == ready)
+
     def targets(self) -> list[int]:
-        return [each for each, _ in groupby(target for target, _ in self.blocks)]
+        return [each for each, _ in groupby(target for target, _, _ in self.blocks)]
 
 
 @pytest.fixture
@@ -106,6 +125,7 @@ def started(
         pc = Pc(monkeypatch, game.mapping, voiced(lambda: None), 0)
         pc.open_devices.side_effect = outcomes
         pc.target_of_mic.side_effect = targets
+        pc.decoder.return_value = opener(Tape(music(*[0.5] * 1000), None))
         monkeypatch.setattr(start, "voice_dll", lambda: None)
         monkeypatch.setattr(start, "rescan", mock.Mock())
         monkeypatch.setattr(start, "_sound", None)
@@ -133,31 +153,39 @@ def readers() -> int | None:
 def test_the_voice_stays_muted_and_the_music_goes_on_when_devices_fail_and_then_open(
     started: Started, game: Game
 ) -> None:
-    heard = list[bool]()
+    """The voice effect goes on too. The filter of the game answers it while no device
+    is open, so the rate is not told again."""
+    game.mapping.record["voz_taxa"], game.answers = RATE, False
+    heard, muted = list[bool](), (OLD, 1, len(EFFECT.data))
 
     def outcomes() -> Iterator[Opened | Exception]:
         yield voiced(lambda: None)
         heard.append(game.hears_music())
         yield REFUSED
+        game.answers = True
         heard.append(game.hears_music())
         yield voiced(lambda: None)
 
     posted = started(outcomes(), [OLD, OLD])
+    audio.set_music_gain(SetMusicGain(1.0), posted.append)
+    audio.load_deck(SONG, posted.append)
     audio.mute_voice(MuteVoice(on=True), posted.append)
-    assert until(lambda: game.blocks[-1:] == [(OLD, 1)])
+    assert game.gets_effect(posted) and until(lambda: RATE_TOLD in posted)
+    assert until(lambda: game.blocks[-1:] == [muted])
     game.blocks.clear()
     open_devices(ASKED, posted.append)
     open_devices(ASKED, posted.append)
     heard.append(game.hears_music())
-    assert (heard, {*game.blocks}) == ([True] * 3, {(OLD, 1)})
+    assert (heard, {*game.blocks}) == ([True] * 3, {muted})
+    assert posted.count(RATE_TOLD) == 1
 
 
 def test_a_reader_that_comes_while_the_devices_are_closed_is_told_once_they_open(
-    started: Started, game: Game
+    monkeypatch: pytest.MonkeyPatch, started: Started, game: Game
 ) -> None:
-    """So is the rate, which sends the voice effect again: the filter of Ritmelli may
-    have closed before it answered the last one."""
-    game.mapping.record["voz_taxa"] = RATE
+    """So is the rate, which sends the voice effect again, when the filter of Ritmelli
+    closed before it answered the last one. An answer that comes late still counts."""
+    game.mapping.record["voz_taxa"], game.answers = RATE, False
     came = list[bool]()
 
     def outcomes() -> Iterator[Opened | Exception]:
@@ -167,18 +195,32 @@ def test_a_reader_that_comes_while_the_devices_are_closed_is_told_once_they_open
         game.reads = True
         came.append(until(lambda: readers() == 1) and beep(posted))
         yield REFUSED
-        yield voiced(lambda: None)
+        yield from [voiced(lambda: None) for _ in range(3)]
 
-    posted = started(outcomes(), [OLD, OLD])
+    posted = started(outcomes(), [OLD] * 4)
     assert until(lambda: posted == [*AT_START, RATE_TOLD, FilterReaderBack()])
+    assert game.gets_effect(posted)
     posted.clear()
     open_devices(ASKED, posted.append)
     closed = [FilterReaderLost(), ToneSent(SendTestTone(), 1)]
     assert came == [True, True]
     assert posted == [*closed, DevicesFailed(ASKED, str(REFUSED))]
     posted.clear()
+    began = time.monotonic()
     open_devices(ASKED, posted.append)
+    assert time.monotonic() - began < 1
     assert posted == [RATE_TOLD, FilterReaderBack(), OPENED, MicChecked(UMC, True)]
+    waits = list[float]()
+
+    def answered(seconds: float) -> None:
+        waits.append(seconds)
+        game.mapping.record["preset_feito"] = game.mapping.record["preset_seq"]
+
+    monkeypatch.setattr(start, "time", mock.Mock(sleep=answered))
+    posted.clear()
+    open_devices(ASKED, posted.append)
+    open_devices(ASKED, posted.append)
+    assert (posted.count(OPENED), RATE_TOLD in posted, waits) == (2, False, [ANSWER_S])
 
 
 @pytest.mark.parametrize("target", [NEW, 0])
@@ -198,9 +240,10 @@ def test_another_microphone_is_the_target_once_the_filter_of_the_old_one_let_go(
         until(lambda: len(game.blocks) > 5)
         yield another
 
-    game.mapping.record["voz_taxa"] = RATE
+    game.mapping.record["voz_taxa"], game.answers = RATE, False
     posted = started(outcomes(), [OLD, target])
     assert until(lambda: posted == [*AT_START, RATE_TOLD, FilterReaderBack()])
+    assert game.gets_effect(posted)
     audio.set_monitor(SetMonitor(on=True), posted.append)
     audio.set_monitor_gain(SetMonitorGain(1.0), posted.append)
     posted.clear()
@@ -248,7 +291,7 @@ def test_a_count_of_readers_waits_for_the_one_being_told() -> None:
             waiting[-1].join(0.1)
         told.append(event)
 
-    in_use = start.FilterInUse(tell)
+    in_use = start.FilterInUse(tell, lambda: True)
     meanwhile = [lambda: in_use.told(lost), lambda: in_use.close(sound)]
     in_use.told(back)
     waiting[0].join()
