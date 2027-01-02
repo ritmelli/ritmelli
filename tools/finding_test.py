@@ -39,7 +39,7 @@ def answered(value: Any, part: dict[str, Any]) -> Any:
     nodes, fields = cast(list[Any], value), part["nodes"]
     [after] = re.findall(r"after: (\w+)", part[""]) or ["0"]
     [(side, size)] = re.findall(r"(first|last): (\d+)", part[""])
-    start = int(after) if side == "first" else max(0, len(nodes) - int(size))
+    start = int(after) if side == "first" else len(nodes) - int(size)
     end = start + int(size)
     more = {"hasNextPage": len(nodes) > end, "endCursor": str(end)}
     shown = [answered(n, fields.get("Issue", fields)) for n in nodes[start:end]]
