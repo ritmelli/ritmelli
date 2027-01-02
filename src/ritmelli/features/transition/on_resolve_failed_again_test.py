@@ -33,7 +33,6 @@ NO_ANSWER = (
     "the youtube source quit without an answer",
     "[Errno 12] Cannot allocate memory",
     "[WinError 5] Access is denied",
-    "[SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1000)",
     "TLS/SSL connection has been closed (EOF) (_ssl.c:1000) (caused by SSLError('TLS",
     "Failed to extract any player response",
 )
