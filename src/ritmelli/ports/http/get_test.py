@@ -11,7 +11,7 @@ import pytest
 
 from ritmelli.kernel import Event
 from ritmelli.ports.http import run
-from ritmelli.ports.http.effects import Get, GetFailed, Got, Post, Posted
+from ritmelli.ports.http.effects import Get, GetFailed, Got
 
 
 class Answering(http.server.BaseHTTPRequestHandler):
@@ -21,8 +21,6 @@ class Answering(http.server.BaseHTTPRequestHandler):
         else:
             self.send_response(204 if self.path == "/ok" else 403)
             self.end_headers()
-
-    do_POST = do_GET
 
 
 SERVER = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Answering)
@@ -85,27 +83,27 @@ def test_an_answer_that_comes_past_the_get_timeout_fails_once(
     assert told.empty()
 
 
-def test_two_gets_still_asking_leave_the_general_rail_to_a_post_behind_them(
+def test_two_gets_still_asking_leave_the_general_rail_to_a_get_behind_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     answering = threading.Event()
     urlopen = urllib.request.urlopen
 
     def held(
-        url: str | urllib.request.Request, *, timeout: float, context: ssl.SSLContext
+        url: str, *, timeout: float, context: ssl.SSLContext
     ) -> http.client.HTTPResponse:
-        if isinstance(url, str):
+        if url != behind.url:
             answering.wait(5)
         return urlopen(url, timeout=timeout, context=context)
 
     monkeypatch.setattr(urllib.request, "urlopen", held)
     first, second = Get(f"{BASE}/ok"), Get(f"{BASE}/forbidden")
-    behind = Post(f"{BASE}/ok", b"")
+    behind = Get(f"{BASE}/behind")
     told: SimpleQueue[Event] = SimpleQueue()
     run.get(first, told.put)
     run.get(second, told.put)
-    run.post(behind, told.put)
-    assert told.get_nowait() == Posted(behind, 204)
+    run.get(behind, told.put)
+    assert told.get(timeout=1) == Got(behind, 403)
     assert told.empty()
     answering.set()
     assert {told.get(timeout=1), told.get(timeout=1)} == {
