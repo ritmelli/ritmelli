@@ -25,6 +25,8 @@ bOx2uv1ek2fGL+qaAysSEYwYAiEA2wHP9ZJlt7oMXgTbzsBTGMXoXcDJwbKBQh3j
 def test_a_proxy_set_on_the_pc_stays_out_of_the_scenarios(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    monkeypatch.setattr(run, "tls", lambda: context)
     monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
     monkeypatch.delenv("no_proxy", raising=False)
     monkeypatch.delenv("NO_PROXY", raising=False)
