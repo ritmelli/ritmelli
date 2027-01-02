@@ -57,7 +57,7 @@ def test_a_save_that_goes_well_remembers_each_setting_it_wrote_and_no_other(
     swap, turned = os.replace, list[Event]()
     put(file, {"mix.auto_level": False, "voice.used": "robot"})
     save("mix.volume", 0.35, turned)
-    monkeypatch.setattr(Path, "read_text", refuse)
+    monkeypatch.setattr(Path, "read_bytes", refuse)
     for name, value in (("mix.auto_level", False), ("voice.used", "robot")):
         assert turned == []
         monkeypatch.setattr(os, "replace", refuse)
@@ -76,18 +76,18 @@ def test_a_settings_save_ends_by_the_clock_and_a_save_of_the_shelf_by_its_tries(
     file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     last_try = disk.TRIES * disk.STEP - disk.STEP
-    swaps, read_text = 0, Path.read_text
+    swaps, read_bytes = 0, Path.read_bytes
 
     def slept(seconds: float) -> None:
         nonlocal now
         now += seconds + 0.002
 
-    def read(path: Path, encoding: str) -> str:
+    def read(path: Path) -> bytes:
         nonlocal now
         now = now + 0.005 if now < last_try - 0.09 else max(now, late)
         if not 0.4 < now < last_try:
             put(file, {"mix.new": now})
-        return read_text(path, encoding)
+        return read_bytes(path)
 
     def synced(_: int) -> None:
         nonlocal now
@@ -103,7 +103,7 @@ def test_a_settings_save_ends_by_the_clock_and_a_save_of_the_shelf_by_its_tries(
 
     monkeypatch.setattr(disk.time, "sleep", slept)
     monkeypatch.setattr(disk.time, "perf_counter", lambda: now)
-    monkeypatch.setattr(Path, "read_text", read)
+    monkeypatch.setattr(Path, "read_bytes", read)
     monkeypatch.setattr(os, "fsync", synced)
     monkeypatch.setattr(os, "replace", held)
     for jump, end in (
