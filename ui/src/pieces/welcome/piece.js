@@ -92,7 +92,7 @@ export function mount(root, { send, mirror, t }) {
     const seen = mirror.state.devices;
     const mic = seen && micReach(mirror) !== "off" ? seen.active_mic : null;
     if (!seen || mic === null) {
-      const unopened = seen?.active_mic === null && seen.inputs.some(real);
+      const unopened = seen?.active_mic === null && !seen.active_headphones && seen.inputs.some(real);
       return [written("span", t(unopened ? "welcome.devices.not_opened" : "welcome.devices.no_mic"))];
     }
     const headphones = seen.active_headphones && connected(seen, seen.outputs, seen.active_headphones) !== false

@@ -192,12 +192,12 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
  * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
- * height, with the error of the deck whole, passes the side of the cover going out, all the covers can give up, or
- * passes the dock at all while no tracks cross, the hero is marked with data-short, which keeps the error beside the
- * title or under the live heading to one line, and measured again. The hero takes the mark off when the error takes a
- * new text. The text beside the cover is watched too, since the cover can keep the hero as tall while a shorter song
- * makes room for the error, and so is the place of the dock, which the alert of changes not saved lifts. In the compact
- * window the strip of the tabs, right under the hero, can reach the dock, which lies over it.
+ * height, with the error of the deck in the lines its place gives it, passes the side of the cover going out, all the
+ * covers can give up, or passes the dock at all while no tracks cross, the hero is marked with data-short, which keeps
+ * the error beside the title or under the live heading to one line, and measured again. The hero takes the mark off
+ * when the error takes a new text. The text beside the cover is watched too, since the cover can keep the hero as tall
+ * while a shorter song makes room for the error, and so is the place of the dock, which the alert of changes not saved
+ * lifts. In the compact window the strip of the tabs, right under the hero, can reach the dock, which lies over it.
  * The top holds the name Ritmelli, the search pill, and the capsule of the
  * devices and the phone, a glass fixed to the window whose two keys show their icon with the sheen and keep their name
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,

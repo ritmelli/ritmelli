@@ -190,7 +190,8 @@
   max-height: 390px; overflow-y: auto; margin-inline: -8px; padding: 8px; scroll-padding-block: 8px;
 }
 /* The compact window shows the short text in the pill, without Ctrl+K, and a smaller field that hides the clear key
-   while it is empty. */
+   while it is empty. Under 680 px wide, where the short text beside Offline would take the top of the desk to a second
+   row, only a screen reader still hears that text, and the pill is narrower at its ends. */
 @media (max-width: 999.98px) {
   .desk #search .pill :is(.wide, kbd) { display: none; }
   .desk #search .pill .short { display: inline; }
@@ -198,6 +199,12 @@
   .desk #search input { font-size: 14px; }
   .desk #search input:placeholder-shown ~ .clear { display: none; }
   .desk #search .found { padding: 11px 12px 13px; }
+}
+@media (max-width: 679.98px) {
+  .desk #search .pill:has(.badge:not([hidden])) {
+    padding-inline: 14px;
+    & .short { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  }
 }
 /* On the desk the results are the rows of the prototype: a YouTube group, its first row lit, then records of the
    shelf. A row is its cover, with a play mark on hover, its title over its channel and length, then on its right the
