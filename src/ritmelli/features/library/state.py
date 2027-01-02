@@ -38,6 +38,9 @@ class Record:
 
 @dataclass(frozen=True)
 class Download:
+    """kind is "download" for a track that plays or is queued, "save" for one a person
+    asked to save, and "endless" once that save records a source with no known end."""
+
     id: str
     kind: str
     label: str
@@ -76,7 +79,7 @@ class LibraryState:
     analyzing: str | None = None
     loudness: tuple[VideoLoudness, ...] = unseen(())
     youtube_down: bool = shown(False, to={Role.PHONE})
-    channels_asked: tuple[str, ...] = ()
+    channels_asked: tuple[str, ...] = unseen(())
     removed: tuple[Removed, ...] = unseen(())
 
 
@@ -84,6 +87,7 @@ class LibraryState:
 class DownloadAsked(Event, feature="library"):
     ref: str
     label: str
+    save: bool = False
 
 
 @dataclass(frozen=True)

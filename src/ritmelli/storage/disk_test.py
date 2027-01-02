@@ -1,4 +1,5 @@
 import os
+from itertools import count
 from pathlib import Path
 
 import pytest
@@ -63,7 +64,6 @@ def test_a_swap_refused_99_times_goes_through_on_the_100th(
 ) -> None:
     target = tmp_path / "phones.json"
     tries: list[str] = []
-    waits: list[float] = []
     replace = os.replace
 
     def held(source: str, destination: Path) -> None:
@@ -73,7 +73,7 @@ def test_a_swap_refused_99_times_goes_through_on_the_100th(
         replace(source, destination)
 
     monkeypatch.setattr(os, "replace", held)
-    monkeypatch.setattr(disk.time, "sleep", waits.append)
+    monkeypatch.setattr(disk.time, "sleep", float)
     disk.write(target, {"phones": []})
     assert disk.read(target) == {"phones": []}
 
@@ -92,6 +92,7 @@ def test_a_swap_always_refused_gives_up_after_100_tries_and_keeps_the_file(
 
     monkeypatch.setattr(os, "replace", refused)
     monkeypatch.setattr(disk.time, "sleep", waits.append)
+    monkeypatch.setattr(disk.time, "perf_counter", count().__next__)
     with pytest.raises(PermissionError):
         disk.write(target, {"records": []})
     assert len(tries) == 100

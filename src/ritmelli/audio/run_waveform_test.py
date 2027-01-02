@@ -42,7 +42,7 @@ class ClosedAfterTheReader(StuckPipe):
         super().close()
         for thread in threading.enumerate():
             if thread.name == "ritmelli-waveform":
-                thread.join(1)
+                thread.join()
 
 
 @pytest.fixture(autouse=True)

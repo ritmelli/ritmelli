@@ -5,15 +5,20 @@ A rule is tools/lint/<name>.py with check(path, tree, source) -> [(line, message
 The path is relative to the repository root; the tree is the ast of the source.
 A rule that sets FILES, a glob from the root, runs on those files instead, with an
 empty tree.
+The rules share the one tree of each text, also from ast.parse: never change a tree.
 No rule gets a file under tools/lint/ruff/, the cases ruff_cases_test.py
 runs ruff on."""
 
 import ast
+import gc
 import re
 import runpy
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
+from typing import Any
 
 PYTEST_INI = (ROOT := Path(__file__).resolve().parents[2]) / "pytest.ini"
 FOLDERS = ("src", "installer", "tools", "typings")
@@ -24,6 +29,36 @@ TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].spli
 
 Check = Callable[[Path, ast.Module, str], list[tuple[int, str]]]
 Checks = dict[str, tuple[Check, set[Path]]]
+
+
+@contextmanager
+def shared_trees() -> Generator[None]:
+    parse, walk, unparse = ast.parse, ast.walk, ast.unparse
+    trees: dict[Any, ast.Module] = {}
+
+    def parsed(
+        source: Any, filename: Any = "<unknown>", *args: Any, **kwargs: Any
+    ) -> Any:
+        if args or kwargs:
+            return parse(source, filename, *args, **kwargs)
+        if source not in trees:
+            trees[source] = parse(source, filename)
+        return trees[source]
+
+    @cache
+    def nodes(tree: ast.Module) -> list[ast.AST]:
+        return list(walk(tree))
+
+    def walked(node: ast.AST) -> Iterator[ast.AST]:
+        return iter(nodes(node)) if isinstance(node, ast.Module) else walk(node)
+
+    ast.parse, ast.walk, ast.unparse = parsed, walked, cache(unparse)
+    gc.disable()
+    try:
+        yield
+    finally:
+        ast.parse, ast.walk, ast.unparse = parse, walk, unparse
+        gc.enable()
 
 
 def rules(lint: Path) -> list[Path]:
@@ -74,6 +109,7 @@ def hits(root: Path, checks: Checks) -> dict[str, list[str]]:
     return found
 
 
+@shared_trees()
 def main(root: Path) -> int:
     lint = root / "tools" / "lint"
     found = [line for rule in rules(lint) for line in refusals(rule)]

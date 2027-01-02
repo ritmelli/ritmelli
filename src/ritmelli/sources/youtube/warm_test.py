@@ -1,6 +1,6 @@
 import pytest
 
-from ritmelli.sources.youtube import address, client, warm
+from ritmelli.sources.youtube import address, attested, client, warm
 from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 
@@ -20,7 +20,7 @@ def test_the_warm_renews_the_youtube_dl_that_the_fast_stream_then_takes(
     assert [(fake.opened, fake.asked) for fake in made] == [(HEAD, [watch])]
 
 
-def test_with_the_breaker_open_or_no_visitor_id_the_warm_takes_the_usual_one(
+def test_with_the_fast_stream_off_or_no_visitor_id_the_warm_takes_the_usual_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(address, "breaker", 2)
@@ -32,5 +32,8 @@ def test_with_the_breaker_open_or_no_visitor_id_the_warm_takes_the_usual_one(
     monkeypatch.setattr(address, "breaker", 0)
     plant_music(monkeypatch, FakeMusic("", {}), FakeMusic("", {}))
     warm.warm()
+    plant_music(monkeypatch, music)
+    attested.refuse("visitor-1", False)
+    warm.warm()
     usual = [("extractor_args" in fake.options, fake.opened) for fake in made]
-    assert usual == [(False, HEAD + HEAD)]
+    assert usual == [(False, HEAD * 3)]

@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/queue/on_deck_asked_test.py", "rule": "uv run ruff format --check", "time": "2026-12-30T17:24:23+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/queue/on_channel_found_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T17:25:11+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "4f2847d4c411a3210ee3182bff03b1c8e628a0811c5252ed48da2d8dcf9ac5c3"
+}

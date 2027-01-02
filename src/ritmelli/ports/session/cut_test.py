@@ -81,9 +81,9 @@ def all_huge[Song: (Track, Entry)](song: Song, text: str = HUGE) -> Song:
 
 
 def each_huge[Song: (Track, Entry)](song: Song, text: str = HUGE) -> dict[str, Song]:
-    """A song per text: only that one is huge, and what is no text has a value."""
+    """A song per text: only that one is huge, and what NOT_TEXTS names has a value."""
     names = text_fields(song)
-    others = {e.name: NOT_TEXTS[e.type] for e in fields(song) if e.name not in names}
+    others = {e.name: NOT_TEXTS[e.type] for e in fields(song) if e.type in NOT_TEXTS}
     return {name: replace(song, **others, **{name: text}) for name in names}
 
 

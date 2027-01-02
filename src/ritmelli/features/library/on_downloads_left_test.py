@@ -9,7 +9,7 @@ LINK = "youtube:https://example.com/two.mp3"
 MIXED = "youtube:aBcDeFgHiJk"
 HERE = Record("AbCdEfGhIjK", "Here", 9.0, "AbCdEfGhIjK", None, None, "2000")
 SHELF = "youtube:AbCdEfGhIjK"
-LEFT = (Asked(LINK, "Two"), Asked(SHELF, "Here"), Asked(MIXED, "One"))
+LEFT = (Asked(LINK, "Two", save=True), Asked(SHELF, "Here"), Asked(MIXED, "One"))
 START = State().put(LibraryState(shelf=(HERE,)))
 ENDED = SaveShelf((HERE,), ended=(SHELF,))
 
@@ -19,8 +19,9 @@ def test_a_song_on_the_shelf_ends_and_the_others_are_asked_for_again() -> None:
     sent = (DownloadAudio(LINK, LINK), DownloadAudio(MIXED, MIXED))
     assert done.effects == (ENDED, *sent)
     jobs = done.state[LibraryState].downloads
-    cards = [(each.id, each.label, each.status) for each in jobs]
-    assert cards == [(LINK, "Two", "running"), (MIXED, "One", "running")]
+    cards = [(e.id, e.kind, e.label, e.status) for e in jobs]
+    two, one = (LINK, "save", "Two"), (MIXED, "download", "One")
+    assert cards == [(*two, "running"), (*one, "running")]
     only = downloads_left(START, DownloadsLeft(LEFT[:1], counted=True))
     assert only.effects == sent[:1]
 

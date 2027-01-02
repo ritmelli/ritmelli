@@ -41,6 +41,13 @@ OFFLINE = Answer(None, 0.0)
 def nothing() -> None: ...
 
 
+def followed_with_no_new_thread(app: Sender, *choices: Choice) -> None:
+    with pytest.MonkeyPatch.context() as refused:
+        refused.setattr(sender.Thread, "start", Mock(side_effect=RuntimeError))
+        for each in choices:
+            app.follow(each)
+
+
 class Run(Server, threading.Event):
     """Gives its answers in order, and only the waits of the sender move its clock. In
     each wait the next of `meanwhile` happens, and with none left the sender stops.
@@ -105,7 +112,7 @@ class Run(Server, threading.Event):
 
     def choose(self, *choices: Choice) -> None:
         for self.choice in choices:
-            self.sender.follow(self.choice)
+            followed_with_no_new_thread(self.sender, self.choice)
 
 
 def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
@@ -130,6 +137,12 @@ def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
     told = [(each["code"], each["opens"], each["numbers"]) for each in recorded]
     numbers = [{}, {"http": 500}, {"http": 302}, {}, {"http": 503}, {}]
     assert told == [("reports.refused", False, each) for each in numbers]
+    monkeypatch.setattr("ritmelli.reports.spool.MOST_WAITING", 2)
+    full = Run(monkeypatch, tmp_path / "full", TAKEN, TAKEN)
+    full.put("asked", by_person=True)
+    full.put("other")
+    full.sender.start()
+    assert full.posted == [(0, "asked"), (0, "other")]
 
 
 def test_the_wait_the_server_asks_for_holds_up_to_a_limit_whatever_wakes_the_sender(
@@ -359,7 +372,7 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
             try:
                 try:
                     assert asked.wait(5)
-                    app.follow(last)
+                    followed_with_no_new_thread(app, last)
                 finally:
                     elapsed = caller.submit(timeit, app.stop, number=1)
                 assert elapsed.result(3) < 1 and (not early or left.is_set())
@@ -397,12 +410,26 @@ def stopped_while_preparing(folder: Path, *, during_read: bool) -> None:
         assert (run.posted, names(run.spool)) == ([(0, "a")], [])
 
 
+def stopped_with_no_new_thread(
+    patch: pytest.MonkeyPatch, folder: Path, http: Server
+) -> None:
+    for shown, said in (("3", (NO,)), (None, (NO, YES))):
+        Installation(folder).draw(lambda: True)
+        app = Sender(Spool(folder), http, Installation(folder), shown, lambda _: True)
+        followed_with_no_new_thread(app, *said)
+        with patch.context() as refused:
+            refused.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError))
+            app.stop()
+        assert Installation(folder).id is None
+
+
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stopped_while_preparing(tmp_path / "list", during_read=True)
     stopped_while_preparing(tmp_path / "envelope", during_read=False)
     server = Server("https://key@example.com/1")
+    stopped_with_no_new_thread(monkeypatch, tmp_path / "refused", server)
     with monkeypatch.context() as start:
         for saved, asked in product((NO, Choice("off", "3")), (False, True)):
             (run := Run(start, tmp_path / "early")).code.draw(lambda: True)
@@ -471,8 +498,7 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     [thread] = set(threading.enumerate()) - before
     assert (thread.name, thread.daemon) == (sender.NAME, True)
     assert asked.wait(1)
-    for each in new:
-        stuck.follow(each)
+    followed_with_no_new_thread(stuck, *new)
     assert (code := old or saved.id) is not None and Installation(tmp_path).id == code
     began = monotonic()
     stopping.pop_all()
@@ -524,4 +550,11 @@ def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
         run.meanwhile = [disk.undo]
         run.sender.start()
     assert run.posted == [(last, "b")]
+    assert Installation(tmp_path).id is not None
+    run.put("c")
+    run.code.forget()
+    with_no_server = Sender(run.spool, None, run.code, "3", run.may)
+    run.meanwhile = [with_no_server.stop]
+    with_no_server.start(YES)
+    assert (names(run.spool), len(run.posted), len(recorded)) == (["c"], 1, 2)
     assert Installation(tmp_path).id is not None

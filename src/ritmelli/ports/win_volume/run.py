@@ -1,4 +1,5 @@
 import ctypes
+import sys
 from collections import deque
 from collections.abc import Callable
 from ctypes import (
@@ -12,9 +13,10 @@ from ctypes import (
     c_wchar_p,
 )
 from functools import cache
-from threading import Event, Thread
+from itertools import pairwise
+from threading import Event, Thread, get_ident, local
 from types import SimpleNamespace
-from typing import Any, NamedTuple
+from typing import Any, ClassVar, NamedTuple
 
 from ritmelli.audio.ring import target_of
 from ritmelli.kernel import Emit, runs
@@ -46,6 +48,7 @@ class Devices(NamedTuple):
 
 
 _asked: deque[float] | None = None
+_here = local()
 
 
 @runs(SetMicVolume, rail="devices")
@@ -59,13 +62,16 @@ def set_mic_volume(effect: SetMicVolume, _emit: Emit, /) -> None:
 def core_audio() -> SimpleNamespace:
     from ctypes import HRESULT
 
-    from comtypes import COMMETHOD, GUID, STDMETHOD, IUnknown
+    from comtypes import COMMETHOD, GUID, STDMETHOD, COMObject, IUnknown
 
     class PropertyKey(Structure):
         _fields_ = [("fmtid", GUID), ("pid", c_uint)]
 
     class PropVariant(Structure):
         _fields_ = [("head", c_uint64), ("text", c_wchar_p), ("tail", c_void_p)]
+
+    class Notification(Structure):
+        _fields_ = [("context", GUID), ("muted", c_int)]
 
     made: dict[str, Any] = {}
 
@@ -103,11 +109,16 @@ def core_audio() -> SimpleNamespace:
         method("EnumAudioEndpoints", c_uint, c_uint, gives=POINTER(collection)),
         method("GetDefaultAudioEndpoint", c_uint, c_uint, gives=POINTER(device)),
     )
+    callback = interface(
+        "IAudioEndpointVolumeCallback",
+        "{657804FA-D6AD-4496-8A60-352752AF4F89}",
+        COMMETHOD([], HRESULT, "OnNotify", ([], POINTER(Notification))),
+    )
     interface(
         "IAudioEndpointVolume",
         "{5CDF2C82-841E-4546-9722-0CF74078229A}",
-        STDMETHOD(HRESULT, "RegisterControlChangeNotify"),
-        STDMETHOD(HRESULT, "UnregisterControlChangeNotify"),
+        STDMETHOD(HRESULT, "RegisterControlChangeNotify", [POINTER(callback)]),
+        STDMETHOD(HRESULT, "UnregisterControlChangeNotify", [POINTER(callback)]),
         STDMETHOD(HRESULT, "GetChannelCount"),
         STDMETHOD(HRESULT, "SetMasterVolumeLevel"),
         STDMETHOD(HRESULT, "SetMasterVolumeLevelScalar", [c_float, POINTER(GUID)]),
@@ -120,9 +131,20 @@ def core_audio() -> SimpleNamespace:
         STDMETHOD(HRESULT, "SetMute"),
         method("GetMute", gives=c_int),
     )
+
+    class MuteNotifications(COMObject):
+        _com_interfaces_: ClassVar[list[Any]] = [callback]
+
+        def __init__(self) -> None:
+            self.states = deque[int]()
+
+        def OnNotify(self, notification: Any) -> None:
+            self.states.append(notification[0].muted)
+
     described = GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}")
     return SimpleNamespace(
         **made,
+        MuteNotifications=MuteNotifications,
         friendly_name=PropertyKey(described, 14),
         bus=PropertyKey(described, 24),
     )
@@ -226,12 +248,68 @@ def _timed_endpoint(target: int) -> Any:
     return _control(found[0])
 
 
+class _Listening:
+    """The mute of one microphone, for the thread that looked it up. Windows tells each
+    change on a thread of its own, which only queues it: the read does the rest."""
+
+    def __init__(self, endpoint: Any) -> None:
+        self._endpoint, self._notifications = endpoint, core_audio().MuteNotifications()
+        self._muted = False
+        endpoint.RegisterControlChangeNotify(self._notifications)
+        self._thread = get_ident()
+
+    def read(self) -> bool | None:
+        if self._thread != get_ident():
+            return None
+        now = _unless_windows_fails(lambda: bool(self._endpoint.GetMute()))
+        if now is None:
+            return None
+        waiting = self._notifications.states
+        told: list[int] = [waiting.popleft() for _ in range(len(waiting))]
+        began = any(b and not a for a, b in pairwise([self._muted, *told]))
+        self._muted = [now, *told][-1]
+        return now or began
+
+    def end(self) -> None:
+        """The pointer is emptied, because the last to drop it may be another thread:
+        one that sampled the stack of a read. The exit of Python calls nothing: by then
+        comtypes has left COM, and this may not be the thread that looked it up."""
+        if sys.is_finalizing():
+            return
+        self._thread, endpoint = None, self._endpoint
+        _unless_windows_fails(
+            lambda: endpoint.UnregisterControlChangeNotify(self._notifications)
+        )
+        endpoint.Release()
+        c_void_p.from_buffer(endpoint).value = None
+
+
+class _Held(NamedTuple):
+    """Only `_here` holds it, never a variable, which a sample of the stack would keep.
+    So it goes in the thread that looked up, at its next lookup or as it ends."""
+
+    listening: _Listening
+
+    def __del__(self) -> None:
+        self.listening.end()
+
+
+def _listen(target: int) -> Callable[[], bool | None] | None:
+    endpoint = _timed_endpoint(target)
+    if endpoint is None:
+        return None
+    listening = _Listening(endpoint)
+    _here.held = _Held(listening)
+    return listening.read
+
+
 class MicMute:
     def of(self, target: int) -> Callable[[], bool | None] | None:
-        endpoint = _unless_windows_fails(lambda: _timed_endpoint(target))
-        if endpoint is None:
-            return None
-        return lambda: _unless_windows_fails(lambda: bool(endpoint.GetMute()))
+        """What it gives says whether Windows mutes the microphone, or muted it since
+        the last read. It gives None when Windows fails, in another thread, and after
+        the next lookup of this one."""
+        _here.held = None
+        return _unless_windows_fails(lambda: _listen(target))
 
 
 def start_volume(
