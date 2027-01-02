@@ -4,9 +4,10 @@ from pathlib import Path
 import pytest
 
 from ritmelli.storage import disk
-from ritmelli.storage.saves_test import save
+from ritmelli.storage.saves_test import FILES, save
 from ritmelli.storage.saves_tries_test import file as file
 from ritmelli.storage.shelf.downloaded_again_test import refuse
+from ritmelli.storage.start import load
 
 CUT = b'{"version": 1, "val'
 OTHER = CUT + b"\r\n"
@@ -46,12 +47,15 @@ def test_each_content_the_run_neither_opened_nor_wrote_is_kept_once_byte_for_byt
     cut_too = CUT.replace(b"1", b"2")
     newer = disk.encoded({"version": 2, "values": {"mix.volume": 0.9}})
     edited = disk.encoded({"version": 1, "values": {"mix.volume": 0.9}})
-    for found in (CUT, cut_too, b"\xff", b"", newer, CUT, edited):
+    reformatted = disk.encoded({"version": 1, "values": {"mix.volume": 0.2}}) + b"\n"
+    file.unlink()
+    load((*FILES,), file.parents[1])
+    for found in (CUT, cut_too, b"\xff", b"", newer, CUT, edited, reformatted):
         file.write_bytes(found)
         assert chosen(0.3, file), found
         assert chosen(0.2, file), found
 
-    kept = (CUT, cut_too, b"\xff", b"", newer, edited)
+    kept = (CUT, cut_too, b"\xff", b"", newer, edited, reformatted)
     assert copies(file) == {f"{n}.json": each for n, each in enumerate(kept, 1)}
 
 
