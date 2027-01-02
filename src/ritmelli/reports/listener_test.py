@@ -3,7 +3,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from time import sleep
-from typing import Any, LiteralString
+from typing import LiteralString
 from unittest.mock import Mock
 
 import pytest
@@ -35,11 +35,7 @@ def rested(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     rests: list[float] = []
     for module in (compose, listener):
         monkeypatch.setattr(module, "sleep", rests.append)
-
-    def recent(count: int) -> list[Any]:
-        return [STEP] * min(count, 301)
-
-    monkeypatch.setattr(listener, "recent", recent)
+    monkeypatch.setattr(listener, "recent", [STEP].__mul__)
     monkeypatch.setattr(listener, "meter", lambda: METER)
     return rests
 
@@ -83,11 +79,11 @@ def test_only_after_a_yes_an_error_opens_a_report_with_what_the_app_knows(
     tmp_path: Path, rested: list[float], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(start, "windows", lambda: "10.0.26300")
-    with app(tmp_path, TelemetryState()) as now:
+    with app(tmp_path, TelemetryState(), "4") as now:
         now.choose(False)
         wrong("a.refused")
-        assert [each.name for each in tmp_path.iterdir()] == ["logs"]
-        assert not rested
+        made = [each.name for each in tmp_path.iterdir()]
+        assert (made, rested) == (["logs"], [])
         now.choose(True)
         while now.code.id is None:
             sleep(0.001)
@@ -102,7 +98,7 @@ def test_only_after_a_yes_an_error_opens_a_report_with_what_the_app_knows(
         "version": BUILT.version,
         "commit": BUILT.commit,
         "windows": "10.0.26300",
-        "text": "3",
+        "text": "4",
         "installation": now.code.id,
         "outline": outline.fields,
         "sound": outline.sound,
@@ -129,9 +125,11 @@ def test_what_a_person_asks_for_notes_the_last_errors_and_has_no_code_after_a_no
         assert noted() == ["a.early", "a.a", "a.b", "a.c", "a.d"]
         wrong("a.e")
         assert noted() == ["a.a", "a.b", "a.c", "a.d", "a.e"]
-    assert seen(tmp_path) == {"a.early": 1}
+    with app(tmp_path, shown="4"):
+        assert gathered().installation is None
     with app(tmp_path, shown="2"):
         assert start.attached == []
+    assert seen(tmp_path) == {"a.early": 1}
 
 
 def test_the_tables_are_made_before_the_start_and_the_sender_shares_its_spool(

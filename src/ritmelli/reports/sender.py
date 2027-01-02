@@ -162,8 +162,12 @@ class Sender:
         self._spool.clear()
 
     def _oldest(self) -> Report | None:
+        """The others are read only for who asked and for the code, without what makes
+        them long: the sound runs beside this, and each new report comes here."""
         oldest: Report | None = None
         for data in self._spool.waiting():
+            if oldest is not None:
+                data |= {"steps": [], "noted": [], "opened": None}
             report = Report.read({n: _resting(each) for n, each in data.items()})
             if report is not None and self._may(report):
                 oldest = oldest or report
