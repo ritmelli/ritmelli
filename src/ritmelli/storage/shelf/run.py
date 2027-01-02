@@ -206,8 +206,8 @@ def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:
 
 
 def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
-    """The download takes the file of its song that is there. The ref of a link does not
-    say which file that is, so each one stays."""
+    """The download takes the file of its song that is there. A ref that is a link does
+    not say which file that is, so each one stays."""
     for each in asked:
         for audio in deletions.named(now.here):
             if "://" in each.ref or each.ref == f"youtube:{audio.stem}":

@@ -71,7 +71,7 @@ def test_the_file_of_a_song_asked_for_again_stays_while_its_deletion_cannot_be_t
                 hold(patch, *calls)
                 save(asked)
                 while opened(tmp_path):
-                    save()
+                    run.count_start(())
             save()
             run.opened(tmp_path, State())
             assert files(tmp_path) == {NAME}
