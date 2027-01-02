@@ -40,7 +40,8 @@ function answered(reply) {
 /**
  * A row shows only while this role may send its command. With the volume alone, as in the remote role, it is called Music
  * and goes out less often, its slider stays on the last level until the state has it or the app refuses it, and a level
- * that waits for its turn goes as the page leaves. A page that the browser kept, and brings back, follows the app.
+ * that waits for its turn goes as the page leaves. A page that the browser kept, and brings back, follows the app. So
+ * does one whose revision goes back, as the state is then of another session or of an app that opened again.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -113,6 +114,7 @@ export function mount(root, { send, mirror, t }) {
     let offThumb = false;
     /** @type {{level: number, rev: number} | null} */
     let edit = null;
+    let seen = -1;
     refract(/** @type {HTMLElement} */ (slider.firstElementChild), "droplet");
     /** @param {number} gain */
     const paint = (gain) => {
@@ -120,6 +122,8 @@ export function mount(root, { send, mirror, t }) {
       if (cubed) range.setAttribute("aria-valuetext", `${range.value}%, ${gainDb(gain)}`);
     };
     const fromState = () => {
+      if (mirror.rev < seen) edit = null;
+      seen = mirror.rev;
       const gain = edit && mirror.rev < edit.rev ? edit.level : read();
       range.value = String(Math.round((cubed ? Math.cbrt(gain) : gain) * 100));
       paint(gain);

@@ -15,6 +15,7 @@ from ritmelli.features.pairing.ops.hashed import hashed
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import mock
 from ritmelli.transports.http_local import COOKIE, REMOTE
+from ritmelli.transports.screen import PAGE
 
 if sys.platform == "win32":
     from _winapi import CreateJunction
@@ -73,7 +74,9 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
         sent(phone, "search", {"text": "one"}, {})
         talked["skip"] = sent(pc, "skip", {}, {REMOTE: ports["remote"]})
         hosted = ports["hosted"].removeprefix("http://")
-        talked["hosted"] = role_heard(asked(hosted, "GET", "/api/events"))
+        paths = (PAGE, f"{PAGE}mock/src/main.js", f"{PAGE}gone", "/api/contract")
+        talked["hosted"] = [asked(hosted, "GET", path) for path in paths]
+        talked["page"] = talked["hosted"][0].read()
         each = [ports[name][7:] for name in ("pc", "phone", "public", "hosted")]
         talked["passes"] = [asked(one, "POST", "/link/pass").read() for one in each]
         talked["on"] = [asked(at, "POST", "/link/api/command/back") for at in each]
@@ -85,7 +88,12 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(read=talk))
     assert mock.main(["--seed", str(seed)]) == 0
     assert talked["skip"] == {"ref": "mock:one", "title": "One"}
-    assert talked["hosted"] == "remote"
+    page, script, *gone = talked["hosted"]
+    kinds = [each.getheader("Content-Type") for each in (page, script)]
+    assert kinds == ["text/html", "text/javascript"]
+    assert page.getheader("Content-Security-Policy") == mock.POLICY
+    assert b'<meta name="ritmelli-link" content="/link/">' in talked["page"]
+    assert [each.status for each in (page, script, *gone)] == [200, 200, 404, 404]
     assert talked["passes"] == [b'{"pass": "mock-%d"}' % n for n in (1, 2, 3, 4)]
     assert [each.status for each in talked["on"]] == [200] * 4
     assert talked["link"] == "/link"

@@ -1,4 +1,4 @@
-import { answers, open } from "./transports/local.js";
+import { answers, open } from "./transport.js";
 
 /**
  * The mirror: the copy of the state on the page, that every piece reads.
@@ -7,7 +7,7 @@ import { answers, open } from "./transports/local.js";
  * mount(root, {send, mirror, t}), and its layout in ui/src/layouts/ calls it in its place. The ambient, behind every
  * layout, mounts itself when ui/src/main.js imports it, before the first state can come.
  * - mirror.role: "pc", "phone", "public" or "remote", from the caps event that opens each connection; null before the
- *   first.
+ *   first. A page with a page link is "remote" from the start.
  * - mirror.caps: the commands this role may send. Show no control whose command is not in it, and read it in each draw,
  *   not in mount.
  * - mirror.state: the slices this role sees. A slice is missing before the first state and when this role sees no field
@@ -15,6 +15,9 @@ import { answers, open } from "./transports/local.js";
  *   the phone does not see it.
  * - mirror.rev: the revision of that state; -1 before the first one.
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
+ * - mirror.outage: why the page is not live, null while it is. "link" says that online is false. Only the page link
+ *   brings the others: "host_away", the computer that plays the music does not answer; "no_session", which also empties
+ *   the state; and "not_known", the link no longer knows who opened the page.
  * - mirror.subscribe(fn): fn runs after each change of any of these. It does not run as the view changes the next two,
  *   so read them at the moment of the act, as send does.
  * - mirror.current: false on a page back in view until its first new state, as the one it shows is of before. It stays
@@ -26,7 +29,8 @@ import { answers, open } from "./transports/local.js";
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
  *   the frame its track came on air at, the frame of the anchor of a start or a handover: past the frame of the anchor
  *   in the state, the meter reads a track the state does not show yet. out_seconds is the second the outgoing track
- *   was at in the last handover.
+ *   was at in the last handover. With the page link it only counts from the anchor, with no level, and is null while it
+ *   cannot tell the second.
  * - mirror.hear(fn): fn runs after each new meter, and subscribe does not.
  *
  * When a layout moves, measures or listens to parts of a piece, mount returns them in an object, as in
@@ -37,7 +41,7 @@ import { answers, open } from "./transports/local.js";
  * Draw once in mount, then again in fn. Read the mirror and never write it: each field is frozen, so a write throws,
  * a nested one too, and tsc refuses an assignment or a push before the page runs.
  * Send only through send(name, args), which never rejects. A refusal comes back as {ok: false, error}, and so does no
- * reply, with the key NO_REPLY of ui/src/send.js: show it with notice(error), from ui/src/notice.js. noticeDone(text)
+ * reply, with the key NO_REPLY of no_reply.js: show it with notice(error), from ui/src/notice.js. noticeDone(text)
  * there says a success, such as a rename, with a text from t(key).
  * send counts a command for the press that acts now. One sent from a timer or after a reply goes in ofPress(fn) of
  * ui/src/presses.js, to count for the press that asked for it, and one that no press asks for goes in alone(fn).
@@ -48,11 +52,13 @@ import { answers, open } from "./transports/local.js";
  * when the page comes back into view: the old one may have died with no word. The event disconnected reloads the page,
  * and so does a caps with another role than the page shows: the page comes back with the role it has now. Each caps
  * also brings the run, a random text the app picks each time it opens. A run other than the one before reloads the page
- * too, so it never goes on with the code of an app that closed.
+ * too, so it never goes on with the code of an app that closed. The page link brings no run and reloads no page, and a
+ * page that is "not_known" opens no connection again.
  *
  * A PC that sleeps and a network that dies close no connection, and the browser can say nothing for minutes. So a page
  * in view that hears nothing for SILENT_MS asks the app for a small answer. With the answer, all is well, as with a
- * paused PC with no sound, and the count starts again. With none, the connection is lost, as one that fails.
+ * paused PC with no sound, and the count starts again. With none, the connection is lost, as one that fails. The page
+ * link counts its silence itself.
  *
  * Out of view, a page that has a state lets its connection go. A browser opens at most six connections to one address,
  * so six tabs of a phone that kept theirs would leave none for a command or for the files of the next tab. The page of
@@ -61,6 +67,7 @@ import { answers, open } from "./transports/local.js";
 
 /** @import { Commands, State } from "./contract.js" */
 /** @typedef {"pc" | "phone" | "public" | "remote"} Role */
+/** @typedef {"link" | "host_away" | "no_session" | "not_known"} Outage */
 /**
  * @typedef {{frame: number, seconds: number, aired: number, out_seconds: number, track: number, mic: number,
  *   out: number, readers: number}} Meter
@@ -79,6 +86,8 @@ let state = Object.freeze({});
 let rev = -1;
 let run = "";
 let online = true;
+/** @type {Outage | null} */
+let outage = null;
 let current = true;
 let returns = 0;
 /** @type {Readonly<Meter> | null} */
@@ -100,6 +109,7 @@ export const mirror = Object.freeze({
   get state() { return state; },
   get rev() { return rev; },
   get online() { return online; },
+  get outage() { return online || outage === "not_known" ? outage : "link"; },
   get current() { return current; },
   get returns() { return returns; },
   get away() { return document.hidden && !keeps(); },
@@ -169,6 +179,14 @@ function lost() {
   tries += 1;
 }
 
+function refused() {
+  clearTimeout(silentTimer);
+  silentTimer = 0;
+  letGo();
+  outage = "not_known";
+  tell();
+}
+
 /** Whether the page keeps its connection out of view. */
 function keeps() {
   return role === "pc" || rev < 0;
@@ -186,10 +204,17 @@ function letGo() {
 const page = {
   reached,
   lost,
-  /** @param {{role: Role, commands: readonly (keyof Commands)[], run: string}} given */
+  refused,
+  /** @param {"on" | "host_away" | "no_session"} is */
+  status(is) {
+    outage = is === "on" ? null : is;
+    if (is === "no_session") [state, rev] = [Object.freeze({}), -1];
+    reached();
+  },
+  /** @param {{role: Role, commands: readonly (keyof Commands)[], run?: string}} given */
   caps(given) {
     if (run && given.run !== run) location.reload();
-    ({ role, commands: caps, run } = given);
+    ({ role, commands: caps, run = "" } = given);
     tell();
   },
   /** @param {{rev: number, state: State}} given */
@@ -203,7 +228,7 @@ const page = {
     tell();
     if (mirror.away) letGo();
   },
-  /** @param {Readonly<Meter>} given */
+  /** @param {Readonly<Meter> | null} given */
   meter(given) {
     listen();
     meter = given;
@@ -219,6 +244,7 @@ function connect() {
 
 document.addEventListener("visibilitychange", () => {
   clearTimeout(offlineTimer);
+  if (outage === "not_known") return;
   listen();
   if (mirror.away) letGo();
   if (document.hidden) return;
