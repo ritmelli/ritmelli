@@ -38,12 +38,12 @@ let lifted = 0;
 let live = false;
 
 /**
- * A press that the page did not see begin, such as a key held since another tab, counts as older than the first return.
+ * A press that the page did not see begin, such as a key held since another tab, counts as older than the last return.
  * What the browser makes of an event of a press, such as the click of a key, comes before any timer: `live` until then.
  * @param {number | string} id
  */
 function goesOn(id) {
-  press = begun.get(id) ?? 0;
+  press = begun.get(id) ?? Math.max(0, mirror.returns - 1);
   last = id;
   live = true;
   setTimeout(() => {

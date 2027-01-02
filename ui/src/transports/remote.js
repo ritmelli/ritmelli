@@ -1,4 +1,4 @@
-import { noReply } from "../no_reply.js";
+import { noReply, SESSION_OVER } from "../no_reply.js";
 import { frozen } from "./local.js";
 
 /** @import { Commands, State } from "../contract.js" */
@@ -29,7 +29,8 @@ let sent = 0;
 
 /**
  * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY, at once with no
- * connection or when it closes, and else after REPLY_MS.
+ * connection or when it closes, and else after REPLY_MS. One that still waits as its session ends is refused at once
+ * with SESSION_OVER, also on a page out of view: its reply would show in the next session, and hold a key until then.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -117,6 +118,7 @@ export function open(page) {
   function take(event) {
     const given = frozen(event);
     if (given.type === "reply") answer(given.id, given);
+    if (given.is === "no_session") for (const id of waiting.keys()) answer(id, noReply(SESSION_OVER));
     if (closed) return;
     listen(SILENCE_MS);
     if (given.type === "caps") {

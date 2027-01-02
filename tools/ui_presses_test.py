@@ -128,7 +128,7 @@ for (role of ["pc", "public"]) {
     assert told == [[24, []], [1, []], [1, []]]
 
 
-def test_a_press_of_a_session_that_ended_sends_nothing_to_the_next_and_shows_no_notice(
+def test_what_began_before_a_session_ended_sends_nothing_and_waits_for_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     unmarked, marked = "() => null", '() => ({ content: "http://link/" })'
@@ -136,7 +136,6 @@ def test_a_press_of_a_session_that_ended_sends_nothing_to_the_next_and_shows_no_
     told = ran(
         PRESSES
         + """
-const { SESSION_OVER } = await import(process.argv[1] + "/no_reply.js");
 const went = [];
 let wire;
 globalThis.WebSocket = class {
@@ -147,38 +146,44 @@ globalThis.WebSocket = class {
   close() {}
   send(text) {
     const { id, name } = JSON.parse(text);
-    went.push(name);
-    tell({ type: "reply", id, ok: true });
+    const first = went.push(name) === 1;
+    if (!first) tell({ type: "reply", id, ok: true });
   }
 };
 const tell = (given) => wire.hears({ data: stringify(given) });
 const ends = () => tell({ type: "status", is: "no_session" });
 const begins = () => {
   tell({ type: "status", is: "on" });
-  tell({ type: "state", rev: 5, state: { mix: { volume: 0.5 } }, age: null });
+  tell({ type: "state", rev: 5, state: {} });
 };
 const back = async () => { show(false); show(true); await pass(1); };
-const shown = async (sending) => (await sending).replace(SESSION_OVER, "no notice");
 const ways = {
   async "another session"() { ends(); begins(); },
   async "one hidden in between"() { ends(); await back(); begins(); },
+  async "one that ended out of view"() { show(false); ends(); show(true); await pass(1); begins(); },
   async "a return into view"() { await back(); begins(); },
 };
 await pass(1);
 begins();
 for (const [name, happens] of Object.entries(ways)) {
   down(one);
-  timer = ofPress(sends);
+  let first = "waits";
+  sends().then((key) => { first = key; });
   await happens();
+  await settled();
   up(one);
-  const old = [await shown(sends()), await shown(timer()), went.length];
+  const held = await sends();
+  does("keydown", { ...again, code: "KeyA" });
+  const unseen = await sends();
   tap(two);
-  say(name, ...old, await shown(sends()), went.splice(0));
+  say(name, first, held, unseen, await sends(), went.splice(0));
 }
 """
     )
+    over, before, new = "session_over", "send.no_reply", ["done", ["skip", "skip"]]
     assert told == [
-        ["another session", "no notice", "no notice", 0, "done", ["skip"]],
-        ["one hidden in between", "no notice", "no notice", 0, "done", ["skip"]],
-        ["a return into view", "send.no_reply", "send.no_reply", 0, "done", ["skip"]],
+        ["another session", *[over] * 3, *new],
+        ["one hidden in between", *[over] * 3, *new],
+        ["one that ended out of view", over, *[before] * 2, *new],
+        ["a return into view", "waits", *[before] * 2, *new],
     ]

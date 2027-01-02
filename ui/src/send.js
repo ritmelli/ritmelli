@@ -13,9 +13,9 @@ import { command } from "./transport.js";
  * Sends a command, and never rejects. While `mirror.online` is false, it sends nothing and says no reply at
  * once: the network would hold the command, and run it when it comes back. The same goes for a page back in view that
  * still shows the state of before, and for a press that began on that state, by `presses.js`: a press on Pause could be
- * on a song that is paused by now. A press that began in a session that is over is refused with SESSION_OVER, and no
- * notice shows that. The public role has no card and shows no state that a press could be on, so a code typed there
- * always goes.
+ * on a song that is paused by now. A press that began in a session that is over is refused with SESSION_OVER, as is a
+ * command whose session ends before its reply, and no notice shows that. The public role has no card and shows no state
+ * that a press could be on, so a code typed there always goes.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
