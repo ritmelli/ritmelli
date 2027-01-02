@@ -2,5 +2,5 @@
   "caught": [
     {"file": "tools/lint/name_a_report_leaves_out.py", "rule": "RET503", "time": "2027-01-02T06:42:10+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "d4ba4ee012912fa98956c5cbd60d82be13ea3c90642295ad66d1e2d9f54927f0"
+  "fingerprint": "ff2d17023a0211131e848e4cb43937832ce7e8576e58c13506e1c55651fb7afd"
 }
