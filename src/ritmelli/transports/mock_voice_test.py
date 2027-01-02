@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from ritmelli.features.pairing.ops.hashed import hashed
+from ritmelli.features.voice.ops.options import options
 from ritmelli.kernel.keeper import Keeper, UnawaitedEffect
 from ritmelli.transports import mock
 from ritmelli.transports.http_local import COOKIE
@@ -58,14 +59,13 @@ def next_event(stream: HTTPResponse, /) -> tuple[str, Any] | None:
 
 
 @pytest.mark.parametrize(
-    ("seed", "count", "after", "delay"),
-    [({}, 12, [], None), (PEDAL, 13, ["voice-changer"], 380.0)],
+    ("seed", "after", "delay"),
+    [({}, [], None), (PEDAL, ["voice-changer"], 380.0)],
 )
 def test_the_alien_stays_and_the_pedal_comes_last_only_when_the_seed_brings_one(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     seed: Any,
-    count: int,
     after: list[str],
     delay: float | None,
 ) -> None:
@@ -84,12 +84,8 @@ def test_the_alien_stays_and_the_pedal_comes_last_only_when_the_seed_brings_one(
     assert mock.main(["--seed", str(file)]) == 0
     [listed] = seen
     delays = {each["id"]: each["latency_ms"] for each in listed}
-    assert (
-        len(listed),
-        "alien" in delays,
-        [each["id"] for each in listed[12:]],
-        delays.get("voice-changer"),
-    ) == (count, True, after, delay)
+    assert [each["id"] for each in listed] == [*(e.id for e in options()), *after]
+    assert delays.get("voice-changer") == delay
 
 
 def test_the_mock_stream_sends_every_event_the_page_listens_for(

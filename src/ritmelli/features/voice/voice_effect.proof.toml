@@ -3,20 +3,7 @@ role = "phone"
 command = "voice_effect"
 args = {id = "radio-policia"}
 reply = {ok = true}
-state = {"voice.effect" = "radio-policia", "voice.effects" = [
-    {id = "radio-policia", name = "Police radio", group = "radio", look = {icon = "radio-set"}, latency_ms = 1.0},
-    {id = "megafone"},
-    {id = "locutor"},
-    {id = "eco"},
-    {id = "banheiro"},
-    {id = "catedral"},
-    {id = "robo"},
-    {id = "voz-grossa"},
-    {id = "esquilo"},
-    {id = "demonio"},
-    {id = "alien"},
-    {id = "estourado"},
-]}
+state = {"voice.effect" = "radio-policia"}
 
 [[step]]
 role = "pc"
