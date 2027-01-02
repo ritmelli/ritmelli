@@ -104,7 +104,7 @@ def test_a_second_request_that_fails_tells_whose_visitor_it_sent_though_dropped_
 
     def dropped_once_chosen() -> str | None:
         chosen = read()
-        attested.forget(chosen)
+        plant(None, 0.0)
         return chosen
 
     plant(trusted, attested.clock())

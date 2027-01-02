@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
+    PREPARED,
     AdoptDeck,
     ArmTransition,
     AwaitWaveform,
@@ -160,6 +161,8 @@ class Controls(Protocol):
 
     def arm(self, start: StartTransition) -> None: ...
 
+    def play_prepared(self, deck: int, generation: int, before: float) -> bool: ...
+
     def drop(self) -> None: ...
 
     def remember(self, key: str, lufs: float) -> None: ...
@@ -193,6 +196,7 @@ class Attached:
         self.goals: dict[int, float] = {}
         self.started_token = 0
         self.lufs: float | None = None
+        self.next_feed: Feed | None = None
         self.prepared: tuple[LoadDeck, Feed, Planned] | None = None
         self.armed: dict[int, Armed] = {}
         self.splicing: dict[int, ArmTransition] = {}
@@ -439,15 +443,22 @@ def _feed(attached: Attached, load: LoadDeck) -> Feed:
 
 @runs(LoadDeck, rail="sound")
 @_locked
-def load_deck(effect: LoadDeck, _emit: Emit, /) -> None:
-    attached = _sound()
-    _stop_measure_going_off_air(attached, effect.stream)
-    token, feed = next(attached.tokens), _feed(attached, effect)
-    feed = feed._replace(retry_before=effect.retry_before)
+def load_deck(effect: LoadDeck, emit: Emit, /) -> None:
+    attached, before = _sound(), effect.retry_before
+    feed, into = attached.next_feed, 1 - attached.deck
+    if effect.stream != PREPARED:
+        feed = _feed(attached, effect)._replace(retry_before=before)
+        attached.sound.feed(attached.deck, feed)
+    elif feed and attached.sound.play_prepared(into, feed.generation, before):
+        attached.deck, feed = into, feed._replace(retry_before=before)
+    else:
+        emit(DeckFailed(effect, "no audio of the next track was read"))
+        return
+    _stop_measure_going_off_air(attached, feed.stream)
+    token = next(attached.tokens)
     attached.loads, attached.fed, attached.lufs = {token: effect}, feed, effect.lufs
     attached.armed, attached.prepared, attached.held = {}, None, None
     attached.goals = {} if effect.lufs is None else {token: gain_db(effect.lufs)}
-    attached.sound.feed(attached.deck, feed)
     attached.sound.send(
         Load(token, attached.deck, feed.generation, effect.start, effect.paused)
     )
@@ -456,7 +467,7 @@ def load_deck(effect: LoadDeck, _emit: Emit, /) -> None:
         attached.sound.send(DeckGain(attached.deck, gain_db(effect.lufs)))
     if effect.lufs is None and (lufs := attached.measured.get(feed.stream)) is not None:
         _aim(attached, lufs)
-    _measure(attached, effect.stream, effect.lufs, effect.tag)
+    _measure(attached, feed.stream, effect.lufs, effect.tag)
 
 
 @runs(StopDeck, rail="sound")
@@ -649,7 +660,7 @@ def _prepare(attached: Attached) -> None:
             (effect, emit), attached.waiting = attached.waiting, None
             kept = attached.measured.get(load.stream)
             lufs = kept if load.lufs is None else load.lufs
-            feed = _feed(attached, load)
+            feed = attached.next_feed = _feed(attached, load)
             done = partial(_planned, attached, effect, feed, emit)
             attached.sound.prepare(feed, (attached.lufs, lufs), done)
 
