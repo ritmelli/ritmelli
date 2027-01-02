@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/reports/sender_at_once_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T08:26:52+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "5e23c43714cfbfde50c79ce78d2899339a5e4a34c25b75298bfd34dffb62c60b"
+}

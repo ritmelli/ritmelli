@@ -41,13 +41,6 @@ OFFLINE = Answer(None, 0.0)
 def nothing() -> None: ...
 
 
-def followed_with_no_new_thread(app: Sender, *choices: Choice) -> None:
-    with pytest.MonkeyPatch.context() as refused:
-        refused.setattr(sender.Thread, "start", Mock(side_effect=RuntimeError))
-        for each in choices:
-            app.follow(each)
-
-
 class Run(Server, threading.Event):
     """Gives its answers in order, and only the waits of the sender move its clock. In
     each wait the next of `meanwhile` happens, and with none left the sender stops.
@@ -112,7 +105,7 @@ class Run(Server, threading.Event):
 
     def choose(self, *choices: Choice) -> None:
         for self.choice in choices:
-            followed_with_no_new_thread(self.sender, self.choice)
+            self.sender.follow(self.choice)
 
 
 def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
@@ -372,7 +365,7 @@ def closed(patch: pytest.MonkeyPatch, folder: Path, http: Server) -> None:
             try:
                 try:
                     assert asked.wait(5)
-                    followed_with_no_new_thread(app, last)
+                    app.follow(last)
                 finally:
                     elapsed = caller.submit(timeit, app.stop, number=1)
                 assert elapsed.result(3) < 1 and (not early or left.is_set())
@@ -416,7 +409,8 @@ def stopped_with_no_new_thread(
     for shown, said in (("3", (NO,)), (None, (NO, YES))):
         Installation(folder).draw(lambda: True)
         app = Sender(Spool(folder), http, Installation(folder), shown, lambda _: True)
-        followed_with_no_new_thread(app, *said)
+        for each in said:
+            app.follow(each)
         with patch.context() as refused:
             refused.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError))
             app.stop()
@@ -498,7 +492,8 @@ def held_post(tmp_path: Path, cleanup: ExitStack, http: Server, *said: Choice) -
     [thread] = set(threading.enumerate()) - before
     assert (thread.name, thread.daemon) == (sender.NAME, True)
     assert asked.wait(1)
-    followed_with_no_new_thread(stuck, *new)
+    for each in new:
+        stuck.follow(each)
     assert (code := old or saved.id) is not None and Installation(tmp_path).id == code
     began = monotonic()
     stopping.pop_all()

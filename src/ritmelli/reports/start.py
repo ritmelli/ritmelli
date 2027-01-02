@@ -10,6 +10,7 @@ from ritmelli import diagnostics
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine.build import build
+from ritmelli.ports.reports import run
 from ritmelli.reports.consent import sends
 from ritmelli.reports.destination import DSN
 from ritmelli.reports.installation import Installation
@@ -52,6 +53,7 @@ def ready(
 def start(keeper: Keeper, sender: Sender | None, /) -> Callable[[], None]:
     """Gives what stops it, to call once the keeper stopped. Called before the page can
     send another choice."""
+    run.taking_back[:] = [] if sender is None else [sender.take_back_code]
     if sender is None:
         return lambda: None
     sender.start(keeper.snapshot().state[TelemetryState])

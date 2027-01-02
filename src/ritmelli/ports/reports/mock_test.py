@@ -3,6 +3,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
+from ritmelli.kernel import Event
 from ritmelli.ports.reports import mock
 from ritmelli.ports.reports.effects import (
     FreezeReport,
@@ -13,6 +14,7 @@ from ritmelli.ports.reports.effects import (
     ReportKept,
     ReportRefused,
     ReportsRead,
+    TakeBackCode,
 )
 from ritmelli.ports.reports.run_test import answer
 
@@ -57,3 +59,9 @@ def test_the_mock_holds_only_the_last_report_it_froze() -> None:
 def test_a_listed_report_is_frozen() -> None:
     with pytest.raises(FrozenInstanceError):
         delattr(ListedReport("a1b2", mock.AT, False, "{}"), "sent")
+
+
+def test_the_mock_keeps_each_code_taken_back_and_answers_nothing() -> None:
+    events, taken_back = list[Event](), TakeBackCode()
+    mock.take_back_code(taken_back, events.append)
+    assert (events, mock.taken_back) == ([], [taken_back])

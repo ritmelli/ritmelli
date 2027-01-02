@@ -23,6 +23,7 @@ RAIL_OF = {
     reports.FreezeReport: "general",
     reports.KeepReport: "general",
     reports.ReadReports: "general",
+    reports.TakeBackCode: "storage",
     secret.Draw: "general",
     session.CloseSession: "general",
     session.OpenSession: "general",
