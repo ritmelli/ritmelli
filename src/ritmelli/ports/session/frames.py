@@ -68,16 +68,13 @@ class To24k:
         return np.clip(whole, -32768, 32767).astype(np.int16).reshape(frames, FRAME)
 
 
-def framed(tag: bytes, body: bytes) -> bytes:
-    return struct.pack("<4sI", tag, len(body)) + body
-
-
-PART = framed(b"PART", struct.pack("<H", 0))
+PART = struct.pack("<4sIH", b"PART", 2, 0)
 
 
 def pcm_frame(index: int, samples: NDArray[np.int16]) -> bytes:
-    return framed(b"PCM ", struct.pack("<Hq", 0, index) + samples.tobytes())
+    head = struct.pack("<4sIHq", b"PCM ", 10 + samples.nbytes, 0, index)
+    return head + samples.tobytes()
 
 
 def time_frame(index: int) -> bytes:
-    return framed(b"TIME", struct.pack("<q", index))
+    return struct.pack("<4sIq", b"TIME", 8, index)
