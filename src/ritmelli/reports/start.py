@@ -1,13 +1,13 @@
 """The sender beside the app. In a run that may not send, or that cannot read the
 certificates or a file of the build, nothing leaves, and a no still takes back the code
-and what carries it. The app opens all the same. Where the build is known and the text
-says that the reports go out, a listener makes the ones of the errors of the run, and
-`attached` holds what makes the one a person asks for."""
+and what carries it. The app opens all the same. With a known build that may send, a
+listener makes the reports of its errors and of what broke the run before, and
+`attached` is the way to ask for one."""
 
 from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 from ritmelli import diagnostics
 from ritmelli.diagnostics.journal import windows
@@ -40,12 +40,10 @@ def ready(
     """Called before the sound, since it reads the certificates. While the usage text
     does not say that the reports go out, and from the source, no yes draws a code, and
     it gives None when there is no folder to take one back from. A folder it cannot look
-    at may have one. A file of the build that cannot be read here is not told. The sound
-    also has to come after the tables of a report. What the listener makes with no
-    certificates waits for the next run."""
+    at may have one. A file of the build that fails only in this reading is not told.
+    What the listener makes with no certificates waits for the next run."""
     server: Server | None = None
     built: Build | None = None
-    attached.clear()
     with suppress(OSError, ValueError):
         built = build() if sends(shown) else None
         if built is None:
@@ -72,10 +70,10 @@ def ready(
     limits = Limits(folder / "limits.json")
     reports = Reports(spool, limits, built)
     now = WrittenBy(built.version, built.commit, windows() or "")
-    wake, text = sender.wake, str(shown)
+    wake, text = sender.wake, cast(str, shown)
     listener = Listener(keeper, installation, text, now, reports, limits, wake)
     listener.read_before()
-    attached.append((reports, listener.gather))
+    attached[:] = [(reports, listener.gather)]
     return Beside(sender, listener)
 
 

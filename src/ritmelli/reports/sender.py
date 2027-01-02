@@ -57,7 +57,7 @@ class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
     all that wait, right before the post once more about that one, and again on the open
     connection. A report that may not leave goes from the disk. With no server it only
-    follows the choice, and what waits stays. With no shown text either, a yes draws no
+    follows the choice, and the rest stays. With no shown text either, a yes draws no
     code, and only a no takes one back."""
 
     def __init__(
@@ -137,7 +137,8 @@ class Sender:
         self._settle(self._choice)
         if self._stopped:
             return 0.0
-        if (server := self._server) is None or (report := self._oldest()) is None:
+        report = None if self._shown is None else self._oldest()
+        if (server := self._server) is None or report is None:
             return math.inf
         wait = self._try_at - monotonic()
         if wait > 0:

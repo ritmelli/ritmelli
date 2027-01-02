@@ -13,6 +13,7 @@ from ritmelli.diagnostics.calls import tell
 from ritmelli.diagnostics.journal_test import lines
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.machine.build import Build
+from ritmelli.ports.sound_device.start_test import until
 from ritmelli.reports import listener
 from ritmelli.reports.compose_test import waiting
 from ritmelli.reports.installation_test import YES
@@ -25,7 +26,6 @@ from ritmelli.storage import disk
 
 OLDER = Build("0.900.0", "b0", "test")
 STEP = {"kind": "step", "opens": False, "name": "previous", "up": 1.0}
-LEFT = ("updater", "mic_setup", "mic_check")
 
 
 def ran(root: Path, build: Build | None, *codes: LiteralString) -> None:
@@ -49,7 +49,7 @@ def agreed(root: Path, when: str = "") -> None:
 def late(pid: int) -> None:
     diagnostics.crash("app", None, opens=True, pid=pid)
     ended = {"kind": "child", "opens": True, "numbers": {"pid": pid}}
-    for process in (*LEFT, "source"):
+    for process in ("updater", "mic_setup", "source"):
         tell(ended | {"process": process})
     wrong()
 
@@ -68,6 +68,7 @@ def test_what_broke_the_run_before_opens_one_report_once_and_as_that_run_was(
         ran(root, build, "b.first", "b.last")
         agreed(root, yes)
         with journal.journal(root / "logs", {}):
+            wrong()
             App(root, YES).close()
             App(root, YES).close()
         assert opened(root) == ["a.early", *["b.last"] * (n > 1)]
@@ -87,31 +88,41 @@ def test_what_a_person_asks_for_also_notes_the_last_errors_of_the_run_before(
     ran(tmp_path, OLDER, "b.a", "b.b", "b.c", "b.d", "b.e")
     with app(tmp_path, TelemetryState("off", "3")):
         noted = [(each["code"], by.version) for each, by in gathered().noted]
-    before = [(f"b.{n}", OLDER.version) for n in "abcde"]
+    before = [(f"b.{n}", OLDER.version) for n in "bcde"]
     assert noted == [*before, ("a.early", BUILT.version)]
+    assert [each.name for each in tmp_path.iterdir()] == ["logs"]
 
 
-def test_a_crash_and_what_others_left_need_a_yes_older_than_the_run_that_told_them(
+def test_a_crash_needs_a_yes_older_than_this_run_and_what_others_left_one_older_still(
     tmp_path: Path,
 ) -> None:
-    pid = os.getpid()
-    runs = ((OLDER, pid, OLDER), (OLDER, pid + 1, BUILT), (None, pid, BUILT))
-    for n, (before, crashed, by) in enumerate(runs):
+    pid, left = os.getpid(), ("updater", "mic_setup")
+    runs = (
+        (OLDER, pid, False, ("app", *left)),
+        (OLDER, pid + 1, False, ("app", *left)),
+        (OLDER, pid, True, ("app",)),
+        (OLDER, pid + 1, True, ()),
+        (None, pid, False, ()),
+    )
+    for n, (build, crashed, yes_in_it, opens) in enumerate(runs):
         root = tmp_path / str(n)
-        ran(root, before)
-        agreed(root)
+        codes: list[LiteralString] = ["b.before_the_yes"] * yes_in_it
+        ran(root, build, *codes)
+        agreed(root, *codes)
         with app(root):
             late(crashed)
-            noted = [wrote.version for _, wrote in gathered().noted]
-            assert noted == [by.version, *[BUILT.version] * 4]
-        [_, crash, *told] = waiting(root)
-        assert (crash["version"], not crash["counted"]) == (by.version, by is OLDER)
-        assert [each["version"] for each in told] == [BUILT.version] * 3
+            noted = [by.version for _, by in gathered().noted]
+        crash = OLDER if build and crashed == pid else BUILT
+        by = [crash if each == "app" else BUILT for each in (*opens, "source")]
+        assert noted == [BUILT.version, crash.version, *[BUILT.version] * 3]
+        told = [each for each in waiting(root) if "code" not in each["opened"]]
+        assert [each["opened"]["process"] for each in told] == [*opens, "source"]
+        assert [each["version"] for each in told] == [each.version for each in by]
+        assert [not each["counted"] for each in told] == [each is OLDER for each in by]
     root = tmp_path / "asked now"
     with app(root, TelemetryState()) as now:
         now.choose(True)
-        while now.code.id is None:
-            sleep(0.001)
+        assert until(lambda: now.code.id is not None)
         late(pid)
         diagnostics.crash("app", None, opens=True, pid=pid)
         wrong()
@@ -122,12 +133,13 @@ def test_a_crash_and_what_others_left_need_a_yes_older_than_the_run_that_told_th
     assert told == ["source", "a.early"]
 
 
-def test_a_torn_record_hides_no_other_and_a_slow_disk_ends_the_reading(
+def test_a_torn_hour_hides_no_other_record_and_a_slow_disk_ends_the_reading(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ran(tmp_path, OLDER, "b.torn", "b.whole", "b.late")
     file = tmp_path / "logs" / journal.FILE
-    before, torn, after = file.read_text("utf-8").partition('"code": "b.torn"')
+    told = file.read_text("utf-8").replace('"at": "', '"at": "x', 1)
+    before, torn, after = told.partition('"code": "b.torn"')
     start, at, rest = before.rpartition('"at": "')
     file.write_text("".join((start, at, "x", rest, torn, after)), "utf-8")
     agreed(tmp_path)
