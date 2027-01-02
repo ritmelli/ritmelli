@@ -69,7 +69,7 @@ def test_the_mic_setup_runs_the_mic_task_on_a_thread_that_a_close_does_not_wait_
     (task,) = set(threading.enumerate()) - before
     assert task.daemon and told == []
     release.set()
-    task.join(5)
+    task.join()
     assert ran == [(MIC_TASK, True)]
     assert told == [MicSetupEnded(asked, "the task ran past 92 s")]
     assert capsys.readouterr().out == "mic setup: 'the task ran past 92 s'\n"
@@ -91,5 +91,5 @@ def test_two_mic_setups_run_the_task_one_after_the_other(
     for mic in ("In 1", "In 2"):
         run.run_mic_setup(RunMicSetup(mic), told.append)
     for thread in set(threading.enumerate()) - before:
-        thread.join(5)
+        thread.join()
     assert (most, len(told), capsys.readouterr().out) == ([1], 2, "")

@@ -18,8 +18,8 @@
  * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
 
+import { noReply } from "../../no_reply.js";
 import { alone } from "../../presses.js";
-import { noReply } from "../../send.js";
 
 /** @import { Tools } from "../../main.js" */
 

@@ -7,9 +7,10 @@
  * video. An error with a place, but none in our files, is of an extension of the browser, and is left out. So is what
  * fails because the page leaves, which it does with each file still on its way; an iPhone still tells those when the
  * page takes more than LEAVING_MS to go. A page that stays, as when the person stops a reload, hears errors again after
- * LEAVING_MS, and one that comes back whole with Back or Forward hears them at once.
+ * LEAVING_MS, and one that comes back whole with Back or Forward hears them at once. A page with a page link tells
+ * nothing: no app is at its address to hear it.
  */
-{
+if (!document.querySelector("meta[name=ritmelli-link]")) {
   const SRC = new URL("src/", location.href).href;
   const PLACE = /:\d+:\d+\)?$/;
   const LINE = /:[1-9]\d*:\d+\)?$/;
