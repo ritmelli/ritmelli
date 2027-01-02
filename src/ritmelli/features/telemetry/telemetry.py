@@ -1,7 +1,7 @@
 """Turn the usage data and the error reports on or off. The choice holds, and is saved
 with the version of the usage text the person read. A no first takes back the
-installation code, or the reports that carry it when the disk keeps that code, so no
-choice after it is saved with both there. Nothing sends them yet.
+installation code, or the reports that wait with it when the disk keeps that code, and
+only then is the choice saved. Nothing sends them yet.
 See `server.py:2388-2396` of `v0.7.0` and `metricas.py:404-421` of `v0.7.0`."""
 
 from dataclasses import dataclass, replace
