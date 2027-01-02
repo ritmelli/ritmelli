@@ -128,6 +128,8 @@ def download(
         "format": "bestaudio/best",
         "outtmpl": str(folder / "%(id)s.%(ext)s"),
         "progress_hooks": [hook],
+        "hls_use_mpegts": False,
+        "external_downloader_args": {"ffmpeg_o": ["-vn"]},
         "endless": endless,
     }
     if temporary:

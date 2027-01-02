@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from ritmelli.kernel import Role, shown, slice_
+from ritmelli.kernel import Role, shown, slice_, unseen
 
 
 @dataclass(frozen=True)
@@ -30,8 +30,8 @@ class DevicesState:
     reader_reopens: int = 0
     list_read: bool = False
     list_reopens: int = 0
-    mic_setup_for: tuple[str, ...] = ()
-    mics_waiting: tuple[str, ...] = ()
+    mic_setup_for: tuple[str, ...] = unseen(())
+    mics_waiting: tuple[str, ...] = unseen(())
     silent_checked: bool = False
     silent_warned: tuple[str, ...] = ()
     choosing: str | None = None
