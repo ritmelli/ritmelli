@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/storage/shelf/deletions_in_doubt_test.py", "rule": "scenarios-past-the-file-limit", "time": "2027-01-02T04:46:56+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "9f8afcc5ef2edd8c130e37e90c42350c37ecaf592523f698071f05e8a3b90d79"
+}
