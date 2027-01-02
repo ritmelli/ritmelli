@@ -61,8 +61,8 @@ The ui step first names each key of a `ui/src/**/texts.toml` that is not a table
 Then it writes the types of the contract to `ui/src/contract.d.ts`, which git ignores, and runs `npm ci`,
 `tsc` and eslint in `ui/`. An `eslint-disable` comment silences nothing there either. The step needs Node with npm:
 20.19 or a later 20, 22.13 or a later 22, or 24 and newer.
-The Check also runs two steps of more than one line: the ring layout under g++, and actionlint on
-`.github/workflows/`. They run only in the CI.
+The Check also runs three steps only in the CI: the ring layout under g++, actionlint on `.github/workflows/`, and, in a
+PR, the mutation of the files only Linux runs, which the Mutation check, on Windows, leaves out.
 
 When a step fails, `tools/check.py` adds what it caught to `elevator-caught.jsonl`, in the folder that
 `git rev-parse --git-common-dir` prints. Each catch is one line: the branch, the time in UTC, the tool, the rule, the
@@ -267,8 +267,10 @@ It reads the commands from `GET /api/contract`:
 - a filled command answers its `example` with 200, or with 409 for a refusal, through each of its roles but `public`,
   and with 403 through the first of `pc`, `phone` and `remote` that the command does not take.
 
-It also runs each proof script, `src/ritmelli/features/<subject>/<command>.proof.toml`, in an app of its own. It prints
-one line per check, such as `PASS volume example as phone` or `FAIL skip.proof.toml step 2: ...`, and exits with 1
+It also runs each proof script, `src/ritmelli/features/<subject>/<command>.proof.toml`, in an app of its own: on Linux,
+a fork of one process that only imported the app, which ends with no shutdown of Python; elsewhere, and for the examples,
+a new `python -m ritmelli.app`. The app of the examples must exit as a `restart = true` (below) asks. It prints one line
+per check, such as `PASS volume example as phone` or `FAIL skip.proof.toml step 2: ...`, and exits with 1
 when a line says `FAIL`. Each app writes its standard error to the log. Each line there that starts with
 `Traceback (most recent call last)` fails the script of that app, or `every command` for the app the examples are
 sent to: `FAIL skip.proof.toml: the app logged a traceback`. A proof script holds a seed and steps:

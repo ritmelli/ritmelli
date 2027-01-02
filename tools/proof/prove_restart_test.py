@@ -113,6 +113,7 @@ def test_an_app_that_leaves_the_data_folder_unread_fails_the_step_after_the_rest
             FAKE.replace("sys.exit(0)", CRASHED),
             prove.STOP_TIMEOUT,
             [
+                "FAIL every command: the app exited with 1",
                 "FAIL play.proof.toml step 2: the app exited with 1",
                 f"{PASSED} 3",
                 *["FAIL play.proof.toml: the app logged a traceback"] * 4,
@@ -124,6 +125,7 @@ def test_an_app_that_leaves_the_data_folder_unread_fails_the_step_after_the_rest
             ),
             0.2,
             [
+                "FAIL every command: the app did not exit in 0.2 s",
                 "FAIL play.proof.toml step 2: the app did not exit in 0.2 s",
                 'FAIL play.proof.toml step 3: fake.sent [] does not match ["play"]',
             ],
@@ -141,7 +143,8 @@ def test_an_app_that_exits_with_1_after_two_tracebacks_or_stays_open_fails_the_r
     monkeypatch.setattr(prove, "STOP_TIMEOUT", stop)
     monkeypatch.chdir(tmp_path)
     assert prove.main(faked(tmp_path, failing, "play.proof.toml", RESTART)) == 1
-    assert capsys.readouterr().out.splitlines() == [f"{PASSED} 1", *after]
+    lines = capsys.readouterr().out.splitlines()
+    assert sorted(lines) == sorted([f"{PASSED} 1", *after])
 
 
 @pytest.mark.timeout(5)
