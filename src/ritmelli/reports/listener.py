@@ -4,7 +4,8 @@ in memory, for a report a person asks for, whatever the person chose."""
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from time import sleep
+from datetime import UTC, datetime
+from time import monotonic, sleep
 
 from ritmelli import diagnostics
 from ritmelli.audio.run import meter
@@ -16,10 +17,19 @@ from ritmelli.reports.allowlist import Raw
 from ritmelli.reports.compose import MOST_NOTED, Context, Reports, WrittenBy, quietly
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.limits import Limits
+from ritmelli.reports.run_before import (
+    STEPS_READ,
+    UNSAID,
+    Before,
+    earliest,
+    ended_by,
+    run_before,
+    told_late,
+)
 from ritmelli.reports.spool import PAUSE
 
-STEPS_READ = Constant(
-    300, "steps", why="Equal ones become one before a report takes the last of them."
+LONGEST_READ = Constant(
+    1.0, "s", why="A disk that refuses each write would hold the window for 10 s."
 )
 
 
@@ -35,15 +45,46 @@ class Listener:
     reports: Reports
     limits: Limits
     wake: Callable[[], None]
-    noted: deque[Raw] = field(default_factory=lambda: deque(maxlen=int(MOST_NOTED)))
+    noted: deque[tuple[Raw, WrittenBy]] = field(
+        default_factory=lambda: deque(maxlen=int(MOST_NOTED))
+    )
+    began: datetime = field(default_factory=lambda: datetime.now(UTC))
+    before: Before | None = field(default_factory=run_before)
+
+    def read_before(self) -> None:
+        """What broke the run before this one opens a report once: what came after the
+        last record that got this far. What that run told late, it heard itself, and a
+        run that does not say its build is only noted. Called before the sound. Past
+        LONGEST_READ it takes no other record."""
+        before = self.before
+        if before is None:
+            return
+        self.noted.extend((each, before.by) for each in before.opened)
+        last, until = self.limits.last, monotonic() + LONGEST_READ
+        for record in before.opened:
+            if monotonic() > until:
+                return
+            with quietly():
+                at = datetime.fromisoformat(record["at"])
+                new = not told_late(record) and (last is None or last < at)
+                if new and before.by != UNSAID and self._may(at):
+                    self.reports.open(record, before.known(self.gather()))
 
     def hear(self, record: Raw, /) -> None:
-        """The sound runs between two records."""
-        self.noted.append(record)
+        """The sound runs between two records. The crash that ended the run before is
+        newer than its last record and than any yes from before this run."""
+        ended = ended_by(record, self.before)
+        by = ended.by if ended else self.now
+        self.noted.append((record, by))
         with quietly():
-            if self._may():
+            happened = self.began if ended else earliest(record, self.before)
+            if by != UNSAID and self._may(happened):
                 sleep(PAUSE)
-                if self.reports.open(record, self.gather()):
+                context = self.gather()
+                if ended:
+                    context = ended.known(context)
+                    record = record | {"up": ended.last["up"]}
+                if self.reports.open(record, context):
                     self.wake()
 
     def gather(self) -> Context:
@@ -57,9 +98,12 @@ class Listener:
             state=self.keeper.snapshot().state,
             meter=meter(),
             counted=diagnostics.counted(),
-            noted=[(each, self.now) for each in tuple(self.noted)],
+            noted=tuple(self.noted),
         )
 
-    def _may(self) -> bool:
+    def _may(self, happened: datetime | None = None, /) -> bool:
+        """Whether the person says yes now, and did when it happened, None for now."""
         telemetry = self.keeper.snapshot().state[TelemetryState]
-        return self.installation.may(telemetry, self.shown)
+        yes = self.installation.may(telemetry, self.shown)
+        since = self.installation.since if yes else None
+        return since is not None and (happened is None or since < happened)

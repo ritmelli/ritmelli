@@ -1,7 +1,8 @@
 """The sender beside the app. In a run that may not send, or that cannot read the
 certificates or a file of the build, nothing leaves, and a no still takes back the code
 and what carries it. The app opens all the same. With a known build that may send, a
-listener makes the reports of its errors, and `attached` is the way to ask for one."""
+listener makes the reports of its errors and of what broke the run before, and
+`attached` is the way to ask for one."""
 
 from collections.abc import Callable
 from contextlib import suppress
@@ -70,6 +71,7 @@ def ready(
     now = WrittenBy(built.version, built.commit, windows() or "")
     wake, text = sender.wake, cast(str, shown)
     listener = Listener(keeper, installation, text, now, reports, limits, wake)
+    listener.read_before()
     attached[:] = [(reports, listener.gather)]
     return Beside(sender, listener)
 
