@@ -110,7 +110,8 @@ def test_no_choice_is_saved_with_the_code_of_before_a_no_and_a_close_takes_the_r
     keeper = Keeper(registry_with_contract()[0], found, State().put(YES))
     keeper.subscribe(lambda _: sleep(0.05))
     keeper.start()
-    with held(tmp_path, partial(start.start, keeper)) as (app, *_):
+    begin = partial(start.start, keeper)
+    with held(tmp_path, lambda app: begin(start.Beside(app, None))) as (app, *_):
         monkeypatch.setattr(os, "truncate", truncated)
         for on in (False, True):
             keeper.submit("telemetry", {"on": on, "text": "3"}, Role.PC, "")
