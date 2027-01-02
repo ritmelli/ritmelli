@@ -58,7 +58,7 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
         window.zoomed = False
         window.events.restored.set()
         restoring.set()
-        maximizing.join(1)
+        maximizing.join()
 
     monkeypatch.setattr(Window, "is_zoomed", held)
     monkeypatch.setattr(run, "Lock", lambda: telling)

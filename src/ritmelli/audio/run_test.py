@@ -43,6 +43,7 @@ class Recorded:
         self.asked: list[tuple[str, Callable[[float | None], None]]] = []
         self.killed: list[str] = []
         self.remembered: dict[str, float] = {}
+        self.holds = True
 
     def send(self, command: AudioCommand) -> None:
         self.calls.append(command)
@@ -89,6 +90,10 @@ class Recorded:
 
     def arm(self, start: StartTransition) -> None:
         self.calls.append(start)
+
+    def play_prepared(self, deck: int, generation: int, before: float) -> bool:
+        self.calls.append(("prepared", deck, generation, before))
+        return self.holds
 
     def drop(self) -> None:
         self.calls.append("drop")

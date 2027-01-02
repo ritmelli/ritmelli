@@ -7,6 +7,7 @@ from ritmelli.audio.messages import ByApp
 from ritmelli.kernel import Effect, Event
 
 NO_FILTER = -1
+PREPARED = "prepared"
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,9 @@ class LoadDeck(Effect):
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
     them by it. `keep_waveform` also keeps the columns when a temporary download
     arrives as a complete file. With `paused`, the deck plays nothing until a
-    ResumeDeck. Only cuts before `retry_before` defer the handover for a retry."""
+    ResumeDeck. Only cuts before `retry_before` defer the handover for a retry. With
+    PREPARED as `stream`, the track of the last PrepareTransition plays with no plan,
+    from what the sound holds of it on. DeckFailed says that it holds nothing."""
 
     stream: str
     start: float
@@ -252,12 +255,12 @@ class MicRateChanged(Event, feature="voice"):
 
 @dataclass(frozen=True)
 class FilterReaderLost(Event, feature="devices"):
-    """No filter reads the ring any more."""
+    """The sound sees no filter read the ring, or a new open of the devices began."""
 
 
 @dataclass(frozen=True)
 class FilterReaderBack(Event, feature="devices"):
-    """A filter reads the ring again."""
+    """The sound sees a filter read the ring, or the devices opened while one did."""
 
 
 @dataclass(frozen=True)
