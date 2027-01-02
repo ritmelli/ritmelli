@@ -33,6 +33,7 @@ class Record:
     icon: str | None = None
     from_youtube: bool = False
     source_title: str | None = None
+    link: str | None = None
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,7 @@ class DownloadAsked(Event, feature="library"):
 @dataclass(frozen=True)
 class DownloadsLeft(Event, feature="library"):
     downloads: tuple[DownloadAsked, ...]
+    counted: bool
 
 
 @dataclass(frozen=True)

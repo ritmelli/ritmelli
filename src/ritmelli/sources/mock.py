@@ -1,4 +1,5 @@
-from ritmelli.features.queue.ops.video_id import LINK
+import re
+
 from ritmelli.kernel import Emit, runs
 from ritmelli.sources.effects import (
     AlbumTrack,
@@ -29,6 +30,7 @@ from ritmelli.sources.effects import (
 )
 
 DURATION = 180.0
+LINK = re.compile(r"(?:v=|youtu\.be/)(.{11})")
 
 
 def track(name: str, /) -> Hit:

@@ -8,7 +8,7 @@ from ritmelli.features.queue.state import Entry
 from ritmelli.sources.effects import Resolve, Resolved
 
 SOUNDCLOUD = "https://soundcloud.com/artist/track"
-LIVE = "https://www.youtube.com/live/abcdefghijk?si=x"
+LIVE = "https://www.youtube.com/@channel/live"
 THUMB = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg"
 PASTED = [
     (Track("youtube:abcdefghijk", "https://youtu.be/abcdefghijk"), "Moons", "Moons"),
