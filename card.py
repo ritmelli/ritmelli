@@ -20,7 +20,7 @@ fakes = executors("mock", EFFECT_PACKAGES) | executors("run", ("ritmelli.storage
 fakes[DownloadAudio] = Executor(DownloadAudio, "sound", lambda *_: None)
 children.warm = run.pedal_of = lambda *_: None
 run.mixed_executors = lambda: fakes
-if WINDOWS:  # SeBackupPrivilege (17) and SeRestorePrivilege (18) let an administrator past any refusal: 4 removes each
+if WINDOWS:  # with SeBackupPrivilege (17) and SeRestorePrivilege (18), an administrator lists a denied folder: 4 removes each
     token, api = ctypes.c_void_p(), ctypes.windll.advapi32
     api.OpenProcessToken(ctypes.c_void_p(-1), 0x28, ctypes.byref(token))
     api.AdjustTokenPrivileges(token, 0, (ctypes.c_uint32 * 7)(2, 17, 0, 4, 18, 0, 4), 0, None, None)
