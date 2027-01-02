@@ -46,7 +46,7 @@ def test_the_fast_stream_is_told_with_the_visitor_it_sent_though_dropped_or_with
 
     def dropped_once_read() -> str | None:
         visitor = read()
-        attested.forget(visitor)
+        plant(None, 0.0)
         return visitor
 
     monkeypatch.setattr(attested, "visitor", dropped_once_read)
@@ -82,7 +82,7 @@ def test_not_a_bot_on_the_fast_stream_is_told_though_the_usual_one_answers(
     assert reasons(recorded) == [
         ("youtube.stream_bot", FAST | {"times": 1, "recovered": True}),
         (GIVEN, USUAL | {"tries": 2, "fast_off": False}),
-        (GIVEN, USUAL | {"tries": 1, "fast_off": True}),
+        (GIVEN, USUAL | {"tries": 1, "fast_off": False}),
     ]
     assert faults(recorded) == []
 
@@ -103,6 +103,7 @@ def test_a_visitor_attested_between_two_rounds_is_told_apart_from_the_one_before
 
     plant_youtube_dl(monkeypatch, {WATCH: attested_meanwhile})
     assert address.resolve(VIDEO)["stream"] == STREAM
+    assert address.breaker == address.TRIP
     failed = {"times": 1, "recovered": True}
     assert reasons(recorded) == [
         ("youtube.stream_other", FAST | failed),
@@ -140,6 +141,10 @@ def test_a_private_video_is_told_on_both_streams_with_no_fault(
         ("youtube.stream_video", FAST | refused),
         ("youtube.stream_video", USUAL | refused),
     ]
+    attested.refuse("visitor-2", False)
+    with pytest.raises(RuntimeError):
+        address.resolve(VIDEO)
+    assert [n for _, n in reasons(recorded)][2:] == [USUAL | refused, FAST | refused]
     assert faults(recorded) == []
 
 

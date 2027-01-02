@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime
 from functools import partial
+from time import sleep
 from typing import Literal, NamedTuple
 
 from ritmelli import diagnostics
@@ -22,7 +23,7 @@ from ritmelli.reports.allowlist import Kept, Raw, rounded
 from ritmelli.reports.limits import Limits
 from ritmelli.reports.outline import Outline
 from ritmelli.reports.report import Fault, Frame, Opened
-from ritmelli.reports.spool import Spool
+from ritmelli.reports.spool import PAUSE, Spool
 from ritmelli.reports.trace import Trace
 
 MOST_NOTED = Constant(5, "records", why="The last errors before the person asked.")
@@ -55,7 +56,7 @@ class Context(NamedTuple):
 
 
 @contextmanager
-def _quietly() -> Generator[None]:
+def quietly() -> Generator[None]:
     """The report of an error never becomes another error: one in here only counts."""
     try:
         yield
@@ -82,7 +83,7 @@ class Reports:
 
     def open(self, record: Raw, context: Context, /) -> bool:
         """Whether the record is now a report in the spool."""
-        with _quietly():
+        with quietly():
             fields, left_out, grouping = self._told(record, context.written_by)
             if not fields:
                 return False
@@ -100,13 +101,13 @@ class Reports:
         left_out = 0
         for record, by in context.noted[-int(MOST_NOTED) :]:
             stay = len(record)
-            with _quietly():
+            with quietly():
                 at = {"at": Kept.hour(record["at"])}
                 fields, stay, _ = self._told(record, by)
                 other = {} if by == context.written_by else by._asdict()
                 noted += [fields | at | other] if fields else []
             left_out += stay
-        with _quietly():
+        with quietly():
             own = {"by_person": True, "noted": noted}
             draft = self._report(stamped({}), context, left_out, own)
             while len(json.dumps(draft)) > MOST_DRAFT:
@@ -116,7 +117,7 @@ class Reports:
     def keep(self, draft: Raw, said: str, /) -> Literal["kept"] | RefusedReason:
         """The draft goes as the person read it, with what they wrote, if anything. A
         draft it kept before gives the same answer, and what they wrote first stays."""
-        with _quietly():
+        with quietly():
             key, now = draft["id"], datetime.fromisoformat(stamped({})["at"])
             if key in self._kept:
                 return "kept"
@@ -158,6 +159,7 @@ class Reports:
 
     def _report(self, moment: Raw, context: Context, left_out: int, own: Raw, /) -> Raw:
         steps = _timed(context.steps, moment["up"])
+        sleep(PAUSE)
         outline = Outline.of(context.state, context.meter)
         counted = Kept.of_counted(context.counted)
         left_out += steps.left_out + outline.left_out + counted.left_out

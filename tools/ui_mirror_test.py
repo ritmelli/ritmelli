@@ -16,7 +16,7 @@ globalThis.location = { reload() { throw Error("the page loaded again"); } };
 const heard = {};
 const does = (name, given) => { for (const fn of heard[name] ?? []) fn({ isTrusted: true, ...given }); };
 globalThis.addEventListener = (name, fn) => { (heard[name] ??= []).push(fn); };
-globalThis.document = { hidden: false, addEventListener };
+globalThis.document = { hidden: false, addEventListener, querySelector: () => null };
 
 let [alive, closed, every, slow, delay, status] = [true, false, 1000 / 15, 0, 20, 200];
 let [role, made, streams, asks, sent] = ["phone", 0, 0, 0, 0];

@@ -1,5 +1,6 @@
 import ast
 from pathlib import Path
+from textwrap import dedent
 
 import line_copied_between_scripts as rule
 import pytest
@@ -67,8 +68,9 @@ def plant(root: Path, files: dict[str, tuple[int, list[str]]]) -> list[str]:
         (root / where).parent.mkdir(parents=True, exist_ok=True)
         pad = "" if where.endswith(".py") else "  "
         text = "\n" * (line - 1) + "".join(f"{pad}{t}\n" for t in texts)
+        text = text if pad else dedent(text)
         (root / where).write_text(text, "utf-8", newline="\r\n")
-    return sorted(set(rule.copies(rule.scripts(root))))
+    return sorted(rule.copies(rule.scripts(root)))
 
 
 @pytest.mark.parametrize("pr", OCCURRENCES)
@@ -87,15 +89,15 @@ def test_settings_an_idiom_and_a_copy_in_one_script_pass(tmp_path: Path) -> None
 
 def test_the_lines_of_a_workflow_step_are_script_lines(tmp_path: Path) -> None:
     files = {
-        ".github/workflows/windows.yml": (70, ["        run: |", DUMPBIN, WRITE]),
-        "filter/apo/check_dll.ps1": (3, [DUMPBIN, WRITE]),
+        ".github/workflows/windows.yml": (70, ["        run: |", DUMPBIN, "}", WRITE]),
+        "filter/apo/check_dll.ps1": (3, [DUMPBIN, "}", WRITE]),
     }
-    places = (".github/workflows/windows.yml:71-72", "filter/apo/check_dll.ps1:3-4")
+    places = (".github/workflows/windows.yml:71-73", "filter/apo/check_dll.ps1:3-5")
     assert plant(tmp_path, files) == [rule.MESSAGE.format(*places)]
 
 
 def test_it_reports_on_its_own_file(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(rule, "FOUND", ["a copy"])
-    empty = ast.parse("")
-    assert rule.check(rule.HERE, empty, "") == [(1, "a copy")]
+    empty, own = ast.parse(""), Path("tools/lint/line_copied_between_scripts.py")
+    assert rule.check(own, empty, "") == [(1, "a copy")]
     assert rule.check(Path("tools/lint/run.py"), empty, "") == []
