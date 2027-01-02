@@ -3,6 +3,7 @@ from unittest import mock
 import numpy as np
 import pytest
 
+from ritmelli.audio.effects import DeckStarted
 from ritmelli.ports.sound_device import effects, start, wasapi
 from ritmelli.ports.sound_device import reopen_ring_test as ring
 from ritmelli.ports.sound_device.reopen_ring_test import game as game
@@ -42,6 +43,9 @@ def test_headphones_that_open_alone_keep_the_target_and_tell_no_reader(
     started_alone = effects.DevicesOpenedAtStart(None, None)
     checked = effects.MicChecked(ring.UMC, True)
     assert posted[:-1] == [started_alone, ring.OPENED, checked]
+    ring.audio.set_music_gain(ring.SetMusicGain(1.0), posted.append)
+    ring.audio.load_deck(ring.SONG, posted.append)
+    assert ring.until(lambda: isinstance(posted[-1], DeckStarted))
     posted.clear()
     game.blocks.clear()
     ring.open_devices(ring.ASKED, posted.append)
