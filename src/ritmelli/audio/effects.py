@@ -278,7 +278,7 @@ class DrawWaveform(Effect):
     started. A file whose turn comes later than that is not opened. One asked for again
     while it is decoded answers all from that one decoding. The columns of the last
     WAVE_CACHE files decoded are kept, each until its file has another size or time of
-    change."""
+    change, and a request for one of them waits for no other file."""
 
     stream: str
     kept: bool = False

@@ -1,5 +1,6 @@
 import math
 from collections.abc import Callable
+from pathlib import Path
 from queue import SimpleQueue
 from typing import Any, override
 
@@ -31,8 +32,11 @@ REFUSED = "no waveform of the stream was kept"
 class Severed(Frozen):
     @override
     def read(self, frames: int) -> NDArray[np.float32] | None:
+        if not self.reading.is_set():
+            self.reading.set()
+            return music(0.5)
         super().read(frames)
-        raise ValueError("read of closed file")
+        raise ValueError(STREAM)
 
 
 class Rig:
@@ -131,25 +135,30 @@ def test_a_track_with_no_waveform_is_told_once_and_not_before_it_is_late(
 
 
 def test_a_track_a_transition_brought_in_is_told_with_what_was_drawn_before_it(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, recorded: Told
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    recorded: Told,
+    tmp_path: Path,
 ) -> None:
     monkeypatch.setattr("ritmelli.audio.sound.WAVE_LATE_S", 1.0)
     before, on_air = Tape(noise(0.1, 1), None), Tape(noise(1.0, 2), None)
-    held, slow = Frozen(), Frozen()
+    held, slow, file = Frozen(), Frozen(), str(tmp_path / "Nome Secreto.m4a")
+    Path(file).touch()
     files = drawer(Tape(noise(0.1, 3), None), slow)
     rig = Rig(request, monkeypatch, opener(before, held, on_air), files)
     rig.load(0, Feed(1, STREAM, 0.0, False, False, REF), before)
     rig.sound.feed(1, Feed(2, FILE, 0.0, False, False, PICKED, keep_waveform=True))
     assert held.reading.wait(1)
     drawn = [rig.ask(REF), rig.ask(PICKED)]
-    asks = [rig.asked(FILE, kept=False)]
+    asks = [rig.asked(file, kept=False)]
     assert slow.reading.wait(1)
-    asks += [rig.asked(FILE, kept=False) for _ in range(2)]
+    asks += [rig.asked(file, kept=False) for _ in range(2)]
     slow.close()
     drawn += [answers.get(timeout=1) for answers in asks]
-    rig.hand_over(Feed(3, FILE, 0.0, False, False, NEXT), on_air)
+    drawn += [rig.ask(file, kept=False), rig.ask(file, kept=True)]
+    rig.hand_over(Feed(3, file, 0.0, False, False, NEXT), on_air)
     rig.play(100)
-    assert (drawn, rig.ask(NEXT)) == ([""] * 5, REFUSED)
+    assert [*drawn, rig.ask(NEXT)] == [*[""] * 6, REFUSED, REFUSED]
     assert [told["opens"] for told in recorded] == [True]
     assert [told["numbers"] for told in recorded] == [
         {
@@ -158,7 +167,7 @@ def test_a_track_a_transition_brought_in_is_told_with_what_was_drawn_before_it(
             "kept": 2,
             "kept_under_stream": False,
             "drawn_streams": 1,
-            "drawn_files": 4,
+            "drawn_files": 5,
         }
     ]
     assert not names_the_track(recorded)
@@ -187,13 +196,17 @@ def test_only_the_track_that_plays_can_miss_its_waveform(
     assert recorded == []
 
 
-def test_a_waveform_that_fails_to_draw_is_a_fault(
+def test_a_waveform_that_fails_to_draw_is_a_fault_and_fails_each_of_its_asks(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
-    broken = drawer(KeyError(FILE), Tape(music(), ValueError(STREAM)))
-    rig = Rig(request, monkeypatch, opener(), broken)
-    answers = [rig.ask(FILE, kept=False), rig.ask(FILE, kept=False)]
-    assert answers == [str(KeyError(FILE)), STREAM]
+    severed = Severed()
+    rig = Rig(request, monkeypatch, opener(), drawer(KeyError(FILE), severed))
+    assert rig.ask(FILE, kept=False) == str(KeyError(FILE))
+    pages = [rig.asked(FILE, kept=False)]
+    assert severed.reading.wait(1)
+    pages.append(rig.asked(FILE, kept=False))
+    severed.close()
+    assert [page.get(timeout=1) for page in pages] == [STREAM] * 2
     faults = [(told["where"], told["fault"]["type"]) for told in recorded]
     assert faults == [("waveform", "KeyError"), ("waveform", "ValueError")]
     assert not names_the_track(recorded)
@@ -215,8 +228,8 @@ def test_a_stop_in_the_middle_of_a_drawing_answers_each_ask_once_and_is_no_fault
 def test_an_ask_made_as_the_one_before_is_answered_gets_its_own_answer(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    files = drawer(*(Tape(music(0.5), None) for _ in range(3)))
-    rig, answers = Rig(request, monkeypatch, opener(), files), SimpleQueue[str]()
+    tapes, answers = [Tape(music(0.5), None) for _ in range(3)], SimpleQueue[str]()
+    rig = Rig(request, monkeypatch, opener(), drawer(*tapes))
 
     def again(_: object, why: str) -> None:
         answers.put(why)
@@ -227,3 +240,4 @@ def test_an_ask_made_as_the_one_before_is_answered_gets_its_own_answer(
         rig.sound.waveform(FILE, again, False, until)
         told += [answers.get(timeout=1) for _ in range(2)]
     assert told == ["timeout", "", "", ""]
+    assert all(tape.closed.is_set() for tape in tapes)

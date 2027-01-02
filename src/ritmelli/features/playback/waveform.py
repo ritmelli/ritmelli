@@ -5,7 +5,7 @@ completed from the temporary file once the deck has it in full.
 The reply holds the columns in base64, and a track with no
 waveform is refused, as `server.py:1978-1985` of `v0.7.0`. No request drops another one,
 from any page: requests of one track share one drawing, also one that comes while it is
-drawn. A record is drawn to its end and kept, also when no request waits any more."""
+drawn."""
 
 from dataclasses import dataclass
 from typing import Literal

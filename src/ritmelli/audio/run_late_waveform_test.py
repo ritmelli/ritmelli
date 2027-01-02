@@ -2,6 +2,7 @@ import threading
 import weakref
 from collections import OrderedDict
 from concurrent.futures import Future
+from pathlib import Path
 from queue import SimpleQueue
 from typing import Any
 
@@ -9,13 +10,14 @@ import pytest
 
 import ritmelli.features
 from ritmelli.audio import run
-from ritmelli.audio.effects import DrawWaveform
+from ritmelli.audio.effects import DrawWaveform, WaveformDrawn
 from ritmelli.audio.feeder import Decoder
 from ritmelli.audio.feeder_test import Frozen, Tape, music, opener
 from ritmelli.audio.run_test import detached as detached
 from ritmelli.audio.run_waveform_test import attached
+from ritmelli.audio.sound_test import drawer
 from ritmelli.features.playback.waveform import Waveform
-from ritmelli.kernel import Emit, Role, State
+from ritmelli.kernel import Emit, Event, Role, State
 from ritmelli.kernel.command import discover
 from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper, Reply
@@ -123,12 +125,11 @@ def test_an_ask_after_the_first_gave_up_shares_its_drawing_also_as_that_ends(
 
     class Asked(OrderedDict[Any, Any]):
         def setdefault(self, key: Any, default: Any = None) -> Any:
-            asks = super().setdefault(key, default)
-            if asks:
+            if key in self:
                 ending.set()
                 rig.first.close()
                 assert at_the_lock.wait(1)
-            return asks
+            return super().setdefault(key, default)
 
     monkeypatch.setattr("ritmelli.audio.sound.Condition", Watched)
     monkeypatch.setattr("ritmelli.audio.sound.OrderedDict", Asked)
@@ -140,6 +141,30 @@ def test_an_ask_after_the_first_gave_up_shares_its_drawing_also_as_that_ends(
         assert rig.first.reading.wait(1)
     assert [page.result(1).error for page in pages] == [None, None]
     assert rig.opened == ["mix"]
+
+
+def test_an_ask_that_comes_as_the_drawing_of_its_file_ends_opens_it_no_second_time(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    first, answers, events = Frozen(), list[Event](), SimpleQueue[Event]()
+
+    class Ending(threading.Condition):
+        def __enter__(self) -> bool:
+            ours = threading.current_thread() is threading.main_thread()
+            if ours and first.reading.is_set() and not first.closed.is_set():
+                first.close()
+                answers.append(events.get(timeout=1))
+            return super().__enter__()
+
+    monkeypatch.setattr("ritmelli.audio.sound.Condition", Ending)
+    ask = DrawWaveform(str(tmp_path / "mix.webm"))
+    Path(ask.stream).touch()
+    attached(request, opener(), drawer(first), list[Event]().append).start()
+    run.draw_waveform(ask, events.put)
+    assert first.reading.wait(1)
+    run.draw_waveform(ask, events.put)
+    answers.append(events.get(timeout=1))
+    assert answers == [WaveformDrawn(ask, "")] * 2
 
 
 def test_a_wait_is_forgotten_once_it_ends_and_not_before(app: App) -> None:

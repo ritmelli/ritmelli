@@ -91,6 +91,14 @@ type Prepare = tuple[
 ]
 
 
+def _version(file: str) -> str:
+    try:
+        now = Path(file).stat()
+    except OSError:
+        return ""
+    return f"{now.st_mtime_ns} {now.st_size} {file}"
+
+
 def _ready(into: Kept | None) -> dict[str, float]:
     if into is not None and into.ended:
         return {"ready_whole": True}
@@ -307,10 +315,16 @@ class Sound:
         return self._meter
 
     def waveform(self, stream: str, done: Done, kept: bool, until: float) -> None:
+        version = "" if kept else _version(stream)
         with self._asking:
-            asks = self._asked.setdefault((stream, kept), [])
-            asks.append((until, done))
-            self._asking.notify()
+            drawn = self._file_waves.get(version)
+            if drawn is None:
+                self._asked.setdefault((stream, kept), []).append((until, done))
+                self._asking.notify()
+            else:
+                self._drawn[False] += 1
+        if drawn is not None:
+            done(drawn, "")
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None:
         self.bank.load(token, stream, seconds)
@@ -404,15 +418,18 @@ class Sound:
             found, reason = None, "stopped"
         with self._asking:
             asks = self._asked.pop((stream, kept), [])
-        if found is not None:
-            of_a_stream = kept and not self._waves.whole(stream)
-            self._drawn[of_a_stream] += len(asks)
+            if found is not None:
+                of_a_stream = kept and not self._waves.whole(stream)
+                self._drawn[of_a_stream] += len(asks)
         for _, done in asks:
             done(found, reason)
 
     def _found(self, stream: str, kept: bool) -> NDArray[np.uint8]:
         if not kept:
-            return self._of_file(stream)
+            version, drawn = _version(stream), self._decoded(stream)
+            if version:
+                self._file_waves.finish(version, drawn)
+            return drawn
         if not self._waves.whole(stream) and (file := self._hold_download(stream)):
             try:
                 with contextlib.suppress(OSError, RuntimeError):
@@ -426,18 +443,6 @@ class Sound:
             return wave
         self._tell_missing(stream)
         raise NoWaveform("no waveform of the stream was kept")
-
-    def _of_file(self, file: str) -> NDArray[np.uint8]:
-        try:
-            now = Path(file).stat()
-        except OSError:
-            return self._decoded(file)
-        version = f"{now.st_mtime_ns} {now.st_size} {file}"
-        drawn = self._file_waves.get(version)
-        if drawn is None:
-            drawn = self._decoded(file)
-            self._file_waves.finish(version, drawn)
-        return drawn
 
     def _tell_missing(self, key: str) -> None:
         feed = self._on_deck[self._mixer.on_air]
