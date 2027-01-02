@@ -57,7 +57,8 @@ def run_before() -> Before | None:
 
 def ended_by(record: Raw, before: Before | None, /) -> Before | None:
     """The run that a native crash of the app ended, None for any other record. Windows
-    tells it only to a later run. Of one older than the run before nothing is known."""
+    tells it only to a later run. The app reads no run older than the one before, so the
+    crash of one goes by OLDER_RUN."""
     if record["kind"] != "crash" or record["process"] != "app":
         return None
     same = before and before.start.get("pid") == record["numbers"].get("pid")
