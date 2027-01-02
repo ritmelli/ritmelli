@@ -260,7 +260,7 @@ class FilterReaderLost(Event, feature="devices"):
 
 @dataclass(frozen=True)
 class FilterReaderBack(Event, feature="devices"):
-    """The sound now sees a filter read the ring with the devices open."""
+    """The sound sees a filter read the ring, or the devices opened while one did."""
 
 
 @dataclass(frozen=True)
