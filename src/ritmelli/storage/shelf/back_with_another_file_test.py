@@ -58,11 +58,11 @@ def back_while_its_first_file_plays(folder: Path) -> None:
 def test_a_song_deleted_twice_while_its_first_file_plays_leaves_none(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for new_plays in (False, True):
+    for in_use, new_plays in ((False, False), (True, False), (True, True)):
         back_while_its_first_file_plays(tmp_path)
         assert not new_plays or plays() == NEW
         save()
-        delete_audio(in_use=True)
+        delete_audio(in_use)
         waits = {NEW, f"{NEW}.deleted"} if new_plays else set[str]()
         assert files(tmp_path) == {OLD, MARK, *waits}
         release(tmp_path, OLD)
@@ -118,6 +118,8 @@ def test_a_song_back_before_its_analysis_ends_loses_the_file_that_nothing_reads_
         download(tmp_path, OLD)
         assert (plays(), files(tmp_path)) == (NEW, {NEW})
         save()
+        release(tmp_path, NEW)
+        assert files(tmp_path) == {NEW, f"{NEW}.deleted"}
         delete_audio(in_use=False)
 
 
@@ -162,6 +164,10 @@ def test_the_first_file_stays_until_the_disk_has_the_song_with_one_that_is_there
     download(tmp_path, NEW)
     delete_audio(in_use=False)
     assert files(tmp_path) == {OLD, NEW}
+    delete_audio(in_use=True)
+    save()
+    release(tmp_path, NEW)
+    assert files(tmp_path) == {OLD, NEW, f"{NEW}.deleted"}
 
 
 def test_a_file_that_the_song_did_not_leave_or_has_again_stays_and_is_not_noted(
