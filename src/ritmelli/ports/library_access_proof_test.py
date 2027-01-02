@@ -37,22 +37,17 @@ def test_the_tree_is_the_head_of_the_pr_plus_the_proof(capsys: pytest.CaptureFix
 
 
 @pytest.mark.timeout(240)
-def test_the_scenarios_of_the_shelf(capsys: pytest.CaptureFixture[str]) -> None:
-    assert shown(capsys, sys.executable, "-m", "pytest", "-v", "src/ritmelli/storage/shelf") == 0
+def test_what_the_refusal_does_and_how_it_is_undone(capsys: pytest.CaptureFixture[str]) -> None:
+    assert shown(capsys, sys.executable, "probe.py") == 0
 
 
 @pytest.mark.timeout(240)
-def test_the_script_of_the_card_on_the_base_for_comparison(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_the_script_with_a_refusal_that_can_be_undone(capsys: pytest.CaptureFixture[str]) -> None:
+    assert shown(capsys, "git", "diff", "--no-index", "card.py", "card_variant.py") == 1
     base = Path(os.environ["RUNNER_TEMP"]) / "base"
     assert shown(capsys, "git", "fetch", "--depth=1", "origin", BASE) == 0
     assert shown(capsys, "git", "worktree", "add", "--detach", str(base), BASE) == 0
-    (base / "card.py").write_bytes((ROOT / "card.py").read_bytes())
+    (base / "card_variant.py").write_bytes((ROOT / "card_variant.py").read_bytes())
     assert shown(capsys, sys.executable, "-c", WHERE, src=base) == 0
-    shown(capsys, sys.executable, "card.py", src=base)
-
-
-@pytest.mark.timeout(240)
-def test_the_script_of_the_card(capsys: pytest.CaptureFixture[str]) -> None:
-    assert shown(capsys, sys.executable, "card.py") == 0
+    shown(capsys, sys.executable, "card_variant.py", src=base)
+    assert shown(capsys, sys.executable, "card_variant.py") == 0
