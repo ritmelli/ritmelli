@@ -60,7 +60,7 @@ export function mount(root, { send, mirror, t }) {
     mic.hidden = !current || !mirror.caps.includes("session_voice") || !(ready || current.voice);
     end.hidden = !current;
     close.hidden = Boolean(current);
-    line.style.visibility = mirror.away || !mirror.current ? "hidden" : "";
+    line.style.visibility = mirror.old ? "hidden" : "";
     const next = root.hidden || current ? document.querySelector("#search .pill") : close;
     if (held && !seen(held)) /** @type {HTMLElement | null} */ (next)?.focus();
     if (current) {

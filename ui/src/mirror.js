@@ -24,8 +24,8 @@ import { answers, open } from "./transport.js";
  *   true on the page of the pc, which keeps its connection out of view, and on a page with no state yet.
  * - mirror.returns: how many times that first new state came, so what began at another count is of before.
  * - mirror.away: true while a page that has a state is out of view: it lets its connection go, so nothing tells it what
- *   is on the deck. It stays false on the page of the pc, and on a page with no state yet. The state is old while away
- *   is true or current is false, and fn runs at both ends, so a piece can keep what may be wrong by now out of sight.
+ *   is on the deck. It stays false on the page of the pc, and on a page with no state yet.
+ * - mirror.old: true while away is true or current is false, so a piece can keep what may be wrong by now out of sight.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
  *   the frame its track came on air at, the frame of the anchor of a start or a handover: past the frame of the anchor
@@ -114,6 +114,8 @@ export const mirror = Object.freeze({
   get current() { return current; },
   get returns() { return returns; },
   get away() { return document.hidden && !keeps(); },
+  /** @returns {boolean} */
+  get old() { return mirror.away || !current; },
   get meter() { return meter; },
   /** @param {() => void} fn */
   subscribe(fn) { listeners.add(fn); },
