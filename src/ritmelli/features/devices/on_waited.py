@@ -1,7 +1,9 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.headphones_unopened import headphones_due
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.no_mic import no_mic
+from ritmelli.features.devices.ops.pending_setup import PENDING
 from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
 from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.state import DevicesState
@@ -18,8 +20,12 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     if event.of.lane == "devices.reader":
         return _lost_reader_waited(state)
     alone = devices.active_headphones is not None and no_mic(state)
-    if devices.active_mic is not None or alone:
+    mic_enough = devices.active_mic is not None and not headphones_due(state)
+    if mic_enough or alone:
         return Outcome(state)
+    setup_runs = any(name.startswith(PENDING) for name in devices.mic_setup_for)
+    if devices.active_mic is not None and setup_runs:
+        return Outcome(state, effects=(event.of,))
     tried = replace(devices, list_reopens=devices.list_reopens + 1)
     again = replace(wanted(state), lane="devices.retry")
     marker = f"{OPENING}{again.lane}"

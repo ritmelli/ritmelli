@@ -16,3 +16,8 @@ def track_open(devices: DevicesState, reply: OpenDevices | None = None) -> Devic
         waiting = tuple(CHECKING if n == OPENING + lane else n for n in waiting)
         return replace(devices, mics_waiting=waiting)
     return replace(devices, mics_waiting=(*waiting[1:], CHECKING))
+
+
+def open_on_its_way(devices: DevicesState, /) -> bool:
+    waiting = devices.mics_waiting
+    return any(n.startswith(OPENING) and n != CHECKING for n in waiting)

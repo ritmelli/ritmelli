@@ -77,9 +77,11 @@ def test_only_the_last_open_answers_the_waiting_mic() -> None:
 
 
 def test_reader_recovery_waits_for_the_check_or_the_last_failure() -> None:
-    lost = reader.filter_reader_lost(w.LISTED, reader.FilterReaderLost())
+    named = replace(w.LISTED[w.DevicesState], chosen_headphones="Phones")
+    chosen = w.LISTED.put(named)
+    lost = reader.filter_reader_lost(chosen, reader.FilterReaderLost())
     first = reader.waited(lost.state, reader.ENDED)
-    ask = replace(w.DEFAULTS, lane=reader.REOPEN.lane)
+    ask = replace(REOPEN, lane=reader.REOPEN.lane)
     away = w.device_list_changed(first.state, w.NO_MIC)
     reply = w.sound.DevicesOpened(ask, "Usb", None)
     waits = w.mic_checked(w.devices_opened(away.state, reply).state, w.UNFILTERED)

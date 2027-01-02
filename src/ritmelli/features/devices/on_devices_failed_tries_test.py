@@ -57,7 +57,7 @@ def test_a_list_or_last_refusal_tries_again(done: Outcome[Result], opens: int) -
             done = waited(done.state, Waited(effect, "2026-01-01T00:00:00+00:00"))
         else:
             assert isinstance(effect, OpenDevices)
-            asked += 1
+            asked += effect.headphones is not None
             done = devices_failed(done.state, DevicesFailed(effect, "busy"))
     assert asked == opens
 
@@ -82,7 +82,8 @@ def test_an_open_with_a_newer_one_on_its_way_brings_no_message_to_the_deck() -> 
     assert devices_failed(asked.put(spent), BUSY) == Outcome(asked.put(left))
     opened = devices_opened(asked, OPENED)
     assert opened == Outcome(asked.put(replace(marked, active_headphones=None)))
-    last = devices_failed(refused.state, BUSY)
+    alone = devices_failed(refused.state, BUSY)
+    last = devices_failed(alone.state, replace(BUSY, of=OpenDevices("default", None)))
     assert w.said(last.state) == ("devices.unopened", {"detail": "busy"})
     crossed = _moved_twice(waited(last.state, ENDED).state)
     assert w.said(devices_opened(crossed, OPENED).state) is None
