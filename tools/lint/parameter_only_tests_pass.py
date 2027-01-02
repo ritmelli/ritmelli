@@ -10,11 +10,10 @@ CALLER_NAME = re.compile(r"\b[A-Za-z_]\w*\b(?!\()")
 FIX = re.compile(r"(?<!\.)(?:None|True|False|[a-z\d_]+\.[A-Z\d_]+)\b(?![(.])")
 WHO = ("no call passes", "only the tests pass")
 SAY = "{} {} of {} anything but {}. Drop the parameter."
-Use = tuple[str | None, Path, ast.Call | None]
 
 
-def index() -> dict[str, list[Use]]:
-    calls: dict[str, list[Use]] = {"main": [(None, ROOT, None)]}
+def index():
+    calls = {"main": [tuple[str | None, Path, ast.Call | None]((None, ROOT, None))]}
     for path in (p for f in FOLDERS for p in (ROOT / f).rglob("*.p[sy]*")):
         source, where = path.read_text("utf-8", "ignore"), path.relative_to(ROOT)
         for a, b, c, d in SCRIPT_CALL.findall(source) if path.suffix == ".ps1" else []:
@@ -37,7 +36,8 @@ CALLS = index()
 def values(where: Path, fn: ast.FunctionDef, p: str, default: ast.expr):
     names = [p.arg for p in fn.args.posonlyargs + fn.args.args if p.arg != "self"]
     shown, sets = ast.unparse(default), {b: set[str | None]() for b in (False, True)}
-    for _, c, call in [u for u in CALLS.get(fn.name, ()) if u[0] in (None, where.stem)]:
+    prefixes = (None, where.stem, where.parent.name)
+    for _, c, call in [u for u in CALLS.get(fn.name, ()) if u[0] in prefixes]:
         passed = dict(zip(names, call.args, strict=False)) if call else {None: default}
         passed |= {k.arg: k.value for k in call.keywords} if call else {}
         r = CALLER_NAME.search(FIX.sub("", text := ast.unparse(passed.get(p, default))))

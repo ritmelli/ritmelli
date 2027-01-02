@@ -12,8 +12,8 @@ HOOK = update_hook.Config("http://127.0.0.1:8765/manifest.json", {1: "key"}, Fal
 
 
 @pytest.fixture
-def frozen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[object]:
-    """The installed exe in tmp_path, its folder passing the rule, and each task call."""
+def frozen(frozen_exe: None, monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """Each task call of the installed exe."""
     calls: list[object] = []
 
     def disarm(running: str) -> list[str]:
@@ -27,9 +27,6 @@ def frozen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[object]:
         calls.append(("create", name, xml, exe))
         return 0, ""
 
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
-    monkeypatch.setattr(protected_folder, "unprotected_reason", lambda: None)
     monkeypatch.setattr(tasks, "disarm", disarm)
     monkeypatch.setattr(tasks, "delete", delete)
     monkeypatch.setattr(tasks, "create", create)

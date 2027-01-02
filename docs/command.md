@@ -38,7 +38,8 @@ The Budget's Plan step fails each file outside its kind but `elevator/caught/`. 
   key `<key>.<param>.<case>`.
 - No comment in Python: the why goes in a name, a test or the PR. The rule is `tools/lint/no_comments.py`.
 - Lines copied from another file of `src/`, 80 characters or more past the imports, the decorators, the short lines
-  and the test functions, fail `tools/lint/line_copied_between_scripts.py`. Keep one copy, in `ops/`.
+  and the test functions, fail `tools/lint/line_copied_between_scripts.py`. Keep one copy, in `ops/`. A copy
+  with nothing but signatures passes, in the app and in the tests: a fake repeats the signature of what it replaces.
 - The Mutation check changes each changed line of a `.py` that is not a test, one change at a time, and runs the tests
   of its folder and of each folder above it, never below. It prints each change no test caught, as
   `<file>:<line>: <function>: <change>`, and exits with 1. With none, it prints nothing. On your commit:
