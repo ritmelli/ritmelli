@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "uv run pytest -n4", "time": "2027-01-02T09:15:44+00:00", "tool": "pytest"},
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2027-01-02T09:18:12+00:00", "tool": "python tools/proof/prove.py"}
   ],
-  "fingerprint": "d4134dd728cec1a04f5554b2e0dfb88dcfcf98a45e2f473bd1f1f0b38b477af4"
+  "fingerprint": "5bf59ae473f532d0ee0b97d1d016b93b6ae7cad1148db8fa3e4dd6370de52193"
 }

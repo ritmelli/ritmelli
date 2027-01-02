@@ -65,7 +65,7 @@ def _headphones_again(state: State, /) -> tuple[Effect, ...]:
 def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     devices, asked = state[DevicesState], event.of
     opened = replace(devices, active_mic=event.mic, active_headphones=event.headphones)
-    refused = asked.headphones is None and headphones_unopened(state.put(opened))
+    refused = asked.headphones is None and headphones_unopened(state)
     if not refused and asked.lane not in ("devices.reader_reopen", "devices.retry"):
         opened = replace(opened, reader_lost=False, reader_reopens=0)
     mic, headphones = asked.mic, asked.headphones or ""
