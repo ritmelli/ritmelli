@@ -26,7 +26,7 @@ PROCESSES = (
     " page filter system session"
 ).split()
 PLACES = (
-    "main home native lap asyncio aiohttp.server source analyze voice-changer load"
+    "main build home native lap asyncio aiohttp.server source analyze voice-changer load"
     " convert feeder.open feeder.read feeder.swap feeder.quick_sound waveform planner"
     " open_devices check_devices devices_at_start watch downbeat check round mic_setup"
     " mic_check window.started window.page_failed window.closed"

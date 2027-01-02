@@ -41,9 +41,9 @@ class WrittenBy(NamedTuple):
 
 class Context(NamedTuple):
     """What the app knows when it makes a report. `written_by` is the run that wrote the
-    record, or the one of now for a draft, and the steps are of the same run. `text` is
-    the version of the usage text the app shows. Only a draft takes the records of
-    `noted`, the newest last."""
+    record, the one that a native crash ended, or the one of now for a draft, and the
+    steps are of the same run. `text` is the version of the usage text the app shows.
+    Only a draft takes the records of `noted`, the newest last."""
 
     written_by: WrittenBy
     text: str

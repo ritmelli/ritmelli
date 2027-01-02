@@ -74,6 +74,7 @@ def ready(
     now = WrittenBy(built.version, built.commit, windows() or "")
     wake, text = sender.wake, str(shown)
     listener = Listener(keeper, installation, text, now, reports, limits, wake)
+    listener.read_before()
     attached.append((reports, listener.gather))
     return Beside(sender, listener)
 
