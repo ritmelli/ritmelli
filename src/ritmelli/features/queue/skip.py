@@ -17,6 +17,7 @@ from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.loads_another import loads_another
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_ahead import went_ahead
 from ritmelli.features.queue.state import QueueState
@@ -54,7 +55,7 @@ class Skip(Command):
                 return Outcome(state, result=Stopped(stopped=True))
             return Outcome(state, rejected=Rejected("queue.empty"))
         waits = queue.waiting
-        dropped = waits and (waits.tries or waits.track.ref != deck.track.ref)
+        dropped = waits and (waits.tries or loads_another(state, deck.track, waits))
         never_started = deck.starting and not (queue.retrying or dropped)
         if never_started and autoplay.on:
             return Outcome(state, result=Stopped(stopped=False))

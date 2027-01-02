@@ -38,6 +38,9 @@ class Record:
 
 @dataclass(frozen=True)
 class Download:
+    """kind is "download" for a track that plays or is queued, "save" for one a person
+    asked to save, and "endless" once that save records a source with no known end."""
+
     id: str
     kind: str
     label: str
@@ -84,11 +87,13 @@ class LibraryState:
 class DownloadAsked(Event, feature="library"):
     ref: str
     label: str
+    save: bool = False
 
 
 @dataclass(frozen=True)
 class DownloadsLeft(Event, feature="library"):
     downloads: tuple[DownloadAsked, ...]
+    counted: bool
 
 
 @dataclass(frozen=True)

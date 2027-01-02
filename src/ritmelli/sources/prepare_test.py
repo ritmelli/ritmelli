@@ -2,6 +2,7 @@ from collections.abc import Callable, Generator
 from dataclasses import replace
 from pathlib import Path
 from threading import Event
+from typing import Any
 
 import pytest
 
@@ -85,6 +86,23 @@ def test_a_launch_failure_leaves_no_reply_or_stale_file(
     run.prepare_audio(EARLY, keeper.post)
     assert "OSError" in capsys.readouterr().err
     assert not keeper.posted and not standby.kept
+
+
+def test_a_live_stream_is_left_to_its_address_and_tells_no_defect(
+    monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
+) -> None:
+    calls = delayed(monkeypatch)
+    standby.prepare(EARLY, lambda: True)
+    assert "endless" not in calls[0][1]
+    calls[0][-1]({"endless": True})
+    assert not standby.kept and not Path(calls[0][1]["folder"]).exists()
+
+    def stream() -> Resolved:
+        calls[1][-1]({"endless": True})
+        return PLAYED
+
+    assert standby.audio(OTHER, OTHER.ref[8:], lambda: None, stream) == PLAYED
+    assert recorded == []
 
 
 def reading(hit: Resolved | None) -> Generator[bytes]:

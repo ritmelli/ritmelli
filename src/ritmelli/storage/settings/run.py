@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
@@ -19,10 +20,10 @@ type Fields = Mapping[str, tuple[type[Any], str]]
 
 
 class Opened(NamedTuple):
-    saves: Saves
+    saves: Saves[dict[str, object]]
     fields: Fields
+    first: dict[str, object]
     values: dict[str, Json]
-    used: dict[str, object]
     unknown: dict[str, Json]
     blocked: str | None
 
@@ -58,6 +59,19 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
+def _read(path: Path, /) -> tuple[dict[str, Json], dict[str, Json], str | None]:
+    data = disk.read(path)
+    if not isinstance(data, disk.Unreadable | None):
+        data = disk.versioned(data, VERSION, {"values": dict})
+    match data:
+        case disk.Unreadable(reason):
+            return {}, {}, reason
+        case {"version": _, "values": dict(values), **others}:
+            return values, others, None
+        case _:
+            return {}, {}, None
+
+
 def opened(
     folder: Path, slices: Sequence[type[object]], state: State, /
 ) -> tuple[State, tuple[str, ...]]:
@@ -83,21 +97,14 @@ def opened(
         )
         old_pedal = {}
     path = folder / LIBRARY / NAME
-    data = disk.read(path)
-    if not isinstance(data, disk.Unreadable | None):
-        data = disk.versioned(data, VERSION, {"values": dict})
-    match data:
-        case disk.Unreadable(reason):
-            notes.append(
-                f"{LIBRARY}/{NAME} is blocked ({reason}):"
-                " none of its settings come in this run, and none is saved"
-            )
-            values, unknown, blocked = {}, {}, reason
-        case {"version": _, "values": dict(values), **unknown}:
-            blocked = None
-        case _:
-            values, unknown, blocked = {}, {}, None
-    for name, value in {**old_pedal, **choices, **values}.items():
+    values, unknown, blocked = _read(path)
+    if blocked is not None:
+        notes.append(
+            f"{LIBRARY}/{NAME} is blocked ({blocked}):"
+            " none of its settings come in this run, and none is saved"
+        )
+    old = {**old_pedal, **choices}
+    for name, value in {**old, **values}.items():
         if name not in fields:
             notes.append(f"setting {name}: no slice has this field. {LEFT_OUT}")
             continue
@@ -105,13 +112,31 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    used = {name: getattr(state[kind], at) for name, (kind, at) in fields.items()}
-    memory[:] = [Opened(Saves(path, {**used}), fields, values, used, unknown, blocked)]
+    first = {name: getattr(State()[kind], at) for name, (kind, at) in fields.items()}
+    first |= _taken(fields, old)
+    saves = Saves(path, first | _taken(fields, values))
+    memory[:] = [Opened(saves, fields, first, values, unknown, blocked)]
     return state, tuple(notes)
+
+
+def _taken(fields: Fields, values: Mapping[str, Json], /) -> dict[str, object]:
+    """What a start takes from values: the default for one that does not fit."""
+    taken: dict[str, object] = {}
+    for name, value in values.items():
+        if name in fields:
+            kind, field = fields[name]
+            state = State()
+            with suppress(ValueError):
+                state = _set(state, fields, name, value)
+            taken[name] = getattr(state[kind], field)
+    return taken
 
 
 @runs(SaveSettings, rail="storage")
 def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
+    """A setting that another program added to the file since the app opened it stays
+    there. The next start gets it, and not what this run uses, until the app saves its
+    own."""
     if not memory:
         raise RuntimeError(
             "storage is not opened: SaveSettings came before storage.settings.run.opened"
@@ -128,6 +153,18 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             f"{LIBRARY}/{NAME} is blocked in this run ({now.blocked}):"
             " no setting is saved"
         )
-    now.values[effect.name] = now.used[effect.name] = effect.value
-    data: Json = {"version": VERSION, "values": now.values, **now.unknown}
-    now.saves.write(data, {**now.used}, emit)
+    now.values[effect.name] = effect.value
+    chosen = _taken(now.fields, now.values)
+    written: dict[str, Json] = {}
+    seen: dict[str, Json] | None = None
+
+    def merged() -> bytes:
+        nonlocal seen, written
+        found, _, unread = _read(now.saves.path)
+        if unread is None and found != seen:
+            seen, now.saves.kept = found, now.first | _taken(now.fields, found)
+        written = {**found, **now.values}
+        return disk.encoded({"version": VERSION, "values": written, **now.unknown})
+
+    now.saves.write(merged, lambda: now.saves.kept | chosen, emit)
+    now.saves.kept = now.first | _taken(now.fields, written)

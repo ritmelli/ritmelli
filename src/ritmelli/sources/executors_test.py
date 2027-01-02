@@ -31,6 +31,7 @@ FEATURE_OF = {
     effects.DownloadProgressed: "library",
     effects.Downloaded: None,
     effects.DownloadFailed: None,
+    effects.DownloadSkipped: None,
 }
 
 

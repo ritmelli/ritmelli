@@ -9,6 +9,7 @@ import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
 import { seen } from "../seen.js";
+import { guardTaps } from "../taps.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
 import { HAS_MENU } from "./menu.js";
@@ -462,7 +463,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
    */
   function showMenu(id, point, more = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`)) {
     const current = shelf.find((each) => each.id === id);
-    if (!current || !(more instanceof HTMLButtonElement)) return;
+    if (!current || !(more instanceof HTMLButtonElement) || document.querySelector("dialog[open]")) return;
     if (!point && opener === more && menu.matches(":popover-open")) return menu.hidePopover();
     opener?.setAttribute("aria-expanded", "false");
     menu.hidePopover();
@@ -564,6 +565,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     });
   }
   openMenuOnHold();
+  guardTaps(records, "data-id");
+  guardTaps(records, "data-download");
   mirror.subscribe(draw);
   draw();
   return { unread, files: unreadFiles, records };

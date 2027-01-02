@@ -1,8 +1,11 @@
 import ast
 import configparser
+import contextlib
 import copy
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -35,6 +38,24 @@ Node = ast.stmt | ast.expr | ast.keyword | ast.pattern
 Site = tuple[str, ast.AST, str, Node]
 GIT_TIMEOUT = 60.0
 TESTS_TIMEOUT = 120.0
+CONTAINED = Path(__file__).with_name("contained.py")
+UNCONFIRMED = "a process of the tests may be left, so no later answer would count"
+HELD, HOLDING = os.pipe()
+TO_CLOSE = iter([HOLDING])
+STOPS: list[int] = []
+
+
+def stop(number: int, _: object) -> None:
+    """A signal ends the open run and nothing else at once: its supervisor sees HELD
+    close. A second one has nothing left to close. The check leaves only in obey."""
+    STOPS.append(number)
+    for end in TO_CLOSE:
+        os.close(end)
+
+
+def obey() -> None:
+    if STOPS:
+        sys.exit(128 + STOPS[0])
 
 
 def collected(root: Path) -> list[str]:
@@ -227,17 +248,32 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
     if not tests:
         return None
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
-    try:
-        done = subprocess.run(
-            pytest,
+    command = [sys.executable, CONTAINED, str(TESTS_TIMEOUT), *pytest]
+    with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as ended:
+        supervisor = subprocess.Popen(
+            command,
             cwd=root,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=TESTS_TIMEOUT,
+            stdin=HELD,
+            stdout=ended,
+            stderr=output,
+            process_group=0,
         )
-    except subprocess.TimeoutExpired:
-        return f"the tests ran past {TESTS_TIMEOUT:.0f} s\n".encode()
-    return done.stdout if done.returncode else None
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            supervisor.wait(TESTS_TIMEOUT + TESTS_TIMEOUT)
+        output.seek(0)
+        ended.seek(0)
+        if supervisor.returncode != 0:
+            sys.stderr.buffer.write(output.read())
+            kill = getattr(os, "killpg", os.kill)
+            with contextlib.suppress(OSError):
+                kill(supervisor.pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+            supervisor.wait(TESTS_TIMEOUT)
+            raise RuntimeError(UNCONFIRMED)
+        obey()
+        code = ended.read().strip()
+        if code == b"None":
+            return f"the tests ran past {TESTS_TIMEOUT:.0f} s\n".encode()
+        return output.read() if int(code) else None
 
 
 def shown(line: str) -> str:
@@ -312,11 +348,14 @@ def main(root: Path, base: str) -> int:
     survived = False
     for path, numbers in changed(root, base).items():
         equivalent = central | equivalents(root / Path(path).parent / "equivalent.toml")
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        with tempfile.TemporaryDirectory() as folder:
             left = survivors(copied(root, Path(folder)), path, numbers, equivalent)
             survived |= bool(left)
+        obey()
     return 1 if survived else 0
 
 
 if __name__ == "__main__":
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, stop)
     sys.exit(main(Path.cwd(), sys.argv[1]))

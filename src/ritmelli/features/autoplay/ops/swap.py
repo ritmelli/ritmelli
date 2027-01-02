@@ -7,6 +7,7 @@ from ritmelli.features.autoplay.ops.with_album_tracks import linked, lookups, ma
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.video_of import video_of
+from ritmelli.features.queue.ops.without import without
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
@@ -38,17 +39,15 @@ def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
     }
     saved = (e for e, ref in related.items() if ref in protected)
     keep = entry if video in protected else next(saved, None)
-    excluded = names.intersection(state[AutoplayState].left_out_songs)
+    loaded = songs.songs(deck) if deck else ()
+    excluded = names.intersection((*state[AutoplayState].left_out_songs, *loaded))
     if heard or excluded:
-        restored = (e for e, ref in related.items() if e.ref != ref)
+        restored = (e for e, ref in related.items() if e.video and e.ref != ref)
         keep = next((e for e in restored if excluded & set(songs.songs(e))), None)
     blocked = song & refused or any(e.pinned for e in related)
 
     def drop(copies: set[Entry]) -> State:
-        duplicates = {e.qid for e in copies if not e.pinned}
-        items = tuple(e for e in queue.items if e.qid not in duplicates)
-        order = tuple(qid for qid in queue.built_order if qid not in duplicates)
-        return state.put(replace(queue, items=items, built_order=order))
+        return without(state, {e.qid for e in copies if not e.pinned})
 
     if entry and entry.pinned and video not in protected:
         state = drop(set(related))

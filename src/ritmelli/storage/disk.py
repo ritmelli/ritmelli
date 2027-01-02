@@ -2,9 +2,9 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Mapping
-from contextlib import suppress
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 
 from ritmelli.kernel import Constant
@@ -52,25 +52,58 @@ def versioned(
 
 
 def write(path: Path, data: Json, /) -> None:
-    write_bytes(path, json.dumps(data, indent=1).encode())
+    write_bytes(path, encoded(data))
+
+
+def encoded(data: Json, /) -> bytes:
+    return json.dumps(data, indent=1).encode()
 
 
 def write_bytes(path: Path, data: bytes, /) -> None:
+    rewrite(path, lambda: data)
+
+
+def _fill(file: int | str, data: bytes, /) -> None:
+    with open(file, "wb") as opened:
+        opened.write(data)
+        opened.flush()
+        os.fsync(opened.fileno())
+
+
+def rewrite(path: Path, made: Callable[[], bytes], /) -> None:
+    """made gives the bytes to write, from the file at path when they depend on it. It
+    runs again right before each swap. While it gives other bytes, they are written
+    first. The time of both counts in the wait for a swap that is refused."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    data: bytes | None = made()
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
     )
     try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-            file.flush()
-            os.fsync(file.fileno())
-        for _ in range(int(TRIES) - 1):
-            with suppress(PermissionError):
-                os.replace(temporary, path)
-                return
+        _fill(handle, data)
+        spent, refused = 0.0, None
+        for tried in count(1):
+            began = time.perf_counter()
+            latest = made()
+            spent += time.perf_counter() - began
+            last = tried * STEP + spent >= TRIES * STEP
+            if latest == data:
+                try:
+                    os.replace(temporary, path)
+                    return
+                except PermissionError as error:
+                    refused = error
+            elif not last:
+                began = time.perf_counter()
+                try:
+                    _fill(temporary, latest)
+                    data, refused = latest, None
+                except PermissionError as error:
+                    data, refused = None, error
+                spent += time.perf_counter() - began
+            if last:
+                raise refused or TimeoutError(f"{path.name} keeps changing")
             time.sleep(STEP)
-        os.replace(temporary, path)
     except BaseException:
         Path(temporary).unlink()
         raise

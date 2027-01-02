@@ -1,11 +1,13 @@
 import io
 import runpy
+import signal
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import mutate
 import pytest
@@ -237,6 +239,7 @@ def test_each_change_on_a_changed_line_is_shown_unless_listed(
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(written, encoding="cp1252"))
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     monkeypatch.setattr(sys, "argv", [str(TOOL), planted[1]])
+    monkeypatch.setattr(signal, "signal", Mock())
     monkeypatch.chdir(planted[0])
     with pytest.raises(SystemExit) as done:
         runpy.run_path(str(TOOL), run_name="__main__")
@@ -292,12 +295,10 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
         (tmp_path / path).write_text(text, "utf-8")
     assert mutate.survivors(tmp_path, "slow.py", set(), set()) == []
 
-    def stalled(command: list[str], timeout: float, **_: object) -> None:
-        raise subprocess.TimeoutExpired(command, timeout)
-
-    monkeypatch.setattr(subprocess, "run", stalled)
+    (tmp_path / "slow_test.py").write_text(SLOW.replace("0.3", "30"), "utf-8")
+    monkeypatch.setattr(mutate, "TESTS_TIMEOUT", 2.0)
     caught = mutate.failure(tmp_path, [tmp_path / "slow_test.py"])
-    assert caught == b"the tests ran past 120 s\n"
+    assert caught == b"the tests ran past 2 s\n"
 
 
 @pytest.mark.timeout(10)

@@ -12,7 +12,7 @@ def test_a_file_held_open_the_whole_time_stays_and_the_write_gives_up(
 ) -> None:
     target = tmp_path / "shelf.json"
     target.write_bytes(b"[]")
-    monkeypatch.setattr(disk, "STEP", 0)
+    monkeypatch.setattr(disk.time, "sleep", list[float]().append)
     with target.open("rb"), pytest.raises(PermissionError):
         disk.write(target, {"records": []})
     assert target.read_bytes() == b"[]"

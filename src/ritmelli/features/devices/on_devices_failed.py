@@ -1,22 +1,26 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.answer_waiting import answer_waiting
+from ritmelli.features.devices.ops.superseded import superseded
 from ritmelli.features.devices.ops.track_open import track_open
 from ritmelli.features.devices.ops.unopened import unopened
 from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import LIST_TRIES, READER_REOPENS
 from ritmelli.features.playback.ops.errored import errored
-from ritmelli.kernel import Outcome, Rejected, Result, State, message, on
+from ritmelli.kernel import Message, Outcome, Rejected, Result, State, message, on
 from ritmelli.ports.sound_device.effects import DevicesFailed
+
+
+def _said(event: DevicesFailed, /) -> Message:
+    return message(__name__, "devices.unopened", detail=event.reason)
 
 
 @on(DevicesFailed)
 def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
-    said = message(__name__, "devices.unopened", detail=event.reason)
     state = state.put(track_open(state[DevicesState], event.of))
     if event.of.lane == "devices.reader_reopen":
-        failed = errored(unopened(state).state, said)
+        failed = errored(unopened(state).state, _said(event))
         devices = failed[DevicesState]
         retry = devices.reader_lost and devices.reader_reopens < READER_REOPENS
         return answer_waiting(failed, finished=not retry)
@@ -29,7 +33,10 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
             refused = Rejected("devices.not_opened", detail=event.reason)
             back = () if devices.choosing else (wanted(state),)
             return Outcome(closed.state, effects=back, rejected=refused)
-        case _ if devices.list_reopens >= LIST_TRIES:
-            return answer_waiting(errored(closed.state, said), finished=True)
         case _:
-            return Outcome(errored(closed.state, said), closed.effects)
+            told = closed.state
+            if not superseded(devices, event.of):
+                told = errored(told, _said(event))
+            if devices.list_reopens >= LIST_TRIES:
+                return answer_waiting(told, finished=True)
+            return Outcome(told, closed.effects)

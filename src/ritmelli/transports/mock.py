@@ -121,6 +121,7 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
         hosts.add(f"{HOST}:{site.port}")
         ports[name] = f"http://{HOST}:{site.port}"
         runners.append(runner)
+    ports["link"] = f"{ports[Role.PC.value]}/link"
     print(json.dumps({**ports, "remote": token}), flush=True)
     await asyncio.to_thread(sys.stdin.read)
     for runner in runners:

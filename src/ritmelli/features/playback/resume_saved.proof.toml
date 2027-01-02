@@ -1,0 +1,10 @@
+[seed]
+library.shelf = [{id = "r1", title = "One", duration = 180.0, youtube_id = "dQw4w9WgXcQ", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00"}]
+queue.history = [{ref = "youtube:dQw4w9WgXcQ", title = "One"}]
+
+[[step]]
+role = "remote"
+command = "resume"
+args = {}
+reply = {ok = true, status = 200}
+state = {"playback.track" = {ref = "shelf:r1", title = "One"}, "playback.status" = "playing"}
