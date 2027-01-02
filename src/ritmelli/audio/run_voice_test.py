@@ -52,6 +52,9 @@ class Wired:
     def arm(self, start: StartTransition) -> None:
         raise AssertionError(start)
 
+    def play_prepared(self, deck: int, generation: int, before: float) -> bool:
+        raise AssertionError(deck)
+
     def drop(self) -> None:
         raise AssertionError("the voice drops no transition")
 
