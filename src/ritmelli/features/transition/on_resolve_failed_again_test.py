@@ -2,14 +2,23 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
+from ritmelli.features.autoplay.state import AlbumTracksAsked, AutoplayState, VideoTempo
+from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
-from ritmelli.features.transition.state import Armed, TransitionState
+from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait
-from ritmelli.sources.effects import Resolve, ResolveFailed
+from ritmelli.sources.effects import (
+    FindAlbumTrack,
+    Hit,
+    Resolve,
+    ResolveFailed,
+    Similar,
+)
 
 SIMILAR = Entry("q20", "youtube:similarSSL2", "Two", similar=True)
 CHOSEN = replace(SIMILAR, similar=False)
@@ -29,6 +38,7 @@ NO_ANSWER = (
     "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed",
     "SSLV3_ALERT_HANDSHAKE_FAILURE: The server may not support the current cipher list",
     "Error reading response: 0 bytes read (caused by <IncompleteRead: 0 bytes read>)",
+    "Failed to extract any player response",
 )
 ON_AIR = State().put(PlaybackState(ONE, "playing"))
 
@@ -84,3 +94,17 @@ def test_a_similar_song_stays_when_the_source_gave_no_answer(
     assert "no longer requested" in stopped.read_text("utf-8")
     quit_line = 'raise SourceQuit(f"the {name} source quit without an answer")'
     assert quit_line in quits.read_text("utf-8")
+
+
+def test_a_song_that_fits_the_tempo_goes_first_once_the_one_looked_up_fails() -> None:
+    hit = Hit(AFTER.ref, AFTER.title, 200.0, None, None)
+    fits = (VideoTempo(AFTER.ref, Tempo(121.0, 121.0)),)
+    on_air = PlaybackState(replace(ONE, tempo=Tempo(120.0, 120.0)), "playing")
+    autoplay = AutoplayState(found=(Similar(hit, "video"),), analyzed=fits)
+    state = _finding(SIMILAR).put(on_air).put(autoplay)
+    assert order_by_tempo(state).state[QueueState].items == (SIMILAR, AFTER)
+    asked = (NextChanged(), AlbumTracksAsked((FindAlbumTrack(hit, "video"),)))
+    for failed in (OFFLINE, replace(REFUSED, reason=NO_ANSWER[0])):
+        left = resolve_failed(state, failed)
+        assert left.state[QueueState].items == (AFTER, SIMILAR)
+        assert (left.effects, left.events) == ((), asked)

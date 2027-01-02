@@ -1,0 +1,22 @@
+[seed.queue]
+items = [
+    {qid = "q1", ref = "mock:one", title = "One", duration = 100.0},
+    {qid = "q2", ref = "mock:refuse", title = "Refused", similar = true},
+    {qid = "q3", ref = "mock:broken", title = "Broken", similar = true},
+    {qid = "q4", ref = "mock:two", title = "Two", similar = true},
+]
+
+[seed.autoplay]
+analyzed = [
+    {ref = "mock:one", tempo = {start = 120.0, end = 120.0}},
+    {ref = "mock:refuse", tempo = {start = 120.0, end = 150.0}},
+    {ref = "mock:broken", tempo = {start = 150.0, end = 150.0}},
+    {ref = "mock:two", tempo = {start = 123.0, end = 123.0}},
+]
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "One"}}
+state = {"queue.items" = [{qid = "q4"}, {qid = "q3"}], "transition.stage" = "armed", "transition.qid" = "q4"}
