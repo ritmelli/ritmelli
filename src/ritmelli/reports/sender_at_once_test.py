@@ -1,3 +1,4 @@
+import json
 import os
 import threading
 import uuid
@@ -56,14 +57,19 @@ def left(folder: Path) -> tuple[str | None, list[str]]:
     return Installation(folder).id, waiting
 
 
+@pytest.mark.parametrize("then", [(), (YES,)])
 def test_a_no_takes_back_the_code_and_all_that_waits_while_a_post_is_held(
-    tmp_path: Path,
+    tmp_path: Path, then: tuple[TelemetryState, ...]
 ) -> None:
-    with held(tmp_path) as (app, _, let_go):
+    with held(tmp_path) as (app, saved, let_go):
+        waited = REPORT | {"id": "first", "installation": saved.id}
         app.follow(NO)
         assert until(lambda: left(tmp_path) == (None, []))
+        for each in then:
+            app.follow(each)
         let_go.set()
-        assert until((tmp_path / "sent" / "1-first.json").exists)
+        assert until((copy := tmp_path / "sent" / "1-first.json").exists)
+        assert json.loads(copy.read_bytes()) == waited
 
 
 def test_the_code_of_the_next_yes_comes_after_what_a_late_thread_takes_back_and_stays(
