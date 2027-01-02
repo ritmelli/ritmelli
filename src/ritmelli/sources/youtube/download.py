@@ -33,8 +33,12 @@ class EndlessPP(PostProcessor):
 
     skipped = False
 
+    def __init__(self, ydl: Any) -> None:
+        super().__init__()
+        self.ydl = ydl
+
     def run(self, information: Any) -> tuple[list[str], Any]:
-        ydl, live = cast(Any, self)._downloader, information.get("is_live")
+        ydl, live = self.ydl, information.get("is_live")
         ends = ydl.params.get("endless") or (information.get("duration") and not live)
         if not (ends or live) and information["protocol"] in ("http", "https"):
             headers = {"Accept-Encoding": "identity"} | information["http_headers"]
@@ -51,7 +55,7 @@ def _refused(error: Exception) -> bool:
 def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
     ydl = client.YoutubeDL(cast(Any, chosen | more))
     ydl.add_post_processor(IdOfLinkPP(url), when="pre_process")
-    end = EndlessPP()
+    end = EndlessPP(ydl)
     ydl.add_post_processor(end, when="before_dl")
     info: Any = ydl.extract_info(url, download=True)
     if info.get("entries"):

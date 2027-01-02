@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/sources/youtube/download.py", "rule": "SLF001", "time": "2027-01-02T02:46:57+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/sources/youtube/download.py", "rule": "reportUninitializedInstanceVariable", "time": "2027-01-02T02:55:23+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "26434730a9be3f9a5da97d62d98d58930ed0d878c5c9a0e06749a6c600d91729"
+  "fingerprint": "319e6b3637e6edb692ce7b138a2f14806a099dde553d5826d1ea9462a6285611"
 }
