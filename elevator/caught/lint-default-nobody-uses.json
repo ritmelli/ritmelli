@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/transports/run_close_test.py", "rule": "reportUnknownMemberType", "time": "2027-01-02T08:51:41+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/transports/run_close_test.py", "rule": "uv run pytest -n4", "time": "2027-01-02T08:54:23+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "ee36a462d1a7c88cdf59452f18d955323e57e972dcca58d61f2cf1276d9ac0bd"
+  "fingerprint": "463ee568da10d43793eece9d68cad3980b8d8808a4dfe49b19e7ff61a3aa92b0"
 }
