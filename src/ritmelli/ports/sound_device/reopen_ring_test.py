@@ -11,13 +11,14 @@ from ritmelli.audio import run as audio
 from ritmelli.audio.effects import (
     FilterReaderBack,
     FilterReaderLost,
+    MicRateChanged,
     MuteVoice,
     SendTestTone,
     SetMonitor,
     SetMonitorGain,
     ToneSent,
 )
-from ritmelli.audio.messages import BLOCK, AudioEvent, ReadersChanged
+from ritmelli.audio.messages import BLOCK, RATE, AudioEvent, ReadersChanged
 from ritmelli.kernel import Event
 from ritmelli.ports.shared_memory import filter_ring
 from ritmelli.ports.sound_device import start
@@ -48,6 +49,7 @@ ASKED = OpenDevices("in 1", "out 2")
 OPENED = DevicesOpened(ASKED, UMC, None)
 REFUSED = OSError("Error opening OutputStream: Device unavailable")
 AT_START = [DevicesOpenedAtStart(UMC, None), MicChecked(UMC, True)]
+RATE_TOLD = MicRateChanged(RATE)
 
 type Outcomes = Iterable[Opened | Exception]
 type Started = Callable[[Outcomes, list[int]], list[Event]]
@@ -153,6 +155,9 @@ def test_the_voice_stays_muted_and_the_music_goes_on_when_devices_fail_and_then_
 def test_a_reader_that_comes_while_the_devices_are_closed_is_told_once_they_open(
     started: Started, game: Game
 ) -> None:
+    """So is the rate, which sends the voice effect again: the filter of Ritmelli may
+    have closed before it answered the last one."""
+    game.mapping.record["voz_taxa"] = RATE
     came = list[bool]()
 
     def outcomes() -> Iterator[Opened | Exception]:
@@ -165,7 +170,7 @@ def test_a_reader_that_comes_while_the_devices_are_closed_is_told_once_they_open
         yield voiced(lambda: None)
 
     posted = started(outcomes(), [OLD, OLD])
-    assert until(lambda: posted == [*AT_START, FilterReaderBack()])
+    assert until(lambda: posted == [*AT_START, RATE_TOLD, FilterReaderBack()])
     posted.clear()
     open_devices(ASKED, posted.append)
     closed = [FilterReaderLost(), ToneSent(SendTestTone(), 1)]
@@ -173,7 +178,7 @@ def test_a_reader_that_comes_while_the_devices_are_closed_is_told_once_they_open
     assert posted == [*closed, DevicesFailed(ASKED, str(REFUSED))]
     posted.clear()
     open_devices(ASKED, posted.append)
-    assert posted == [FilterReaderBack(), OPENED, MicChecked(UMC, True)]
+    assert posted == [RATE_TOLD, FilterReaderBack(), OPENED, MicChecked(UMC, True)]
 
 
 @pytest.mark.parametrize("target", [NEW, 0])
@@ -193,8 +198,9 @@ def test_another_microphone_is_the_target_once_the_filter_of_the_old_one_let_go(
         until(lambda: len(game.blocks) > 5)
         yield another
 
+    game.mapping.record["voz_taxa"] = RATE
     posted = started(outcomes(), [OLD, target])
-    assert until(lambda: posted == [*AT_START, FilterReaderBack()])
+    assert until(lambda: posted == [*AT_START, RATE_TOLD, FilterReaderBack()])
     audio.set_monitor(SetMonitor(on=True), posted.append)
     audio.set_monitor_gain(SetMonitorGain(1.0), posted.append)
     posted.clear()
@@ -203,8 +209,10 @@ def test_another_microphone_is_the_target_once_the_filter_of_the_old_one_let_go(
     assert time.monotonic() - began < 1
     assert until(lambda: game.blocks[-1][0] == target) and beep(posted)
     told = [FilterReaderLost(), OPENED, MicChecked(UMC, target != 0)]
-    assert posted == [*told, ToneSent(SendTestTone(), 0)]
+    but_the_rate = [each for each in posted if each != RATE_TOLD]
+    assert but_the_rate == [*told, ToneSent(SendTestTone(), 0)]
     assert game.targets() == ([OLD, 0, NEW] if target else [OLD, 0])
+    assert posted.count(RATE_TOLD) == len(game.targets()) - 1
     assert heard_at[0] == 0
 
 

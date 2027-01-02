@@ -9,7 +9,7 @@ from ritmelli import diagnostics
 from ritmelli.audio import live_input
 from ritmelli.audio.device import Device, Nothing
 from ritmelli.audio.live_input import LiveInput
-from ritmelli.audio.messages import RATE, AudioEvent, ReadersChanged
+from ritmelli.audio.messages import RATE, AudioEvent, MicRate, ReadersChanged
 from ritmelli.audio.ring import Chain, Layout
 from ritmelli.audio.run import attach, on_event
 from ritmelli.audio.sound import Sound
@@ -49,23 +49,27 @@ class SoundSetup(NamedTuple):
 class FilterInUse:
     """The filter keeps its target while no device is open, so the game keeps the music,
     the mute and the voice effect. The features hear that nobody reads until one opens:
-    a reader seen before that would end their tries to open it."""
+    a reader seen before that would end their tries to open it. On the same target they
+    then hear the rate again, which makes them send the voice effect again: the filter
+    that had to answer the last one may have closed first."""
 
     def __init__(self, tell: Callable[[AudioEvent], None]) -> None:
         self.target = 0
         self._tell = tell
         self._readers = 0
+        self._rate: MicRate | None = None
         self._closed = False
         self._telling = threading.Lock()
 
     def told(self, event: AudioEvent) -> None:
-        if not isinstance(event, ReadersChanged):
-            self._tell(event)
-            return
         with self._telling:
-            self._readers = event.count
-            if not self._closed:
-                self._tell(event)
+            if isinstance(event, MicRate):
+                self._rate = event
+            if isinstance(event, ReadersChanged):
+                self._readers = event.count
+                if self._closed:
+                    return
+            self._tell(event)
 
     def close(self, sound: Sound) -> None:
         with self._telling:
@@ -74,6 +78,7 @@ class FilterInUse:
         sound.use(Nothing(), self.target)
 
     def open(self, sound: Sound, device: Device, target: int) -> None:
+        same = target == self.target
         if self._readers and target != self.target:
             sound.use(device, 0)
             time.sleep(LET_GO_S)
@@ -81,6 +86,8 @@ class FilterInUse:
         sound.use(device, target)
         with self._telling:
             self._closed = False
+            if same and self._rate is not None:
+                self._tell(self._rate)
             self._tell(ReadersChanged(self._readers))
 
 

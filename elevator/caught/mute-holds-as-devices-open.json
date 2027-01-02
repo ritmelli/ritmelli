@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T16:16:36+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/ports/session/local_app_test.py", "rule": "uv run pytest -n4", "time": "2026-12-30T16:16:36+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "bc0347da9aa49958d4bc14afce6bed7a68286dc6e63be5cda28ad354a9cedb0e"
+  "fingerprint": "9752551347d41b78f01538fff96d451dcba5c70265b71b7a45931ea49a184896"
 }
