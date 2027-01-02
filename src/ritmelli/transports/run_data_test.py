@@ -15,6 +15,7 @@ from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.audio.run import meter
 from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import SoundStarted
+from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.state import VoiceSoundStarted
 from ritmelli.health import shelf_gone, watch
 from ritmelli.kernel import Effect, Emit, Event, Role
@@ -68,7 +69,7 @@ def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to
         voice = (heard(events), heard(events))[1]["state"]["voice"]
     finally:
         running.close()
-    assert (voice["monitor_volume"], len(voice["effects"])) == (0.3, 12)
+    assert (voice["monitor_volume"], len(voice["effects"])) == (0.3, len(options()))
     assert capsys.readouterr().err == (
         "setting mix.gone: no slice has this field."
         " It is left out of the state, and the file keeps it.\n"
