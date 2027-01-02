@@ -10,6 +10,7 @@ from uuid import uuid4
 from yt_dlp.networking import Request
 from yt_dlp.postprocessor.common import PostProcessor
 
+from ritmelli.sources.effects import YOUTUBE_MARK
 from ritmelli.sources.youtube import address, client, failures, ids
 
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
@@ -72,7 +73,7 @@ def _own_file(library: Path | None) -> Generator[Mapping[str, object]]:
     parts = library / f"{uuid4().hex}.part"
     try:
         yield {
-            "outtmpl": {"default": "%(id)s.youtube.%(ext)s"},
+            "outtmpl": {"default": f"%(id)s{YOUTUBE_MARK}.%(ext)s"},
             "paths": {"home": str(library), "temp": parts.name},
             "overwrites": False,
         }

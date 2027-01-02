@@ -2,11 +2,14 @@
 mode: mock.py answers from memory in --mock, and run.py, in the real mode, will ask the
 child process that runs the code of the source. A ref is `<source>:<target>`:
 `youtube:<11-character id>` or `youtube:<http(s) link>`, and `mock:<name>` in --mock.
-A record of the shelf never comes here: storage finds its file."""
+A record of the shelf never comes here: storage finds its file. In the library, the file
+of a YouTube video is named by its id and YOUTUBE_MARK, and storage finds it by that."""
 
 from dataclasses import dataclass
 
 from ritmelli.kernel import Effect, Event
+
+YOUTUBE_MARK = ".youtube"
 
 
 @dataclass(frozen=True)
