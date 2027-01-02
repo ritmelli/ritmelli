@@ -92,7 +92,7 @@ def test_a_bend_on_a_deck_that_holds_the_end_of_the_read_plays_to_the_bent_end(
         assert polls.passed(2)
         deck.told.set()
         assert polls.until(partial(drained, deck, played))
-        thread.join(1)
+        thread.join()
     assert (early, bent, played) == (False, [True], [*range(first), *bent_end])
     assert deck.seconds == pytest.approx(0.705)
 
@@ -108,7 +108,7 @@ def test_a_bend_waits_while_the_deck_takes_nothing_and_a_halt_refuses_it(
         assert deck.made.wait(1) and polls.passed(5)
         waited = [*bent]
         feeder.halt()
-        thread.join(1)
+        thread.join()
         rest = [value(deck) for _ in range(3)]
     assert (waited, bent) == ([], [False])
     assert ([each[0] for each in heard], rest) == ([0, 1], [2, 3, None])
@@ -124,7 +124,7 @@ def test_a_bend_from_a_taken_block_is_refused_and_the_track_plays_to_its_end(
         thread, bent = bending(feeder, 0)
         assert deck.made.wait(1)
         heard.append(take(deck, polls))
-        thread.join(1)
+        thread.join()
         assert polls.until(partial(drained, deck, played))
     assert (bent, [each[0] for each in heard], played) == (
         [False],
@@ -149,7 +149,7 @@ def test_a_bend_racing_the_takes_of_the_sound_plays_each_block_once(
         assert polls.until(partial(ended, feeder))
         first = min(len(played) + 2, 36)
         bent = feeder.bend(1, first, curve, [n / 10 for n in range(8)])
-        sound.join(1)
+        sound.join()
     old = list(range(40))
     assert played == ([*old[:first], *range(100, 108)] if bent else old)
 

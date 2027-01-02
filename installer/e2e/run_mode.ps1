@@ -358,15 +358,18 @@ try {
   $dom = Read-Page "$Pc$Page" 'R4-pc'
   if ($dom -notmatch '<body[^>]* data-role="pc"[^>]* data-ready="1"') { throw 'Edge did not get the page ready as pc in 10 s' }
   $files = @(Get-ChildItem -Path (Join-Path (Split-Path $exe) '_internal\ritmelli\features\voice\effects\*.toml') | ForEach-Object BaseName | Sort-Object)
-  $shown = @((Get-PcState).voice.effects.id | Sort-Object)
-  if ($files.Count -ne 12 -or "$files" -ne "$shown") { throw "the exe has the voice effects $files, and the state shows $shown" }
+  # the voice changer pedal comes from no file: the app lists it on a PC with a graphics card and the voices
+  $offered = @((Get-PcState).voice.effects.id)
+  $shown = @($offered | Where-Object { $_ -ne 'voice-changer' } | Sort-Object)
+  if (-not $files.Count -or "$files" -ne "$shown") { throw "the exe has the voice effects $files, and the state shows $shown" }
   $log = Get-Content -LiteralPath "$($rite.draft)\local\Ritmelli\logs\run.log" -TotalCount 1
   if ($log -notlike "* in memory: $Memory") { throw "run.log begins with '$log', not the time and 'in memory: $Memory'" }
   $window = Find-Window $run.ProcessId
   if (-not $window) { throw "no window of pid $($run.ProcessId) in 30 s" }
   Save-Window $window (Join-Path $Proof 'R4-window.png')
   "R4: PASS: caps of pc, the page, pt.json, Edge with data-role=pc and data-ready=1, $($files.Count) voice effects in " +
-    "the exe and in the state, run.log '$log', the window '$($window.Current.Name)' in R4-window.png"
+    "the exe and in the state, $(if ($offered -contains 'voice-changer') { 'with' } else { 'without' }) the voice changer pedal, " +
+    "run.log '$log', the window '$($window.Current.Name)' in R4-window.png"
 
   $at = 'R5'
   $url = (Get-PcState).pairing.home_url
@@ -443,6 +446,7 @@ try {
 
   $at = 'R10'
   # The app reads no id from the link of a mirror, and the extractor reads the video. Nothing opens the mirror.
+  # Once the save ends, both entries play the same record of the shelf: the queue tells one skip from the other.
   $link = "https://yewtu.be/watch?v=$Video"
   $queued = "youtube:$link shelf:$($record.id)"
   # Whether the video of R9 still plays or ended, resume and pause leave it paused, so only the two skips move the queue.
@@ -467,11 +471,12 @@ try {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   $skip = try { (Send-Command $Pc 'skip').StatusCode } catch { "$_" }
   $took = [math]::Round($clock.Elapsed.TotalSeconds, 1)
-  $linked = Wait-Until 30 { (Get-PcState).playback | Where-Object { $_.status -eq 'playing' -and $_.track.ref -eq "youtube:$link" } }
+  $own, $due = $before.queue.items[1].qid, "playing shelf:$($record.id)"
+  $linked = Wait-Until 30 { $now = Get-PcState; "$($now.playback.status) $($now.playback.track.ref)" -eq $due -and @($now.queue.items)[0].qid -eq $own }
   $null = Send-Command $Pc 'skip'
-  $shelved = Wait-Until 30 { (Get-PcState).playback | Where-Object { $_.status -eq 'playing' -and $_.track.ref -eq "shelf:$($record.id)" } }
-  if (-not ($linked -and $shelved)) { throw "youtube:$link played: $([bool]$linked); shelf:$($record.id) played: $([bool]$shelved)" }
-  "R10: PASS: the save of $link ended with the record $Video, and skip played youtube:$link, then shelf:$($record.id). The " +
+  $shelved = Wait-Until 30 { $now = Get-PcState; "$($now.playback.status) $($now.playback.track.ref)" -eq $due -and $own -notin @($now.queue.items).qid }
+  if (-not ($linked -and $shelved)) { throw "shelf:$($record.id) played from the link: $([bool]$linked), and from its own entry: $([bool]$shelved)" }
+  "R10: PASS: the save of $link ended with the record $Video, and skip played shelf:$($record.id) from the link, then from its own entry. The " +
     "skip sent 0.2 s after two searches took $took s and answered $skip. R9 saw its deck playing at $($played.ToString('HH:mm:ss')) " +
     "UTC and that skip at $($skipped.ToString('HH:mm:ss')) UTC, $([math]::Round(($skipped - $played).TotalSeconds)) s later, " +
     "for a video of $($record.duration) s"

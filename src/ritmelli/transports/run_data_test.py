@@ -16,6 +16,7 @@ from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.audio.run import meter
 from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import SoundStarted
+from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.state import VoiceSoundStarted
 from ritmelli.health import shelf_gone, watch
 from ritmelli.kernel import Effect, Emit, Event, Role
@@ -29,7 +30,11 @@ from ritmelli.machine.setup_choice import Refusal
 from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
+from ritmelli.reports import start as reports
+from ritmelli.reports.compose_test import waiting
 from ritmelli.reports.installation import Installation
+from ritmelli.reports.installation_test import YES
+from ritmelli.reports.start_test import BUILT, NOWHERE
 from ritmelli.sources import children, mock
 from ritmelli.sources.effects import FindSimilar
 from ritmelli.storage.legacy import folder
@@ -70,7 +75,7 @@ def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to
         voice = (heard(events), heard(events))[1]["state"]["voice"]
     finally:
         running.close()
-    assert (voice["monitor_volume"], len(voice["effects"])) == (0.3, 12)
+    assert (voice["monitor_volume"], len(voice["effects"])) == (0.3, len(options()))
     assert capsys.readouterr().err == (
         "setting mix.gone: no slice has this field."
         " It is left out of the state, and the file keeps it.\n"
@@ -249,9 +254,16 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     ]
 
 
-def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
+def test_an_error_nobody_caught_while_the_app_runs_is_a_fault_and_opens_a_report(
     first: list[object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    reports_folder = tmp_path / "Ritmelli" / "reports"
+    Installation(reports_folder).draw(lambda: True)
+    monkeypatch.setattr(consent, "text", Mock(return_value="3"))
+    monkeypatch.setattr(consent, "started", Mock(return_value=YES))
+    monkeypatch.setattr(reports, "build", lambda: BUILT)
+    monkeypatch.setattr(reports, "DSN", {"test": NOWHERE})
+
     def show(*_: object) -> None:
         logging.getLogger("aiohttp.server").error("x", exc_info=LookupError())
 
@@ -259,3 +271,5 @@ def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
     assert run.main([]) == 0
     faults = [each["where"] for each in told(tmp_path) if each["kind"] == "fault"]
     assert faults == ["aiohttp.server"]
+    [report] = waiting(reports_folder)
+    assert report["opened"]["where"] == "aiohttp.server"
