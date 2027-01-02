@@ -13,11 +13,22 @@ from weakref import WeakSet
 import aiohttp
 import pytest
 
-from ritmelli.kernel import message
+import ritmelli.features
+from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.kernel import State, message
 from ritmelli.kernel.codec import bad_argument, encode
+from ritmelli.kernel.command import discover
+from ritmelli.kernel.contract import contract
+from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
+from ritmelli.kernel.keeper import Keeper
+from ritmelli.kernel.keeper_test import started
 from ritmelli.ports.session import commands
 from ritmelli.ports.session.commands import Broken, Clogged, Commands
+from ritmelli.ports.session.cut import CUT_TEXT_LETTERS, TEXT_MESSAGE_BYTES
+from ritmelli.ports.session.cut_test import LETTER
+from ritmelli.ports.session.local_app_test import by_token, linked
 from ritmelli.ports.session.relay_test import FROM_SERVER, SHARED
+from ritmelli.transports.http_local_test import Client, served
 
 type Raw = dict[str, Any]
 type Answer = str | type[Exception]
@@ -315,3 +326,68 @@ def test_with_100_replies_waiting_in_the_link_no_other_command_is_taken() -> Non
         await session.checked()
 
     asyncio.run(said())
+
+
+def test_only_a_reply_that_reaches_the_limit_keeps_the_start_of_its_texts() -> None:
+    def shown(title: str, other: str) -> Raw:
+        asked = {"outcome": other, "title": title, "position": 12}
+        return {"ok": True, "rev": 9, "data": asked}
+
+    async def said() -> None:
+        session = Session("replies around the limit", 4, 8, 20_000, 100)
+        session.offers(*OFFERED)
+        full, first = int(TEXT_MESSAGE_BYTES), int(CUT_TEXT_LETTERS)
+        for id_, size, most in (("a", full - 1, None), ("b", full, first)):
+            bare = {"type": "reply", "id": id_, **shown("", TITLE)}
+            title = "1".ljust(size - len(json.dumps(bare)), "x")
+            session.comes(id_, "skip", {})
+            await session.checked()
+            due = shown(title[:most], TITLE[:most])
+            await session.ends(id_, json.dumps(shown(title, TITLE)), due)
+            session.comes(id_, "skip", {})
+            await session.checked()
+
+    asyncio.run(said())
+
+
+def test_a_skip_to_a_huge_title_replies_with_its_first_letters(
+    request: pytest.FixtureRequest,
+) -> None:
+    huge, fits = f"1{LETTER * 175_000}", LETTER * 150_000
+    songs = {"mock:one": huge, "mock:refuse": huge, "mock:two": fits}
+    queue = QueueState(tuple(Entry(ref, ref, title) for ref, title in songs.items()))
+    registry, mocks = discover(ritmelli.features), executors("mock", EFFECT_PACKAGES)
+    keeper = started(request, Keeper(registry, mocks, State().put(queue)))
+    revs: list[int] = []
+
+    async def talk(client: Client) -> list[Mapping[str, object]]:
+        app, _ = linked(client)
+        link = asyncio.Queue[Mapping[str, object]]()
+
+        async def post(name: str, args: Mapping[str, object], id_: str) -> Raw:
+            answer: Raw = await app.post(name, args, id_)
+            revs.append(answer["rev"])
+            return answer
+
+        session = Commands(post, link.put, lambda: 0, lambda _: True)
+        session.allow(["skip"])
+        said: list[Mapping[str, object]] = []
+        for id_ in "abcabc":
+            session.take(SKIP | {"id": id_})
+            said.append(await link.get())
+        await app.close()
+        return said
+
+    said = served((keeper, contract(registry)), by_token, talk)
+    cut = huge[: int(CUT_TEXT_LETTERS)]
+    shown = [
+        {"ok": True, "data": {"ref": "mock:one", "title": cut}},
+        error("queue.play_failed", title=cut),
+        {"ok": True, "data": {"ref": "mock:two", "title": fits}},
+    ]
+    due = [
+        {"type": "reply", "id": id_, "rev": rev, **each}
+        for id_, rev, each in zip("abc", revs, shown, strict=True)
+    ]
+    same = [each == one for each, one in zip(said, due * 2, strict=True)]
+    assert same == [True] * 6
