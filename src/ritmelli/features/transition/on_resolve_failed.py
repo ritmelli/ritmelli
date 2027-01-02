@@ -1,4 +1,5 @@
 from ritmelli.features.playback.ops.stream_again import stream_again
+from ritmelli.features.queue.ops.link_of import link_of
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.ops.gave_place import gave_place
 from ritmelli.features.transition.ops.given_up import given_up
@@ -14,7 +15,8 @@ from ritmelli.sources.offline import offline
 def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
     items = state[QueueState].items
     qid = state[TransitionState].qid
-    if not items or items[0].qid != qid or items[0].ref != event.of.ref:
+    asked = [link_of(state, each.ref) or each.ref for each in items[:1]]
+    if asked != [event.of.ref] or items[0].qid != qid:
         return given_up(state, "finding")
     if tried := stream_again(state, event):
         return tried

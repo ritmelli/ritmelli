@@ -2,8 +2,10 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.on_audio_missing_test import LINKED
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.state import Armed, TransitionState
@@ -84,3 +86,15 @@ def test_a_similar_song_stays_when_the_source_gave_no_answer(
     assert "no longer requested" in stopped.read_text("utf-8")
     quit_line = 'raise SourceQuit(f"the {name} source quit without an answer")'
     assert quit_line in quits.read_text("utf-8")
+
+
+def test_the_link_of_a_next_record_is_tried_again_as_a_video_is() -> None:
+    state = _finding(replace(CHOSEN, ref="shelf:R2")).put(LibraryState((LINKED,)))
+    asked = replace(LOOKUP, ref=f"youtube:{LINKED.link}")
+    left = replace(asked, attempt=2, until=15.0)
+    tried = replace(OFFLINE, of=asked, again=left)
+    assert resolve_failed(state, tried) == Outcome(state, reply_on=left)
+    due = state.put(TransitionState(stage="due"))
+    again = Wait(20.0, lane="transition.again:mock:one q20 shelf:R2")
+    gone = resolve_failed(state, replace(tried, again=None))
+    assert gone == Outcome(due, effects=(again,))

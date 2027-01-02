@@ -38,3 +38,17 @@ def test_a_missing_file_with_a_video_is_measured_by_the_stream_of_the_video() ->
     answer = Resolved(resolve, "https://a.example/s")
     analyze = AnalyzeTrack("r1", "https://a.example/s", 200.0, lane="library.analyze")
     assert resolved(start, answer) == Outcome(start, effects=(analyze,))
+
+
+def test_a_missing_file_with_a_link_is_measured_by_the_stream_of_that_song() -> None:
+    linked = replace(ONE, youtube_id="r1", link="https://example.com/one")
+    start = State().put(LibraryState((linked,), analyzing="r1"))
+    resolve = Resolve("youtube:https://example.com/one", lane="library.analyze")
+    assert audio_missing(start, MISSING) == Outcome(start, effects=(resolve,))
+    analyze = AnalyzeTrack("r1", "https://s", 200.0, lane="library.analyze")
+    same = resolved(start, Resolved(resolve, "https://s", "r1"))
+    assert same == Outcome(start, effects=(analyze,))
+    failed = State().put(LibraryState((linked,), analyzed=("r1",)))
+    again = Wait(600.0, lane="library.failed:r1")
+    other = resolved(start, Resolved(resolve, "https://s", "other"))
+    assert other == Outcome(failed, effects=(again,))

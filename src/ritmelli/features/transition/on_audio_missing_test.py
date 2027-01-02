@@ -16,6 +16,7 @@ from ritmelli.storage.effects import AudioMissing, FindAudio
 
 MISSING = AudioMissing(FindAudio("R2", lane="transition.next"))
 RECORD = Record("R2", "Two", 180.0, "AbcdefghijK", None, None, "2026-01-01")
+LINKED = replace(RECORD, youtube_id="two~1", link="https://a.example/two")
 VIDEO = "youtube:AbcdefghijK"
 HEAD = Entry("q5", "shelf:R2", "Mine", 181.0)
 FINDING = TransitionState(stage="finding", qid="q5")
@@ -34,6 +35,16 @@ def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
     assert missed == Outcome(start.put(streamed), effects=(asked,))
     ready = resolved(missed.state, Resolved(asked, "memory:two")).state
     assert ready[TransitionState].stage == "planning"
+
+
+def test_the_next_song_with_a_link_asks_for_it_and_stays_in_the_queue() -> None:
+    start = PLAYING.put(LibraryState(shelf=(LINKED,))).put(FINDING)
+    start = start.put(QueueState(items=(HEAD, OTHER)))
+    asked = Resolve(f"youtube:{LINKED.link}", lane="transition.next")
+    assert audio_missing(start, MISSING) == Outcome(start, effects=(asked,))
+    swapped = QueueState(items=(replace(HEAD, ref=VIDEO), OTHER))
+    for late in (start.put(swapped), start.put(replace(FINDING, stage="planning"))):
+        assert audio_missing(late, MISSING).effects == ()
 
 
 def test_a_missing_file_of_a_song_that_is_no_longer_next_only_ends_its_lookup() -> None:
