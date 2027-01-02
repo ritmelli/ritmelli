@@ -9,13 +9,16 @@ from ritmelli.kernel import Message, State, message
 
 
 def warned(
-    state: State, mic: str, headphones: str | None, /, *, earlier: bool = False
+    state: State, mic: str | None, headphones: str | None, /, *, earlier: bool = False
 ) -> State:
     """An `earlier` open, with a newer one on its way, adds no device to the ones that
     the deck says are missing. It brings those up to date or takes them off, and takes
-    `devices.unopened` off."""
+    `devices.unopened` off. With no microphone it changes nothing."""
     error, devices = state[PlaybackState].error, state[DevicesState]
     key = "" if error is None else error.key
+    if mic is None:
+        alone = message(__name__, "devices.missing_mic_none")
+        return state if earlier else errored(state, alone)
     if earlier and key != "devices.missing_both":
         if key != "devices.missing_mic":
             devices = replace(devices, chosen_mic=DEFAULT)

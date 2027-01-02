@@ -40,6 +40,8 @@ class Opened:
     undeletable: str | None
     pending: dict[str, Path]
     dates: dict[Path, int | None]
+    left_by: dict[Path, str]
+    given: dict[Path, str]
 
 
 memory: list[Opened] = []
@@ -153,7 +155,9 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     saves = Saves[object](here / NAME, None)
     undeletable = shelf.blocked or note
     began = dict.fromkeys(deletions.named(here))
-    memory[:] = [Opened(here, saves, shelf, files, {}, cited, undeletable, {}, began)]
+    memory[:] = [
+        Opened(here, saves, shelf, files, {}, cited, undeletable, {}, began, {}, {})
+    ]
     saves.kept = tuple(records), {**files}, left()
     for audio, date in deletions.left(began):
         _try_delete(memory[0], audio, date)
@@ -197,7 +201,9 @@ def _delete(now: Opened, path: Path, date: int | None, /) -> None:
             if name.removesuffix(deletions.UNDO) in kept:
                 deletions.undo(path)
             path.unlink(missing_ok=True)
+        now.given.pop(path, None)
     deletions.end(path)
+    now.left_by.pop(path, None)
 
 
 def _try_delete(now: Opened, path: Path, date: int | None, /) -> None:
@@ -223,17 +229,36 @@ def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:
         if record not in kept and (audio := _audio(now.here, name)):
             now.undo[audio] = record
             now.dates[audio] = deletions.begin(audio)
+            now.left_by[audio] = record
+
+
+def _outgrown(now: Opened, /) -> dict[Path, str]:
+    """The files that a record had before its last one, each with its record, once the
+    disk has the shelf and the last one is there. Until then, and when the disk refuses
+    the look, one of them may be the only copy. Without the date of its delete, nothing
+    tells one from a file put over it."""
+    older: dict[Path, str] = {}
+    if now.undeletable or now.saves.unsaved:
+        return older
+    for audio, record in now.left_by.items():
+        last = now.here / now.files[record]
+        if audio != last and now.dates[audio] is not None:
+            with suppress(OSError):
+                if last.is_file():
+                    older[audio] = record
+    return older
 
 
 def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
     """The download takes the file of its song that is there. A ref that is a link does
-    not say which file that is, so each one stays. A folder that cannot be listed shows
-    none: then only a file that this run knew, or the one of the song in a usual format,
-    stays."""
+    not say which file that is, so each one stays, but not one that its song outgrew. A
+    folder that cannot be listed shows none: then only a file that this run knew, or the
+    one of the song in a usual format, stays."""
+    older = _outgrown(now)
     for each in asked:
         song = each.ref.removeprefix("youtube:")
         usual = {_audio(now.here, f"{song}.{end}") for end in ("webm", "m4a")}
-        for audio in {*usual, *now.dates, *deletions.named(now.here)}:
+        for audio in {*usual, *now.dates, *deletions.named(now.here)} - older.keys():
             if audio and ("://" in each.ref or audio.stem == song):
                 deletions.cancel(audio)
 
@@ -241,6 +266,12 @@ def _keep_asked(now: Opened, asked: Iterable[DownloadAsked], /) -> None:
 def _found(now: Opened, record: str, /) -> Path | None:
     path = _audio(now.here, _files(now.shelf.records).get(record))
     return path if path and path.is_file() else None
+
+
+def _resume_deletions(now: Opened, /) -> None:
+    for audio in _outgrown(now):
+        with suppress(OSError):
+            deletions.resume(audio, now.dates[audio])
 
 
 @runs(SaveShelf, rail="storage")
@@ -267,6 +298,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     gets = effect.shelf, _files(now.shelf.records), left(file.STARTS)
     whole = disk.encoded(data)
     now.saves.write(lambda: whole, lambda: gets, emit)
+    _resume_deletions(now)
     for each in copies:
         _try_delete(now, now.here / each.name, None)
 
@@ -275,6 +307,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
 def find_audio(effect: FindAudio, emit: Emit, /) -> None:
     now = _opened()
     if path := _found(now, effect.record):
+        now.given[path] = effect.record
         emit(AudioFound(effect, str(path)))
     else:
         emit(AudioMissing(effect))
@@ -283,12 +316,20 @@ def find_audio(effect: FindAudio, emit: Emit, /) -> None:
 @runs(DeleteAudio, rail="storage")
 def delete_audio(effect: DeleteAudio, _emit: Emit, /) -> None:
     now = _opened()
-    if now.undeletable:
+    on_shelf = effect.record in _files(now.shelf.records)
+    if now.undeletable and not on_shelf:
         raise RuntimeError(f"no audio file is deleted in this run: {now.undeletable}")
+    older = [each for each, by in _outgrown(now).items() if by == effect.record]
+    for audio in older:
+        if effect.in_use:
+            now.pending[ntpath.normcase(audio)] = audio
+        else:
+            _try_delete(now, audio, now.dates[audio])
     path = _audio(now.here, now.files.get(effect.record))
-    if path is None:
+    if on_shelf or path is None:
         return
-    if effect.in_use:
+    read = path in now.given or effect.record not in now.given.values()
+    if effect.in_use and (now.saves.unsaved or read):
         now.pending[ntpath.normcase(path)] = path
     else:
         _delete(now, path, now.dates.get(path))

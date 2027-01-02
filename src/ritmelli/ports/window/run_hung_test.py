@@ -28,7 +28,7 @@ def test_a_window_that_hangs_gives_its_own_thread_from_when_it_shows_until_it_cl
         monkeypatch.setattr(run, "handle_threads", ShownMeanwhile())
         opening = threading.Thread(target=window.events.before_show.set)
         opening.start()
-        opening.join(1)
+        opening.join()
         hung.append(HWND)
         assert run.hung() is None
         window.events.shown.set()

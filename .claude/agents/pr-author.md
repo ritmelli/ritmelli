@@ -31,6 +31,8 @@ follow its kind, files, lines, cuts and proof card.
 - Record each item of `patterns` that reproduced with `tools/finding.py record --kind pattern`, the `--found-in` of the
   review round, and the command and output the reviewer gave. Check the names first and reuse the name. Fix nothing for
   it in this PR. Its `Round <n>` line names the issue.
+- When the issue of that name is closed, and a PR merged before it closed brought the occurrence, record it with the
+  `--pr` of that PR and no `--found-in`: the open PR only found it, and its number would reopen the issue.
 - Fix a finding that is only on the body with `gh pr edit`, with no commit and no push, also after 3 pushes.
 - The Proof and Body steps of the Budget stay red until the verifier and the last review round. The other required
   checks (`Check`, `Mutation`, `Windows pytest`, `Windows filter`, `UI shots`) and every other step of the Budget must

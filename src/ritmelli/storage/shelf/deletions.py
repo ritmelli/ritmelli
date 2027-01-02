@@ -42,8 +42,8 @@ def _note(audio: Path, date: int, /) -> None:
 
 def begin(audio: Path, /) -> int | None:
     """The file gets the date of now, which a copy of it from a backup does not have,
-    and this returns it, or None if the disk refuses it. Then, and when <name>.deleted
-    cannot be written, only this run can end the deletion."""
+    and this returns it, or None if the disk refuses it. Then only this run can end the
+    deletion. So too when <name>.deleted cannot be written, unless resume writes it."""
     try:
         os.utime(audio)
         date = audio.stat().st_mtime_ns
@@ -70,6 +70,12 @@ def cancel(audio: Path, /) -> None:
     except OSError:
         with suppress(OSError):
             os.utime(audio, (IN_2001, IN_2001))
+
+
+def resume(audio: Path, date: int | None, /) -> None:
+    """A later start ends the deletion again, if the file still has its date."""
+    if audio.stat().st_mtime_ns == date and not _beside(audio).exists():
+        disk.write(_beside(audio), {"deleted": date})
 
 
 def replaced(audio: Path, date: int | None, /) -> bool:

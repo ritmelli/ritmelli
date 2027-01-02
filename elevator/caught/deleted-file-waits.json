@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/storage/shelf/deletions.py", "rule": "W505", "time": "2027-01-02T09:57:07+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "c4fbd86eede5cf59a6245b73c2327e17dd5f29b08adea2b583f1962c72f32ee3"
+  "fingerprint": "e1d77b996c7c05c55266ba200b4f5208236af0dc1f6e1990ab9f312cda750897"
 }
