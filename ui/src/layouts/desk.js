@@ -13,6 +13,7 @@ import { mount as queue } from "../pieces/queue/piece.js";
 import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
+import { mount as session } from "../pieces/session/piece.js";
 import "../pieces/sheen.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
 import { mount as shutdown } from "../pieces/shutdown/piece.js";
@@ -173,7 +174,7 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
 }
 
 /**
- * The desk in two columns under its top: the left one holds the alert of YouTube down, the hero and the place of the
+ * The desk in two columns under its top: the left one holds its two alerts, the hero and the place of the
  * tabs, which holds the shelf, with the dock over its bottom, whose queue button opens the queue as a popover of
  * floating glass, which the search shuts as it opens, and the side panel holds the mixer, Mute voice, the quick sounds
  * and the effects, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one
@@ -181,11 +182,11 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * dialog. The heights of the dock and of the open queue go to --dock-height and --queue-height, the last also as the
  * queue opens: the notice rises above the dock and the open queue. The height of a notice of one line, its key within
  * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
- * the top. In a wide window while the text of the hero shows, the alert lies over it, where it is measured here, and
- * the hero makes room for it. In a compact window or while that text is hidden, the alert sits above the hero.
- * So it does in a window up to 780 px high under a second warning: over the hero, the open queue would cover its keys.
- * Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
- * the room the open queue leaves under it too. The height by which the hero, measured with nothing
+ * the top. The alert of a session sits above the one of YouTube down. In a wide window while the text of the hero
+ * shows, the one of YouTube down lies over it, where it is measured here, and the hero makes room for it. In a compact
+ * window or while that text is hidden, it sits above the hero. So it does in a window up to 780 px high under a second
+ * warning or the alert of a session: over the hero, the open queue would cover its keys.
+ * The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
  * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
  * height, with the error of the deck whole, passes the side of the cover going out, all the covers can give up, the
@@ -198,12 +199,12 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for
  * the fade under the top. The window controls come last, after the overlays.
  * The warning of a file of the shelf that did not open sits first in the column. One thing lies over the hero at a
- * time. The warning lies over the hero while its normal text shows, the alert of YouTube down is hidden
+ * time. The warning lies over the hero while its normal text shows, both alerts of the column are hidden
  * and the whole text of the warning fits the room the hero
  * keeps above its text, and the hero then takes data-alert; else it sits at the top of the column and moves down what
  * the column holds under it, as the alert does above the hero. Where it lies is measured again as the warning, the hero
  * or the alert change size and as a font loads, since over the hero its box keeps the height of the room while its text
- * grows, and once the alert is placed, also as the hero shows or hides any of its parts and as the alert shows or
+ * grows, and once the alert is placed, also as the hero shows or hides any of its parts and as an alert shows or
  * hides, with no wait for a frame: the alert and the warning then move in the measure of that change, so the column
  * does not clamp its scroll between them. Its observer of a size is made before the one of the alert, and those run in
  * the order they were made, so the alert then measures the text of the hero without data-alert. The warning or the
@@ -217,14 +218,14 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * records sat in the shelf are noted as the state changes, before the pieces draw it, since the change can shorten the
  * column and clamp its scroll first, and show or hide the title row of the shelf. Any other measure starts from where
  * they show now, which the anchoring has kept already, so it puts back only what it moves itself and adds nothing to
- * the anchoring. Then the measure writes --alert-bottom, which takes the bottom of the warning where it lies lower than
- * the alert, so the open queue leaves the same room under it.
+ * the anchoring. Then the measure writes --alert-bottom, the lowest bottom of the warning and the two alerts where they
+ * lie before the column scrolls, so the open queue leaves the same room under each.
  * The alert of changes not saved lies over the dock, counts in its height, and stays live under the open search.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
-  const ids = [...TOP, "youtube_down", "hero", "shelf", ...PANEL, "unsaved", ...BOTTOM, ...OVER, "window"];
+  const ids = [...TOP, "session", "youtube_down", "hero", "shelf", ...PANEL, "unsaved", ...BOTTOM, ...OVER, "window"];
   const places = Object.fromEntries(ids.map((id) => [id, Object.assign(document.createElement("section"), { id })]));
   const pick = (/** @type {string[]} */ wanted) => wanted.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
@@ -235,7 +236,7 @@ export function mount(root, tools) {
   const tabs = area("tabs-place");
   const panel = area("side-panel", ...pick(PANEL));
   const glass = area("panel-glass glass-anchored");
-  const column = area("column", places.youtube_down, places.hero, tabs);
+  const column = area("column", places.session, places.youtube_down, places.hero, tabs);
   const bottom = area("dock-place", places.unsaved, ...pick(BOTTOM));
   const capsule = area("capsule glass-anchored", ...pick(CAPSULE));
   const wordmark = Object.assign(area("wordmark"), { textContent: "Ritmelli" });
@@ -290,6 +291,7 @@ export function mount(root, tools) {
   });
   const { pill } = search(places.search, tools);
   lockSearch(places.search, pill, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, ...pick(BOTTOM)]);
+  session(places.session, tools);
   const { unread, files, records } = shelf(places.shelf, tools);
   const alert = places.youtube_down;
   const alertWithHeroText = () => !alert.hidden && text.checkVisibility();
@@ -305,14 +307,14 @@ export function mount(root, tools) {
     const shelfShows = from(tabs) < below(bottom, column);
     const seen = scrolled ? (shelfShows ? tabs : (from(places.hero) >= 0 ? places.hero : tabs)) : undefined;
     const was = seen ? from(seen) : 0;
-    const taken = alertWithHeroText();
+    const taken = alertWithHeroText() || !places.session.hidden;
     unread.toggleAttribute("data-over-hero", !taken);
     const over = !taken && getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
     unread.toggleAttribute("data-over-hero", over);
     places.hero.toggleAttribute("data-alert", over && !unread.hidden);
     if (seen) column.scrollTop += below(seen, column) - was + (seen === tabs ? sunk : 0);
     depths = new Map([tabs, places.hero].map((place) => [place, below(place, column) + column.scrollTop]));
-    root.style.setProperty("--alert-bottom", `${Math.max(...[alert, unread].map((place) => place.offsetTop + place.offsetHeight))}px`);
+    root.style.setProperty("--alert-bottom", `${Math.max(...[alert, unread, places.session].map((place) => place.offsetTop + place.offsetHeight))}px`);
   };
   const resized = new ResizeObserver(lay);
   for (const each of [unread, places.hero, alert]) resized.observe(each);
@@ -326,7 +328,7 @@ export function mount(root, tools) {
   youtubeDown(places.youtube_down, tools);
   const layAlert = () => {
     const withText = alertWithHeroText();
-    const lifted = SHORT.matches && !COMPACT.matches && !(places.unsaved.hidden && unread.hidden);
+    const lifted = SHORT.matches && !COMPACT.matches && ![places.unsaved, unread, places.session].every((place) => place.hidden);
     alert.toggleAttribute("data-over", withText && !COMPACT.matches && !lifted);
     places.hero.toggleAttribute("data-room", withText && !lifted);
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
@@ -341,8 +343,8 @@ export function mount(root, tools) {
     lay();
   };
   const placed = new ResizeObserver(layAlert);
-  for (const each of [alert, places.hero, column]) placed.observe(each);
+  for (const each of [places.session, alert, places.hero, column]) placed.observe(each);
   const shown = new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && layAlert());
-  for (const each of [places.hero, alert]) shown.observe(each, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
+  for (const each of [places.session, places.hero, alert]) shown.observe(each, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
   pressUnderFinger(root, PRESSABLE);
 }
