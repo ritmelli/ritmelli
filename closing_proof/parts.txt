@@ -1,6 +1,2 @@
-main measure.py FFMPEG 8 1
-head measure.py FFMPEG 8 1
-head measure.py FFMPEG 8 2
-main measure.py FFMPEG 8 2
-main measure.py FFMPEG 8 3
-head measure.py FFMPEG 8 3
+head pytest -q -p no:cacheprovider src/ritmelli/storage src/ritmelli/transports/run_close_test.py
+main readers.py FFMPEG 20 deck+loudness+analysis
