@@ -7,7 +7,7 @@ from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
 
 
-def drop_same_song(state: State, track: AlbumTrack | None, /) -> State:
+def keep_one_copy(state: State, track: AlbumTrack | None, /) -> State:
     if track is None:
         return state
     known, names = lookups(state), by_artist((track,))
