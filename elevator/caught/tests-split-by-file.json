@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "conftest.py", "rule": "uv run ruff format --check", "time": "2027-01-02T11:31:39+00:00", "tool": "ruff format"}
+  ],
+  "fingerprint": "f9e00c42495a501f3880ce3b128ab9ce04483f0854c28013927b446180a4836d"
+}

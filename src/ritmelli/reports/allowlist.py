@@ -47,6 +47,7 @@ PLACES = (
     " ritmelli-reports"
     " aftermath.mic_setup"
     " aftermath.setup_log"
+    " build write _let_go listen _convert_all journal"
 ).split()
 VERSION = re.compile(r"[0-9.]+")
 DEBUG_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")

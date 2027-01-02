@@ -5,9 +5,12 @@ from random import Random
 from typing import override
 
 import numpy as np
+import pytest
+from numpy.typing import NDArray
 
 from ritmelli.audio.raw_voice.gate import Blocked, Gate, RawBlock
 from ritmelli.audio.raw_voice.gate_test import Seen
+from ritmelli.ports.session import microphone
 from ritmelli.ports.session.frames import FRAME, PART, pcm_frame, time_frame
 from ritmelli.ports.session.microphone import TIME_EVERY_S, Microphone, RawVoice
 from ritmelli.ports.session.relay_test import LIMITS, framed, sounds
@@ -233,3 +236,28 @@ def test_each_time_the_server_turns_the_microphone_off_gives_a_part() -> None:
     assert raw.microphone.part() == PART
     raw.over, raw.spoke = raw.generation, False
     assert set(tags(raw.hear(0.1))) == {b"TIME"}
+
+
+def test_a_mute_while_the_frames_are_written_lets_none_of_them_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def written(index: int, samples: NDArray[np.int16]) -> bytes:
+        nonlocal mute_in
+        mute_in -= 1
+        if mute_in == 0:
+            raw.gate.take(raw.at, None, None)
+        return pcm_frame(index, samples)
+
+    monkeypatch.setattr(microphone, "pcm_frame", written)
+    raw, mute_in = Raw(), 1
+    raw.hear(0.91, asks=False)
+    assert (raw.due(), raw.blocked) == ([time_frame(0)], "no_filter")
+    assert b"PCM " in tags(raw.hear(1))
+    raw.hear(0.24, asks=False)
+    mute_in = 12
+    assert (raw.due(), mute_in) == ([PART, time_frame(raw.clock())], 0)
+    raw.off()
+    raw.allow(True)
+    raw.hear(0.91, asks=False)
+    mute_in = 11
+    assert (raw.due(), mute_in) == ([PART, time_frame(raw.clock())], 0)
