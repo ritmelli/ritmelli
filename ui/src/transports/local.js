@@ -1,5 +1,4 @@
-import { mirror } from "../mirror.js";
-import { noReply } from "../send.js";
+import { noReply } from "../no_reply.js";
 
 /** @import { Commands } from "../contract.js" */
 /** @import { Page } from "../mirror.js" */
@@ -23,8 +22,7 @@ function notJson(response) {
 }
 
 /**
- * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY. In the remote role, a
- * volume still comes to the app when its page leaves meanwhile.
+ * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -36,7 +34,6 @@ export async function command(name, args) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(args),
-      keepalive: name === "volume" && mirror.role === "remote",
     });
     return await response.json().catch(() => notJson(response));
   } catch {
@@ -56,7 +53,7 @@ export async function answers() {
 }
 
 /** @param {MessageEvent<string>} event */
-function frozen(event) {
+export function frozen(event) {
   return JSON.parse(event.data, (_, value) => Object.freeze(value));
 }
 
