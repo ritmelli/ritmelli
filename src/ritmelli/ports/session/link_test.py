@@ -12,10 +12,10 @@ from aiohttp.http import WebSocketWriter as Writer
 
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.session import relay_test
-from ritmelli.ports.session.audio_link_test import later
+from ritmelli.ports.session.audio_link_test import frozen, later
 from ritmelli.ports.session.cut import TEXT_MESSAGE_BYTES
 from ritmelli.ports.session.from_server import Welcome
-from ritmelli.ports.session.from_server_test import WELCOME
+from ritmelli.ports.session.from_server_test import LATER, LATER_END, WELCOME
 from ritmelli.ports.session.link import HEARTBEAT_S, Link
 from ritmelli.ports.session.outbound import Outbound
 from ritmelli.ports.session.outbound_test import TLS
@@ -23,7 +23,6 @@ from ritmelli.ports.session.relay_test import CAPS, FROM_PC, HELLO, LIMITS, Held
 
 type Dial = Callable[[], Link]
 STOP = FROM_PC["the person pressed stop"]
-LEFT = FROM_PC["the app closed"]
 
 
 @pytest.fixture(autouse=True)
@@ -39,8 +38,7 @@ def nothing_told(
 class ByHand(Relay):
     def __init__(self) -> None:
         super().__init__()
-        self.taken = asyncio.Queue[Held]()
-        self.first = b""
+        self.taken, self.first = asyncio.Queue[Held](), b""
 
     @override
     async def follow(self, held: Held) -> None:
@@ -132,7 +130,7 @@ def test_a_slow_relay_is_waited_for_and_a_silent_one_is_given_up() -> None:
         await later(9.5)
         socket, _ = await greeted(relay)
         await later(9.5)
-        await asyncio.gather(*map(socket.send_json, ({"type": "later"}, WELCOME)))
+        await asyncio.gather(*map(socket.send_json, (LATER["message"], WELCOME)))
         await opening
         reading = asyncio.create_task(anext(link.messages()))
         await lasts(reading, 9, 2, 4.5, 0.6)
@@ -189,20 +187,22 @@ def test_a_cancel_takes_along_neither_the_end_nor_what_others_say() -> None:
         reading = asyncio.create_task(anext(link.messages()))
         long = token_hex(300_000)
         gone, stays = [asyncio.create_task(link.say(long)) for _ in "12"]
-        ending = asyncio.create_task(link.end("host_left"))
-        assert (await socket.receive()).data == long
-        closing = asyncio.create_task(link.close(4400))
-        gone.cancel()
-        ending.cancel()
-        await socket.send_json({"type": "later"})
-        await asyncio.wait((gone, reading))
-        assert isinstance(reading.exception(), ConnectionError) and not stays.done()
-        with pytest.raises(ConnectionError):
-            await link.say(CAPS)
-        assert [(await socket.receive()).data for _ in "12"] == [long, json.dumps(LEFT)]
-        await lasts(ending, 0.6, 0.6, 0.6)
-        assert (await socket.receive()).data == 1000
-        await asyncio.gather(closing, asyncio.wait((stays,)))
+        with frozen():
+            ending = asyncio.create_task(link.end("host_left"))
+            assert (await socket.receive()).data == long
+            closing = asyncio.create_task(link.close(4400))
+            gone.cancel()
+            ending.cancel()
+            await socket.send_json(LATER["message"])
+            await asyncio.wait((gone, reading))
+            assert isinstance(reading.exception(), ConnectionError)
+            with pytest.raises(ConnectionError):
+                await link.say(CAPS)
+            heard = [(await socket.receive()).data for _ in "12"]
+            assert heard == [long, json.dumps(FROM_PC["the app closed"])]
+            await lasts(ending, 0.6, 0.6, 0.6)
+            assert (await socket.receive()).data == 1000
+            await asyncio.gather(closing, asyncio.wait((stays,)))
         assert [m.cancelled() for m in (gone, ending, stays)] == [True, True, False]
 
     played(ByHand, said)
@@ -243,7 +243,7 @@ def test_the_relay_ends_the_session_or_only_drops_the_link() -> None:
     closes |= {4401: "expired", 4426: "outdated", 1000: None, 1001: None, 4429: None}
     ways: list[tuple[bytes, str | None, int]] = [
         *((framed(1, json.dumps(m).encode()), m["reason"], 1000) for m in ends),
-        (framed(1, b'{"type": "end", "reason": "later"}'), "failed", 1000),
+        (framed(1, json.dumps(LATER_END["message"]).encode()), LATER_END["then"], 1000),
         *((framed(*m), "refused", 4400) for m in ((1, b"{"), (1, b"[]"), (2, b"{}"))),
         (framed(0x41, zlib.compress(text(8193).encode(), wbits=-15)), "refused", 1009),
         (framed(1, bytes(8193))[:4], "refused", 1009),

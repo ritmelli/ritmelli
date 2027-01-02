@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/ports/session/link_test.py", "rule": "packed-module-constants", "time": "2027-01-02T01:18:17+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "ef8c817dc5bb817402bc41694dc63a3300f57eeae3db29346ad7846c96edafcf"
+  "fingerprint": "a2e7856d1f0c3906666240d2cf6c51e2979f888b260b2ebfc4d8241f615cf4bc"
 }
