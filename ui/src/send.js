@@ -1,6 +1,6 @@
 import { mirror } from "./mirror.js";
-import { noReply } from "./no_reply.js";
-import { ofNow } from "./presses.js";
+import { NO_REPLY, noReply, SESSION_OVER } from "./no_reply.js";
+import { ofEnded, ofNow } from "./presses.js";
 import { command } from "./transport.js";
 
 /** @import { Commands, Message } from "./contract.js" */
@@ -13,8 +13,9 @@ import { command } from "./transport.js";
  * Sends a command, and never rejects. While `mirror.online` is false, it sends nothing and says no reply at
  * once: the network would hold the command, and run it when it comes back. The same goes for a page back in view that
  * still shows the state of before, and for a press that began on that state, by `presses.js`: a press on Pause could be
- * on a song that is paused by now. The public role has no card and shows no state that a press could be on, so a code
- * typed there always goes.
+ * on a song that is paused by now. A press that began in a session that is over is refused with SESSION_OVER, and no
+ * notice shows that. The public role has no card and shows no state that a press could be on, so a code typed there
+ * always goes.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -22,5 +23,5 @@ import { command } from "./transport.js";
  */
 export async function send(name, args) {
   const now = mirror.role === "public" || (mirror.online && mirror.current && ofNow());
-  return now ? command(name, args) : noReply();
+  return now ? command(name, args) : noReply(ofEnded() ? SESSION_OVER : NO_REPLY);
 }

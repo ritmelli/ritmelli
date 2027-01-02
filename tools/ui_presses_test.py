@@ -1,5 +1,5 @@
 import pytest
-from ui_mirror_test import ran
+from ui_mirror_test import PAGE, ran
 
 pytestmark = pytest.mark.timeout(20)
 PRESSES = """
@@ -126,3 +126,59 @@ for (role of ["pc", "public"]) {
 """
     )
     assert told == [[24, []], [1, []], [1, []]]
+
+
+def test_a_press_of_a_session_that_ended_sends_nothing_to_the_next_and_shows_no_notice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unmarked, marked = "() => null", '() => ({ content: "http://link/" })'
+    monkeypatch.setattr("ui_mirror_test.PAGE", PAGE.replace(unmarked, marked))
+    told = ran(
+        PRESSES
+        + """
+const { SESSION_OVER } = await import(process.argv[1] + "/no_reply.js");
+const went = [];
+let wire;
+globalThis.WebSocket = class {
+  static OPEN = 1;
+  readyState = 1;
+  constructor() { wire = this; }
+  addEventListener(name, fn) { if (name === "message") this.hears = fn; }
+  close() {}
+  send(text) {
+    const { id, name } = JSON.parse(text);
+    went.push(name);
+    tell({ type: "reply", id, ok: true });
+  }
+};
+const tell = (given) => wire.hears({ data: stringify(given) });
+const ends = () => tell({ type: "status", is: "no_session" });
+const begins = () => {
+  tell({ type: "status", is: "on" });
+  tell({ type: "state", rev: 5, state: { mix: { volume: 0.5 } }, age: null });
+};
+const back = async () => { show(false); show(true); await pass(1); };
+const shown = async (sending) => (await sending).replace(SESSION_OVER, "no notice");
+const ways = {
+  async "another session"() { ends(); begins(); },
+  async "one hidden in between"() { ends(); await back(); begins(); },
+  async "a return into view"() { await back(); begins(); },
+};
+await pass(1);
+begins();
+for (const [name, happens] of Object.entries(ways)) {
+  down(one);
+  timer = ofPress(sends);
+  await happens();
+  up(one);
+  const old = [await shown(sends()), await shown(timer()), went.length];
+  tap(two);
+  say(name, ...old, await shown(sends()), went.splice(0));
+}
+"""
+    )
+    assert told == [
+        ["another session", "no notice", "no notice", 0, "done", ["skip"]],
+        ["one hidden in between", "no notice", "no notice", 0, "done", ["skip"]],
+        ["a return into view", "send.no_reply", "send.no_reply", 0, "done", ["skip"]],
+    ]

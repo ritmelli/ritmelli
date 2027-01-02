@@ -153,7 +153,7 @@ function middle(each) {
  * similar ones. On the desk, with the queue and the shelf empty, as on the first open, the queue says how to choose what
  * plays next, with a key that opens the search.
  * The list is not drawn again while a row is dragged, so a dropped row goes right after the nearest row above it whose
- * entry is still in the queue.
+ * entry is still in the queue. As the session ends, the row is let go where it is and sends nothing.
  * Shuffle, Clear and Save show only to a role that may send them. When the last entry leaves with the focus in it, the
  * focus goes to the switch of the similar tracks, or to the name of the queue for a role that does not see the switch.
  * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
@@ -200,6 +200,7 @@ export function mount(root, { send, mirror, t }) {
   const entries = () => [...list.querySelectorAll("li[data-qid]")];
   let last = "";
   let dragging = false;
+  let letGo = () => {};
   let rows = /** @type {ReturnType<typeof row>[]} */ ([]);
   let press = new PointerEvent("pointerdown");
   let before = press;
@@ -217,6 +218,7 @@ export function mount(root, { send, mirror, t }) {
     if (similarTitle.textContent !== similar) similarTitle.textContent = similar;
   };
   const draw = () => {
+    if (mirror.rev < 0) letGo();
     const items = mirror.state.queue?.items ?? [];
     const on = mirror.state.autoplay?.on;
     autoplayLabel.hidden = on === undefined;
@@ -352,12 +354,15 @@ export function mount(root, { send, mirror, t }) {
       held();
     }, { signal: done.signal });
     box.addEventListener("scroll", held, { signal: done.signal });
-    const dropped = (/** @type {PointerEvent} */ ended) => {
-      if (another(ended)) return;
+    letGo = () => {
       done.abort();
       dragging = false;
       li.style.transform = "";
       li.classList.remove("dragged");
+    };
+    const dropped = (/** @type {PointerEvent} */ ended) => {
+      if (another(ended)) return;
+      letGo();
       const shown = entries().map((each) => each.getAttribute("data-qid") ?? "");
       const qid = String(li.dataset.qid);
       const at = shown.indexOf(qid);
