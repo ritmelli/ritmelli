@@ -22,7 +22,8 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * gave the focus leaves, the focus goes to the search pill of the desk, or to the close button when that one comes:
  * never to End, where a second Enter would end the session. A press on a key of the alert can move what sits under it,
  * so the second tap of a finger does nothing and a held key acts once. A tap that began elsewhere before the alert came
- * presses no key of it.
+ * presses no key of it. While the state is old, the line under the place keeps its room and shows nothing: the voice may
+ * have been muted or given back meanwhile.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -59,6 +60,7 @@ export function mount(root, { send, mirror, t }) {
     mic.hidden = !current || !mirror.caps.includes("session_voice") || !(ready || current.voice);
     end.hidden = !current;
     close.hidden = Boolean(current);
+    line.style.visibility = mirror.old ? "hidden" : "";
     const next = root.hidden || current ? document.querySelector("#search .pill") : close;
     if (held && !seen(held)) /** @type {HTMLElement | null} */ (next)?.focus();
     if (current) {
