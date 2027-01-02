@@ -75,11 +75,13 @@ def test_a_second_failure_ends_the_download_and_not_a_bot_drops_its_visitor(
         return second if "extractor_args" in options else NOT_A_BOT
 
     answers = {"usual": NOT_A_BOT, "old": second, "new": {"url": WATCH, "id": ID}}
-    new_child(monkeypatch, answers.get, "old", "new")
-    with pytest.raises(RuntimeError):
-        download(ID, tmp_path, lambda _: None)
-    shared = attested.place.with_name(attested.REFUSED) / "music"
-    assert attested.refused() == shared.exists() == (left is None)
+    for place in (tmp_path / "gone" / "visitor.json", attested.place):
+        monkeypatch.setattr(attested, "place", place)
+        new_child(monkeypatch, answers.get, "old", "new")
+        with pytest.raises(RuntimeError):
+            download(ID, tmp_path, lambda _: None)
+        assert address.breaker == (0 if left or place.parent.exists() else address.TRIP)
+    assert attested.refused() == (left is None)
     assert address.resolve(ID)["stream"] == WATCH
     plant("attested-1", attested.clock())
     made = plant_youtube_dl(monkeypatch, {WATCH: by_request})

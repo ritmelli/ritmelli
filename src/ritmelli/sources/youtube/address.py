@@ -1,3 +1,4 @@
+import contextlib
 import time
 from collections import Counter
 from collections.abc import Mapping
@@ -29,10 +30,13 @@ sleep = time.sleep
 breaker = 0
 
 
-def fast_visitor(music_only: bool = False) -> tuple[str, bool]:
+def fast_visitor(music_first: bool = False) -> tuple[str, bool]:
     """The visitor that the fast stream sends, and whether Edge attested it. One read
     says both: between two, it can expire, or another process can drop it."""
-    asked = None if music_only else attested.visitor()
+    if music_first:
+        with contextlib.suppress(Exception):
+            client.music()
+    asked = None if music_first and client.kept_music else attested.visitor()
     visitor = asked or client.music().headers.get("X-Goog-Visitor-Id")
     if not visitor:
         raise RuntimeError("no YouTube Music visitor id")
@@ -102,8 +106,7 @@ USUAL = StreamPath(fast=False, attested=False)
 
 
 def _asks_fast(last: bool, failed: list[Failure]) -> bool:
-    """A song asks a refused fast stream once. With `last`, the refusal came before the
-    song, and that one request waits for the usual stream to fail."""
+    """With `last`, refused before the song: asked once, when the usual stream fails."""
     if last:
         return len(failed) == 1
     return not any(path.fast and failures.kind(why) == "bot" for path, why in failed)
@@ -119,7 +122,7 @@ def _attempt(
     if breaker < TRIP and _asks_fast(last, failed):
         visitor, trusted = None, False
         try:
-            visitor, trusted = fast_visitor(music_only=last)
+            visitor, trusted = fast_visitor(music_first=last)
             found = _stream(target, stream_options(True, visitor))
         except Exception as error:
             failed.append((StreamPath(fast=True, attested=trusted), error))
@@ -176,11 +179,10 @@ def resolve(text: str) -> dict[str, str | float | None]:
         except Exception as error:
             if gone is not None:
                 break
-            fast_left = last and not failed
             failed.append((USUAL, error))
             failures.unexplained(error, "resolve")
             if errors.video_error(str(error)):
-                if not fast_left:
+                if not (last and _asks_fast(last, failed)):
                     break
                 gone = error
             client.kept_ydls.clear()

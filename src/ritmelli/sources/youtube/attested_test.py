@@ -103,14 +103,10 @@ def test_a_refusal_holds_in_every_child_until_edge_attests_a_new_visitor(
     monkeypatch.setattr(attested, "clock", lambda: now[0])
     monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
     monkeypatch.setattr(attested, "run", refused_meanwhile)
-    answers = {"usual": USUAL, "visitor-1": NOT_A_BOT}
-
-    def answer(asked: str) -> object:
-        return answers.get(asked, FAST)
-
-    first = new_child(monkeypatch, answer, "visitor-1")
+    answers = {"usual": USUAL, "visitor-1": NOT_A_BOT, "attested-1": FAST, "good": FAST}
+    first = new_child(monkeypatch, answers.get, "visitor-1")
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    second = new_child(monkeypatch, answer, "good")
+    second = new_child(monkeypatch, answers.get, "good")
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
     assert (len(attested_apart), kept()["running"]) == (1, True)
     attested_apart.pop()()

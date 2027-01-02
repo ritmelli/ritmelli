@@ -130,7 +130,7 @@ def test_three_attempts_a_second_apart_each_after_a_failure_with_new_clients(
     def fails(options: dict[str, Any]) -> object:
         if "extractor_args" in options:
             return UNAVAILABLE
-        return Exception("not a bot") if options["format"] == AUDIO else {"id": VIDEO}
+        return FORBIDDEN if options["format"] == AUDIO else {"id": VIDEO}
 
     plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in range(1, 4)))
     made = plant_youtube_dl(monkeypatch, {WATCH: fails})

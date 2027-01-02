@@ -7,12 +7,10 @@ request after the other; one a killed child left running starts again past TIMEO
 Each one that ends tells how, and a child that can start none, with no Edge or no use
 of the file, tells that once. A "not a bot" puts the fast stream last in every child
 until Edge attests a new visitor, or for HOLD. A refusal is an empty file, dated by it:
-each visitor that Edge attested has its own and, at any date, is not sent again. Those
-of YouTube Music share one."""
+each visitor that Edge attested has its own and, at any date, is not sent again."""
 
 import contextlib
 import hashlib
-import math
 import os
 import re
 import shutil
@@ -94,7 +92,7 @@ def _refusals() -> list[Path]:
     return []
 
 
-def _holds(refusal: Path, most: float = math.inf) -> bool:
+def _holds(refusal: Path, most: float = float("inf")) -> bool:
     """One that is there and cannot be read holds: a song still asks both streams."""
     try:
         return abs(clock() - refusal.stat().st_mtime) < most

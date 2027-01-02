@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from ritmelli.sources.youtube import address, attested
+from ritmelli.sources.youtube import address, attested, client
 from ritmelli.sources.youtube.address_test import FORBIDDEN, UNAVAILABLE
 from ritmelli.sources.youtube.address_test import slept as slept
 from ritmelli.sources.youtube.attested_test import (
@@ -28,20 +28,19 @@ def test_a_song_asks_a_refused_fast_stream_once_after_the_usual_one_fails(
     monkeypatch: pytest.MonkeyPatch, slept: list[float]
 ) -> None:
     songs = [
-        [("visitor-1", NOT_A_BOT), ("usual", USUAL)],
-        [("usual", FORBIDDEN), ("visitor-2", FAST)],
-        [("usual", FORBIDDEN), ("visitor-2", FORBIDDEN), ("usual", USUAL)],
-        [("usual", UNAVAILABLE), ("visitor-3", FAST)],
-        *[[("usual", UNAVAILABLE), ("visitor-3", UNAVAILABLE)]] * 2,
-        [("usual", UNAVAILABLE), ("visitor-3", FORBIDDEN)],
-        [("usual", UNAVAILABLE), ("visitor-3", NOT_A_BOT)],
-        [("usual", FORBIDDEN), ("visitor-4", FORBIDDEN), ("usual", UNAVAILABLE)],
+        [("1", NOT_A_BOT), ("usual", USUAL)],
+        [("usual", FORBIDDEN), ("2", FAST)],
+        [("usual", FORBIDDEN), ("2", FORBIDDEN), ("usual", USUAL)],
+        [("usual", UNAVAILABLE), ("3", FAST)],
+        *[[("usual", UNAVAILABLE), ("3", UNAVAILABLE)]] * 2,
+        [("usual", UNAVAILABLE), ("3", FORBIDDEN)],
+        [("usual", UNAVAILABLE), ("3", NOT_A_BOT)],
+        [("usual", FORBIDDEN), ("4", FORBIDDEN), ("usual", UNAVAILABLE)],
         [("usual", UNAVAILABLE)],
     ]
     requests = [request for song in songs for request in song]
     answers = iter([answer for _, answer in requests])
-    visitors = [f"visitor-{n}" for n in range(1, 5)]
-    asked = new_child(monkeypatch, lambda _: next(answers), *visitors)
+    asked = new_child(monkeypatch, lambda _: next(answers), *"1234")
     monkeypatch.setattr(address, "breaker", 1)
     given = [address.resolve(VIDEO)["stream"] for _ in range(4)]
     assert given == [USUAL["url"], FAST["url"], USUAL["url"], FAST["url"]]
@@ -53,32 +52,34 @@ def test_a_song_asks_a_refused_fast_stream_once_after_the_usual_one_fails(
     assert len(list(attested.place.with_name(attested.REFUSED).iterdir())) == 1
 
 
-def test_a_new_visitor_waits_for_the_next_song(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_own_visitor_goes_before_a_new_one(monkeypatch: pytest.MonkeyPatch) -> None:
     def answer(n: int, asked: str) -> object:
-        plant(f"attested-{n}", attested.clock())
-        return FAST if "attested" in asked else FORBIDDEN if "3" in asked else NOT_A_BOT
+        plant(f"new{n}", attested.clock())
+        return FAST if "new" in asked else FORBIDDEN if asked == "own3" else NOT_A_BOT
 
-    firsts = ["visitor-1", "usual"], ["usual", "visitor-2"], ["usual", "visitor-3"]
-    for n, first in enumerate(firsts, 1):
-        asked = new_child(monkeypatch, lambda way, n=n: answer(n, way), f"visitor-{n}")
+    songs = "own1 usual usual usual", "usual own2 usual usual", "usual own3 usual usual"
+    for n, song in enumerate(songs, 1):
+        asked = new_child(monkeypatch, lambda way, n=n: answer(n, way), f"own{n}")
         with pytest.raises(RuntimeError, match="not a bot"):
             address.resolve(VIDEO)
         assert address.resolve(VIDEO)["stream"] == FAST["url"]
-        assert asked == [*first, "usual", "usual", f"attested-{n}"]
-        attested.refuse(f"attested-{n}", True)
+        assert attested.refuse(asked[-1], True) and asked == [*song.split(), f"new{n}"]
+    for n, none in enumerate(([], [""]), 4):
+        asked = new_child(monkeypatch, lambda way, n=n: answer(n, way), *none)
+        assert address.resolve(VIDEO)["stream"] == FAST["url"]
+        assert attested.refuse(asked[-1], True) and asked == ["usual", f"new{n}"]
 
 
 def test_while_youtube_refuses_each_visitor_edge_waits_between_two_runs(
     monkeypatch: pytest.MonkeyPatch, attested_apart: Begun
 ) -> None:
-    start, now, runs = 2e9, [2e9], list[float]()
-    monkeypatch.setattr(attested, "clock", lambda: now[0])
-    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
-
     def answer(asked: str) -> object:
         now[0] += 1
         return USUAL if asked == "usual" else NOT_A_BOT
 
+    start, now, runs = 2e9, [2e9], list[float]()
+    monkeypatch.setattr(attested, "clock", lambda: now[0])
+    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
     asked = new_child(monkeypatch, answer, "visitor-1")
     two = attested.HOLD + 8
     three, four = (two + 6 + waits * attested.RETRY for waits in (1, 3))
@@ -99,8 +100,6 @@ def test_while_youtube_refuses_each_visitor_edge_waits_between_two_runs(
 def test_no_refusal_undoes_another_or_a_new_visitor_and_an_unsaved_one_undoes_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    dated, find, listed, swap = os.utime, os.stat, os.listdir, os.replace
-
     def once_edge_attested(*refusal: Any) -> None:
         attested.attest(PROGRAM)
         dated(*refusal)
@@ -113,6 +112,7 @@ def test_no_refusal_undoes_another_or_a_new_visitor_and_an_unsaved_one_undoes_no
     def music_held(path: Path | str, **how: Any) -> os.stat_result:
         return (disk_failed if "music" in str(path) else find)(path, **how)
 
+    dated, find, listed, swap = os.utime, os.stat, os.listdir, os.replace
     monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
     plant("attested-0", attested.clock() - attested.RETRY)
     assert attested.refuse("visitor-1", False)
@@ -153,7 +153,7 @@ def test_a_refusal_leaves_others_their_visitor(monkeypatch: pytest.MonkeyPatch) 
     for now in (-3600, 3599, 3600):
         monkeypatch.setattr(attested, "clock", lambda at=now: at)
         address.resolve(VIDEO)
-    assert asked == ["good", "usual", "good", "good"]
+    assert (asked, len(client.kept_ydls)) == (["good", "usual", "good", "good"], 1)
 
 
 def test_with_no_edge_a_refusal_that_cannot_be_saved_stays_in_its_child(
@@ -166,4 +166,4 @@ def test_with_no_edge_a_refusal_that_cannot_be_saved_stays_in_its_child(
         asked = new_child(monkeypatch, {"usual": USUAL, "1": NOT_A_BOT}.get, "1", "2")
         for _ in range(2):
             address.resolve(VIDEO)
-        assert (asked, slept) == (["1", "usual", "usual"], [])
+        assert (asked, slept, client.kept_music) == (["1", *["usual"] * 2], [], None)
