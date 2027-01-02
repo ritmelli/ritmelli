@@ -15,6 +15,9 @@ The room takes no album track that the lookups so far give a video that stays ou
 another video with its title once that video is on the deck, started or was taken out by
 a person. One that came before the title or the channel of the link on the deck leaves
 once that comes, unless moved.
+A similar track that its source refuses while the app prepares it leaves the queue for
+this session when another similar one is behind it, up to a limit during one track. One
+a person moved, or that previous put back, stays.
 See `automatico.py:76-83` of `v0.7.0`, `automatico.py:114-129` of `v0.7.0`,
 `automatico.py:210-238` of `v0.7.0`, `server.py:588-589` of `v0.7.0` and
 `server.py:2240-2242` of `v0.7.0`.

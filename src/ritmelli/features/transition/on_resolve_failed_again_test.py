@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+import pytest
+
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
@@ -9,14 +11,25 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Resolve, ResolveFailed
 
-SIMILAR = Entry("q20", "youtube:similar0002", "Two", similar=True)
+SIMILAR = Entry("q20", "youtube:similarSSL2", "Two", similar=True)
 CHOSEN = replace(SIMILAR, similar=False)
 AFTER = Entry("q21", "youtube:similar0003", "Three", similar=True)
 LOOKUP = Resolve(SIMILAR.ref, lane="transition.next")
-REFUSED = ResolveFailed(LOOKUP, "Video unavailable. This video is not available")
+REFUSED = ResolveFailed(LOOKUP, "similarSSL2: Video unavailable")
 OFFLINE = ResolveFailed(LOOKUP, "<urlopen error [Errno 11001] getaddrinfo failed>")
 CUT = ResolveFailed(LOOKUP, "('Connection aborted.', RemoteDisconnected())")
-AGAIN = Wait(20.0, lane="transition.again:mock:one q20 youtube:similar0002")
+AGAIN = Wait(20.0, lane="transition.again:mock:one q20 youtube:similarSSL2")
+UNMOVED = replace(AGAIN, lane=f"{AGAIN.lane} unmoved")
+NO_ANSWER = (
+    "no longer requested",
+    "the youtube source quit without an answer",
+    "[Errno 12] Cannot allocate memory",
+    "[WinError 5] Access is denied",
+    "EOF occurred in violation of protocol (_ssl.c:2406) (caused by SSLError('EOF",
+    "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed",
+    "SSLV3_ALERT_HANDSHAKE_FAILURE: The server may not support the current cipher list",
+    "Error reading response: 0 bytes read (caused by <IncompleteRead: 0 bytes read>)",
+)
 ON_AIR = State().put(PlaybackState(ONE, "playing"))
 
 
@@ -47,3 +60,27 @@ def test_a_failed_lookup_keeps_the_transition_that_came_and_the_one_armed() -> N
     state = _finding(CHOSEN).put(finding)
     due = replace(finding, stage="due", qid=None)
     assert resolve_failed(state, REFUSED) == Outcome(state.put(due))
+
+
+def test_the_last_similar_song_stays_and_is_tried_again() -> None:
+    for behind in ((), (replace(CHOSEN, qid="q1"),)):
+        state = ON_AIR.put(QueueState(items=(SIMILAR, *behind)))
+        finding = state.put(TransitionState(stage="finding", qid="q20"))
+        due = state.put(TransitionState(stage="due"))
+        assert resolve_failed(finding, REFUSED) == Outcome(due, effects=(UNMOVED,))
+
+
+def test_a_similar_song_stays_when_the_source_gave_no_answer(
+    pytestconfig: pytest.Config,
+) -> None:
+    state = _finding(SIMILAR)
+    due = state.put(TransitionState(stage="due"))
+    assert resolve_failed(state, CUT) == Outcome(due, effects=(AGAIN,))
+    for reason in NO_ANSWER:
+        failed = replace(REFUSED, reason=reason)
+        assert resolve_failed(state, failed) == Outcome(due, effects=(UNMOVED,))
+    sources = pytestconfig.rootpath / "src" / "ritmelli" / "sources"
+    stopped, quits = (sources / name for name in ("run.py", "children.py"))
+    assert "no longer requested" in stopped.read_text("utf-8")
+    quit_line = 'raise SourceQuit(f"the {name} source quit without an answer")'
+    assert quit_line in quits.read_text("utf-8")
