@@ -16,16 +16,14 @@ from ritmelli.kernel import Outcome
 from ritmelli.ports.clock.effects import Wait
 
 STREAM = "https://a.example/two"
-LINK = "youtube:https://soundcloud.com/artist/two"
-LINK_AGAIN = replace(AGAIN, lane=f"transition.again:mock:one q20 {LINK}")
+OTHER_ID_AGAIN = replace(AGAIN, lane=f"transition.again:mock:one q20 {AFTER.ref}")
 
 
 @pytest.mark.parametrize(
     ("stream", "reason", "first", "effects"),
     [
         (STREAM, "short_start", CHOSEN, (AGAIN,)),
-        (STREAM, "short_start", replace(CHOSEN, ref=LINK), (LINK_AGAIN,)),
-        (STREAM, "short_start", replace(CHOSEN, ref=AFTER.ref), ()),
+        (STREAM, "short_start", replace(CHOSEN, ref=AFTER.ref), (OTHER_ID_AGAIN,)),
         (STREAM, "short_start", replace(CHOSEN, qid=AFTER.qid), ()),
         (STREAM, "no_end", CHOSEN, ()),
         ("two.webm", "short_start", CHOSEN, ()),
