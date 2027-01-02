@@ -1,3 +1,1 @@
-head card.py
-main card.py
-head readers.py FFMPEG 30 deck analysis
+head readers.py FFMPEG 30 measure deck+loudness deck+analysis deck+loudness+analysis
