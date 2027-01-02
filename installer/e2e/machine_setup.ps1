@@ -81,6 +81,7 @@ try {
   $code = Install-AsSystem $setup $system
   if ($code -ne 0) { Get-Content -LiteralPath $system -Tail 30; throw "as SYSTEM, the setup exited with $code" }
   $before, $after = (Get-Exits $user), (Get-Exits $system)
+  if (-not $before.Count) { throw "no [Run] line read from $user" }
   if ((@($after.Keys) -join '|') -ne (@($before.Keys) -join '|')) {
     throw "as SYSTEM, [Run] ran '$(@($after.Keys) -join "', '")', not '$(@($before.Keys) -join "', '")'"
   }
