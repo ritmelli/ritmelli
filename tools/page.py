@@ -9,7 +9,15 @@ or a Ctrl+C leaves nothing. A Ctrl+C right after it leaves the whole page, and t
 run refuses it. A run that is killed, or whose cleanup the system refuses, can leave a
 ritmelli-page-... folder beside it, and the next one works. No bytecode is saved: a full
 disk would cut it. The version is the tag of that commit. The link goes from the page to
-the app, so it ends in /."""
+the app, so it ends in /.
+
+A place that lets the page load only from itself serves the covers too. Then the page
+takes the start of the address of each cover that the place serves, and what goes there
+instead, in one option for each start:
+
+    --pictures https://i.ytimg.com/=pictures/video/
+
+It draws every other cover, and asks no address for it."""
 
 import argparse
 import re
@@ -29,7 +37,9 @@ def written(folder: Path, files: dict[str, bytes]) -> None:
         file.write_bytes(content)
 
 
-def built(source: Path, version: str, link: str) -> dict[str, bytes]:
+def built(
+    source: Path, version: str, link: str, pictures: list[str]
+) -> dict[str, bytes]:
     from commit_files import committed
 
     written(source, committed(ROOT))
@@ -39,7 +49,8 @@ def built(source: Path, version: str, link: str) -> dict[str, bytes]:
     from ritmelli.kernel.contract import contract
     from ritmelli.transports.hosted import files
 
-    return files(contract(discover(ritmelli.features)), source / "ui", version, link)
+    told = contract(discover(ritmelli.features))
+    return files(told, source / "ui", version, link, pictures)
 
 
 def main(argv: list[str], /) -> None:
@@ -49,6 +60,7 @@ def main(argv: list[str], /) -> None:
     parser.add_argument("folder")
     parser.add_argument("--version", required=True)
     parser.add_argument("--link", required=True)
+    parser.add_argument("--pictures", action="append", default=[])
     given = parser.parse_args(argv)
     folder = Path(given.folder).resolve()
     if folder.exists():
@@ -59,10 +71,14 @@ def main(argv: list[str], /) -> None:
         parser.error(f"version {given.version!r} is not three numbers")
     if not given.link.endswith("/"):
         parser.error(f"link {given.link!r} does not end in /")
+    for pair in given.pictures:
+        if not re.fullmatch(r"https://[^\s=]+/=\S*/", pair):
+            form = "https://FROM/=TO/, with no space and no = in FROM"
+            parser.error(f"pictures {pair!r} is not {form}")
     beside = folder.with_name(f"ritmelli-page-{uuid4().hex}")
     try:
         try:
-            page = built(beside / "source", given.version, given.link)
+            page = built(beside / "source", given.version, given.link, given.pictures)
             written(beside / "page", page)
             moved(beside / "page", folder)
         finally:
