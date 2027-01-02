@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/autoplay/on_album_track_found_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T14:37:17+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/features/autoplay/on_album_track_found_same_song_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-30T14:44:00+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "95230ccd9d6fa00004500491207fa4be99dd76bcaa7665e42568f8d0810364df"
+  "fingerprint": "87559ef5946d5cf8e6028d769d3f91f79f71c80afb20f82e939247fd7fcc41fe"
 }
