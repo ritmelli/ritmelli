@@ -3,7 +3,7 @@ server. After a drop the server sends again, with the same id, what got no reply
 
 import asyncio
 import re
-from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextlib import suppress
 from typing import Any
 
@@ -17,6 +17,7 @@ REQUESTS_AT_ONCE = Constant(4, "requests", why="Each one waits for a search.")
 OTHERS_AT_ONCE = Constant(8, "commands", why="The app answers most of them at once.")
 KEPT_S = Constant(LOST_S + 60, "s", why="A drop shows late, then lasts up to LOST_S.")
 MOST_KEPT = Constant(20_000, "replies", why="Each takes memory. No call needs so many.")
+REPLIES_WAITING = Constant(100, "replies", why="A link that works takes each one soon.")
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 type Post = Callable[[str, Mapping[str, Any], str], Awaitable[Mapping[str, Any]]]
@@ -25,6 +26,11 @@ type Say = Callable[[Mapping[str, object]], Awaitable[None]]
 
 class Broken(ValueError):
     """The server broke the protocol: the link closes with 4400 and the session ends."""
+
+
+class Clogged(ConnectionError):
+    """The link takes no more replies. It has to drop, with the sends that wait in it.
+    The session goes on."""
 
 
 class Commands:
@@ -43,6 +49,7 @@ class Commands:
         self._running: dict[str, str] = {}
         self._kept: dict[str, Mapping[str, object]] = {}
         self._tasks = set[asyncio.Task[None]]()
+        self._waiting = 0
         self._closed = False
 
     def allow(self, names: Iterable[str]) -> None:
@@ -61,15 +68,17 @@ class Commands:
                 raise Broken
         if id_ in self._running:
             return
+        if self._waiting >= REPLIES_WAITING:
+            raise Clogged
         if id_ in self._kept:
-            self._start(self._send(self._kept[id_]))
-        elif len(self._kept) >= MOST_KEPT:
+            self._tell(self._kept[id_])
+        elif len(self._kept) + len(self._running) >= MOST_KEPT:
             raise Broken
         elif refusal := self._refusal(name):
             self._answer(id_, self._refused(refusal))
         else:
             self._running[id_] = name
-            self._start(self._ask(id_, name, message["args"]))
+            self._follow(asyncio.create_task(self._ask(id_, name, message["args"])))
 
     async def close(self) -> None:
         self._closed = True
@@ -102,14 +111,23 @@ class Commands:
     def _answer(self, id_: str, shown: Mapping[str, object]) -> None:
         self._kept[id_] = {"type": "reply", "id": id_, **shown}
         asyncio.get_running_loop().call_later(KEPT_S, self._kept.pop, id_)
-        self._start(self._send(self._kept[id_]))
+        self._tell(self._kept[id_])
+
+    def _tell(self, reply: Mapping[str, object]) -> None:
+        """The send starts here, not a turn later: when many commands come together, as
+        they may after a drop, only the replies that the link holds count as waiting."""
+        loop = asyncio.get_running_loop()
+        self._follow(asyncio.Task(self._send(reply), loop=loop, eager_start=True))
 
     async def _send(self, reply: Mapping[str, object]) -> None:
-        with suppress(OSError):
-            await self._say(reply)
+        self._waiting += 1
+        try:
+            with suppress(OSError):
+                await self._say(reply)
+        finally:
+            self._waiting -= 1
 
-    def _start(self, work: Coroutine[Any, Any, None]) -> None:
-        task = asyncio.create_task(work)
+    def _follow(self, task: asyncio.Task[None]) -> None:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
