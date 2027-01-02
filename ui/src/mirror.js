@@ -17,7 +17,8 @@ import { answers, open } from "./transport.js";
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
  * - mirror.outage: why the page is not live, null while it is. "link" says that online is false. Only the page link
  *   brings the others: "host_away", the computer that plays the music does not answer; "no_session"; and "not_known",
- *   the link no longer knows who opened the page. The last two also empty the state.
+ *   the link no longer knows who opened the page. The last two also empty the state. On a page with no state, the
+ *   first two last until one comes: the card gives the focus back as it closes, and the page under it shows by then.
  * - mirror.subscribe(fn): fn runs after each change of any of these. It does not run as the view changes the next two,
  *   so read them at the moment of the act, as send does.
  * - mirror.current: false on a page back in view until its first new state, as the one it shows is of before. It stays
@@ -219,9 +220,16 @@ const page = {
   refused,
   /** @param {"on" | "host_away" | "no_session"} is */
   status(is) {
-    outage = is === "on" ? null : is;
+    if (is !== "on") outage = is;
+    else if (rev >= 0) outage = null;
     if (is === "no_session") ends();
     reached();
+  },
+  /** A session ended on a connection of before. What began before the state of now, or with none yet, is of it. */
+  over() {
+    if (mirror.away || !current) returns += 1;
+    ended = returns;
+    tell();
   },
   /** @param {{role: Role, commands: readonly (keyof Commands)[], run?: string}} given */
   caps(given) {
@@ -237,6 +245,7 @@ const page = {
     state = Object.freeze(Object.fromEntries(seen));
     if (!current) returns += 1;
     current = true;
+    outage = null;
     tell();
     if (mirror.away) letGo();
   },

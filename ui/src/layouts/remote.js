@@ -28,7 +28,8 @@ await document.fonts.load("1rem Inter").catch(() => {});
  * under a press. The queue and the request add their sheets only as they mount, so it adds them before. A sheet that
  * failed is not waited for: only one still on its way has no `sheet`. WebKit gives a tap on a box that takes no click to
  * a key near it, also one under the box, so the notice takes the click and does nothing with it. A notice can name a
- * song, so it leaves with the state.
+ * song, so it leaves with the state. So do the two panes, by remote.css, until the next state. They leave last, once each
+ * piece drew and the card opened: nothing unseen takes the focus that a piece moves, or that the card gives back.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -42,6 +43,8 @@ export function mount(root, tools) {
   pressUnderFinger(root, PRESSABLE);
   noticeBox.addEventListener("click", () => {});
   tools.mirror.subscribe(() => {
-    if (tools.mirror.rev < 0) noticeBox.hidden = true;
+    if (tools.mirror.rev >= 0) return;
+    noticeBox.hidden = true;
+    delete document.body.dataset.ready;
   });
 }

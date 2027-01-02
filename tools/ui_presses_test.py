@@ -137,53 +137,71 @@ def test_what_began_before_a_session_ended_sends_nothing_and_waits_for_nothing(
         PRESSES
         + """
 const went = [];
-let wire;
+let [wire, replies] = [];
 globalThis.WebSocket = class {
   static OPEN = 1;
   readyState = 1;
   constructor() { wire = this; }
-  addEventListener(name, fn) { if (name === "message") this.hears = fn; }
+  addEventListener(name, fn) { if (name === "message") this.tell = (given) => fn({ data: stringify(given) }); }
   close() {}
   send(text) {
     const { id, name } = JSON.parse(text);
-    const first = went.push(name) === 1;
-    if (!first) tell({ type: "reply", id, ok: true });
+    const reply = () => this.tell({ type: "reply", id, ok: true });
+    if (went.push(name) === 1) replies = reply;
+    else reply();
   }
 };
-const tell = (given) => wire.hears({ data: stringify(given) });
-const ends = () => tell({ type: "status", is: "no_session" });
+const ends = (on = wire) => on.tell({ type: "status", is: "no_session" });
 const begins = () => {
-  tell({ type: "status", is: "on" });
-  tell({ type: "state", rev: 5, state: {} });
+  wire.tell({ type: "status", is: "on" });
+  wire.tell({ type: "state", rev: 5, state: {} });
+  down(two);
 };
 const back = async () => { show(false); show(true); await pass(1); };
 const ways = {
   async "another session"() { ends(); begins(); },
   async "one hidden in between"() { ends(); await back(); begins(); },
-  async "one that ended out of view"() { show(false); ends(); show(true); await pass(1); begins(); },
+  async "one that ended out of view"(before) {
+    await back();
+    begins();
+    show(false);
+    ends(before);
+    await back();
+    begins();
+  },
+  async "one that ended on the way back"() { show(false); show(true); ends(); await pass(1); begins(); },
+  async "one whose end comes late"(before) { await back(); begins(); ends(before); },
   async "a return into view"() { await back(); begins(); },
+  async "a refused pass"(before) { status = 401; await back(); ends(before); down(two); },
 };
 await pass(1);
 begins();
 for (const [name, happens] of Object.entries(ways)) {
+  const first = [];
   down(one);
-  let first = "waits";
-  sends().then((key) => { first = key; });
-  await happens();
+  sends().then((key) => first.push(key));
+  await happens(wire);
+  await settled();
+  first.push("the reply comes");
+  replies();
   await settled();
   up(one);
   const held = await sends();
   does("keydown", { ...again, code: "KeyA" });
   const unseen = await sends();
-  tap(two);
-  say(name, first, held, unseen, await sends(), went.splice(0));
+  up(two);
+  say(name, first, held, unseen, await sends(), went.splice(0), mirror.outage);
 }
 """
     )
-    over, before, new = "session_over", "send.no_reply", ["done", ["skip", "skip"]]
+    over, before, comes = "session_over", "send.no_reply", "the reply comes"
+    ended, new = [[over, comes], over], ["done", ["skip", "skip"], None]
     assert told == [
-        ["another session", *[over] * 3, *new],
-        ["one hidden in between", *[over] * 3, *new],
-        ["one that ended out of view", over, *[before] * 2, *new],
-        ["a return into view", "waits", *[before] * 2, *new],
+        ["another session", *ended, over, *new],
+        ["one hidden in between", *ended, over, *new],
+        ["one that ended out of view", *ended, before, *new],
+        ["one that ended on the way back", *ended, before, *new],
+        ["one whose end comes late", *ended, over, *new],
+        ["a return into view", [comes, "done"], *[before] * 2, *new],
+        ["a refused pass", *ended, over, before, ["skip"], "not_known"],
     ]

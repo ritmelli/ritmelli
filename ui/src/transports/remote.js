@@ -1,4 +1,4 @@
-import { noReply, SESSION_OVER } from "../no_reply.js";
+import { noReply } from "../no_reply.js";
 import { frozen } from "./local.js";
 
 /** @import { Commands, State } from "../contract.js" */
@@ -29,8 +29,7 @@ let sent = 0;
 
 /**
  * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY, at once with no
- * connection or when it closes, and else after REPLY_MS. One that still waits as its session ends is refused at once
- * with SESSION_OVER, also on a page out of view: its reply would show in the next session, and hold a key until then.
+ * connection or when it closes, and else after REPLY_MS.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -49,10 +48,11 @@ export async function answers() {
  * Opens the connection that writes the mirror, and returns what closes it. The page takes the remote role at once, with
  * the commands of the connection before, so it draws with no link and keeps its controls while it connects again. The
  * connection is lost when it closes, when its first message takes GREETING_MS, and after SILENCE_MS with no other.
- * Once closed it writes nothing more, and gives up a pass still on its way: a browser opens at most six connections to
+ * Once closed it writes no state, and gives up a pass still on its way: a browser opens at most six connections to
  * one address, so six passes asked on a network that died would hold the next one back. Its socket stays for LINGER_MS,
  * and then until each command has its reply: a page just out of view still sends the last volume of a drag, and hears
- * of the song it asked for.
+ * of the song it asked for. It also tells the page that the session ended: one back in view may find the next session
+ * on, and hear of no end.
  * @param {Page} page
  */
 export function open(page) {
@@ -118,7 +118,7 @@ export function open(page) {
   function take(event) {
     const given = frozen(event);
     if (given.type === "reply") answer(given.id, given);
-    if (given.is === "no_session") for (const id of waiting.keys()) answer(id, noReply(SESSION_OVER));
+    if (closed && given.is === "no_session") page.over();
     if (closed) return;
     listen(SILENCE_MS);
     if (given.type === "caps") {

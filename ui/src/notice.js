@@ -57,8 +57,8 @@ function show(text, refused, action) {
 }
 
 /**
- * Shows a refusal, but not that of a press that began in a session that is over: the person sent nothing to the session
- * of now.
+ * Shows a refusal, but not that of a command that began in a session that is over: the person sent nothing to the
+ * session of now.
  * @param {Message} error
  */
 export function notice(error) {
