@@ -13,12 +13,12 @@ import { guardTaps } from "../taps.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
 import { HAS_MENU } from "./menu.js";
+import { canResume } from "./resume.js";
 
 /** @import { Commands, LibraryDownload, LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { IconName } from "../icons.js" */
 
-const RESUME_PAST_SECONDS = 5;
 const HOLD_MS = 450;
 const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
@@ -470,7 +470,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     opener = more;
     menuId = id;
     more.popoverTargetElement = menu;
-    toResume.hidden = current.last_position <= RESUME_PAST_SECONDS;
+    toResume.hidden = !canResume(current);
     toQuick.hidden = short(current);
     toYoutube.hidden = !VIDEO_ID.test(current.youtube_id ?? "");
     opened(current, more);

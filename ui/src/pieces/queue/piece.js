@@ -25,7 +25,7 @@ const DOUBLE_TAP_MS = 500;
 const SKELETON = `<div class="scroll"><header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
 <ol><li class="section" role="none"><h3></h3><button type="button" class="shuffle">${icon("shuffle")}</button><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
 <p class="off"></p><p class="empty"></p><div class="first"><p></p><button type="button">${icon("search")}<span></span></button></div></div>
-<dialog class="glass-floating compact" aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button class="cancel glass-key" value="no"></button><button class="glass-key" value="yes"></button></form></dialog>`;
+<dialog class="glass-floating compact" aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button class="glass-key" value="no"></button><button class="glass-key" value="yes"></button></form></dialog>`;
 const WORDS = [
   [".clear", "queue.clear"],
   [".off", "queue.similar_off"],
@@ -247,17 +247,24 @@ export function mount(root, { send, mirror, t }) {
     const held = focused && list.contains(focused) && focused.closest("li[data-qid]");
     const control = held ? `.${focused.classList[0]}:not([hidden])` : "";
     const at = held ? entries().indexOf(held) : -1;
+    const box = scrollBox(list);
+    const { scrollTop } = box;
     for (const each of entries()) each.remove();
     upHead.after(...rows.slice(0, chosen).map(({ li }) => li));
     similarHead.after(...rows.slice(chosen).map(({ li }) => li));
     showSimilarHead();
+    // With the focus in the list, the browser scrolls it as its rows leave.
+    box.scrollTop = scrollTop;
     if (!held) return;
     const now = entries();
-    const back = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`) ?? now[Math.min(at, now.length - 1)];
-    back?.querySelector("button")?.focus();
+    const same = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`);
+    const back = same ?? now[Math.min(at, now.length - 1)];
+    // The list follows a row that moved. The one in the place of a row that left stays under the pointer.
+    const how = { preventScroll: !same };
+    back?.querySelector("button")?.focus(how);
     const again = back?.querySelector(control) ?? back?.querySelector("button")
       ?? (autoplayLabel.hidden ? Object.assign(heading, { tabIndex: -1 }) : autoplay);
-    if (again instanceof HTMLElement) again.focus();
+    if (again instanceof HTMLElement) again.focus(how);
   };
   const redraw = () => {
     last = "";

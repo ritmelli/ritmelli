@@ -2,6 +2,7 @@ import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
 import { openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
+import { control } from "../taps.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @typedef {{key: string, id: number, invite: string}} Ask */
@@ -15,14 +16,12 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  */
 const apart = (name) => `\u2068${name}\u2069`;
 
-/** @param {EventTarget | null} target */
-const control = (target) => (target instanceof Element ? target.closest("button, label") : null);
-
 /**
  * The offer of a session: a dialog that opens by itself with the link of one, and asks whether to join. Only Join
  * accepts, and every other way out declines. The focus starts on the title and goes back to it with each press, so a
  * key typed as the window comes forward, or after a press that did not count, answers nothing. A click of a pointer
- * counts only when its press began on the same control while the dialog asked the same thing.
+ * counts only when its press began on the same control while the dialog asked the same thing. It is away while the app
+ * shuts down, as the card that says so would lie under it.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -71,7 +70,7 @@ export function mount(root, { send, mirror, t }) {
   function draw() {
     if (!mirror.online) old = mirror.state;
     const { offer, current, voice_ready: ready } = mirror.state.session ?? {};
-    if (!offer || offer.lookup_id === answered || mirror.state === old) {
+    if (!offer || offer.lookup_id === answered || mirror.state === old || mirror.state.window?.closing) {
       ask = null;
       dialog.close();
       return;

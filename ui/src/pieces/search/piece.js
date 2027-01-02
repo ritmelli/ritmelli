@@ -196,9 +196,13 @@ export function mount(root, { send, mirror, t }) {
     return reply.ok ? /** @type {{hits: Hit[]}} */ (reply.data).hits : reply.error;
   }
 
-  /** @param {string} text */
+  /**
+   * Whether to search for a text: not when its rows show or are on their way. While YouTube is down, the desk hides them.
+   * @param {string} text
+   */
   function fresh(text) {
-    return !looked || Boolean(looked.link) || looked.text !== text || Boolean(looked.failed);
+    if (!looked || looked.link || looked.text !== text || looked.failed) return true;
+    return lit && youtubeDown && !looked.busy;
   }
 
   /**
@@ -258,10 +262,12 @@ export function mount(root, { send, mirror, t }) {
     }
   }
 
+  /** Takes the results away. The pane of the phone is scrolled where they were, so it goes back to the field at its top. */
   function hide() {
     clearTimeout(timer);
     looked = null;
     draw();
+    root.scrollIntoView({ block: "end" });
     popBack("search");
   }
 

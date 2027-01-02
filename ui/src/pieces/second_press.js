@@ -7,14 +7,18 @@ const NEAR_FINGER_PX = 20;
 
 /** @type {PointerEvent | null} */
 let last = null;
-/** Whether a dialog opened or closed in the run of quick presses on one spot that the last press goes on. */
+/** Whether what lay under the run of quick presses on one spot that the last press goes on left it. */
 let stray = false;
 /** Whether the last press does nothing. */
 let lost = false;
-/** How many times a dialog opened or closed: by now, by the last press, and by when the last key went down. */
+/** How many times a dialog, the search of the desk or a pane of the phone opened or closed: by now and by the last press. */
 let turns = 0;
 let atPress = 0;
-let atKey = 0;
+/**
+ * The same count by when each key went down.
+ * @type {Map<string, number>}
+ */
+const atKey = new Map();
 /** @type {PointerEvent | null} */
 let mouse = null;
 let stopped = false;
@@ -108,17 +112,25 @@ addEventListener("beforetoggle", ({ target, newState }) => {
 }, true);
 
 new MutationObserver((changes) => {
-  if (changes.some(({ target }) => target instanceof HTMLDialogElement)) turns += 1;
-}).observe(document, { subtree: true, attributeFilter: ["open"] });
+  if (changes.some(({ target, attributeName }) => attributeName === "data-open" || target instanceof HTMLDialogElement)) turns += 1;
+}).observe(document, { subtree: true, attributeFilter: ["open", "data-open"] });
+// The keys of the button row stay in place as the pane changes, so a second press on one acts.
+document.addEventListener("ritmelli:pane", () => {
+  turns += 1;
+  if (last?.target instanceof Element && seen(last.target)) atPress += 1;
+});
 /**
- * A press is lost when it goes on a run of quick presses on one spot, of any pointer, in which a dialog opened or
- * closed: the person aimed it at what the spot showed before. The browser counts no presses of a finger in time, so the
- * run goes by the time and the distance here.
+ * A press is lost when it goes on a run of quick presses on one spot, of any pointer, in which a dialog or the search
+ * of the desk opened or closed, or a pane of the phone took away what was pressed: the person aimed it at what the spot
+ * showed before. The browser counts no presses of a finger in time, so the run goes by the time and the distance here.
+ * Only the main button makes a run: the Back button of a mouse can be what closed the dialog.
  */
 addEventListener("pointerdown", (event) => {
-  stray = goesOn(event) && (stray || atPress !== turns);
-  lost = stray || onNotice(event);
-  [last, atPress] = [event, turns];
+  if (!event.button) {
+    stray = goesOn(event) && (stray || atPress !== turns);
+    [last, atPress] = [event, turns];
+  }
+  lost = (!event.button && stray) || onNotice(event);
   kept = lost && event.target instanceof HTMLInputElement ? { control: event.target, value: event.target.value } : null;
   if (lost) return event.stopImmediatePropagation();
   // A press with no click, as on a disabled button or on a row drawn again before the release, leaves nothing.
@@ -146,8 +158,8 @@ for (const name of ["pointerup", "pointercancel"]) addEventListener(name, () => 
 }, true);
 addEventListener("mousedown", check, true);
 addEventListener("click", check, true);
-// The repeats of a held key act on what had the focus as it went down, not on what a dialog that opens or closes gives it.
+// The repeats of a held key act on what had the focus as it went down, not on what opened or closed since gives it.
 addEventListener("keydown", (event) => {
-  if (!event.repeat) atKey = turns;
-  else if (atKey !== turns) stop(event);
+  if (!event.repeat) atKey.set(event.code, turns);
+  else if ((atKey.get(event.code) ?? turns) !== turns) stop(event);
 }, true);
