@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/features/transition/ops/prepare.py"
+function = "prepare"
+change = "0 -> 1"
+why = "STREAM_RETRIES gives a track 2 new streams, so with 0 or 1 of them used the cutoff is the same. A track that has not been on the deck has used none."

@@ -6,6 +6,7 @@ import pytest
 
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.deck_test import value
+from ritmelli.audio.effects import NO_AUDIO
 from ritmelli.audio.feeder import Decoder, Feed, Feeder
 from ritmelli.audio.feeder_keep_test import Polls
 from ritmelli.audio.feeder_test import Tape, feeding, music, opener
@@ -71,7 +72,7 @@ def test_a_marked_end_waits_for_the_rewind_and_a_silent_pass_ends_the_track() ->
         deck.rewind()
         assert last.closed.wait(1)
     assert [value(deck), value(deck)] == [2.0, None]
-    assert deck.failed == "the decoder gave no audio"
+    assert deck.failed == NO_AUDIO
 
 
 def test_the_rewind_of_one_end_leaves_the_next_end_marked() -> None:
@@ -95,16 +96,20 @@ def test_the_rewind_of_one_end_leaves_the_next_end_marked() -> None:
     assert value(deck) == 3.0
 
 
-def test_a_pass_from_0_does_not_measure_the_track_again() -> None:
+@pytest.mark.parametrize("late", (False, True))
+def test_a_cut_stream_that_repeats_is_measured_whole_and_only_once(late: bool) -> None:
     deck = Measures(250)
     deck.switch(1, 0.0)
     last = Tape(music(), None)
     passes = [Tape(tone(1.0, 0.5), None) for _ in range(2)]
     feeder = Feeder(deck, opener(*passes, last), 250, 250, {})
     with feeding(feeder):
-        feeder.ask(Feed(1, "https://a", 0.0, True, True))
+        feeder.ask(Feed(1, "https://a", 0.0, True, not late, retry_before=2.0))
+        assert passes[0].closed.wait(1)
+        feeder.set_repeat(True)
+        deck.rewind()
         assert last.closed.wait(1)
-    assert [(n, whole) for n, _, _, whole in deck.measures] == [(100, True)]
+    assert [n for n, _, _, whole in deck.measures if whole] == [100]
 
 
 def test_a_repeat_pass_lets_go_of_the_list_and_reads_at_the_pace_of_the_deck(

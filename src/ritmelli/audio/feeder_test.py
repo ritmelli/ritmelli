@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.deck_test import value
+from ritmelli.audio.effects import NO_AUDIO
 from ritmelli.audio.feeder import Decoder, Feed, Feeder, OpenDecoder
 from ritmelli.audio.messages import BLOCK, CHANNELS
 from ritmelli.audio.tuning import AHEAD, STREAM_AHEAD
@@ -141,7 +142,7 @@ def test_a_decoder_with_no_audio_fails_its_generation_and_says_why() -> None:
         feeder.ask(Feed(2, "a.webm", 0.0, False, False))
         assert broken.closed.wait(1)
     assert deck.clear_end()
-    assert [first, deck.failed] == ["the decoder gave no audio", "exit code 1"]
+    assert [first, deck.failed] == [NO_AUDIO, "exit code 1"]
 
 
 def test_an_error_after_some_audio_ends_the_track_where_it_stopped() -> None:
