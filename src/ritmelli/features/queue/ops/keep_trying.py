@@ -19,28 +19,26 @@ from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.offline import offline
 
 
-def keep_trying(
-    state: State, reason: str, /, down: bool = False
-) -> Outcome[Result] | None:
+def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
     queue = state[QueueState]
-    waits = (down or offline(reason)) and (queue.waiting or queue.retrying)
+    waits = offline(reason) and (queue.waiting or queue.retrying)
     match state[PlaybackState]:
         case PlaybackState(Track() as track, anchor=Anchor(seconds=at)) if waits:
             waiting = queue.waiting or Waiting(track, at)
         case _:
             return None
     if as_record(state, track).ref != as_record(state, waiting.track).ref:
-        back = _put_back(state, waiting)
-        waiting = replace(waiting, entry=None)
-        done = _saved(back, waiting) or _wait(back, waiting, reason)
-        return replace(done, events=(DeckChanged(moved=True),))
+        return back_to_wait(state, waiting, reason)
     waiting = replace(waiting, seconds=at)
-    return (
-        _prepared(state, waiting)
-        or _saved(state, waiting)
-        or _first_similar(state, waiting)
-        or _wait(state, waiting, reason)
-    )
+    ready = _prepared(state, waiting) or _saved(state, waiting)
+    instead = ready or _first_similar(state, waiting)
+    return instead or _wait(state, waiting, reason)
+
+
+def back_to_wait(state: State, waiting: Waiting, reason: str, /) -> Outcome[Result]:
+    back, waiting = _put_back(state, waiting), replace(waiting, entry=None)
+    done = _saved(back, waiting) or _wait(back, waiting, reason)
+    return replace(done, events=(DeckChanged(moved=True),))
 
 
 def make_way(state: State, ref: str, /) -> State:
@@ -68,34 +66,34 @@ def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
 
 
 def _prepared(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
-    held = state[TransitionState].stage == "planning"
     paused = state[PlaybackState].status == "paused"
-    if paused or not (held and (tried := went_on(state))):
+    read = state[TransitionState].stage == "planning" and not paused
+    if not (read and (tried := _instead(state, waiting))):
         return None
     head = state[QueueState].items[0]
-    tried = _instead(tried, state, waiting, head)
     video = video_of(state, head.ref, head.video)
-    read = LoadDeck(PREPARED, 0.0, False, None, video, lane="deck.load")
+    plays = LoadDeck(PREPARED, 0.0, False, None, video, lane="deck.load")
     deck = replace(tried.state[PlaybackState], load_sent=True)
-    return replace(tried, state=tried.state.put(deck), effects=(read,))
+    return replace(tried, state=tried.state.put(deck), effects=(plays,))
 
 
-def _instead(
-    tried: Outcome[Result], state: State, waiting: Waiting, entry: Entry, /
-) -> Outcome[Result]:
-    queue, held = state[QueueState], replace(waiting, entry=entry)
-    order = tuple(qid for qid in queue.built_order if qid != entry.qid)
-    kept = replace(tried.state[QueueState], items=queue.items[1:], built_order=order)
-    left = tried.state.put(replace(kept, waiting=held)).put(state[AutoplayState])
-    return replace(tried, state=left)
+def _instead(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
+    tried, queue = went_on(state), state[QueueState]
+    if tried is None:
+        return None
+    head, *items = queue.items
+    order = tuple(qid for qid in queue.built_order if qid != head.qid)
+    kept = replace(tried.state[QueueState], items=tuple(items), built_order=order)
+    left = tried.state.put(replace(kept, waiting=replace(waiting, entry=head)))
+    return replace(tried, state=left.put(state[AutoplayState]))
 
 
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     deck, items = state[PlaybackState], state[QueueState].items
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
-    if stays or not (items and items[0].similar and (tried := went_on(state))):
+    if stays or not (items and items[0].similar):
         return None
-    return _instead(tried, state, waiting, items[0])
+    return _instead(state, waiting)
 
 
 def _put_back(state: State, waiting: Waiting, /) -> State:

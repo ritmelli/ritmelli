@@ -1,6 +1,5 @@
 from dataclasses import replace
 
-from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.track_of import track_of
 from ritmelli.features.queue.state import QueueState
@@ -18,9 +17,8 @@ def ends_internet_wait(state: State, /) -> State:
     queue = state[QueueState]
     if queue.waiting is None:
         return state
-    entry, track = queue.waiting.entry, state[PlaybackState].track
-    tried = track is None or track.ref != queue.waiting.track.ref
+    entry, cut = queue.waiting.entry, queue.waiting.track
     ended = no_retries(state) if entry else state.put(replace(queue, waiting=None))
-    if entry and tried:
+    if entry and (entry.similar or entry.ref != cut.ref):
         return follow(ended, track_of(state, entry), similar=entry.similar)
     return ended

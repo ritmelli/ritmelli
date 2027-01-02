@@ -19,9 +19,9 @@ from ritmelli.ports.clock.effects import Wait
 
 
 def stream_failed(
-    state: State, reason: str, waiting: Message | None, /, down: bool = False
+    state: State, reason: str, waiting: Message | None, /
 ) -> Outcome[Result]:
-    if tried := keep_trying(state, reason, down):
+    if tried := keep_trying(state, reason):
         gave_up = tried.rejected and state[PlaybackState].status == "loading"
         return _later(tried) if gave_up and state[AutoplayState].on else tried
     state = ends_internet_wait(state)

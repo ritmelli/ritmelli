@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/audio/core/mixer_next_deck_test.py", "rule": "uv run python tools/check_layout.py", "time": "2026-12-30T16:36:30+00:00", "tool": "python tools/check_layout.py"}
   ],
-  "fingerprint": "9264525428d7269f0d75495de668a2cffbe847f055a6ab37ca3cac17a6ab8f0e"
+  "fingerprint": "c579f2c9dbbb06593be948262c06f562a2a764f94cd5dbdad6b986dc97f23fce"
 }

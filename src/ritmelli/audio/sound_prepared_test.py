@@ -1,13 +1,9 @@
-from pytest import MonkeyPatch
+from typing import Any
 
-from ritmelli.audio.a_to_b_test import (
-    Gate,
-    Polls,
-    Told,
-    manual_playback,
-    next_track,
-    rigged,
-)
+from pytest import MonkeyPatch, mark
+
+from ritmelli.audio import a_to_b_test
+from ritmelli.audio.a_to_b_test import Gate, Polls, Told, next_track, rigged
 from ritmelli.audio.effects import Plan
 from ritmelli.audio.feeder import Feed
 from ritmelli.audio.feeder_test import Tape, music
@@ -15,19 +11,11 @@ from ritmelli.audio.growing import Growing
 from ritmelli.audio.messages import Ended, Load, Released, Started
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound import Sound
-from ritmelli.audio.sound_reason_test import named
-from ritmelli.audio.transition.planner import Planned
+from ritmelli.audio.sound_reason_test import named, wait_for_kept
+from ritmelli.audio.transition.planner import Planned, plan
 
 
 class Heard(Sound):
-    def held(self, polls: Polls, blocks: int) -> bool:
-        def ready() -> bool:
-            kept = self._feeders[1].kept()
-            return kept is not None and len(kept.blocks) == blocks
-
-        with polls:
-            return polls.wait_for(ready, 1)
-
     def hear(self, blocks: int) -> list[float]:
         heard: list[float] = []
         while len(heard) < blocks:
@@ -37,30 +25,33 @@ class Heard(Sound):
                 heard.append(level)
         return heard
 
+    def play_out(self, told: Told, ends: int) -> list[Ended]:
+        while len(told.of(Ended)) < ends:
+            self._mixer.render()
+        return told.of(Ended)
+
 
 def test_after_a_cut_the_next_track_plays_from_what_was_read_and_goes_on(
     text: str, monkeypatch: MonkeyPatch
 ) -> None:
-    told, advance = Told(), manual_playback(monkeypatch)
+    told, advance = Told(), a_to_b_test.manual_playback(monkeypatch)
     polls, part = Polls(monkeypatch, told), Gate(music(*[0.25] * 50), 0, OSError())
     b, c = Gate(music(*[0.5] * 100, *[0.125] * 50), 0), Tape(music(*[0.25] * 99), None)
     tapes = {"a.webm": Tape(music(0.25), None), "part": part, "b": b, "c": c}
     with rigged(text, told, named(tapes), advance=advance, engine=Heard) as (sound, _):
-        assert isinstance(sound, Heard)
+        assert isinstance(sound, Heard) and polls.rested(1)
         sound.prepare(next_track(2, "c"), (None, None), told)
         assert told.wait(Plan)
         sound.drop()
-        cut = Feed(3, Growing("part"), 60, False, False, retry_before=165)
-        sound.feed(0, cut)
+        sound.feed(0, Feed(3, Growing("part"), 60, False, False, retry_before=165))
         sound.send(Load(3, 0, 3, 60))
         advance(1)
-        assert not sound.play_prepared(1, 4)
         sound.prepare(next_track(4, "b"), (None, None), told)
         assert polls.quiet() and not sound.play_prepared(1, 4)
-        assert b.allow(100) and sound.held(polls, 100)
+        assert b.allow(100)
+        wait_for_kept(monkeypatch, lambda kept: len(kept.blocks) == 100)
         assert part.allow(51) and sound.hear(50) == [0.25] * 50
-        advance(1)
-        assert told.wait(Ended)[0].seconds == 60.5
+        assert sound.play_out(told, 1)[0].seconds == 60.5
         assert not sound.play_prepared(1, 5) and polls.quiet()
         assert sound.play_prepared(1, 4)
         sound.send(Load(5, 1, 4, 0.0))
@@ -73,8 +64,35 @@ def test_after_a_cut_the_next_track_plays_from_what_was_read_and_goes_on(
         assert [each.file_end for each in told.wait(Planned)] == [1.5]
         sound.drop()
         assert sound.hear(150) == [0.5] * 100 + [0.125] * 50
-        advance(1)
-        ends = [(each.token, each.seconds) for each in told.wait(Ended, 2)]
+        ends = [(each.token, each.seconds) for each in sound.play_out(told, 2)]
     starts = [(each.token, each.seconds) for each in told.of(Started)]
     assert starts[-2:] == [(3, 60.0), (5, 0.0)]
     assert ends == [(3, 60.5), (5, 1.5)]
+
+
+@mark.parametrize("dropped", (True, False))
+def test_a_plan_that_ends_once_its_track_is_on_air_leaves_it_playing(
+    text: str, monkeypatch: MonkeyPatch, dropped: bool
+) -> None:
+    told, advance = Told(), a_to_b_test.manual_playback(monkeypatch)
+    polls = Polls(monkeypatch, told)
+    a, b = (Tape(music(*[0.5] * count), None) for count in (50, 300))
+    tapes = {"a.webm": Tape(music(0.25), None), "https://a": a, "b": b}
+    with rigged(text, told, named(tapes), advance=advance, engine=Heard) as (sound, _):
+        assert isinstance(sound, Heard) and polls.rested(1)
+
+        def meanwhile(*given: Any) -> Planned | Plan:
+            assert sound.play_out(told, 1) and sound.play_prepared(1, 4)
+            sound.send(Load(5, 1, 4, 0.0))
+            if dropped:
+                sound.drop()
+            return plan(*given)
+
+        monkeypatch.setattr("ritmelli.audio.sound.plan", meanwhile)
+        sound.feed(0, Feed(3, "https://a", 60, False, False))
+        sound.send(Load(3, 0, 3, 60))
+        advance(1)
+        sound.prepare(next_track(4, "b"), (None, None), told)
+        assert polls.rested(2)
+        sound.drop()
+        assert sound.hear(300) == [0.5] * 300

@@ -136,16 +136,14 @@ def test_with_deck_1_on_air_each_executor_reaches_deck_1_and_its_feeder() -> Non
     assert sound.decks == [1, 1, 1, 1]
 
 
-def test_a_prepared_load_puts_the_next_deck_on_air_only_when_the_sound_holds_it() -> (
-    None
-):
+def test_a_prepared_load_plays_the_next_deck_only_when_the_sound_holds_it() -> None:
     sound, posted = attached()
-    early, quiet, loud, late = (
-        LoadDeck(PREPARED, 0.0, False, None, tag, lane="deck.load") for tag in "abcd"
+    quiet, loud, late = (
+        LoadDeck(PREPARED, 0.0, False, None, tag, lane="deck.load") for tag in "abc"
     )
     stream = LoadDeck("https://b", 0.0, False, None, "youtube:b")
     run.load_deck(LoadDeck("https://a", 0.0, False, None), posted.append)
-    run.load_deck(early, posted.append)
+    run.load_deck(late, posted.append)
     run.prepare_transition(PrepareTransition(stream), posted.append)
     del sound.calls[:]
     run.load_deck(quiet, posted.append)
@@ -169,6 +167,5 @@ def test_a_prepared_load_puts_the_next_deck_on_air_only_when_the_sound_holds_it(
         Feed(generation=4, stream="c.webm", seconds=30.0, measure=False, repeat=False),
         Jump(token=4, deck=0, generation=4, seconds=30.0),
     ]
-    reason = "no audio of the next track was read"
-    refused = [DeckFailed(each, reason) for each in (early, late)]
-    assert posted == [refused[0], DeckStarted(quiet, 480, 0.0), refused[1]]
+    refused = DeckFailed(late, "no audio of the next track was read")
+    assert posted == [refused, DeckStarted(quiet, 480, 0.0), refused]
