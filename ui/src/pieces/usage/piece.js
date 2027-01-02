@@ -21,8 +21,7 @@ function written(tag, text) {
 }
 
 /**
- * The question about usage data and errors. Its keys can open right over the switch that asked it, so the second click
- * of a double click is no answer.
+ * The question about usage data and errors.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -55,9 +54,6 @@ export function mount(root, { send, mirror, t }) {
     openModal(dialog, null);
   }
 
-  choices.addEventListener("click", (event) => {
-    if (event.detail > 1) event.preventDefault();
-  });
   dialog.addEventListener("close", async () => {
     const answer = dialog.returnValue;
     dialog.returnValue = "";
