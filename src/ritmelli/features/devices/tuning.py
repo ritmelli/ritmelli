@@ -5,6 +5,11 @@ LIST_TRIES = Constant(
     "tries",
     why="PortAudio sometimes does not see a device yet when the Windows list has it.",
 )
+SLOW_OPEN_S = Constant(
+    6.0,
+    "s",
+    why="An output can take over 2 s to open, and a try before it ends cuts it again.",
+)
 READER_LOST_S = Constant(
     10.0,
     "s",

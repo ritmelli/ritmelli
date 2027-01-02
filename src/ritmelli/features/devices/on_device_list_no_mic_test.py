@@ -7,7 +7,9 @@ from ritmelli.features.devices.on_filter_reader_lost_test import LOST
 from ritmelli.features.devices.on_waited import waited
 from ritmelli.features.devices.on_waited_test import ENDED
 from ritmelli.features.devices.ops.track_open import CHECKING, OPENING
+from ritmelli.features.devices.tuning import SLOW_OPEN_S
 from ritmelli.kernel import State
+from ritmelli.ports.clock.effects import Wait
 from ritmelli.ports.sound_device.effects import (
     NO_MICROPHONE,
     DeviceListChanged,
@@ -98,23 +100,25 @@ def test_the_last_output_that_leaves_is_asked_again_so_the_refusal_says_it() -> 
             busy = devices_failed(State().put(left), DevicesFailed(asked, "busy"))
             assert w.said(busy.state) == ("devices.unopened", {"detail": "busy"})
     assert _after(DESK, NOTHING) == [()]
+    only_the_mic = replace(DESK, chosen_mic="Mic", active_headphones=None, outputs=())
+    only_a_cable = replace(NOTHING, inputs=(CABLE,))
+    assert _after(only_the_mic, only_a_cable, only_a_cable) == [OPENS, ()]
     assert _after(DESK, replace(NOTHING, inputs=(CABLE,))) == [OPENS]
     assert _after(DESK, replace(NOTHING, outputs=("CABLE Input",))) == [OPENS]
 
 
-def test_a_try_waits_for_an_open_on_its_way_once_a_list_was_read() -> None:
-    opening = w.device_list_changed(State().put(CLOSED), SPEAKERS).state
-    unread = State().put(replace(opening[w.DevicesState], list_read=False))
-    states = State().put(CLOSED), opening, unread
-    assert [len(waited(each, ENDED).effects) for each in states] == [1, 0, 1]
+def test_a_try_and_the_open_of_a_list_do_not_open_the_devices_twice() -> None:
     started = replace(CLOSED, outputs=("Speakers",), default_output="Speakers")
     opened = waited(State().put(started), ENDED).state
     one_more = replace(SPEAKERS, outputs=("Speakers", "Tv"))
     assert w.device_list_changed(opened, one_more).effects == ()
     mic = replace(SPEAKERS, inputs=("Mic",))
     tried = replace(CLOSED, list_reopens=2)
-    assert _after(tried, mic) == [(*OPENS, ENDED.of)]
+    later = Wait(SLOW_OPEN_S, lane="devices.again")
+    assert _after(tried, mic) == [(*OPENS, later)]
     assert _after(replace(tried, list_read=False, chosen_mic="Usb"), mic) == [OPENS]
+    alone_again = replace(alone.ALONE, list_reopens=2)
+    assert _after(alone_again, mic) == [OPENS]
     retry = f"{OPENING}devices.retry"
     marked = [replace(CLOSED, mics_waiting=each) for each in (("Usb",), (CHECKING,))]
     again = [waited(State().put(each), ENDED).state for each in marked]

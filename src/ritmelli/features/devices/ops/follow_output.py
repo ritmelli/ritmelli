@@ -19,8 +19,9 @@ def output_wanted(state: State, /) -> str | None:
 
 
 def output_moved(before: State, after: State, /) -> bool:
-    """With no microphone in the list. An open on its way counts as done. When the only
-    output leaves, an open that is refused says what the PC lacks."""
+    """With no microphone in the list. An open on its way for an output counts as done.
+    With no output left, an open that is refused says what the PC lacks. An empty list
+    can be Windows starting its sound again, so a microphone in use waits for more."""
     old, output = before[DevicesState], output_wanted(after)
     playing, waiting = old.active_headphones, old.mics_waiting
     opens = any(name.startswith(OPENING) and name != CHECKING for name in waiting)
@@ -30,8 +31,11 @@ def output_moved(before: State, after: State, /) -> bool:
         return False
     if output is None:
         new = after[DevicesState]
-        left = playing is not None and playing not in new.outputs
-        return left and (old.active_mic is None or bool(new.inputs or new.outputs))
+        if playing in new.outputs:
+            return False
+        if playing is None:
+            return wanted(before) != wanted(after)
+        return old.active_mic is None or bool(new.inputs or new.outputs)
     return output != playing
 
 

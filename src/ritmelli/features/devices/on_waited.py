@@ -18,8 +18,7 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
         return Outcome(state)
     if event.of.lane == "devices.reader":
         return _lost_reader_waited(state)
-    opens = devices.list_read and OPENING in devices.mics_waiting
-    alone = no_mic(state) and (devices.active_headphones is not None or opens)
+    alone = devices.active_headphones is not None and no_mic(state)
     if devices.active_mic is not None or alone:
         return Outcome(state)
     tried = replace(devices, list_reopens=devices.list_reopens + 1)
