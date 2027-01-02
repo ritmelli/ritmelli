@@ -65,9 +65,9 @@ def quietly() -> Generator[None]:
 
 
 def _timed(steps: Sequence[Raw], up: float, /) -> Kept[list[Raw]]:
-    """`ago` counts back from the newest of the record and the steps. The step that
-    failed ends after its fault, and the run after a crash is the one that records it.
-    A step with a name that only another build has would make the report unreadable."""
+    """`ago` counts back from the newest of the record and the steps: the step that
+    failed ends after its fault. A step with a name that only another build has would
+    make the report unreadable."""
     newest = max([up, *(each["up"] for each in steps)])
     timed = [each | {"ago": rounded(newest - each["up"])} for each in steps]
     kept, left_out = Kept.of_steps(timed)

@@ -1,10 +1,12 @@
 """The run before this one, as the journal kept it, for the reports about it."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import NamedTuple
 
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant, State
+from ritmelli.machine.aftermath.start import FIRST_S
 from ritmelli.reports.allowlist import Raw
 from ritmelli.reports.compose import Context, WrittenBy
 from ritmelli.reports.limits import DAY_ONE
@@ -12,20 +14,19 @@ from ritmelli.reports.limits import DAY_ONE
 STEPS_READ = Constant(
     300, "steps", why="Equal ones become one before a report takes the last of them."
 )
-LOOKED_UP = ("updater", "mic_setup")
+LOOKING = Constant(
+    40.0, "s", why="On top of FIRST_S, for the app to open and its readers to end."
+)
+LOOKED_UP = ("updater", "mic_setup", "mic_check")
+UNSAID = WrittenBy("", "", "")
 
 
 class Before(NamedTuple):
     by: WrittenBy
     start: Raw
-    steps: list[Raw]
+    steps: Sequence[Raw]
     opened: tuple[Raw, ...]
-
-    def crashed(self, record: Raw, /) -> bool:
-        """Whether the record is the crash that ended that run, which Windows tells only
-        to a later one."""
-        pid = self.start.get("pid")
-        return record["kind"] == "crash" and record["numbers"].get("pid") == pid
+    last: Raw
 
     def known(self, now: Context, /) -> Context:
         """Nothing kept the state of that run, its meter or what it counted."""
@@ -33,36 +34,49 @@ class Before(NamedTuple):
         return ran._replace(state=State(), meter=None, counted={})
 
 
+OLDER_RUN = Before(UNSAID, {}, (), (), {})
+
+
 def run_before() -> Before | None:
-    """None too when that run does not say its build, as one from the source: a report
-    says which code broke."""
-    before = None
-    match diagnostics.previous():
-        case (
-            {"version": str(version), "commit": str(commit)} as start,
-            _,
-            _,
-            last,
-            opened,
-        ):
-            by = WrittenBy(version, commit, str(start.get("windows") or ""))
-            steps = [each for each in last if each.get("kind") == "step"]
-            before = Before(by, start, steps[-int(STEPS_READ) :], opened)
+    """One that does not say its build, as one from the source, goes by UNSAID. Only a
+    person can ask for what it told: a report of its own says which code broke."""
+    was = diagnostics.previous()
+    if was is None:
+        return None
+    by = UNSAID
+    match was.start:
+        case {"version": str(version), "commit": str(commit)}:
+            by = WrittenBy(version, commit, was.start.get("windows") or "")
         case _:
             pass
-    return before
+    steps = [each for each in was.last if each.get("kind") == "step"]
+    last = (was.start, *was.last)[-1]
+    return Before(by, was.start, steps[-int(STEPS_READ) :], was.opened, last)
+
+
+def ended_by(record: Raw, before: Before | None, /) -> Before | None:
+    """The run that a native crash of the app ended, None for any other record. Windows
+    tells it only to a later run. Of one older than the run before nothing is known."""
+    if record["kind"] != "crash" or record["process"] != "app":
+        return None
+    same = before and before.start.get("pid") == record["numbers"].get("pid")
+    return before if same else OLDER_RUN
 
 
 def told_late(record: Raw, /) -> bool:
-    """Whether the app told it at a later look: a native crash, or what the update task
-    or the mic setup left. Its hour is the one of the look."""
-    return record["kind"] == "crash" or record["process"] in LOOKED_UP
+    """Whether the app told it at a later look: a native crash, or an error that the
+    update task or the mic setup left. Its hour is the one of the look."""
+    left = record["kind"] == "fault" and record["process"] in LOOKED_UP
+    return left or record["kind"] == "crash"
 
 
 def earliest(record: Raw, before: Before | None, /) -> datetime | None:
-    """When what was told late can have happened, None for any other record. The run
-    before would have told what is older than itself. With no such run nobody knows, and
-    no yes is that old."""
+    """When what was told late can have happened, None for any other record. A run
+    before that lived past its own look would have told what is older than itself. With
+    no such run nobody knows, and no yes is that old."""
     if not told_late(record):
         return None
-    return datetime.fromisoformat(before.start["at"]) if before else DAY_ONE
+    if before is None or before.by == UNSAID:
+        return DAY_ONE
+    looked = before.last["up"] > FIRST_S + LOOKING
+    return datetime.fromisoformat(before.start["at"]) if looked else DAY_ONE

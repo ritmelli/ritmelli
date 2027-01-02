@@ -19,8 +19,10 @@ from ritmelli.reports.installation import Installation
 from ritmelli.reports.limits import Limits
 from ritmelli.reports.run_before import (
     STEPS_READ,
+    UNSAID,
     Before,
     earliest,
+    ended_by,
     run_before,
     told_late,
 )
@@ -51,8 +53,9 @@ class Listener:
 
     def read_before(self) -> None:
         """What broke the run before this one opens a report once: what came after the
-        last record that got this far. What that run told late, it heard itself. Called
-        before the sound. Past LONGEST_READ it takes no other record."""
+        last record that got this far. What that run told late, it heard itself, and a
+        run that does not say its build is only noted. Called before the sound. Past
+        LONGEST_READ it takes no other record."""
         before = self.before
         if before is None:
             return
@@ -64,20 +67,23 @@ class Listener:
             with quietly():
                 at = datetime.fromisoformat(record["at"])
                 new = not told_late(record) and (last is None or last < at)
-                if new and self._may(at):
+                if new and before.by != UNSAID and self._may(at):
                     self.reports.open(record, before.known(self.gather()))
 
     def hear(self, record: Raw, /) -> None:
         """The sound runs between two records. The crash that ended the run before is
-        newer than any yes from before this run."""
-        before = self.before
-        ended = before if before and before.crashed(record) else None
-        self.noted.append((record, ended.by if ended else self.now))
+        newer than its last record and than any yes from before this run."""
+        ended = ended_by(record, self.before)
+        by = ended.by if ended else self.now
+        self.noted.append((record, by))
         with quietly():
-            if self._may(self.began if ended else earliest(record, before)):
+            happened = self.began if ended else earliest(record, self.before)
+            if by != UNSAID and self._may(happened):
                 sleep(PAUSE)
                 context = self.gather()
-                context = ended.known(context) if ended else context
+                if ended:
+                    context = ended.known(context)
+                    record = record | {"up": ended.last["up"]}
                 if self.reports.open(record, context):
                     self.wake()
 
