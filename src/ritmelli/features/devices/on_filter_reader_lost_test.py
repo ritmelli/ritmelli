@@ -90,7 +90,8 @@ def test_a_turn_opens_nothing_while_the_headphones_play_with_no_mic() -> None:
     both_gone = replace(lost, outputs=("Speakers",))
     last_turn = replace(mic_gone, reader_reopens=2)
     only_a_cable = replace(mic_gone, inputs=("CABLE Output",))
-    lists = (mic_gone, mic_there, both_gone, last_turn, only_a_cable)
+    chosen = replace(only_a_cable, chosen_mic="CABLE Output")
+    lists = (mic_gone, mic_there, both_gone, last_turn, only_a_cable, chosen)
     turns = [waited(State().put(listed), ENDED) for listed in lists]
     default = OpenDevices("default", "default", lane="devices.reader_reopen")
     assert [turn.effects for turn in turns] == [
@@ -99,7 +100,8 @@ def test_a_turn_opens_nothing_while_the_headphones_play_with_no_mic() -> None:
         (default, AGAIN),
         (),
         (AGAIN,),
+        (replace(default, mic="CABLE Output"), AGAIN),
     ]
     assert not turns[0].state[DevicesState].mics_waiting
     counts = [turn.state[DevicesState].reader_reopens for turn in turns]
-    assert counts == [1, 1, 1, 3, 1]
+    assert counts == [1, 1, 1, 3, 1, 1]

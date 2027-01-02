@@ -3,7 +3,7 @@ from dataclasses import replace
 from ritmelli.features.devices.on_devices_failed import devices_failed
 from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
-from ritmelli.features.devices.ops.no_mic import opened_alone
+from ritmelli.features.devices.ops.no_mic import no_mic, opened_alone
 from ritmelli.features.devices.ops.superseded import superseded
 from ritmelli.features.devices.ops.track_open import track_open
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
@@ -61,11 +61,10 @@ def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
 def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     devices, asked = state[DevicesState], event.of
     chose_mic = asked.lane in ("devices.choose", "devices.choose_mic")
-    mic_was_open = is_listed(devices.active_mic, devices.inputs)
-    if event.mic is None and chose_mic and mic_was_open:
+    if event.mic is None and chose_mic and not no_mic(state):
         return devices_failed(state, DevicesFailed(asked, NO_MICROPHONE))
     opened = replace(devices, active_mic=event.mic, active_headphones=event.headphones)
-    if asked.lane != "devices.reader_reopen":
+    if event.mic is not None and asked.lane != "devices.reader_reopen":
         opened = replace(opened, reader_lost=False, reader_reopens=0)
     mic, headphones = asked.mic, asked.headphones or ""
     if asked.lane == "devices.choose_mic":
@@ -89,6 +88,5 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
             chosen = track_open(chosen)
         chosen = replace(chosen, choosing=None, list_reopens=len(again))
     told = warned(state.put(chosen), event.mic, event.headphones)
-    alone = event.mic is None and not again
-    done: Outcome[Result] = opened_alone(told) if alone else Outcome(told)
+    done: Outcome[Result] = opened_alone(told) if event.mic is None else Outcome(told)
     return replace(done, effects=(*saved, *again, *done.effects))
