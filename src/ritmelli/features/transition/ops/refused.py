@@ -9,8 +9,7 @@ from ritmelli.sources.offline import offline
 
 NO_ANSWER = re.compile(
     r"no longer requested|quit without an answer|\[(?:Errno|WinError) "
-    r"|\[SSL|SSLError|SSLV3_|Error reading response"
-    r"|Failed to extract any player response"
+    r"|\[SSL|SSLError|Failed to extract any player response"
 )
 
 

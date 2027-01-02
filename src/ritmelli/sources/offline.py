@@ -8,6 +8,8 @@ import re
 NO_CONNECTION = re.compile(
     r"getaddrinfo|HTTPSConnection|urlopen error|timed out|didn't answer in"
     r"|Connection (?:aborted|broken)|UNEXPECTED_EOF|WRONG_VERSION_NUMBER|more expected"
+    r"|EOF occurred in violation|CERTIFICATE_VERIFY_FAILED|HANDSHAKE_FAILURE"
+    r"|Error reading response"
 )
 
 

@@ -49,6 +49,10 @@ OFFLINE = (
     "Unable to download API page: [SSL: UNEXPECTED_EOF_WHILE_READING]",
     "Unable to download API page: [SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1000)",
     "Got error: 60000 bytes read, 940000 more expected. Giving up after 10 retries",
+    "Unable to download API page: EOF occurred in violation of protocol (_ssl.c:2406)",
+    "Unable to download API page: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify",
+    "SSLV3_ALERT_HANDSHAKE_FAILURE: The server may not support the current cipher list",
+    "Error reading response: 0 bytes read (caused by <IncompleteRead: 0 bytes read>)",
 )
 REFUSED = (
     BOT,
