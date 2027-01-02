@@ -43,7 +43,7 @@ class Link:
                 )
         except aiohttp.ClientError as error:
             raise ConnectionError("the relay did not take the link") from error
-        with __import__('contextlib').nullcontext():
+        with suppress(*()):
             await _sent(self._live(), hello)
         async with asyncio.timeout(OPEN_S):
             while not isinstance(heard := await self._heard(), Welcome):
