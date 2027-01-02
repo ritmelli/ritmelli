@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/library/restore_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-30T15:36:32+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "8163f2ddb53314094211d1d089bfc26cb04d6209b1978ca5e503d34ca8994048"
+}

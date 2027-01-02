@@ -1,16 +1,11 @@
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.features.queue.state import QueueState
-from ritmelli.features.transition.ops.prepared import prepared
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 
 
 def _on_next_deck(state: State, ref: str, /) -> bool:
     transition = state[TransitionState]
-    qid = transition.qid if prepared(state) else None
-    queued = (each.ref for each in state[QueueState].items if each.qid == qid)
-    armed = (transition.armed.entry.ref,) if transition.armed else ()
-    return ref in (*queued, *armed)
+    return transition.armed is not None and transition.armed.entry.ref == ref
 
 
 def in_use(state: State, ref: str, /) -> bool:

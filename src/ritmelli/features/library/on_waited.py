@@ -8,6 +8,7 @@ from ritmelli.features.library.ops.analysis_if_due import (
     deck_analysis_if_due,
 )
 from ritmelli.features.library.ops.played import played
+from ritmelli.features.library.ops.undo_over import undo_over, undo_wait
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.library.tuning import COVER_STEP
 from ritmelli.features.playback.ops.plays import plays
@@ -23,6 +24,9 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     if event.of.lane == "library.covers":
         return _next_cover(state)
     library, deck = state[LibraryState], state[PlaybackState]
+    for each in library.removed:
+        if event.of == undo_wait(each.record.id):
+            return undo_over(state, each)
     kept = tuple(
         each for each in library.analyzed if event.of.lane != f"library.failed:{each}"
     )

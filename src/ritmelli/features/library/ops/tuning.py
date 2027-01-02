@@ -24,3 +24,8 @@ NEWEST_ROWS = Constant(
     " looked up again. Each new order of the queue walks the tempos. v0.7.0 kept every"
     " row.",
 )
+UNDO = Constant(
+    60.0,
+    "s",
+    why="A deleted record can come back for this long, and then its file goes.",
+)

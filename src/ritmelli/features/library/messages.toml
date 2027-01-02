@@ -22,6 +22,10 @@ pt = "Este disco não está mais na prateleira."
 en = "The shelf can't change: its file didn't open, and Ritmelli keeps it as it was."
 pt = "A prateleira não pode mudar: o arquivo dela não abriu, e o Ritmelli o mantém como estava."
 
+["restore.too_late"]
+en = "It's too late to undo: the app no longer has that record. Save the song again."
+pt = "Não dá mais para desfazer: o app não tem mais este disco. Salve a música de novo."
+
 ["library.bad_icon"]
 en = "That icon name can't be used: it takes up to 24 lower-case letters and hyphens, starting with a letter."
 pt = "Esse nome de ícone não serve: ele leva até 24 letras minúsculas e hífens, começando por uma letra."

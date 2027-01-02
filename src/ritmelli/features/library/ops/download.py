@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.library.ops.left_to_file import left_to_file
+from ritmelli.features.library.ops.undo_over import saved_again
 from ritmelli.features.library.state import Download, DownloadAsked, LibraryState
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.kernel import Effect, State
@@ -26,4 +27,5 @@ def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect
     saved = SaveShelf(library.shelf, asked=(asked,))
     if ref in runs:
         return state, (saved,)
-    return running(state, ref, label), (saved, DownloadAudio(ref, ref))
+    state, gone = saved_again(state, ref.removeprefix("youtube:"))
+    return running(state, ref, label), (*gone, saved, DownloadAudio(ref, ref))
