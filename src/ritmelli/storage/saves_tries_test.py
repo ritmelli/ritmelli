@@ -76,7 +76,7 @@ def test_a_settings_save_ends_by_the_clock_and_a_save_of_the_shelf_by_its_tries(
     file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     last_try = disk.TRIES * disk.STEP - disk.STEP
-    now, late, swaps, read_text = 0.0, 0.0, 0, Path.read_text
+    swaps, read_text = 0, Path.read_text
 
     def slept(seconds: float) -> None:
         nonlocal now
@@ -84,7 +84,7 @@ def test_a_settings_save_ends_by_the_clock_and_a_save_of_the_shelf_by_its_tries(
 
     def read(path: Path, encoding: str) -> str:
         nonlocal now
-        now = now + 0.005 if now < 0.9 else max(now, late)
+        now = now + 0.005 if now < last_try - 0.09 else max(now, late)
         if not 0.4 < now < last_try:
             put(file, {"mix.new": now})
         return read_text(path, encoding)
