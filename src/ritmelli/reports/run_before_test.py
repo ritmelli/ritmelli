@@ -164,14 +164,26 @@ def test_what_was_told_late_needs_a_yes_from_before_it_can_have_happened(
 def test_a_run_that_may_not_have_read_what_was_left_does_not_say_how_old_it_is(
     tmp_path: Path,
 ) -> None:
-    runs = (("home", 3, True), ("home", 4, False), ("aftermath.updater", 0, False))
-    for n, (where, others, says) in enumerate(runs):
+    left = (*LEFT, "source")
+    runs = (
+        ("home", 3, ()),
+        ("home", 4, left),
+        ("aftermath.bookmarks", 0, left),
+        ("aftermath.filter_log", 0, ()),
+        ("aftermath.updater", 0, ("updater",)),
+        ("aftermath.mic_setup", 0, ("mic_setup", "mic_check")),
+        ("aftermath.crashes", 0, ("source",)),
+    )
+    for n, (where, others, unknown) in enumerate(runs):
         root = tmp_path / str(n)
         codes: list[LiteralString] = ["b.wrong"] * others
         ran(root, OLDER, *codes, broke=where)
         with journal.journal(root / "logs", {}):
-            left = earliest({"kind": "fault", "process": "updater"}, run_before())
-        assert (left != limits.DAY_ONE) == says
+            before = run_before()
+        for process in left:
+            kind = "fault" if process in LEFT else "crash"
+            since = earliest({"kind": kind, "process": process}, before)
+            assert (since == limits.DAY_ONE) == (process in unknown)
 
 
 def test_a_yes_of_now_opens_nothing_of_what_was_told_late_then_or_at_the_next_opening(

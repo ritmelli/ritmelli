@@ -18,7 +18,7 @@ STEPS_READ = Constant(
 LOOKING = Constant(
     40.0, "s", why="On top of FIRST_S, for the app to open and its readers to end."
 )
-LOOKED_UP = ("updater", "mic_setup", "mic_check")
+LOOKED_UP = {"updater": "updater", "mic_setup": "mic_setup", "mic_check": "mic_setup"}
 UNSAID = WrittenBy("", "", "")
 
 
@@ -75,14 +75,15 @@ def told_late(record: Raw, /) -> bool:
 def earliest(record: Raw, before: Before | None, /) -> datetime | None:
     """When what was told late can have happened, None for any other record. A run
     before that lived past its own look would have told what is older than itself. Not
-    so when a reader of it broke, which its last errors may no longer show. With no such
-    run nobody knows, and no yes is that old."""
+    so when its reader of this record broke, or the bookmarks, which its last errors may
+    no longer show. With no such run nobody knows, and no yes is that old."""
     if not told_late(record):
         return None
     if before is None or before.by == UNSAID:
         return DAY_ONE
-    places = [each.get("where", "") for each in before.opened]
-    broke = any(each.startswith("aftermath.") for each in places)
+    reader = LOOKED_UP[record["process"]] if record["kind"] == "fault" else "crashes"
+    places = [each.get("where") for each in before.opened]
+    broke = any(f"aftermath.{each}" in places for each in (reader, "bookmarks"))
     looked = before.last["up"] > FIRST_S + LOOKING and len(places) < MOST_OPENED
     began = datetime.fromisoformat(before.start["at"])
     return began if looked and not broke else DAY_ONE

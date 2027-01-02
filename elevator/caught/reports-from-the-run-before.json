@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/reports/run_before_test.py", "rule": "reportCallIssue", "time": "2027-01-02T11:44:19+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/reports/run_before_test.py", "rule": "uv run pytest -n4", "time": "2027-01-02T11:45:57+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "236f716423dae41e35876429605fee534a0bcb061a4ca6ed75a47e4f3bcbd18c"
+  "fingerprint": "a89947c57a6b1260e63f7748815e3f86d178294a360f514ef630e8f11e1e9d2d"
 }
