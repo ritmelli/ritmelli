@@ -154,7 +154,7 @@ def test_a_yes_of_now_opens_nothing_of_what_was_told_late_then_or_at_the_next_op
     tmp_path: Path,
 ) -> None:
     for ran_by in ("", OLDER.version):
-        root = tmp_path / f"by {ran_by}"
+        root = tmp_path / (ran_by or "none")
         if ran_by:
             ran(root, OLDER)
             file = root / "logs" / journal.FILE
