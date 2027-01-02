@@ -98,6 +98,8 @@ def test_the_audio_lands_in_the_folder_and_the_file_is_its_bare_name(
         "noprogress": True,
         "format": "bestaudio/best",
         "outtmpl": str(tmp_path / "%(id)s.%(ext)s"),
+        "hls_use_mpegts": False,
+        "external_downloader_args": {"ffmpeg_o": ["-vn"]},
         "compat_opts": set[str](),
         "endless": False,
     }
