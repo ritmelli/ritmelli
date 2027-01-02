@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import mutate
 import pytest
+from mutate_stopped_test import EMPTY_TREE
 from mutate_test import KINDS, PYTEST_INI, TOOL, every_change
 
 FILES = {
@@ -15,7 +16,6 @@ FILES = {
     "filter/bench/out/bench.dll": "built",
     "build/other.dll": "built",
 }
-EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 LINUX = ("tools/proof/forked.py", "tools/proof/forked_app.py")
 LEFT_OUT = [mutate.LEFT_OUT.format(path) for path in LINUX]
 OTHER_SURVIVES = "other.py:1: <module>: X = [] -> pass"

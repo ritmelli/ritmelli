@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from prove import AT_ONCE
 from prove_restart_test import FAKE, PASSED, RESTART
 from prove_test import TOOL
 
@@ -48,6 +49,8 @@ def main(args):
 """
 LATE = "import os\n\nIMPORTED_BY = os.getpid()\n"
 DIES = "os.kill(os.getpid(), 9)"
+REFUSES_THEN_DIES = f"import os, time; os.closerange(3, 99); time.sleep(0.5); {DIES}"
+MORE_THAN_AT_ONCE = sorted(map(str, range(AT_ONCE + 1)))
 LEAVES = """class Left:
     def __del__(self):
         raise RuntimeError
@@ -123,13 +126,13 @@ def test_an_app_that_dies_or_leaves_an_error_fails_as_an_app_opened_alone(
 @pytest.mark.timeout(10)
 @pytest.mark.parametrize(
     ("mock", "told"),
-    [("raise RuntimeError", [NO_PORTS, LOGGED]), (f"import os\n{DIES}", [NO_PORTS])],
+    [("raise RuntimeError", [NO_PORTS, LOGGED]), (REFUSES_THEN_DIES, [NO_PORTS])],
 )
 def test_an_import_that_raises_or_dies_gives_every_script_the_lines_of_an_app_alone(
     mock: str, told: list[str], tmp_path: Path
 ) -> None:
-    code, lines, _ = proved(tmp_path, mock, "a", "b")
-    names = ("a.proof.toml", "b.proof.toml", "every command")
+    code, lines, _ = proved(tmp_path, mock, *MORE_THAN_AT_ONCE)
+    names = [*(f"{n}.proof.toml" for n in MORE_THAN_AT_ONCE), "every command"]
     assert (code, lines) == (1, [f"FAIL {n}: {line}" for n in names for line in told])
 
 
