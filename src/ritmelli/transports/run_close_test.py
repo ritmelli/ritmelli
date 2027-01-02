@@ -108,7 +108,7 @@ def test_a_page_still_told_of_a_change_as_the_app_closes_leaves_no_error(
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     address = f"127.0.0.1:{running.port}"
     events = asked(address, "GET", "/api/events")
     heard(events)
@@ -127,8 +127,8 @@ def test_the_app_opens_with_no_youtube_process_only_when_the_system_refuses_it(
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     quiet(monkeypatch, [])
     with pytest.raises(RuntimeError):
-        run.served(0)
-    running = run.served(0)
+        run.served(0, None)
+    running = run.served(0, None)
     contract = asked(f"127.0.0.1:{running.port}", "GET", "/api/contract")
     running.close()
     assert contract.status == 200
