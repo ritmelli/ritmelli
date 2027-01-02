@@ -55,6 +55,9 @@ def test_with_no_microphone_a_list_opens_only_where_the_music_should_play() -> N
     cable_back = replace(alone.ALONE, chosen_mic=CABLE)
     asked = replace(w.DEFAULTS, mic=CABLE)
     assert _after(cable_back, ONLY_A_CABLE) == [(asked,)]
+    chosen_back = replace(PHONES, inputs=("Mic",), default_input="Mic")
+    both = replace(w.DEFAULTS, mic="Mic", headphones="Phones")
+    assert _after(named, NOTHING, chosen_back) == [(), (both,)]
     capitals = replace(PHONES, outputs=("PHONES",), default_output="PHONES")
     chosen = replace(alone.ALONE, chosen_headphones="phones")
     again = replace(w.DEFAULTS, headphones="phones")
@@ -113,9 +116,10 @@ def test_a_try_waits_for_an_open_on_its_way_once_a_list_was_read() -> None:
     assert _after(tried, mic) == [(*OPENS, ENDED.of)]
     assert _after(replace(tried, list_read=False, chosen_mic="Usb"), mic) == [OPENS]
     retry = f"{OPENING}devices.retry"
-    for before, after in (("Usb",), ("Usb", retry)), ((CHECKING,), (retry,)):
-        again = waited(State().put(replace(CLOSED, mics_waiting=before)), ENDED)
-        assert again.state[w.DevicesState].mics_waiting == after
+    marked = [replace(CLOSED, mics_waiting=each) for each in (("Usb",), (CHECKING,))]
+    again = [waited(State().put(each), ENDED).state for each in marked]
+    marks = [each[w.DevicesState].mics_waiting for each in again]
+    assert marks == [("Usb", retry), (retry,)]
 
 
 def test_a_lost_reader_turn_that_fails_with_no_microphone_tries_again_soon() -> None:
