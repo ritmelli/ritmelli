@@ -1,9 +1,10 @@
 /**
  * The waveforms of the page, kept by ref. The page sends one waveform request at a time, and it never sends a second
  * request for a waveform still on the way. When its turn comes, it sends none for a track that is no longer on the deck
- * nor named. The tabs of the pc take turns through waves_worker.js, and share each reply. A page with no shared worker or
- * no locks, as that of a phone over http, asks by itself. A waveform kept for one of the refs a piece names serves the
- * deck when that track goes on air.
+ * nor named, and it sends the one for a record of the shelf once the app reads no other file. The tabs of the pc take
+ * turns through waves_worker.js, and share each reply. A page with no shared worker or no locks, as that of a phone
+ * over http, asks by itself. A waveform kept for one of the refs a piece names serves the deck when that track goes on
+ * air.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
@@ -31,6 +32,8 @@ import { NO_REPLY, noReply } from "../../send.js";
 export const STEP_S = 1 / 30;
 const AGAIN_MS = 2000;
 const RETRIES = 5;
+const SOON_MS = 500;
+const SPREAD_MS = 1000;
 const LOUD_SHARE = 0.05;
 const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** (byte / 85 - 3) : 0));
 
@@ -106,14 +109,37 @@ const isWanted = (ref) => ref === onDeck || named.has(ref);
 const isNone = (reply) => !reply.ok && reply.error.key === NO_REPLY;
 
 /**
+ * Asks the app for the waveform of ref, while the page wants it. The app reads one file at a time, and a request that
+ * waits behind a long one times out with its own file unread. So a record of the shelf waits until the app is free:
+ * asked for the waveform of no track, the app refuses it as soon as it reads nothing. Pages that do not share their
+ * waveforms hear that at the same moment, and the request of one would wait behind the reading of the other. So each
+ * looks again after a time of its own, until the refusal comes soon. On a network where none does, it asks after
+ * RETRIES refusals.
  * @param {Tools} tools
  * @param {string} ref
  */
-function fromPage({ send, mirror }, ref) {
-  asking = asking.then(() => {
+async function request({ send, mirror }, ref) {
+  const reply = async (its = ref) => {
     if (mirror.away || !mirror.current) hush();
-    return isWanted(ref) ? alone(() => send("waveform", { ref })) : noReply();
-  });
+    return isWanted(ref) ? alone(() => send("waveform", { ref: its })) : noReply();
+  };
+  for (let tries = ref.startsWith("shelf:") ? 0 : RETRIES; tries < RETRIES;) {
+    const since = performance.now();
+    const got = await reply("");
+    if (isNone(got)) return got;
+    if (performance.now() - since < SOON_MS) break;
+    if (got.ok || got.error.key !== "kernel.timeout") tries += 1;
+    await new Promise((done) => setTimeout(done, SPREAD_MS * Math.random()));
+  }
+  return reply();
+}
+
+/**
+ * @param {Tools} tools
+ * @param {string} ref
+ */
+function fromPage(tools, ref) {
+  asking = asking.then(() => request(tools, ref));
   return asking;
 }
 
@@ -143,7 +169,7 @@ function connect(tools) {
   worker.onerror = () => withoutWorker(tools);
   its.onmessage = async ({ data: { lock, ref, reply } }) => {
     if (lock) return navigator.locks.request(lock, () => connect(tools));
-    const got = reply ?? (unanswered.has(ref) ? await alone(() => tools.send("waveform", { ref })) : noReply());
+    const got = reply ?? await request(tools, ref);
     unanswered.get(ref)?.(got);
     unanswered.delete(ref);
     if (!reply) its.postMessage({ ref, reply: isNone(got) ? null : got });
