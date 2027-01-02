@@ -40,8 +40,9 @@ function answered(reply) {
 /**
  * A row shows only while this role may send its command. With the volume alone, as in the remote role, it is called Music
  * and goes out less often, its slider stays on the last level until the state has it or the app refuses it, and a level
- * that waits for its turn goes as the page leaves. A page that the browser kept, and brings back, follows the app. So
- * does one whose revision goes back, as the state is then of another session or of an app that opened again.
+ * that waits for its turn goes as the page leaves: at beforeunload, as Firefox closes the page link before pagehide, and
+ * at pagehide, as an iPhone has no beforeunload. A page that the browser kept, and brings back, follows the app. So does
+ * one whose revision goes back, as the state is then of another session or of an app that opened again.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -85,7 +86,7 @@ export function mount(root, { send, mirror, t }) {
     else later[name] = { timer: setTimeout(go, every), go };
   }
 
-  addEventListener("pagehide", () => {
+  for (const leaving of ["beforeunload", "pagehide"]) addEventListener(leaving, () => {
     if (!alone()) return;
     for (const { timer, go } of Object.values(later)) {
       clearTimeout(timer);

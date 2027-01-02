@@ -10,7 +10,7 @@ import { command } from "./transport.js";
  */
 
 /**
- * Sends a command, and never rejects. With the card of the app out of reach up, it sends nothing and says no reply at
+ * Sends a command, and never rejects. While `mirror.online` is false, it sends nothing and says no reply at
  * once: the network would hold the command, and run it when it comes back. The same goes for a page back in view that
  * still shows the state of before, and for a press that began on that state, by `presses.js`: a press on Pause could be
  * on a song that is paused by now. The public role has no card and shows no state that a press could be on, so a code

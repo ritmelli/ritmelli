@@ -24,7 +24,7 @@ const link = new URL(mark.content, document.baseURI);
 /** @type {readonly (keyof Commands)[]} */
 let commands = Object.freeze([]);
 /** @type {(name: string, args: object) => Promise<Reply>} */
-let ask = async () => noReply();
+let ask;
 let sent = 0;
 
 /**
@@ -48,8 +48,10 @@ export async function answers() {
  * Opens the connection that writes the mirror, and returns what closes it. The page takes the remote role at once, with
  * the commands of the connection before, so it draws with no link and keeps its controls while it connects again. The
  * connection is lost when it closes, when its first message takes GREETING_MS, and after SILENCE_MS with no other.
- * Once closed it writes nothing more, but its socket stays for LINGER_MS, and then until each command has its reply: a
- * page just out of view still sends the last volume of a drag, and hears of the song it asked for.
+ * Once closed it writes nothing more, and gives up a pass still on its way: a browser opens at most six connections to
+ * one address, so six passes asked on a network that died would hold the next one back. Its socket stays for LINGER_MS,
+ * and then until each command has its reply: a page just out of view still sends the last volume of a drag, and hears
+ * of the song it asked for.
  * @param {Page} page
  */
 export function open(page) {
@@ -58,6 +60,7 @@ export function open(page) {
   let socket = null;
   /** @type {Map<string, (reply: Reply) => void>} */
   const waiting = new Map();
+  const gone = new AbortController();
 
   function leave() {
     if (waiting.size) setTimeout(leave, LINGER_MS);
@@ -130,9 +133,8 @@ export function open(page) {
 
   async function connect() {
     try {
-      const response = await fetch(new URL("pass", link), { method: "POST" });
+      const response = await fetch(new URL("pass", link), { method: "POST", signal: gone.signal });
       const given = response.status === 401 ? null : await response.json();
-      if (closed) return;
       if (!given) return page.refused();
       const live = new URL("live", link);
       live.protocol = live.protocol.replace("http", "ws");
@@ -159,6 +161,7 @@ export function open(page) {
   connect();
   return () => {
     closed = true;
+    gone.abort();
     clearTimeout(silence);
     clearInterval(pulse);
     setTimeout(leave, LINGER_MS);
