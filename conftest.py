@@ -28,8 +28,11 @@ OPENS_A_PROCESS = (
     " on a loaded PC. Mark the test with @pytest.mark.timeout(N), N the seconds it"
     " needs, measured."
 )
+FEWER = ("lf", "maxfail", "stepwise", "stepwise_skip", "stepwise_reset")
 NEIGHBORS = 32
 SEEN: list[str] = []
+FOUND: list[set[str]] = []
+REPORTED: set[str] = set()
 NOT_IN_BOTH = (
     "Only one of two processes found this file, so a test may not have run."
     " Run pytest again."
@@ -81,7 +84,7 @@ def fail(config: pytest.Config, name: str, why: str) -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     every_file = config.args_source is pytest.Config.ArgsSource.TESTPATHS
-    fewer = any(config.getoption(name, None) for name in ("lf", "stepwise", "maxfail"))
+    fewer = any(config.getoption(name, None) for name in FEWER)
     load = config.getoption("numprocesses") and config.getoption("dist") == "load"
     if load and every_file and not fewer:
         workers = enumerate(config.option.tx)
@@ -103,9 +106,10 @@ def pytest_testnodedown(node: WorkerController, error: object | None) -> None:
     if error:
         session(node.config).testsfailed += 1
         return
-    files: list[str] = node.workeroutput["files"]
-    SEEN[:] = SEEN or files
-    for file in sorted({*SEEN} ^ {*files}):
+    FOUND.append({*node.workeroutput["files"]})
+    differ = FOUND[0].union(*FOUND) - FOUND[0].intersection(*FOUND) - REPORTED
+    REPORTED.update(differ)
+    for file in sorted(differ):
         fail(node.config, file, NOT_IN_BOTH)
 
 

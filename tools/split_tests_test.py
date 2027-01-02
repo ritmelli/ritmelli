@@ -120,14 +120,16 @@ def test_processes_that_die_before_the_tests_start_fail_the_run(
 
 
 @pytest.mark.timeout(60)
-def test_a_file_that_only_one_process_finds_fails_the_run(
+def test_each_file_that_some_processes_do_not_find_is_one_error(
     pytester: pytest.Pytester, request: pytest.FixtureRequest
 ) -> None:
-    ignores = 'if PROCESS == "gw1":\n    collect_ignore = ["a_test.py"]\n'
-    planted(pytester, request, conftest=ignores)
-    result = pytester.runpytest_subprocess("-n2", timeout=50)
-    assert reds(result) == ["a ERROR"]
-    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    two = 'if PROCESS in ("gw1", "gw2"):\n    '
+    for missed in ("a", FILES):
+        ignores = f'collect_ignore_glob = ["[{missed}]_test.py"]\n'
+        planted(pytester, request, conftest=two + ignores)
+        result = pytester.runpytest_subprocess("-n4", timeout=50)
+        assert reds(result) == [f"{file} ERROR" for file in missed]
+        assert result.ret == pytest.ExitCode.TESTS_FAILED
 
 
 @pytest.mark.timeout(60)
@@ -136,8 +138,9 @@ def test_any_other_run_gives_every_file_to_each_process(
 ) -> None:
     planted(pytester, request)
     each = sorted(f"gw{process} {file}" for process in "01" for file in FILES)
+    steps = ("-n2 --sw", "-n2 --sw-skip", "-n2 --sw-reset")
     others = ("-d --tx=2*popen", "-n2 --dist=loadfile")
-    for options in ("-n2 -x", "-n2 --lf", "-n2 --sw", "-n2 tests", *others):
+    for options in ("-n2 -x", "-n2 --lf", "-n2 tests", *steps, *others):
         (pytester.path / "notes.txt").unlink(missing_ok=True)
         result = pytester.runpytest_subprocess(*options.split(), timeout=50)
         result.assert_outcomes(passed=len(FILES))
