@@ -102,7 +102,7 @@ def test_only_after_a_yes_an_error_opens_a_report_with_what_the_app_knows(
         "counted": {"a.done": {"times": 2, "numbers": {}}},
     }
     steps = [(each["name"], each["times"]) for each in report["steps"]]
-    assert (opened(tmp_path), steps) == (["a.wrong"], [("skip", listener.STEPS_READ)])
+    assert (opened(tmp_path), steps) == (["a.wrong"], [("skip", 300)])
     assert seen(tmp_path) == {"a.wrong": 2}
 
 
