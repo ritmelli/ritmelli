@@ -25,7 +25,6 @@ EMPTY = DevicesState(list_read=True)
 MOVED = replace(HEADSET, outputs=("Phones", "Buds"), default_output="Buds")
 CABLE = replace(HEADSET, outputs=("Cable In",), default_output="Cable In")
 UNLISTED = replace(HEADSET, outputs=("Buds",))
-KEPT = SaveSettings("devices.chosen_headphones", "default")
 
 
 def test_default_headphones_the_open_did_not_find_are_tried_again_up_to_the_limit() -> (
@@ -83,11 +82,15 @@ def test_a_mic_chosen_with_the_headphones_unopened_opens_alone_and_they_are_trie
     None
 ):
     alone = replace(EMPTY, active_mic="Mic", **asdict(HEADSET))
-    chose = ChooseDevices("Mic").apply(State().put(alone))
     asked = OpenDevices("Mic", None, lane="devices.choose_mic")
-    assert chose.reply_on == asked
-    opened = devices_opened(chose.state, DevicesOpened(asked, "Mic", None))
-    assert opened.effects[1:] == (KEPT, replace(ASKED, mic="Mic"))
+    for headphones in "default", "Unplugged":
+        before = State().put(replace(alone, chosen_headphones=headphones))
+        chose = ChooseDevices("Mic").apply(before)
+        assert chose.reply_on == asked
+        opened = devices_opened(chose.state, DevicesOpened(asked, "Mic", None))
+        saved = SaveSettings("devices.chosen_headphones", headphones)
+        assert opened.effects[1:] == (saved, replace(ASKED, mic="Mic"))
+        assert opened.state[DevicesState].list_reopens == 0
     cable = replace(alone, chosen_mic="Cable Out", inputs=("Cable Out",))
     both = ChooseDevices("default").apply(State().put(cable))
     assert both.reply_on == replace(ASKED, lane="devices.choose_mic")

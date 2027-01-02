@@ -53,7 +53,7 @@ def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
     default_since = (
         not same_list
         or DEFAULT == devices.chosen_mic != asked.mic
-        or DEFAULT == devices.chosen_headphones != asked.headphones
+        or DEFAULT == kept.headphones != asked.headphones
     )
     mic_stays = kept.mic in mics or is_listed(kept.mic, (mic,))
     stays = mic_stays and (
@@ -108,7 +108,8 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
         again = _again(state.put(chosen), asked)
         if again:
             chosen = track_open(chosen)
-        chosen = replace(chosen, choosing=None, list_reopens=len(again))
+        tries = 0 if refused else len(again)
+        chosen = replace(chosen, choosing=None, list_reopens=tries)
     told = warned(state.put(chosen), event.mic, event.headphones)
     done = _tried_again(told)
     return replace(done, effects=(*saved, *again, *done.effects))
