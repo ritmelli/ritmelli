@@ -73,21 +73,22 @@ def test_a_setup_stays_pending_when_another_mic_takes_its_place() -> None:
     assert not again.effects
     assert waiting.said(again.state) == ("devices.mic_not_ready", {"name": USB.upper()})
     opened = waiting.sound.DevicesOpened(waiting.DEFAULTS, USB, None)
-    told = mic_checked(
-        devices_opened(ended.state, opened).state, MicChecked(USB, False)
-    )
-    failed = MicSetupEnded(RunMicSetup(HEADSET), "busy")
-    other = mic_setup_ended(told.state, failed).state
-    assert waiting.said(other) == ("devices.mic_not_ready", {"name": USB})
-    crossed = replace(other[DevicesState], mics_waiting=("Desk",))
-    back = mic_checked(other.put(crossed), MicChecked(USB, False))
+
+    def in_use(before: State, mic: str) -> State:
+        open_now = devices_opened(before, replace(opened, mic=mic)).state
+        return mic_checked(open_now, MicChecked(mic, False)).state
+
+    def failed(before: State, mic: str) -> tuple[str, object] | None:
+        ended = mic_setup_ended(before, MicSetupEnded(RunMicSetup(mic), "busy"))
+        return waiting.said(ended.state)
+
+    headset_running = ("devices.mic_setup_running", {"name": HEADSET})
+    usb_not_ready = ("devices.mic_not_ready", {"name": USB})
+    assert failed(in_use(state, HEADSET), USB) == headset_running
+    assert failed(in_use(ended.state, USB), HEADSET) == usb_not_ready
+    assert failed(in_use(state, USB), "Desk") == (usb_not_ready[0], {"name": "Desk"})
+    told = in_use(ended.state, USB)
+    crossed = told.put(replace(told[DevicesState], mics_waiting=("Desk",)))
+    back = mic_checked(crossed, MicChecked(USB, False))
     assert back.effects == (RunMicSetup("Desk"),)
-    assert waiting.said(back.state) == ("devices.mic_not_ready", {"name": USB})
-    desk = devices_opened(back.state, replace(opened, mic="Desk")).state
-    preparing = Message("devices.mic_setup_running", {"name": "Desk"}, "Preparing")
-    running = desk.put(PlaybackState(error=preparing))
-    kept = mic_setup_ended(running, failed).state
-    assert kept[PlaybackState] == running[PlaybackState]
-    headset = devices_opened(other, replace(opened, mic=HEADSET)).state
-    last = mic_checked(headset, MicChecked(HEADSET, False)).state
-    assert waiting.said(last) == ("devices.mic_not_ready", {"name": HEADSET})
+    assert waiting.said(back.state) == usb_not_ready
