@@ -76,8 +76,15 @@ def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_read
     assert (waits, turns) == ([20, *[600] * 8], [None] * 8)
     only = {"updater": readers.readers["updater"]}
     monkeypatch.setattr(start, "readers", only)
-    opens = [*[mock.DEFAULT] * 2, PermissionError(13, "x"), *[mock.DEFAULT] * 4]
-    monkeypatch.setattr(io, "open", mock.Mock(wraps=io.open, side_effect=opens))
+    file = tmp_path / "atualizacao" / run_state.NAME
+    refusals = [PermissionError(13, "x")]
+
+    def refuses(*given: object, **_: object) -> object:
+        if refusals and given[:2] == (file, "rb"):
+            raise refusals.pop()
+        return mock.DEFAULT
+
+    monkeypatch.setattr(io, "open", mock.Mock(wraps=io.open, side_effect=refuses))
     assert opened(tmp_path, wrong, wrong + b" ") == [20, 600, 600]
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
     broken, well = ("app", "aftermath.updater", True), ("updater", "round", True)
