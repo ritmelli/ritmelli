@@ -7,7 +7,7 @@ const NEAR_FINGER_PX = 20;
 
 /** @type {PointerEvent | null} */
 let last = null;
-/** Whether the run of quick presses on one spot that the last press goes on lost what it was aimed at. */
+/** Whether `turns` passed `atPress` in the run of quick presses on one spot that the last press goes on. */
 let stray = false;
 /** Whether the last press does nothing. */
 let lost = false;
@@ -166,8 +166,8 @@ for (const name of ["pointerup", "pointercancel"]) addEventListener(name, () => 
 }, true);
 addEventListener("mousedown", check, true);
 addEventListener("click", check, true);
-// The repeats of a held key act on what had the focus as it went down, and on nothing once something opened or closed
-// or `moved` counted its press: the focus can be on something else by then.
+// The repeats of a held key do nothing once `turns` went up after the key went down: the focus can be on something else
+// by then. The menu of a record and the queue of the desk do not count, so a repeat can open or close them again.
 addEventListener("keydown", (event) => {
   if (!event.repeat) atKey.set(event.code, turns);
   else if ((atKey.get(event.code) ?? turns) !== turns) stop(event);

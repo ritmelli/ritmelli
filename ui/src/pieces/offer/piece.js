@@ -11,7 +11,6 @@ import { control } from "../taps.js";
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.meta.url).href }));
 
-
 /**
  * The offer of a session: a dialog that opens by itself with the link of one, and asks whether to join. Only Join
  * accepts, and every other way out declines. The focus starts on the title and goes back to it with each press, so a
