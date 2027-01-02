@@ -39,8 +39,8 @@ def closed_too_soon(folder: Path) -> Path:
 def refuse_write(patch: pytest.MonkeyPatch, name: str) -> None:
     real = disk.rewrite
 
-    def rewrite(path: Path, made: Any) -> None:
-        return refuse() if path.name == name else real(path, made)
+    def rewrite(path: Path, made: Any, wait: float) -> None:
+        return refuse() if path.name == name else real(path, made, wait)
 
     patch.setattr(disk, "rewrite", rewrite)
 

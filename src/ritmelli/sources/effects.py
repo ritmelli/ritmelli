@@ -164,8 +164,11 @@ class AlbumTrackSkipped(Event):
 
 @dataclass(frozen=True)
 class DownloadAudio(Effect):
+    """Only endless records a source with no known end: without it, DownloadSkipped."""
+
     job: str
     ref: str
+    endless: bool = False
 
 
 @dataclass(frozen=True)
@@ -186,6 +189,11 @@ class Downloaded(Event):
 class DownloadFailed(Event):
     of: DownloadAudio
     reason: str
+
+
+@dataclass(frozen=True)
+class DownloadSkipped(Event):
+    of: DownloadAudio
 
 
 @dataclass(frozen=True)
