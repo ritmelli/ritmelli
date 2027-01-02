@@ -53,10 +53,12 @@ def shared_trees() -> Generator[None]:
         return iter(nodes(node)) if isinstance(node, ast.Module) else walk(node)
 
     ast.parse, ast.walk, ast.unparse = parsed, walked, cache(unparse)
+    gc.disable()
     try:
         yield
     finally:
         ast.parse, ast.walk, ast.unparse = parse, walk, unparse
+        gc.enable()
 
 
 def rules(lint: Path) -> list[Path]:
@@ -128,5 +130,4 @@ def main(root: Path) -> int:
 
 
 if __name__ == "__main__":
-    gc.disable()
     sys.exit(main(ROOT))

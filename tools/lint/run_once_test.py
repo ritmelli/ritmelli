@@ -1,7 +1,5 @@
 import ast
-import shutil
-import subprocess
-import sys
+import gc
 from pathlib import Path
 from unittest import mock
 
@@ -27,11 +25,7 @@ TREES = [ast.parse(path.read_text("utf-8")) for path in PATHS]
 def check(path, tree, source):
     return [(1, f"shared: {ast.parse(source) is tree and tree in TREES}")]
 """
-COLLECTS = """def check(path, tree, source):
-    return [(1, f"collects: {__import__('gc').isenabled()}")]
-"""
 TEXT = "x = 1\nplant(x)\n"
-TIMEOUT = 10.0
 
 
 def test_each_text_is_parsed_once_also_when_a_rule_asks(
@@ -77,28 +71,18 @@ def test_the_text_of_a_node_is_made_once() -> None:
     unparse.assert_called_once_with(node)
 
 
-def test_ast_is_as_before_after_main_also_when_a_file_does_not_parse(
+def test_ast_and_the_collector_are_back_also_when_a_file_does_not_parse(
     tmp_path: Path,
 ) -> None:
     before = ast.parse, ast.walk, ast.unparse
     root = plant(tmp_path, RULE, TEST)
+    with run.shared_trees():
+        assert not gc.isenabled()
     assert run.main(root) == 1
     assert (ast.parse, ast.walk, ast.unparse) == before
+    assert gc.isenabled()
     (root / "src" / "a.py").write_text("plant(\n", "utf-8")
     with pytest.raises(SyntaxError, match=r"a\.py"):
         run.main(root)
     assert (ast.parse, ast.walk, ast.unparse) == before
-
-
-@pytest.mark.timeout(10)
-def test_the_collector_is_off_while_the_rules_run(tmp_path: Path) -> None:
-    root = plant(tmp_path, COLLECTS, TEST)
-    for name in ("pytest.ini", "tools/lint/run.py"):
-        shutil.copyfile(run.ROOT / name, root / name)
-    done = subprocess.run(
-        [sys.executable, root / "tools" / "lint" / "run.py"],
-        capture_output=True,
-        encoding="utf-8",
-        timeout=TIMEOUT,
-    )
-    assert "src/a.py:1: planted-call: collects: False\n" in done.stdout
+    assert gc.isenabled()
