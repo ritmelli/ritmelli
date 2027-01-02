@@ -40,7 +40,7 @@ def test_the_first_devices_that_do_not_open_leave_their_error_and_no_name(
         raise type(f"Refused{device}", (Exception,), {})(" ".join(SECRETS))
 
     monkeypatch.setattr(sd, "RawInputStream", refuse)
-    report = mic_check.after_restart()
+    report = mic_check.after_restart([])
     summary = f"devices: 0 checked; couldn't open: {'; '.join(sorted(names))}"
     assert (report.summary, report.silent) == (summary, None)
     for fault in report.faults:
@@ -51,4 +51,4 @@ def test_the_first_devices_that_do_not_open_leave_their_error_and_no_name(
     kept = json.dumps(report.faults, ensure_ascii=False)
     assert not [secret for secret in SECRETS if secret in kept]
     sd.devices[0]["max_output_channels"], sd.ways[names[0]] = 2, "silent"
-    assert mic_check.after_restart().silent == names[:1]
+    assert mic_check.after_restart([]).silent == names[:1]

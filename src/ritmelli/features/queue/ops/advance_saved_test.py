@@ -17,7 +17,7 @@ def test_a_song_saved_since_it_was_queued_plays_the_file_of_its_record() -> None
     deck = PlaybackState(one, "loading", anchor=Anchor(0, 0.0), starting=True)
     after = state.put(QueueState()).put(deck)
     followed = after.put(AutoplayState(found_of=video, seed_title="One"))
-    assert advance(state) == (followed, (), FindAudio("r1", lane="deck.load"))
+    assert advance(state, None) == (followed, (), FindAudio("r1", lane="deck.load"))
 
 
 def test_a_downloaded_live_takes_the_similar_out_as_its_record_does() -> None:
@@ -28,6 +28,6 @@ def test_a_downloaded_live_takes_the_similar_out_as_its_record_does() -> None:
     queue = QueueState(items=(Entry("q1", link, "Live", job=link), two))
     state = State().put(LibraryState(shelf=(record,), downloads=(job,))).put(queue)
     state = state.put(AutoplayState(found_of="youtube:base0000001"))
-    taken = advance(state.put(PlaybackState(ZERO, "ended")))
+    taken = advance(state.put(PlaybackState(ZERO, "ended")), None)
     assert taken is not None and taken[0][QueueState].items == ()
     assert taken[0][AutoplayState].found_of == "youtube:ccccccccccc"

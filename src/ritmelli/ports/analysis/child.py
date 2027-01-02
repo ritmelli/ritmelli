@@ -77,7 +77,7 @@ def end_tempo(tail: Kept, downbeat: OpenModel | None) -> float | None:
 
 
 def analyzed(
-    open_decoder: OpenDecoder, stream: str, downbeat: OpenModel | None = None
+    open_decoder: OpenDecoder, stream: str, downbeat: OpenModel | None
 ) -> dict[str, float | None]:
     loudness = Loudness()
     read = heard(open_decoder(stream, 0.0), loudness)

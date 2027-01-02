@@ -84,7 +84,7 @@ def test_with_a_card_and_every_voice_file_the_pedal_comes_next_to_the_alien(
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     seen = Pc(monkeypatch, ["A graphics card"], [])
-    run.served(0).close()
+    run.served(0, None).close()
     [started] = seen.started
     late = {each.id: each.latency_ms for each in started.effects}
     assert (late["voice-changer"], "alien" in late) == (380.0, True)
@@ -129,7 +129,7 @@ def test_with_no_card_or_a_voice_file_missing_no_pedal_is_listed_and_the_log_say
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     seen = Pc(monkeypatch, cards, missing)
-    run.served(0).close()
+    run.served(0, None).close()
     [started] = seen.started
     ids = [each.id for each in started.effects]
     assert (started.pedal, "voice-changer" in ids) == (None, False)
@@ -155,5 +155,5 @@ def test_the_close_stops_the_voice_changer_once_before_the_sound(
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, happened)
     monkeypatch.setattr(voice_changer, "stop", lambda: happened.append("stopped"))
-    run.served(0).close()
+    run.served(0, None).close()
     assert happened == ["sound started", "stopped", "sound stopped"]

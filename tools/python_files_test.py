@@ -27,6 +27,7 @@ PLACES = (
     "lint/child_process_with_no_time_limit.py",
     "lint/command_scenarios_across_files.py",
     "lint/table_column_with_one_value.py",
+    "lint/default_every_call_overrides.py",
     "lint/fake_refuses_a_call_by_its_position.py",
     "lint/test_ignores_a_join_that_ran_out.py",
     "lint/name_a_report_leaves_out.py",
@@ -109,6 +110,7 @@ FOUND = {
         (1, "4 scenarios of Play across 1 test files, over 3. Cut a repeated one.")
     ],
     "table_column_with_one_value": ["src/b/size_check.py"],
+    "default_every_call_overrides": [],
     "fake_refuses_a_call_by_its_position": ["src/b/size_check.py"],
     "test_ignores_a_join_that_ran_out": ["src/b/size_check.py"],
     "name_a_report_leaves_out": ["src/ritmelli/features/deck/play_test.py"],
@@ -164,6 +166,7 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         waiting,
         commands,
         columns,
+        overrides,
         refusals,
         joins,
         unlisted,
@@ -209,6 +212,7 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         "table_column_with_one_value": [
             p for p in tests if columns["check"](Path(p), ast.parse(ROWS), "")
         ],
+        "default_every_call_overrides": overrides["FOUND"],
         "fake_refuses_a_call_by_its_position": [
             p for p in tests if refusals["check"](Path(p), ast.parse(OPENS), "")
         ],

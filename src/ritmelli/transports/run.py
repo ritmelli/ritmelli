@@ -277,7 +277,7 @@ def post_downloads_left(keeper: Keeper, /) -> None:
     keeper.post(DownloadsLeft(left, counted))
 
 
-def served(port: int, invite: str | None = None, /) -> Served:
+def served(port: int, invite: str | None, /) -> Served:
     registry, contract = registry_with_contract()
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)

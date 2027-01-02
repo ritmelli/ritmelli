@@ -108,12 +108,12 @@ def test_the_silent_device_goes_in_the_registry(
     monkeypatch.setattr(mic_check, "winreg", reg, raising=False)
     sd = plug((UMC_IN, 2, 0, "silent"), (UMC_OUT, 0, 2, "silent"), (MIC, 2, 2, "gives"))
     summary = f"devices: 3 checked; silent: {UMC_IN}; {UMC_OUT}"
-    assert mic_check.after_restart() == mic_check.Report(summary, [UMC_IN, UMC_OUT])
+    assert mic_check.after_restart([]) == mic_check.Report(summary, [UMC_IN, UMC_OUT])
     assert reg.values(SAVED_KEY) == {SILENT: [UMC_IN, UMC_OUT]}
     mic = [bytes(stream.data) for stream in sd.opened if stream.name == MIC]
     assert mic == [b"\x7f" * 8, bytes(8)]
     plug((MIC, 2, 2, "gives"))
-    assert mic_check.after_restart().silent == []
+    assert mic_check.after_restart([]).silent == []
 
 
 def test_a_silent_device_gets_a_second_chance_with_twice_the_time(plug: Any) -> None:
@@ -150,7 +150,7 @@ def test_the_check_waits_for_the_devices_and_a_driver_error_is_no_check(
     monkeypatch.setattr(sd, "query_devices", broken)
     monkeypatch.setattr(mic_check.time, "sleep", calls.append)
     summary = "devices: not checked (RuntimeError: Error querying device -1)"
-    report = mic_check.after_restart()
+    report = mic_check.after_restart([])
     assert (report.summary, report.silent, report.stuck) == (summary, None, False)
     assert calls == [mic_check.SETTLE_S, "query_devices"]
     [fault] = report.faults
@@ -175,7 +175,7 @@ def test_a_check_past_the_ceiling_does_not_hold_the_setup(
     monkeypatch.setattr(mic_check, "run", hang)
     monkeypatch.setattr(mic_check, "SETTLE_S", 0)
     monkeypatch.setattr(mic_check, "CHECK_MAX_S", 0.05)
-    report = mic_check.after_restart()
+    report = mic_check.after_restart([])
     held.set()
     summary = "devices: not checked (still running after 0 s)"
     assert report == mic_check.Report(summary, None, True, (DID_NOT_OPEN,))

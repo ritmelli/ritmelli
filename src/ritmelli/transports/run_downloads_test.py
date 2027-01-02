@@ -178,10 +178,10 @@ def test_a_start_counts_only_once_the_port_and_the_sound_opened(
     shelf.save_shelf(SaveShelf((KEPT,), asked=(left,)), happened.append)
     with socket.create_server((run.HOST, 0)) as other:
         with pytest.raises(OSError) as refused:
-            run.served(other.getsockname()[1])
+            run.served(other.getsockname()[1], None)
     assert refused.value.errno == errno.EADDRINUSE
     assert (held(here), live) == (rows(0, left), [])
-    run.served(0).close()
+    run.served(0, None).close()
     assert happened == ["sound started", (KEPT,), "sound stopped"]
     assert held(here) == rows(1, left)
     assert [each.ref for each in live] == [left.ref]

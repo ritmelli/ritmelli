@@ -69,7 +69,7 @@ def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
+    running = run.served(0, None)
     try:
         events = asked(f"127.0.0.1:{running.port}", "GET", "/api/events")
         voice = (heard(events), heard(events))[1]["state"]["voice"]
@@ -99,7 +99,7 @@ def test_a_yes_with_no_code_stays_from_the_source_and_a_build_asks_it_again(
 
     def opened(refused: Refusal | None) -> object:
         monkeypatch.setattr(setup_choice, "refusal", lambda: refused)
-        running = run.served(0)
+        running = run.served(0, None)
         try:
             events = asked(f"127.0.0.1:{running.port}", "GET", "/api/events")
             return (heard(events), heard(events))[1]["state"]["telemetry"]["choice"]
@@ -231,7 +231,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(aftermath, "start", read)
     monkeypatch.setattr(stall_watch, "start", stall_watched)
     monkeypatch.setattr(watch, "start", watched)
-    run.served(0).close()
+    run.served(0, None).close()
     shown = LibraryState(unread=("library/library.json",))
     assert happened == [
         ("shelf counted", shown, tmp_path / "Ritmelli"),

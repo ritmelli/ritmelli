@@ -142,7 +142,7 @@ def recorded() -> list[str]:
         return []
 
 
-def after_restart(done: list[Report] | None = None) -> Report:
+def after_restart(done: list[Report]) -> Report:
     """The check, in a thread of its own: one that a driver breaks, or that runs past
     CHECK_MAX_S, counts as not done, and the setup goes on. One that checked nothing,
     as in a session with no audio, leaves the registry as it was. A check that ended
@@ -173,8 +173,7 @@ def after_restart(done: list[Report] | None = None) -> Report:
         summary += f"; couldn't open: {'; '.join(found['failed'])}"
     silent = found["silent"] if found["checked"] or found["silent"] else None
     report = Report(summary, silent, faults=first)
-    if done is not None:
-        done.append(report)
+    done.append(report)
     if found["checked"]:
         record(found["silent"])
     return report

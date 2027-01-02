@@ -126,7 +126,7 @@ def _keep_restore_size(default: Proc, zoomed: Proc, iconic: Proc) -> Proc:
     return forward
 
 
-def take_off_title_bar(handle: int, view: int = 0, /) -> Callable[[], None]:
+def take_off_title_bar(handle: int, view: int, /) -> Callable[[], None]:
     """Takes the title bar off the window of the handle and gives the undo, which puts
     it back. Maximized, the page's top goes down by the border Windows puts past the
     screen. It runs on the thread of the window, as the subclass functions of Windows

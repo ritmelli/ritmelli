@@ -29,7 +29,7 @@ def test_the_next_track_plays_with_no_load_and_no_error_and_is_heard() -> None:
 
 def test_a_starved_track_going_out_lets_the_next_play_with_its_repeat_off() -> None:
     repeating = State().put(PlaybackState(ONE, "loading", repeat=True))
-    assert handed(repeating, TWO, 9, 0.5) == Outcome(
+    assert handed(repeating, TWO, 9, 0.5, None) == Outcome(
         State().put(ON_AIR),
         effects=(RepeatDeck(False), ADOPTED),
         events=(HEARD,),
@@ -40,6 +40,6 @@ def test_a_starved_track_going_out_lets_the_next_play_with_its_repeat_off() -> N
 def test_a_pause_that_reached_the_sound_after_the_handover_holds_the_next() -> None:
     paused = State().put(PlaybackState(ONE, "paused", anchor=Anchor(3, 235.0)))
     held = PlaybackState(TWO, "paused", anchor=Anchor(9, 0.5))
-    assert handed(paused, TWO, 9, 0.5) == Outcome(
+    assert handed(paused, TWO, 9, 0.5, None) == Outcome(
         State().put(held), effects=(ADOPTED,), result=NOW
     )

@@ -32,7 +32,7 @@ def stereo(*parts: NDArray[np.float64]) -> NDArray[np.float32]:
 
 
 def analyzed(*parts: NDArray[np.float64]) -> dict[str, float | None]:
-    return child.analyzed(opener(Tape(stereo(*parts), None)), "one.flac")
+    return child.analyzed(opener(Tape(stereo(*parts), None)), "one.flac", None)
 
 
 def asked(monkeypatch: pytest.MonkeyPatch, tape: Tape, request: object) -> Opened:

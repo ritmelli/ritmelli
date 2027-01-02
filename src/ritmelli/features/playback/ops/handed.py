@@ -10,7 +10,7 @@ from ritmelli.kernel import Outcome, State
 
 
 def handed(
-    state: State, track: Track, frame: int, seconds: float, tag: str | None = None, /
+    state: State, track: Track, frame: int, seconds: float, tag: str | None, /
 ) -> Outcome[NowPlaying]:
     before = state[PlaybackState]
     anchor = Anchor(frame, seconds)
