@@ -278,6 +278,13 @@ def post_downloads_left(keeper: Keeper, /) -> None:
     keeper.post(DownloadsLeft(left, counted))
 
 
+def close_readers(stop_sound: Callable[[], None], /) -> None:
+    """The deletions end once nothing of the app reads the files of the library."""
+    stop_sound()
+    children.close()
+    shelf.end_deletions()
+
+
 def served(port: int, invite: str | None = None, /) -> Served:
     registry, contract = registry_with_contract()
     data_folder = folder.found(folder.base())
@@ -323,8 +330,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         stop_health()
         stop_aftermath()
         voice_changer.stop()
-        stop_sound()
-        children.close()
+        close_readers(stop_sound)
 
     return Served(given, hosts, came_by, runner, loop, close, keeper.post)
 

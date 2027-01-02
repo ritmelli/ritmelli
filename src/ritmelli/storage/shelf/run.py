@@ -157,8 +157,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
         Opened(here, saves, shelf, files, cited, undeletable, {}, began, {}, {})
     ]
     saves.kept = tuple(records), {**files}, left()
-    for audio, date in deletions.left(began):
-        _try_delete(memory[0], audio, date)
+    end_deletions()
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
 
@@ -206,6 +205,18 @@ def _try_delete(now: Opened, path: Path, date: int | None, /) -> None:
     if not (now.undeletable or waits or ntpath.normcase(path.name) in aside):
         with suppress(OSError):
             _delete(now, path, date)
+
+
+def end_deletions() -> None:
+    """As the app opens, and again as it closes, once nothing of it reads a file. Each
+    file gets one try, and one that something else holds waits for the next start. They
+    all wait while the disk lacks a change of the shelf, since the next start can then
+    show the record of one again."""
+    now = _opened()
+    if not now.saves.unsaved:
+        now.pending.clear()
+        for audio, date in deletions.left(now.dates):
+            _try_delete(now, audio, date)
 
 
 def _begin_deletions(now: Opened, shelf: Iterable[Record], /) -> None:

@@ -62,9 +62,11 @@ class AudioMissing(Event):
 class DeleteAudio(Effect):
     """With in_use, the file waits for the AudioReleased of its stream, and goes then
     unless the shelf or the library of v0.7.0 lists it, or it lost the date that the
-    delete gave it, as with another file put over it. One still there as the app closes
-    goes at a later start, unless one of those holds, its deletion was not noted beside
-    it, or a save after the delete asked for its record or a link that gives no id.
+    delete gave it, as with another file put over it. One that still waits goes as the
+    app closes, or at a later start if something has it open then or the disk lacks a
+    change of the shelf. It stays for those two reasons too, when its deletion was not
+    noted beside it, or when a save after the delete asked for its record or a link that
+    gives no id.
 
     In the same run, that save keeps the file only until the disk has the record on the
     shelf again with another file, which is there. Then the next DeleteAudio of the

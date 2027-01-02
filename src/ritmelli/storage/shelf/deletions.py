@@ -1,7 +1,8 @@
-"""The deletions of audio files that began. One that its run did not end, since the app
-closed or something held the file, ends at a later start. Until it ends, <name>.deleted
-beside the file holds the date that the file got as its record left the shelf. One with
-other content is not of the app, which leaves it as it is."""
+"""The deletions of audio files that began. One that waits for the sound ends as the app
+closes. One that its run did not end, since the app was killed or something held the
+file, ends at a later start. Until it ends, <name>.deleted beside the file holds the
+date that the file got as its record left the shelf. One with other content is not of
+the app, which leaves it as it is."""
 
 import json
 import os
@@ -54,9 +55,9 @@ def end(audio: Path, /) -> None:
 
 
 def cancel(audio: Path, /) -> None:
-    """No later start ends the deletion. While another program holds <name>.deleted, the
-    file gets a date that no delete wrote in there. If the disk refuses that too, a
-    later start still deletes the file."""
+    """Neither the closing nor a later start ends the deletion. While another program
+    holds <name>.deleted, the file gets a date that no delete wrote in there. If the
+    disk refuses that too, one of them still deletes the file."""
     try:
         end(audio)
     except OSError:
@@ -65,7 +66,7 @@ def cancel(audio: Path, /) -> None:
 
 
 def resume(audio: Path, date: int | None, /) -> None:
-    """A later start ends the deletion again, if the file still has its date."""
+    """The closing or a later start ends the deletion if the file still has its date."""
     if audio.stat().st_mtime_ns == date and not _beside(audio).exists():
         disk.write(_beside(audio), {"deleted": date})
 

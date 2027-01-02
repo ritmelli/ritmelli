@@ -1,6 +1,7 @@
 import threading
 import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -8,6 +9,7 @@ import pytest
 
 from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Effect, Emit
+from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor
 from ritmelli.kernel.keeper import Keeper, Snapshot
 from ritmelli.reports import consent
@@ -15,9 +17,12 @@ from ritmelli.reports import start as reports
 from ritmelli.reports.installation import Installation
 from ritmelli.sources import children
 from ritmelli.sources.effects import SearchTracks
+from ritmelli.storage import disk
 from ritmelli.storage.legacy import folder
+from ritmelli.storage.shelf.deletions_test import NAME
+from ritmelli.storage.shelf.downloaded_again_test import ROW, SONG, files, refuse
 from ritmelli.transports import run
-from ritmelli.transports.run_data_test import sent
+from ritmelli.transports.run_data_test import posted, sent
 from ritmelli.transports.run_test import asked, cold, heard, quiet
 
 
@@ -136,3 +141,32 @@ def test_the_app_opens_with_no_youtube_process_only_when_the_system_refuses_it(
         "YouTube not warmed up, the first search or song opens its process:"
         " [Errno 12] Not enough memory\n"
     )
+
+
+def test_a_song_deleted_as_it_plays_leaves_no_file_once_the_app_closed_its_readers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    happened, unlink = list[object](), Path.unlink
+    audio = tmp_path / "Ritmelli" / "library" / NAME
+    records: list[Json] = [ROW | {"file": NAME}]
+    shelf: Json = {"version": 1, "records": records, "imported": []}
+    disk.write(audio.with_name("shelf.json"), shelf)
+    audio.touch()
+
+    def held(path: Path, missing_ok: bool = False) -> None:
+        if path == audio and happened[1:] != ["sound stopped", "children closed"]:
+            refuse()
+        unlink(path, missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", held)
+    monkeypatch.setattr(children, "close", partial(happened.append, "children closed"))
+    monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    monkeypatch.setattr(children, "warm", cold)
+    sound = quiet(monkeypatch, happened)
+    running = run.served(0)
+    address = f"127.0.0.1:{running.port}"
+    posted(address, "play", {"id": SONG.id})
+    assert sound.loaded.wait(1)
+    posted(address, "delete", {"id": SONG.id})
+    running.close()
+    assert files(tmp_path / "Ritmelli") == set()
