@@ -178,7 +178,7 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
             "loose",
             untitled,
         ],
-        "downloads": [{**left[0], "starts": 1}, {**left[2], "starts": 1}, left[3]],
+        "downloads": [left[0], *left[2:]],
     }
 
 

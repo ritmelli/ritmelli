@@ -5,7 +5,7 @@ import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
-import { LINK } from "../link.js";
+import { videoIn } from "../link.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
@@ -56,6 +56,9 @@ ${icon("search")}</button><button class="clear" type="button">
 const SHELF_HITS = 5;
 
 /** @param {string} text */
+const isLink = (text) => PASTED.test(text) || Boolean(videoIn(text));
+
+/** @param {string} text */
 const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** @param {string} text */
@@ -90,7 +93,7 @@ function told(reply) {
  * @returns {Hit}
  */
 function pasted(link) {
-  const video = LINK.exec(link)?.[1];
+  const video = videoIn(link);
   const thumb = video ? `https://i.ytimg.com/vi/${video}/mqdefault.jpg` : null;
   return { ref: `youtube:${video ?? link}`, title: link, duration: null, channel: null, thumb };
 }
@@ -208,7 +211,7 @@ export function mount(root, { send, mirror, t }) {
 
   /** @param {string} text */
   async function look(text) {
-    const link = PASTED.test(text) ? text : null;
+    const link = isLink(text) ? text : null;
     const hits = link ? [pasted(link)] : looked && !looked.link ? looked.hits : [];
     /** @type {Looked} */
     const now = {
@@ -641,7 +644,7 @@ export function mount(root, { send, mirror, t }) {
     clearTimeout(timer);
     showCancel();
     const text = input.value.trim();
-    if (PASTED.test(text)) look(text);
+    if (isLink(text)) look(text);
     else if (text.length >= FEWEST) {
       timer = setTimeout(ofPress(() => {
         if (fresh(text)) look(text);

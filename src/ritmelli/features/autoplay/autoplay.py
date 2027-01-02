@@ -13,6 +13,9 @@ the similar entries out, and the one a skip waits for no longer plays by itself.
 saved, and a new install starts with it on.
 The room takes no album track that the lookups so far give a video that stays out, nor
 another video with its title once that video started or a person took it out.
+A similar track that its source refuses while the app prepares it leaves the queue for
+this session when another similar one is behind it, up to a limit during one track. One
+a person moved, or that previous put back, stays.
 See `automatico.py:76-83` of `v0.7.0`, `automatico.py:114-129` of `v0.7.0`,
 `automatico.py:210-238` of `v0.7.0`, `server.py:588-589` of `v0.7.0` and
 `server.py:2240-2242` of `v0.7.0`.
