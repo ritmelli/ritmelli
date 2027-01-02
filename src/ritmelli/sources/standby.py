@@ -124,7 +124,8 @@ def _download(target: str, timeout: float) -> Pending:
                     )
                 case _:
                     stream.notify(False)
-        pending.answer.set_result(answer)
+        endless = answer == {"endless": True}
+        pending.answer.set_result(children.NotRequested() if endless else answer)
 
     try:
         children.once("youtube", request, life.left, progress, finish)

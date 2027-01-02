@@ -99,6 +99,7 @@ def test_the_audio_lands_in_the_folder_and_the_file_is_its_bare_name(
         "format": "bestaudio/best",
         "outtmpl": str(tmp_path / "%(id)s.%(ext)s"),
         "compat_opts": set[str](),
+        "endless": False,
     }
     assert fake.downloaded == [WATCH]
 

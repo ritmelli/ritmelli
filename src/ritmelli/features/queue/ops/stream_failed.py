@@ -31,7 +31,7 @@ def stream_failed(
     if went is not None:
         return went
     downloads = state[LibraryState].downloads
-    running = {each.id for each in downloads if each.status == "running"}
+    running = {e.id for e in downloads if e.status == "running" and e.kind != "endless"}
     match state[PlaybackState]:
         case PlaybackState(Track(ref, title) as track) as deck if ref in running:
             state = using_save(state, track, True)
