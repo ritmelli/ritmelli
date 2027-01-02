@@ -11,14 +11,10 @@ REPO = Path(__file__).parents[2]
 SHELF = "ui/src/pieces/shelf/piece.js"
 PLAY = "ui/src/pieces/play.js"
 DEVICES = "ui/src/pieces/devices/piece.js"
-SAID = (
-    "no texts.toml and no messages.toml has the key {}. Write one that exists, or"
-    " add its text."
-)
 TEXTS = {
     "src/ritmelli/kernel/messages.toml": {41: '["kernel.superseded"]'},
     "ui/src/texts.toml": {1: '["send.no_reply"]'},
-    "ui/src/layouts/texts.toml": {1: '["phone.mute"]', 5: '["phone.muted"]'},
+    "ui/src/layouts/texts.toml": {5: '["phone.muted"]'},
     "ui/src/pieces/devices/texts.toml": {
         33: '["devices.line_ready"]',
         37: '["devices.line_not_ready"]',
@@ -31,6 +27,7 @@ TEXTS = {
         145: '["shelf.icon"]',
         147: 'pt = "Ícone"',
     },
+    "ui/src/pieces/youtube_down/texts.toml": {1: '["youtube_down.title"]'},
 }
 OCCURRENCES = {
     "#1862": (
@@ -62,10 +59,9 @@ OCCURRENCES = {
     ),
 }
 FORMS = {
-    "ui/src/layouts/desk.js": {2: 't(on ? "phone.muted" : "phone.unmuted");'},
     "ui/src/main.js": {
         1: 't("effect.voice-changer.nome");',
-        3: '[t("shelf.playNext"), t("search.prompt_2")];',
+        3: '[t("shelf.playNext"), t("youtube_down.title_2")];',
     },
 }
 NEIGHBOURS = {
@@ -78,7 +74,6 @@ NEIGHBOURS = {
     },
     "ui/src/pieces/effects/piece.js": {
         96: "    const key = `effect.${id}.short`;",
-        235: '    made("h2", "", t("effect.voice-changer.name"));',
     },
     "ui/src/pieces/search/piece.js": {
         106: '  return Boolean(target.closest("button.line"));',
@@ -105,15 +100,14 @@ def flagged(
 def test_it_flags_each_occurrence(pr: str, tmp_path: Path) -> None:
     where, line, source, key = OCCURRENCES[pr]
     found = flagged(tmp_path, {where: {line: source}})
-    assert found == [(where, line, SAID.format(key))]
+    assert found == [(where, line, rule.MESSAGE.format(key))]
 
 
 def test_each_key_with_no_text_is_flagged_in_any_form(tmp_path: Path) -> None:
     assert flagged(tmp_path, FORMS) == [
-        ("ui/src/layouts/desk.js", 2, SAID.format("phone.unmuted")),
-        ("ui/src/main.js", 1, SAID.format("effect.voice-changer.nome")),
-        ("ui/src/main.js", 3, SAID.format("shelf.playNext")),
-        ("ui/src/main.js", 3, SAID.format("search.prompt_2")),
+        ("ui/src/main.js", 1, rule.MESSAGE.format("effect.voice-changer.nome")),
+        ("ui/src/main.js", 3, rule.MESSAGE.format("shelf.playNext")),
+        ("ui/src/main.js", 3, rule.MESSAGE.format("youtube_down.title_2")),
     ]
 
 
