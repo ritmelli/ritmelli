@@ -2,9 +2,11 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.audio.effects import NO_AUDIO
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_audio_missing import audio_missing
+from ritmelli.features.queue.on_deck_ended_test import Q1
 from ritmelli.features.queue.on_deck_failed import deck_failed
 from ritmelli.features.queue.on_deck_failed_test import FORBIDDEN, STOPPED
 from ritmelli.features.queue.state import QueueState
@@ -48,13 +50,16 @@ def test_a_record_whose_file_is_gone_or_does_not_play_goes_on_from_its_stream(
     similar: bool,
 ) -> None:
     track = Track("shelf:R2", "Mine", 181.0, "Channel", similar=similar)
-    deck = PlaybackState(track, "paused", None, True, Anchor(0, 42.0), starting=True)
+    at = Anchor(0, 42.0)
+    deck = PlaybackState(track, "paused", None, similar, at, starting=True)
     library = LibraryState(shelf=(TWO,), listen_ref="shelf:R2")
-    start, ref = State().put(library).put(QueueState(retries=1)), "youtube:AbcdefghijK"
+    queue, ref = QueueState((Q1,), retries=1), "youtube:AbcdefghijK"
+    start = State().put(library).put(queue)
     streamed = replace(deck, track=replace(track, ref=ref))
     heard = start.put(replace(library, listen_ref=ref))
     asked = Resolve(ref, lane="deck.load", similar=similar)
     gone = audio_missing(start.put(deck), MISSING)
-    broken = deck_failed(start.put(replace(deck, load_sent=True)), FORBIDDEN)
+    silent = replace(FORBIDDEN, reason=NO_AUDIO)
+    broken = deck_failed(start.put(replace(deck, load_sent=True)), silent)
     for done in (gone, broken):
         assert done == Outcome(heard.put(streamed), reply_on=asked)

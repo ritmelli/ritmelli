@@ -64,7 +64,7 @@ def test_what_was_read_of_the_next_song_plays_first_and_the_queue_follows_its_st
 ) -> None:
     video = f"youtube:{head.video}"
     tried = keep_trying(dropped(head, SAVED, UNPINNED), DOWN)
-    read = LoadDeck(PREPARED, 0, False, -9, video, retry_before=95, lane="deck.load")
+    read = LoadDeck(PREPARED, 0, False, -9, video, lane="deck.load")
     assert tried and (tried.effects, tried.events) == ((read,), MOVED)
     deck, order = tried.state[PlaybackState], (SAVED.qid, UNPINNED.qid)
     assert deck.track and (deck.track.ref, deck.load_sent) == (head.ref, True)
@@ -89,6 +89,8 @@ def test_a_next_song_that_gives_no_audio_goes_back_with_the_queue_as_it_was() ->
         waits = replace(start[QueueState], retrying=None, retries=0, waiting=waiting)
         assert failed(start) == Outcome(start.put(waits), effects=AGAIN, events=MOVED)
     assert failed(dropped(SIMILAR, SAVED)).effects == SHELF
+    shelf = replace(SAVED, ref="shelf:r2")
+    assert failed(dropped(shelf)).effects == (FindAudio("r2", lane="deck.load"),)
     assert failed(dropped(MINE), "memory:mine").rejected
 
 

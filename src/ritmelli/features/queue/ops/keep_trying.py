@@ -10,7 +10,6 @@ from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
-from ritmelli.features.queue.ops.retry import retry_before
 from ritmelli.features.queue.ops.track_of import track_of
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.ops.went_on import went_on
@@ -76,10 +75,7 @@ def _prepared(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     track = track_of(state, state[QueueState].items[0])
     video = video_of(state, track.ref, track.video)
     lufs = lufs_of(state, track.ref, video)
-    before = retry_before(track, tried.state[QueueState].retries)
-    plays = LoadDeck(
-        PREPARED, 0.0, False, lufs, video, retry_before=before, lane="deck.load"
-    )
+    plays = LoadDeck(PREPARED, 0.0, False, lufs, video, lane="deck.load")
     deck = replace(tried.state[PlaybackState], track=track, load_sent=True)
     return replace(tried, state=tried.state.put(deck), effects=(plays,))
 

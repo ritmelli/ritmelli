@@ -161,7 +161,7 @@ class Controls(Protocol):
 
     def arm(self, start: StartTransition) -> None: ...
 
-    def play_prepared(self, deck: int, generation: int, before: float) -> bool: ...
+    def play_prepared(self, deck: int, generation: int) -> bool: ...
 
     def drop(self) -> None: ...
 
@@ -438,19 +438,20 @@ def _feed(attached: Attached, load: LoadDeck) -> Feed:
         load.repeat,
         load.tag,
         load.keep_waveform,
+        load.retry_before,
     )
 
 
 @runs(LoadDeck, rail="sound")
 @_locked
 def load_deck(effect: LoadDeck, emit: Emit, /) -> None:
-    attached, before = _sound(), effect.retry_before
+    attached = _sound()
     feed, into = attached.next_feed, 1 - attached.deck
     if effect.stream != PREPARED:
-        feed = _feed(attached, effect)._replace(retry_before=before)
+        feed = _feed(attached, effect)
         attached.sound.feed(attached.deck, feed)
-    elif feed and attached.sound.play_prepared(into, feed.generation, before):
-        attached.deck, feed = into, feed._replace(retry_before=before)
+    elif feed and attached.sound.play_prepared(into, feed.generation):
+        attached.deck = into
     else:
         emit(DeckFailed(effect, "no audio of the next track was read"))
         return

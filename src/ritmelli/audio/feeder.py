@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 from ritmelli import diagnostics
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.mixer import Decoded
+from ritmelli.audio.effects import NO_AUDIO
 from ritmelli.audio.growing import Growing, streaming
 from ritmelli.audio.loudness.meter import Loudness, gain_db
 from ritmelli.audio.messages import BLOCK, CHANNELS, RATE, Released
@@ -213,15 +214,19 @@ class Reading:
         self.count = 0
         self.kept: tuple[int, list[NDArray[np.float32]]] | None = None
         self.ended = False
+        self.whole = feed.seconds == 0
+        self.dropped = False
         self.prepared = prepared
         self.sent = 0
         self.shift = 0
         self.bent: tuple[int, Sequence[float]] | None = None
 
-    def failed_download(self, deck: Deck) -> None:
-        if self.feed.seconds + self.count * BLOCK / RATE < self.feed.retry_before:
-            deck.cut_generation = self.feed.generation
-            self.kept = None
+    def stopped(self, frames: int, started_over: str | None) -> None:
+        feed, read = self.feed, frames or self.count * BLOCK
+        complete = isinstance(feed.stream, Growing) and frames
+        ends_there = complete or feed.stream == started_over
+        early = feed.seconds + read / RATE < feed.retry_before
+        self.dropped = early and streaming(feed.stream) and not ends_there
 
     def second(self) -> float:
         bent, block = self.bent, self.count - len(self.waiting)
@@ -256,6 +261,8 @@ class Feeder:
         self._cued: tuple[int, float] | None = None
         self._swaps: dict[int, tuple[str, float]] = {}
         self._saved: int | None = None
+        self._started_over: str | None = None
+        self.taken: int | None = None
         self._measures = measures
         self._bending = Lock()
 
@@ -281,7 +288,7 @@ class Feeder:
         if reading is None or reading.feed.generation != self._keeping:
             return None
         ended, kept = reading.ended, reading.kept
-        if kept is None:
+        if kept is None or self._cut(reading):
             return None
         first, blocks = kept
         feed, lufs = reading.feed, reading.measuring.lufs
@@ -384,13 +391,21 @@ class Feeder:
         try:
             frames, reason = self._read(reading, decoder)
             if frames and self._wanted == (feed.generation, True):
-                return reading.feed
+                return self._again(reading)
             self._publish(reading, frames, reason)
         finally:
             self._decoder = None
             decoder.close()
         rewound = reading.sent and self._until(feed, partial(self._rewound, reading))
-        return reading.feed if rewound else None
+        return self._again(reading) if rewound else None
+
+    def _again(self, reading: Reading) -> Feed:
+        if reading.dropped:
+            if reading.feed.generation != self.taken:
+                self._started_over = reading.feed.stream
+            reading.measuring.stop(reading.whole)
+            reading.measuring.aim()
+        return reading.feed
 
     def _read(self, reading: Reading, decoder: Swappable) -> tuple[int, str]:
         feed = reading.feed
@@ -399,8 +414,7 @@ class Feeder:
         limit = self._stream_ahead if live else self._ahead
         accumulator = None
         frames = 0
-        reason = "the decoder gave no audio"
-        whole = feed.seconds == 0
+        reason = NO_AUDIO
         try:
             while (
                 self._wants(feed)
@@ -420,17 +434,17 @@ class Feeder:
         except Exception as error:
             self._failed(feed, error, "feeder.read")
             reason = str(error)
-            whole = False
+            reading.whole = False
             if isinstance(reading.feed.stream, Growing):
                 frames = 0
-                reading.failed_download(self._deck)
         finally:
             if accumulator is not None:
                 accumulator.flush()
+        reading.stopped(frames, self._started_over)
         if self._wants(feed):
-            if whole and reading.feed.keep_waveform and frames and not live:
+            if reading.whole and reading.feed.keep_waveform and frames and not live:
                 self._waves.finish(key)
-            reading.measuring.stop(whole)
+            reading.measuring.stop(reading.whole and not reading.dropped)
         reading.ended = True
         self._until(feed, partial(self._drained, reading))
         return frames, reason
@@ -503,14 +517,15 @@ class Feeder:
             self._deck.end(reading.feed.generation, reading.sent)
         return self._deck.clear_end() and self._deck.failed is None
 
+    def _cut(self, reading: Reading) -> bool:
+        saved = self._saved == reading.feed.generation
+        return reading.dropped and reading.prepared is None and not saved
+
     def _serve(self, reading: Reading) -> None:
         reading.measuring.aim()
-        generation = reading.feed.generation
-        if self._deck.cut_generation == generation:
-            if self._saved != generation:
-                return
-            self._deck.cut_generation = None
-        if self._keeping != generation:
+        generation, cut = reading.feed.generation, self._cut(reading)
+        self._deck.cut_generation = generation if cut else None
+        if cut or self._keeping != generation:
             reading.kept = None
         elif reading.kept is None:
             blocks = [*self._deck.pending(generation), *reading.waiting]

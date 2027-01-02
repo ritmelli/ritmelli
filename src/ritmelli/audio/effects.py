@@ -7,6 +7,7 @@ from ritmelli.audio.messages import ByApp
 from ritmelli.kernel import Effect, Event
 
 NO_FILTER = -1
+NO_AUDIO = "the decoder gave no audio"
 PREPARED = "prepared"
 
 
@@ -25,9 +26,12 @@ class LoadDeck(Effect):
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
     them by it. `keep_waveform` also keeps the columns when a temporary download
     arrives as a complete file. With `paused`, the deck plays nothing until a
-    ResumeDeck. Only cuts before `retry_before` defer the handover for a retry. With
-    PREPARED as `stream`, the track of the last PrepareTransition plays with no plan,
-    from what the sound holds of it on. DeckFailed says that it holds nothing."""
+    ResumeDeck. With repeat off, a stream cut before `retry_before` ends with DeckEnded
+    and no handover, for a retry, unless repeat already started it over from such a cut.
+    So does a failed download, with repeat on too. After a SwapStream both hand over.
+    With PREPARED as `stream`, the track of the last PrepareTransition plays with no
+    plan, from what the sound holds of it on, with the `retry_before` it was prepared
+    with, also once repeat started it over. DeckFailed says that it holds nothing."""
 
     stream: str
     start: float

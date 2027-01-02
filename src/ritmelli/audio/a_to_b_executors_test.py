@@ -38,7 +38,7 @@ from ritmelli.audio.transition.planner import VOLUME, Planned
 from ritmelli.kernel import Event
 
 A = LoadDeck("a.webm", 0.0, False, -14.0)
-B = LoadDeck("https://b", 0.0, False, None)
+B = LoadDeck("https://b", 0.0, False, None, retry_before=115.0)
 SHELF_B = LoadDeck("b.webm", 0.0, False, -17.0)
 C = LoadDeck("c.webm", 0.0, False, None)
 PLANNED = Planned(900, 850, 700, 7.0, -3.0, VOLUME, 59.9)
@@ -63,7 +63,7 @@ def test_the_next_track_is_fed_and_planned_then_armed_from_the_deck_on_air() -> 
     sound.dones[-1](PLANNED)
     run.arm_transition(ArmTransition("q1"), posted.append)
     assert sound.calls[4:] == [
-        (Feed(2, "https://b", 0.0, True, False), (-14.0, None)),
+        (Feed(2, "https://b", 0.0, True, False, retry_before=115.0), (-14.0, None)),
         StartTransition(
             token=2,
             out_deck=0,
@@ -128,7 +128,7 @@ def test_the_handover_puts_the_next_track_on_air_for_the_owner() -> None:
     assert sound.decks == [0, 1]
     assert sound.calls == [
         NotifyAt(token=4, deck=1, seconds=120.0),
-        Feed(3, "https://b", 30.0, True, False),
+        Feed(3, "https://b", 30.0, True, False, retry_before=115.0),
         Jump(token=5, deck=1, generation=3, seconds=30.0),
     ]
 
