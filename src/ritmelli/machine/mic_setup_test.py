@@ -1,6 +1,5 @@
 import json
 import os
-import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -47,13 +46,10 @@ class PC(Registry):
 
 
 @pytest.fixture
-def pc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> PC:
+def pc(frozen_exe: None, monkeypatch: pytest.MonkeyPatch) -> PC:
     fake = PC()
     for module in (mic_slots, mic_check, filter_dll):
         monkeypatch.setattr(module, "winreg", fake, raising=False)
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
-    monkeypatch.setattr(protected_folder, "unprotected_reason", lambda: None)
     for module, name, answer in (
         (tasks, "create", (0, "")),
         (tasks, "delete", None),
